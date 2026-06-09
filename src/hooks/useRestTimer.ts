@@ -12,6 +12,7 @@ export function useRestTimer(onComplete: () => void): RestTimer {
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [running, setRunning] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const remainingRef = useRef(0)
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
 
@@ -24,29 +25,35 @@ export function useRestTimer(onComplete: () => void): RestTimer {
 
   const start = useCallback((seconds: number) => {
     clear()
+    remainingRef.current = seconds
     setSecondsLeft(seconds)
     setRunning(true)
     intervalRef.current = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clear()
-          setRunning(false)
-          onCompleteRef.current()
-          return 0
-        }
-        return prev - 1
-      })
+      // Decrement outside of any setState updater so no side effects run
+      // during React's render phase (safe under StrictMode double-invoke).
+      remainingRef.current -= 1
+      if (remainingRef.current <= 0) {
+        clear()
+        remainingRef.current = 0
+        setSecondsLeft(0)
+        setRunning(false)
+        onCompleteRef.current()
+      } else {
+        setSecondsLeft(remainingRef.current)
+      }
     }, 1000)
   }, [clear])
 
   const skip = useCallback(() => {
     clear()
+    remainingRef.current = 0
     setRunning(false)
     setSecondsLeft(0)
   }, [clear])
 
   const addTime = useCallback((seconds: number) => {
-    setSecondsLeft((prev) => prev + seconds)
+    remainingRef.current += seconds
+    setSecondsLeft(remainingRef.current)
   }, [])
 
   useEffect(() => clear, [clear])
