@@ -13,8 +13,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: '헬스 루틴',
-        short_name: '헬스루틴',
+        name: 'FitMate',
+        short_name: 'FitMate',
         start_url: './',
         display: 'standalone',
         background_color: '#f4f5f7',
