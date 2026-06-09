@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines } from '../repo'
+import { hardRefresh } from '../lib/refresh'
 
 export default function Home() {
   const routines = useLiveQuery(listRoutines, [], [])
@@ -10,6 +11,7 @@ export default function Home() {
     <div>
       <div className="topbar">
         <h1>헬스 루틴</h1>
+        <button className="ghost" aria-label="완전 새로고침" title="최신 버전으로 새로고침" onClick={() => void hardRefresh()}>↻</button>
         <Link to="/history"><button className="ghost">기록</button></Link>
         <Link to="/settings"><button className="ghost">설정</button></Link>
       </div>

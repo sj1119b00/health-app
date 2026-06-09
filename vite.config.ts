@@ -5,6 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: './',
+  define: {
+    __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
+  },
   plugins: [
     react(),
     VitePWA({
@@ -14,8 +17,8 @@ export default defineConfig({
         short_name: '헬스루틴',
         start_url: './',
         display: 'standalone',
-        background_color: '#111827',
-        theme_color: '#111827',
+        background_color: '#f4f5f7',
+        theme_color: '#2563eb',
         icons: [],
       },
     }),

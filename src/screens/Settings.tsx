@@ -4,6 +4,7 @@ import type { Settings as SettingsT } from '../types'
 import { DEFAULT_SETTINGS } from '../types'
 import { getSettings, saveSettings, exportAllJson, importJson, importRoutinesJson } from '../repo'
 import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
+import { hardRefresh } from '../lib/refresh'
 import NumberField from '../components/NumberField'
 
 export default function Settings() {
@@ -98,6 +99,13 @@ export default function Settings() {
               onChange={async (e) => { const f = e.target.files?.[0]; if (f) await importRoutines(await f.text()) }} />
           </label>
         </div>
+      </div>
+
+      <div className="card">
+        <h2>앱</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>업데이트가 바로 안 보이면 눌러서 최신 버전을 받아오세요. (운동 기록은 유지돼요)</p>
+        <button className="primary block" onClick={() => void hardRefresh()}>↻ 완전 새로고침 (최신 버전)</button>
+        <div className="small-muted" style={{ marginTop: 10, textAlign: 'center' }}>버전 {__BUILD__}</div>
       </div>
 
       <div className="card">
