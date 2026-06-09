@@ -6,6 +6,7 @@ import { suggestNextTargets, type Suggestion } from '../logic/suggest'
 import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
+import NumberField from '../components/NumberField'
 
 type Phase = 'loading' | 'start' | 'active'
 
@@ -120,30 +121,38 @@ export default function Session() {
     navigate('/')
   }
 
-  if (phase === 'loading' || !routine) return <div>불러오는 중…</div>
+  if (phase === 'loading' || !routine) return <div className="app-loading muted">불러오는 중…</div>
 
   if (phase === 'start') {
     return (
       <div>
-        <h1>{routine.name} 시작</h1>
+        <div className="topbar">
+          <h1>{routine.name}</h1>
+          <button className="ghost" onClick={() => navigate('/')}>취소</button>
+        </div>
+        <p className="muted" style={{ marginTop: 0 }}>오늘 목표를 확인하고 시작하세요. 무게는 바로 고칠 수 있어요.</p>
+
         {routine.exercises.map((re, i) => {
           const ex = exById[re.exerciseId]
           const s = suggestions[i]
           const weighted = ex?.equipment !== 'bodyweight'
           return (
             <div className="card" key={i}>
-              <strong>{ex?.name ?? '(운동)'}</strong>
+              <div className="between" style={{ marginBottom: weighted ? 10 : 0 }}>
+                <span className="title-lg">{ex?.name ?? '(운동)'}</span>
+                {s.raised && <span className="badge">무게 올림 제안</span>}
+              </div>
               {s.lastSets && (
-                <div className="muted">
-                  지난번: {s.lastTargetWeight ? `${s.lastTargetWeight}kg ` : ''}
+                <div className="small-muted" style={{ marginBottom: 10 }}>
+                  지난번 {s.lastTargetWeight ? `${s.lastTargetWeight}kg ` : ''}
                   {s.lastSets.map((x) => (x.status === 'skipped' ? '—' : x.reps)).join('/')}회
                 </div>
               )}
               <div className="row">
                 {weighted ? (
-                  <label>무게(kg){s.raised && <span className="muted"> · 올림 제안</span>}
-                    <input type="number" value={targets[i]}
-                      onChange={(e) => setTargets((t) => t.map((v, k) => (k === i ? Number(e.target.value) : v)))} />
+                  <label className="field">무게(kg)
+                    <NumberField decimal value={targets[i]}
+                      onChange={(n) => setTargets((t) => t.map((v, k) => (k === i ? n : v)))} />
                   </label>
                 ) : <span className="muted">맨몸 · 횟수만</span>}
                 <span className="muted">{re.targetReps}회 × {re.targetSets}세트</span>
@@ -151,35 +160,40 @@ export default function Session() {
             </div>
           )
         })}
-        <div className="row">
-          <button className="primary" onClick={startWorkout}>운동 시작</button>
-          <button onClick={() => navigate('/')}>취소</button>
-        </div>
+
+        <div className="spacer" />
+        <button className="primary block" onClick={startWorkout}>운동 시작</button>
       </div>
     )
   }
 
   // active
+  const totalSets = work.reduce((a, e) => a + e.targetSets, 0)
+  const doneSets = work.reduce((a, e) => a + e.sets.filter((s) => s != null).length, 0)
+
   return (
     <div>
-      <h1>{routine.name}</h1>
+      <div className="topbar">
+        <h1>{routine.name}</h1>
+        <span className="muted">{doneSets}/{totalSets} 세트</span>
+      </div>
+
       {timer.running && (
-        <div className="card">
-          <div className="row">
-            <strong>휴식 {timer.secondsLeft}s</strong>
-            <button onClick={timer.skip}>스킵</button>
-            <button onClick={() => timer.addTime(30)}>+30s</button>
-          </div>
+        <div className="timer">
+          <span className="t">{timer.secondsLeft}s</span>
+          <button onClick={() => timer.addTime(30)}>+30초</button>
+          <button onClick={timer.skip}>건너뛰기</button>
         </div>
       )}
+
       {work.map((e, ei) => {
         const ex = exById[e.exerciseId]
         const weighted = ex?.equipment !== 'bodyweight'
         return (
           <div className="card" key={ei}>
-            <div className="row">
-              <strong>{ex?.name ?? '(운동)'}</strong>
-              <span className="muted">{weighted ? `${e.targetWeight}kg ` : ''}{e.targetReps}×{e.targetSets}</span>
+            <div className="between" style={{ marginBottom: 6 }}>
+              <span className="title-lg">{ex?.name ?? '(운동)'}</span>
+              <span className="small-muted">{weighted ? `${e.targetWeight}kg · ` : ''}{e.targetReps}회 × {e.targetSets}세트</span>
             </div>
             {e.sets.map((set, si) => (
               <SetRow key={si} index={si} set={set} weighted={weighted}
@@ -191,9 +205,9 @@ export default function Session() {
           </div>
         )
       })}
-      <div className="row">
-        <button className="primary" onClick={() => void finish()}>운동 종료</button>
-      </div>
+
+      <div className="spacer" />
+      <button className="primary block" onClick={() => void finish()}>운동 종료</button>
     </div>
   )
 }
@@ -214,31 +228,37 @@ function SetRow(props: {
   const [r, setR] = useState(targetReps)
 
   if (set) {
-    const label = set.status === 'done' ? `✓ ${weighted ? set.weight + 'kg ' : ''}${set.reps}회`
-      : set.status === 'modified' ? `✎ ${weighted ? set.weight + 'kg ' : ''}${set.reps}회`
-      : '— 스킵'
-    return <div className="set-row"><span>{index + 1}</span><span className="muted" style={{ gridColumn: 'span 3' }}>{label}</span></div>
+    const label = set.status === 'skipped'
+      ? <span className="skip-label">— 건너뜀</span>
+      : (
+        <span className={set.status === 'done' ? 'done-label' : 'muted'}>
+          {set.status === 'done' ? '✓' : '✎'} {weighted ? `${set.weight}kg ` : ''}{set.reps}회
+        </span>
+      )
+    return <div className="set"><span className="setnum">{index + 1}</span>{label}</div>
   }
 
   if (open) {
     return (
-      <div className="set-row" style={{ gridTemplateColumns: '24px 1fr 1fr auto' }}>
-        <span>{index + 1}</span>
-        {weighted
-          ? <input type="number" value={w} onChange={(e) => setW(Number(e.target.value))} />
-          : <span className="muted">맨몸</span>}
-        <input type="number" value={r} onChange={(e) => setR(Number(e.target.value))} />
-        <button onClick={() => onModify(weighted ? w : 0, r)}>기록</button>
+      <div className="set">
+        <span className="setnum">{index + 1}</span>
+        <div className="row" style={{ gridColumn: '2 / -1' }}>
+          {weighted && (
+            <label className="field">kg<NumberField decimal value={w} onChange={setW} /></label>
+          )}
+          <label className="field">횟수<NumberField value={r} onChange={setR} /></label>
+          <button className="primary small" onClick={() => onModify(weighted ? w : 0, r)}>기록</button>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="set-row">
-      <input type="checkbox" onChange={(e) => { if (e.target.checked) onDone() }} />
-      <span className="muted">목표대로</span>
-      <button onClick={() => setOpen(true)}>수정</button>
-      <button onClick={onSkip}>스킵</button>
+    <div className="set">
+      <span className="setnum">{index + 1}</span>
+      <button className="checkbtn" onClick={onDone}>✓ 완료</button>
+      <button className="small" onClick={() => setOpen(true)}>수정</button>
+      <button className="small" onClick={onSkip}>건너뛰기</button>
     </div>
   )
 }

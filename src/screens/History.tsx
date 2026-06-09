@@ -13,19 +13,26 @@ export default function History() {
 
   return (
     <div>
-      <div className="row"><h1>기록</h1><Link to="/"><button>홈</button></Link></div>
-      {sessions.length === 0 && <p className="muted">아직 기록이 없어요.</p>}
+      <div className="topbar">
+        <h1>기록</h1>
+        <Link to="/"><button className="ghost">홈</button></Link>
+      </div>
+
+      {sessions.length === 0 && (
+        <div className="card"><p className="muted" style={{ margin: 0 }}>아직 기록이 없어요.</p></div>
+      )}
+
       {sessions.map((s) => (
         <div className="card" key={s.id}>
-          <div className="row">
-            <strong>{routineName(s.routineId)}</strong>
-            <span className="muted">{new Date(s.date).toLocaleString()}</span>
+          <div className="between" style={{ marginBottom: 8 }}>
+            <span className="title-lg">{routineName(s.routineId)}</span>
+            <span className="small-muted">{new Date(s.date).toLocaleDateString()}</span>
           </div>
           {s.entries.map((e, i) => (
-            <div className="muted" key={i}>
-              {exName(e.exerciseId)}: {e.sets.map((x) =>
-                x.status === 'skipped' ? '—' : `${x.reps}`).join('/')}회
-              {e.targetWeight > 0 ? ` @${e.targetWeight}kg` : ''}
+            <div className="small-muted" key={i} style={{ lineHeight: 1.7 }}>
+              <strong style={{ color: 'var(--text)' }}>{exName(e.exerciseId)}</strong>{' '}
+              {e.targetWeight > 0 ? `${e.targetWeight}kg · ` : ''}
+              {e.sets.map((x) => (x.status === 'skipped' ? '—' : x.reps)).join('/')}회
             </div>
           ))}
         </div>

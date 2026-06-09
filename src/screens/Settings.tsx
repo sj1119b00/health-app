@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Settings as SettingsT } from '../types'
 import { getSettings, saveSettings, exportAllJson, importJson } from '../repo'
 import { DEFAULT_SETTINGS } from '../types'
+import NumberField from '../components/NumberField'
 
 export default function Settings() {
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
@@ -11,7 +12,7 @@ export default function Settings() {
 
   async function save() {
     await saveSettings(s)
-    alert('저장됨')
+    alert('저장됐어요')
   }
 
   async function doExport() {
@@ -37,25 +38,30 @@ export default function Settings() {
 
   return (
     <div>
-      <div className="row"><h1>설정</h1><Link to="/"><button>홈</button></Link></div>
-
-      <div className="card">
-        <div className="muted">기본값</div>
-        <label>기본 휴식(초)<input type="number" value={s.defaultRestSeconds}
-          onChange={(e) => setS({ ...s, defaultRestSeconds: Number(e.target.value) })} /></label>
-        <div className="spacer" />
-        <button className="primary" onClick={() => void save()}>설정 저장</button>
+      <div className="topbar">
+        <h1>설정</h1>
+        <Link to="/"><button className="ghost">홈</button></Link>
       </div>
 
       <div className="card">
-        <div className="muted">백업</div>
-        <div className="row">
-          <button onClick={() => void doExport()}>내보내기(JSON)</button>
-          <label className="muted">불러오기
-            <input type="file" accept="application/json"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f) }} />
-          </label>
-        </div>
+        <h2>기본 휴식 시간</h2>
+        <label className="field">초
+          <NumberField value={s.defaultRestSeconds} onChange={(n) => setS({ ...s, defaultRestSeconds: n })} />
+        </label>
+        <div className="spacer" />
+        <button className="primary block" onClick={() => void save()}>저장</button>
+      </div>
+
+      <div className="card">
+        <h2>백업</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>데이터는 이 기기에만 저장돼요. 기기를 바꾸거나 백업하려면 파일로 내보내세요.</p>
+        <button className="block" onClick={() => void doExport()}>내보내기 (JSON 파일)</button>
+        <div className="spacer" />
+        <label className="block" style={{ display: 'block' }}>
+          <span className="small-muted">불러오기 (전체 교체)</span>
+          <input type="file" accept="application/json" style={{ marginTop: 6 }}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f) }} />
+        </label>
       </div>
     </div>
   )
