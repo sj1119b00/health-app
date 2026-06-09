@@ -24,9 +24,16 @@ function num(v: unknown, fallback: number): number {
   return fallback
 }
 
+// 스마트 따옴표(" " ' ')와 전각 따옴표를 일반 따옴표로 교정. 폰/복사 과정에서 자주 바뀐다.
+function normalizeQuotes(s: string): string {
+  return s
+    .replace(/[“”„‟″‶＂]/g, '"')
+    .replace(/[‘’‚‛′‵＇]/g, "'")
+}
+
 // AI가 코드블록(```json)이나 설명 문장을 붙여서 줘도 JSON 본문만 뽑아낸다.
 function extractJson(raw: string): string {
-  let s = raw.trim()
+  let s = normalizeQuotes(raw.trim())
   const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i)
   if (fence) s = fence[1].trim()
   // 앞뒤에 설명이 붙어 있으면 첫 { 또는 [ 부터 마지막 } 또는 ] 까지만

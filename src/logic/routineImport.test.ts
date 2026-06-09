@@ -50,6 +50,13 @@ describe('parseRoutineImport', () => {
     expect(r[0].name).toBe('B')
   })
 
+  it('스마트 따옴표(" ")로 된 JSON도 교정해서 파싱', () => {
+    const smart = '{“routines”:[{“name”:“상체”,“exercises”:[{“name”:“벤치프레스”,“muscle”:“가슴”,“equipment”:“freeweight”,“weight”:60,“reps”:5,“sets”:5}]}]}'
+    const r = parseRoutineImport(smart)
+    expect(r[0].name).toBe('상체')
+    expect(r[0].exercises[0]).toMatchObject({ name: '벤치프레스', muscle: '가슴', weight: 60, reps: 5, sets: 5 })
+  })
+
   it('최상위가 배열인 형태도 허용', () => {
     const arr = '[ { "name": "C", "exercises": [ { "name": "데드리프트", "weight": "100kg" } ] } ]'
     const r = parseRoutineImport(arr)
