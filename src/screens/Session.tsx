@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, SessionEntry, SetRecord } from '../types'
-import { getRoutine, listExercises, getLatestSession, addSession } from '../repo'
+import { getRoutine, listExercises, getLatestSession, addSession, saveRoutine } from '../repo'
 import { suggestNextTargets, type Suggestion } from '../logic/suggest'
 import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
@@ -112,6 +112,11 @@ export default function Session() {
       entries,
       note: '',
     })
+    // 확정한 무게를 루틴 기준값으로 갱신(명세 §5: 루틴의 갱신된 기준값).
+    await saveRoutine({
+      ...routine,
+      exercises: routine.exercises.map((re, i) => ({ ...re, targetWeight: targets[i] })),
+    })
     navigate('/')
   }
 
@@ -129,7 +134,10 @@ export default function Session() {
             <div className="card" key={i}>
               <strong>{ex?.name ?? '(운동)'}</strong>
               {s.lastSets && (
-                <div className="muted">지난번: {s.lastSets.map((x) => x.reps).join('/')}회</div>
+                <div className="muted">
+                  지난번: {s.lastTargetWeight ? `${s.lastTargetWeight}kg ` : ''}
+                  {s.lastSets.map((x) => (x.status === 'skipped' ? '—' : x.reps)).join('/')}회
+                </div>
               )}
               <div className="row">
                 {weighted ? (
@@ -227,7 +235,7 @@ function SetRow(props: {
 
   return (
     <div className="set-row">
-      <input type="checkbox" onChange={onDone} />
+      <input type="checkbox" onChange={(e) => { if (e.target.checked) onDone() }} />
       <span className="muted">목표대로</span>
       <button onClick={() => setOpen(true)}>수정</button>
       <button onClick={onSkip}>스킵</button>

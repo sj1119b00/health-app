@@ -5,6 +5,7 @@ export interface Suggestion {
   suggestedWeight: number
   raised: boolean
   lastSets?: SetRecord[]
+  lastTargetWeight?: number
 }
 
 export function suggestNextTargets(
@@ -17,10 +18,14 @@ export function suggestNextTargets(
     let suggestedWeight = re.targetWeight
     let raised = false
     let lastSets: SetRecord[] | undefined
+    let lastTargetWeight: number | undefined
 
     const lastEntry = lastSession?.entries.find((e) => e.exerciseId === re.exerciseId)
-    if (ex?.kind === 'weighted' && lastEntry) {
+    if (lastEntry) {
       lastSets = lastEntry.sets
+      lastTargetWeight = lastEntry.targetWeight
+    }
+    if (ex?.kind === 'weighted' && lastEntry) {
       const allDone =
         lastEntry.sets.length === lastEntry.targetSets &&
         lastEntry.sets.every((s) => s.status === 'done')
@@ -32,6 +37,6 @@ export function suggestNextTargets(
       }
     }
 
-    return { exerciseId: re.exerciseId, suggestedWeight, raised, lastSets }
+    return { exerciseId: re.exerciseId, suggestedWeight, raised, lastSets, lastTargetWeight }
   })
 }

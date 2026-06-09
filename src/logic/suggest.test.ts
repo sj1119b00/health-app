@@ -30,7 +30,7 @@ describe('suggestNextTargets', () => {
   it('모든 세트 done이면 +increment 제안(raised=true)', () => {
     const allDone = Array(4).fill({ status: 'done', weight: 60, reps: 12 })
     const s = suggestNextTargets(routine, session(allDone), byId)
-    expect(s[0]).toMatchObject({ suggestedWeight: 62.5, raised: true })
+    expect(s[0]).toMatchObject({ suggestedWeight: 62.5, raised: true, lastTargetWeight: 60 })
     expect(s[0].lastSets).toHaveLength(4)
   })
 
