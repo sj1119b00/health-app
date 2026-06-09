@@ -37,4 +37,23 @@ describe('parseRoutineImport', () => {
   it('잘못된 JSON은 throw', () => {
     expect(() => parseRoutineImport('not json')).toThrow()
   })
+
+  it('```json 코드블록으로 감싸진 것도 파싱', () => {
+    const fenced = '```json\n{ "routines": [ { "name": "A", "exercises": [ { "name": "벤치" } ] } ] }\n```'
+    const r = parseRoutineImport(fenced)
+    expect(r[0].name).toBe('A')
+  })
+
+  it('앞뒤 설명 문장이 붙어도 파싱', () => {
+    const prose = '네, 루틴을 만들었어요:\n{ "routines": [ { "name": "B", "exercises": [ { "name": "스쿼트" } ] } ] }\n도움이 됐길 바라요!'
+    const r = parseRoutineImport(prose)
+    expect(r[0].name).toBe('B')
+  })
+
+  it('최상위가 배열인 형태도 허용', () => {
+    const arr = '[ { "name": "C", "exercises": [ { "name": "데드리프트", "weight": "100kg" } ] } ]'
+    const r = parseRoutineImport(arr)
+    expect(r[0].name).toBe('C')
+    expect(r[0].exercises[0].weight).toBe(100) // "100kg" 문자열도 숫자로
+  })
 })

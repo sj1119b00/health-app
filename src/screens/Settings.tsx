@@ -87,18 +87,17 @@ export default function Settings() {
           <pre style={{ whiteSpace: 'pre-wrap', fontSize: '.75rem', background: '#f8fafc', padding: 10, borderRadius: 10, border: '1px solid var(--border)' }}>{ROUTINE_IMPORT_PROMPT}</pre>
         </details>
         <div className="spacer" />
-        <textarea placeholder="② 여기에 AI가 준 JSON 붙여넣기" value={routineJson}
+        <textarea placeholder="② 여기에 AI가 준 JSON 붙여넣기 (```코드블록 그대로 붙여넣어도 돼요)" value={routineJson}
           onChange={(e) => setRoutineJson(e.target.value)}
-          style={{ width: '100%', minHeight: 110, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit' }} />
+          style={{ width: '100%', minHeight: 120, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box' }} />
         <div className="spacer" />
-        <div className="row">
-          <button className="primary grow" onClick={() => void importRoutines(routineJson)}>JSON으로 루틴 추가</button>
-          <label className="small-muted" style={{ flex: '0 0 auto' }}>
-            파일
-            <input type="file" accept="application/json" style={{ marginTop: 4 }}
-              onChange={async (e) => { const f = e.target.files?.[0]; if (f) await importRoutines(await f.text()) }} />
-          </label>
-        </div>
+        <button className="primary block" onClick={() => void importRoutines(routineJson)}>JSON으로 루틴 추가</button>
+        <div className="spacer" />
+        <label className="block" style={{ display: 'block' }}>
+          <span className="small-muted">또는 JSON 파일 선택</span>
+          <input type="file" accept="application/json" style={{ marginTop: 6 }}
+            onChange={async (e) => { const f = e.target.files?.[0]; if (f) await importRoutines(await f.text()) }} />
+        </label>
       </div>
 
       <div className="card">
