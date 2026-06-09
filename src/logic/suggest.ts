@@ -25,7 +25,7 @@ export function suggestNextTargets(
       lastSets = lastEntry.sets
       lastTargetWeight = lastEntry.targetWeight
     }
-    if (ex?.kind === 'weighted' && lastEntry) {
+    if (ex && ex.equipment !== 'bodyweight' && lastEntry) {
       const allDone =
         lastEntry.sets.length === lastEntry.targetSets &&
         lastEntry.sets.every((s) => s.status === 'done')

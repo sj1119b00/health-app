@@ -41,10 +41,6 @@ export default function Settings() {
 
       <div className="card">
         <div className="muted">기본값</div>
-        <label>상체 증가폭(kg)<input type="number" value={s.defaultIncrementUpper}
-          onChange={(e) => setS({ ...s, defaultIncrementUpper: Number(e.target.value) })} /></label>
-        <label>하체 증가폭(kg)<input type="number" value={s.defaultIncrementLower}
-          onChange={(e) => setS({ ...s, defaultIncrementLower: Number(e.target.value) })} /></label>
         <label>기본 휴식(초)<input type="number" value={s.defaultRestSeconds}
           onChange={(e) => setS({ ...s, defaultRestSeconds: Number(e.target.value) })} /></label>
         <div className="spacer" />

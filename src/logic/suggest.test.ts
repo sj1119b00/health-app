@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { suggestNextTargets } from './suggest'
 import type { Exercise, Routine, Session } from '../types'
 
-const bench: Exercise = { id: 1, name: '벤치', kind: 'weighted', bodyPart: 'upper', incrementKg: 2.5 }
-const pullup: Exercise = { id: 2, name: '풀업', kind: 'bodyweight', bodyPart: 'upper', incrementKg: 0 }
+const bench: Exercise = { id: 1, name: '벤치', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 }
+const pullup: Exercise = { id: 2, name: '풀업', equipment: 'bodyweight', muscle: '등', incrementKg: 0 }
 const byId = { 1: bench, 2: pullup }
 
 const routine: Routine = {

@@ -3,10 +3,10 @@ import { serializeBackup, parseBackup, type BackupData } from './backup'
 
 const data: BackupData = {
   version: 1,
-  exercises: [{ id: 1, name: '벤치', kind: 'weighted', bodyPart: 'upper', incrementKg: 2.5 }],
+  exercises: [{ id: 1, name: '벤치', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 }],
   routines: [],
   sessions: [],
-  settings: [{ id: 1, defaultIncrementUpper: 2.5, defaultIncrementLower: 5, defaultRestSeconds: 90 }],
+  settings: [{ id: 1, defaultRestSeconds: 90 }],
 }
 
 describe('backup', () => {

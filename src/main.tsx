@@ -2,10 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App'
-import { ensureSettings } from './repo'
+import { ensureSettings, ensureDefaultExercises } from './repo'
 import './index.css'
 
 void ensureSettings()
+void ensureDefaultExercises()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

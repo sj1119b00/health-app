@@ -129,7 +129,7 @@ export default function Session() {
         {routine.exercises.map((re, i) => {
           const ex = exById[re.exerciseId]
           const s = suggestions[i]
-          const weighted = ex?.kind !== 'bodyweight'
+          const weighted = ex?.equipment !== 'bodyweight'
           return (
             <div className="card" key={i}>
               <strong>{ex?.name ?? '(운동)'}</strong>
@@ -174,7 +174,7 @@ export default function Session() {
       )}
       {work.map((e, ei) => {
         const ex = exById[e.exerciseId]
-        const weighted = ex?.kind !== 'bodyweight'
+        const weighted = ex?.equipment !== 'bodyweight'
         return (
           <div className="card" key={ei}>
             <div className="row">

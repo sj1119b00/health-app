@@ -1,10 +1,17 @@
 import { db } from './db'
 import { DEFAULT_SETTINGS, type Exercise, type Routine, type Session, type Settings } from './types'
+import { DEFAULT_EXERCISES } from './data/defaultExercises'
 import { serializeBackup, parseBackup, type BackupData } from './logic/backup'
 
 export async function ensureSettings(): Promise<void> {
   const existing = await db.settings.get(1)
   if (!existing) await db.settings.put({ ...DEFAULT_SETTINGS, id: 1 })
+}
+
+/** 첫 실행 시(운동 테이블이 비어 있으면) 기본 운동 카탈로그를 시드한다. */
+export async function ensureDefaultExercises(): Promise<void> {
+  const count = await db.exercises.count()
+  if (count === 0) await db.exercises.bulkAdd(DEFAULT_EXERCISES as Exercise[])
 }
 
 export async function getSettings(): Promise<Settings> {

@@ -15,6 +15,36 @@ export class HealthDB extends Dexie {
       sessions: '++id, routineId, date',
       settings: 'id',
     })
+    // v2: 운동에 equipment/muscle 분류 추가. v1의 kind/bodyPart 레코드를 매핑.
+    this.version(2)
+      .stores({
+        exercises: '++id, name, muscle, equipment',
+        routines: '++id, order',
+        sessions: '++id, routineId, date',
+        settings: 'id',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('exercises')
+          .toCollection()
+          .modify((ex: Record<string, unknown>) => {
+            if (ex.equipment === undefined) {
+              ex.equipment = ex.kind === 'bodyweight' ? 'bodyweight' : 'freeweight'
+            }
+            if (ex.muscle === undefined) {
+              ex.muscle = ex.bodyPart === 'lower' ? '하체' : '가슴'
+            }
+            delete ex.kind
+            delete ex.bodyPart
+          })
+        await tx
+          .table('settings')
+          .toCollection()
+          .modify((s: Record<string, unknown>) => {
+            delete s.defaultIncrementUpper
+            delete s.defaultIncrementLower
+          })
+      })
   }
 }
 

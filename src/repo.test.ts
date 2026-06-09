@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from './db'
 import {
-  ensureSettings, getSettings, addExercise, listExercises,
+  ensureSettings, getSettings, addExercise, listExercises, ensureDefaultExercises,
   saveRoutine, getRoutine, getLatestSession, addSession, exportAll, importAll,
 } from './repo'
+import { DEFAULT_EXERCISES } from './data/defaultExercises'
 
 beforeEach(async () => {
   await db.delete()
@@ -19,8 +20,16 @@ describe('repo', () => {
     expect(await db.settings.count()).toBe(1)
   })
 
+  it('ensureDefaultExercises는 비어 있을 때만 카탈로그를 시드', async () => {
+    await ensureDefaultExercises()
+    const first = await db.exercises.count()
+    expect(first).toBe(DEFAULT_EXERCISES.length)
+    await ensureDefaultExercises() // 두 번째 호출은 중복 시드 안 함
+    expect(await db.exercises.count()).toBe(first)
+  })
+
   it('운동 추가/조회', async () => {
-    const id = await addExercise({ name: '벤치', kind: 'weighted', bodyPart: 'upper', incrementKg: 2.5 })
+    const id = await addExercise({ name: '벤치', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 })
     const all = await listExercises()
     expect(all).toHaveLength(1)
     expect(all[0].id).toBe(id)
@@ -40,9 +49,9 @@ describe('repo', () => {
   })
 
   it('export → import 라운드트립(전체 교체)', async () => {
-    await addExercise({ name: '벤치', kind: 'weighted', bodyPart: 'upper', incrementKg: 2.5 })
+    await addExercise({ name: '벤치', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 })
     const backup = await exportAll()
-    await addExercise({ name: '스쿼트', kind: 'weighted', bodyPart: 'lower', incrementKg: 5 })
+    await addExercise({ name: '스쿼트', equipment: 'freeweight', muscle: '하체', incrementKg: 5 })
     expect(await db.exercises.count()).toBe(2)
     await importAll(backup)
     expect(await db.exercises.count()).toBe(1)

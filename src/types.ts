@@ -1,11 +1,26 @@
-export type ExerciseKind = 'weighted' | 'bodyweight'
-export type BodyPart = 'upper' | 'lower'
+export type Equipment = 'freeweight' | 'machine' | 'bodyweight'
+export type Muscle = '가슴' | '등' | '어깨' | '이두' | '삼두' | '하체'
+
+export const MUSCLES: Muscle[] = ['가슴', '등', '어깨', '이두', '삼두', '하체']
+
+export const EQUIPMENTS: Equipment[] = ['freeweight', 'machine', 'bodyweight']
+
+export const EQUIPMENT_LABELS: Record<Equipment, string> = {
+  freeweight: '프리웨이트',
+  machine: '머신',
+  bodyweight: '맨몸',
+}
+
+/** 부위 기준 기본 무게 증가폭(kg). 하체는 큰 근육이라 5, 나머지 2.5. */
+export function incrementForMuscle(muscle: Muscle): number {
+  return muscle === '하체' ? 5 : 2.5
+}
 
 export interface Exercise {
   id?: number
   name: string
-  kind: ExerciseKind
-  bodyPart: BodyPart
+  equipment: Equipment
+  muscle: Muscle
   incrementKg: number
 }
 
@@ -50,14 +65,10 @@ export interface Session {
 
 export interface Settings {
   id?: number // singleton, always 1
-  defaultIncrementUpper: number
-  defaultIncrementLower: number
   defaultRestSeconds: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 1,
-  defaultIncrementUpper: 2.5,
-  defaultIncrementLower: 5,
   defaultRestSeconds: 90,
 }
