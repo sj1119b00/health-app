@@ -33,4 +33,21 @@ describe('useRestTimer', () => {
     act(() => result.current.addTime(30))
     expect(result.current.secondsLeft).toBe(35)
   })
+
+  it('resume은 저장된 종료시각으로 복원, 지난 시각은 무시', () => {
+    const { result } = renderHook(() => useRestTimer(() => {}))
+    act(() => result.current.resume(Date.now() + 10000))
+    expect(result.current.running).toBe(true)
+    expect(result.current.secondsLeft).toBe(10)
+
+    act(() => result.current.skip())
+    act(() => result.current.resume(Date.now() - 5000)) // 이미 지난 시각
+    expect(result.current.running).toBe(false)
+  })
+
+  it('endsAt을 노출해 저장에 쓸 수 있다', () => {
+    const { result } = renderHook(() => useRestTimer(() => {}))
+    act(() => result.current.start(60))
+    expect(result.current.endsAt).toBeGreaterThan(Date.now())
+  })
 })

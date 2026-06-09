@@ -1,7 +1,11 @@
 import { db } from './db'
-import { DEFAULT_SETTINGS, type Exercise, type Routine, type Session, type Settings } from './types'
+import {
+  DEFAULT_SETTINGS, incrementForMuscle,
+  type Exercise, type Routine, type RoutineExercise, type Session, type Settings,
+} from './types'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
 import { serializeBackup, parseBackup, type BackupData } from './logic/backup'
+import { parseRoutineImport, type ImportRoutine } from './logic/routineImport'
 
 export async function ensureSettings(): Promise<void> {
   const existing = await db.settings.get(1)
@@ -88,4 +92,40 @@ export async function importAll(data: BackupData): Promise<void> {
 
 export async function importJson(json: string): Promise<void> {
   await importAll(parseBackup(json))
+}
+
+/** AI가 만든 루틴 JSON을 기존 데이터에 추가(교체 아님). 운동은 이름으로 매칭, 없으면 새로 생성. 생성된 루틴 수 반환. */
+export async function importRoutines(routines: ImportRoutine[]): Promise<number> {
+  const rest = (await getSettings()).defaultRestSeconds
+  const catalog = await db.exercises.toArray()
+  const byName = new Map<string, number>()
+  catalog.forEach((e) => { if (e.id != null) byName.set(e.name.trim().toLowerCase(), e.id) })
+  const baseOrder = await db.routines.count()
+
+  let created = 0
+  for (let i = 0; i < routines.length; i++) {
+    const r = routines[i]
+    const exercises: RoutineExercise[] = []
+    for (const ie of r.exercises) {
+      const key = ie.name.trim().toLowerCase()
+      let exerciseId = byName.get(key)
+      if (exerciseId == null) {
+        exerciseId = await addExercise({
+          name: ie.name,
+          muscle: ie.muscle,
+          equipment: ie.equipment,
+          incrementKg: ie.equipment === 'bodyweight' ? 0 : incrementForMuscle(ie.muscle),
+        })
+        byName.set(key, exerciseId)
+      }
+      exercises.push({ exerciseId, targetWeight: ie.weight, targetReps: ie.reps, targetSets: ie.sets, restSeconds: rest })
+    }
+    await saveRoutine({ name: r.name, order: baseOrder + i, exercises })
+    created++
+  }
+  return created
+}
+
+export function importRoutinesJson(json: string): Promise<number> {
+  return importRoutines(parseRoutineImport(json))
 }

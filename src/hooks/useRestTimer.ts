@@ -3,16 +3,23 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export interface RestTimer {
   secondsLeft: number
   running: boolean
+  endsAt: number | null
   start: (seconds: number) => void
+  /** 저장된 종료 시각으로 재개(앱 재시작 복원용). 이미 지난 시각이면 무시. */
+  resume: (endsAt: number) => void
   skip: () => void
   addTime: (seconds: number) => void
 }
 
+const remaining = (endsAt: number) => Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+
+// 종료 시각(timestamp) 기준으로 동작 → 백그라운드/앱 종료 후 다시 열어도 남은 시간이 정확하다.
 export function useRestTimer(onComplete: () => void): RestTimer {
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [running, setRunning] = useState(false)
+  const [endsAt, setEndsAt] = useState<number | null>(null)
+  const endsAtRef = useRef<number | null>(null)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const remainingRef = useRef(0)
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
 
@@ -23,40 +30,59 @@ export function useRestTimer(onComplete: () => void): RestTimer {
     }
   }, [])
 
-  const start = useCallback((seconds: number) => {
+  const begin = useCallback((end: number) => {
     clear()
-    remainingRef.current = seconds
-    setSecondsLeft(seconds)
+    endsAtRef.current = end
+    setEndsAt(end)
     setRunning(true)
+    setSecondsLeft(remaining(end))
     intervalRef.current = setInterval(() => {
-      // Decrement outside of any setState updater so no side effects run
-      // during React's render phase (safe under StrictMode double-invoke).
-      remainingRef.current -= 1
-      if (remainingRef.current <= 0) {
+      const left = remaining(end)
+      // 부수효과를 setState 업데이터 밖에서 실행(StrictMode 안전)
+      if (left <= 0) {
         clear()
-        remainingRef.current = 0
+        endsAtRef.current = null
         setSecondsLeft(0)
         setRunning(false)
+        setEndsAt(null)
         onCompleteRef.current()
       } else {
-        setSecondsLeft(remainingRef.current)
+        setSecondsLeft(left)
       }
-    }, 1000)
+    }, 500)
   }, [clear])
+
+  const start = useCallback((seconds: number) => begin(Date.now() + seconds * 1000), [begin])
+
+  const resume = useCallback((end: number) => {
+    if (remaining(end) > 0) begin(end)
+  }, [begin])
 
   const skip = useCallback(() => {
     clear()
-    remainingRef.current = 0
+    endsAtRef.current = null
     setRunning(false)
+    setEndsAt(null)
     setSecondsLeft(0)
   }, [clear])
 
   const addTime = useCallback((seconds: number) => {
-    remainingRef.current += seconds
-    setSecondsLeft(remainingRef.current)
+    const base = endsAtRef.current ?? Date.now()
+    begin(base + seconds * 1000)
+  }, [begin])
+
+  // 백그라운드에서 돌아오면 즉시 남은 시간 재계산
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && endsAtRef.current) {
+        setSecondsLeft(remaining(endsAtRef.current))
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
   useEffect(() => clear, [clear])
 
-  return { secondsLeft, running, start, skip, addTime }
+  return { secondsLeft, running, endsAt, start, resume, skip, addTime }
 }

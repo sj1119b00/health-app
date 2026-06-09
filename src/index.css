@@ -110,13 +110,18 @@ input[type="number"] { -moz-appearance: textfield; }
 .listrow.added .plus { color: var(--done-text); }
 
 /* 세트 행 */
-.set { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.set { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); }
 .set:first-of-type { border-top: none; }
 .setnum { font-weight: 700; color: var(--muted); text-align: center; }
-.set .done-label { color: var(--done-text); font-weight: 600; grid-column: 2 / -1; }
-.set .skip-label { color: var(--muted); grid-column: 2 / -1; }
-.checkbtn { background: #fff; border: 1px solid var(--border); color: var(--text); min-height: 44px; }
+.setbody { display: flex; gap: 8px; align-items: center; }
+.setbody .num { flex: 1; min-width: 0; }
+.setbody input { min-height: 44px; text-align: center; }
+.done-label { color: var(--done-text); font-weight: 600; }
+.skip-label { color: var(--muted); }
+.checkbtn { min-width: 52px; min-height: 44px; background: #fff; border: 1px solid var(--done-border); color: var(--done-text); font-size: 1.1rem; padding: 0 12px; }
 .checkbtn:active { background: var(--done-bg); }
+.skipbtn { min-height: 44px; padding: 0 12px; color: var(--muted); }
+.undo { margin-left: auto; }
 
 /* 휴식 타이머 배너 */
 .timer {
@@ -129,5 +134,6 @@ input[type="number"] { -moz-appearance: textfield; }
 .timer button { background: rgba(255,255,255,.22); border: none; color: #fff; min-height: 40px; }
 
 .badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--done-bg); color: var(--done-text); }
+.badge.warn { background: #fef3c7; color: #b45309; }
 
 a { color: var(--accent); text-decoration: none; }

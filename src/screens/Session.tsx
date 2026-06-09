@@ -19,6 +19,15 @@ interface WorkEntry {
   sets: (SetRecord | null)[]
 }
 
+// 진행 중인 운동을 기기에 저장 → 앱을 닫았다 열어도 이어서 한다.
+const ACTIVE_KEY = 'health:activeSession'
+interface ActiveState { routineId: number; targets: number[]; work: WorkEntry[]; restEndsAt: number | null }
+function loadActive(): ActiveState | null {
+  try { const v = localStorage.getItem(ACTIVE_KEY); return v ? (JSON.parse(v) as ActiveState) : null } catch { return null }
+}
+function saveActive(s: ActiveState) { try { localStorage.setItem(ACTIVE_KEY, JSON.stringify(s)) } catch { /* 용량 초과 등 무시 */ } }
+function clearActive() { try { localStorage.removeItem(ACTIVE_KEY) } catch { /* 무시 */ } }
+
 export default function Session() {
   const { routineId } = useParams()
   const navigate = useNavigate()
@@ -26,7 +35,7 @@ export default function Session() {
   const [routine, setRoutine] = useState<Routine | null>(null)
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
-  const [targets, setTargets] = useState<number[]>([]) // 운동별 확정 무게(시작 화면 편집)
+  const [targets, setTargets] = useState<number[]>([])
   const [work, setWork] = useState<WorkEntry[]>([])
 
   const timer = useRestTimer(() => { playBeep(); vibrate() })
@@ -42,15 +51,35 @@ export default function Session() {
       const r = await getRoutine(Number(routineId))
       const exs = await listExercises()
       if (!r) { navigate('/'); return }
+      setRoutine(r); setExercises(exs)
+
+      // 저장된 진행 상태가 있으면 이어서
+      const saved = loadActive()
+      if (saved && saved.routineId === r.id) {
+        setTargets(saved.targets)
+        setWork(saved.work)
+        setPhase('active')
+        if (saved.restEndsAt) timer.resume(saved.restEndsAt)
+        return
+      }
+
       const last = await getLatestSession(r.id!)
       const byId: Record<number, Exercise> = {}
       exs.forEach((e) => { if (e.id != null) byId[e.id] = e })
       const sugg = suggestNextTargets(r, last ?? null, byId)
-      setRoutine(r); setExercises(exs); setSuggestions(sugg)
+      setSuggestions(sugg)
       setTargets(sugg.map((s) => s.suggestedWeight))
       setPhase('start')
     })()
+    // timer.resume는 안정적(useCallback). 마운트 시 1회만 실행.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routineId, navigate])
+
+  // 진행 상태 저장
+  useEffect(() => {
+    if (phase !== 'active' || !routine?.id) return
+    saveActive({ routineId: routine.id, targets, work, restEndsAt: timer.endsAt })
+  }, [phase, routine, targets, work, timer.endsAt])
 
   function startWorkout() {
     if (!routine) return
@@ -77,13 +106,15 @@ export default function Session() {
     if (startRest && rec) timer.start(work[ei].restSeconds)
   }
 
-  function checkDone(ei: number, si: number) {
+  // 체크 전에 입력한 무게/횟수로 기록. 목표와 같으면 done, 다르면 modified.
+  function record(ei: number, si: number, weight: number, reps: number) {
     const e = work[ei]
-    setSet(ei, si, { status: 'done', weight: e.targetWeight, reps: e.targetReps }, true)
+    const status = weight === e.targetWeight && reps === e.targetReps ? 'done' : 'modified'
+    setSet(ei, si, { status, weight, reps }, true)
   }
 
-  function modify(ei: number, si: number, weight: number, reps: number) {
-    setSet(ei, si, { status: 'modified', weight, reps }, true)
+  function undo(ei: number, si: number) {
+    setSet(ei, si, null, false)
   }
 
   function skipFromHere(ei: number, si: number) {
@@ -107,21 +138,21 @@ export default function Session() {
       targetSets: e.targetSets,
       sets: finalizeSets(e.sets),
     }))
-    await addSession({
-      routineId: routine.id!,
-      date: new Date().toISOString(),
-      entries,
-      note: '',
-    })
-    // 확정한 무게를 루틴 기준값으로 갱신(명세 §5: 루틴의 갱신된 기준값).
+    await addSession({ routineId: routine.id!, date: new Date().toISOString(), entries, note: '' })
     await saveRoutine({
       ...routine,
       exercises: routine.exercises.map((re, i) => ({ ...re, targetWeight: targets[i] })),
     })
+    clearActive()
     navigate('/')
   }
 
-  if (phase === 'loading' || !routine) return <div className="app-loading muted">불러오는 중…</div>
+  function quit() {
+    clearActive()
+    navigate('/')
+  }
+
+  if (phase === 'loading' || !routine) return <p className="muted">불러오는 중…</p>
 
   if (phase === 'start') {
     return (
@@ -138,11 +169,12 @@ export default function Session() {
           const weighted = ex?.equipment !== 'bodyweight'
           return (
             <div className="card" key={i}>
-              <div className="between" style={{ marginBottom: weighted ? 10 : 0 }}>
+              <div className="between" style={{ marginBottom: 10 }}>
                 <span className="title-lg">{ex?.name ?? '(운동)'}</span>
-                {s.raised && <span className="badge">무게 올림 제안</span>}
+                {s?.raised && <span className="badge">무게 올림 제안</span>}
+                {s?.lowered && <span className="badge warn">무게 내림 반영</span>}
               </div>
-              {s.lastSets && (
+              {s?.lastSets && (
                 <div className="small-muted" style={{ marginBottom: 10 }}>
                   지난번 {s.lastTargetWeight ? `${s.lastTargetWeight}kg ` : ''}
                   {s.lastSets.map((x) => (x.status === 'skipped' ? '—' : x.reps)).join('/')}회
@@ -198,8 +230,8 @@ export default function Session() {
             {e.sets.map((set, si) => (
               <SetRow key={si} index={si} set={set} weighted={weighted}
                 targetWeight={e.targetWeight} targetReps={e.targetReps}
-                onDone={() => checkDone(ei, si)}
-                onModify={(w, r) => modify(ei, si, w, r)}
+                onRecord={(w, r) => record(ei, si, w, r)}
+                onUndo={() => undo(ei, si)}
                 onSkip={() => skipFromHere(ei, si)} />
             ))}
           </div>
@@ -208,6 +240,8 @@ export default function Session() {
 
       <div className="spacer" />
       <button className="primary block" onClick={() => void finish()}>운동 종료</button>
+      <div className="spacer" />
+      <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
     </div>
   )
 }
@@ -218,36 +252,23 @@ function SetRow(props: {
   weighted: boolean
   targetWeight: number
   targetReps: number
-  onDone: () => void
-  onModify: (weight: number, reps: number) => void
+  onRecord: (weight: number, reps: number) => void
+  onUndo: () => void
   onSkip: () => void
 }) {
-  const { index, set, weighted, targetWeight, targetReps, onDone, onModify, onSkip } = props
-  const [open, setOpen] = useState(false)
+  const { index, set, weighted, targetWeight, targetReps, onRecord, onUndo, onSkip } = props
   const [w, setW] = useState(targetWeight)
   const [r, setR] = useState(targetReps)
 
   if (set) {
-    const label = set.status === 'skipped'
-      ? <span className="skip-label">— 건너뜀</span>
-      : (
-        <span className={set.status === 'done' ? 'done-label' : 'muted'}>
-          {set.status === 'done' ? '✓' : '✎'} {weighted ? `${set.weight}kg ` : ''}{set.reps}회
-        </span>
-      )
-    return <div className="set"><span className="setnum">{index + 1}</span>{label}</div>
-  }
-
-  if (open) {
     return (
       <div className="set">
         <span className="setnum">{index + 1}</span>
-        <div className="row" style={{ gridColumn: '2 / -1' }}>
-          {weighted && (
-            <label className="field">kg<NumberField decimal value={w} onChange={setW} /></label>
-          )}
-          <label className="field">횟수<NumberField value={r} onChange={setR} /></label>
-          <button className="primary small" onClick={() => onModify(weighted ? w : 0, r)}>기록</button>
+        <div className="setbody">
+          {set.status === 'skipped'
+            ? <span className="skip-label">건너뜀</span>
+            : <span className="done-label">✓ {weighted ? `${set.weight}kg ` : ''}{set.reps}회</span>}
+          <button className="ghost undo" onClick={onUndo}>되돌리기</button>
         </div>
       </div>
     )
@@ -256,9 +277,14 @@ function SetRow(props: {
   return (
     <div className="set">
       <span className="setnum">{index + 1}</span>
-      <button className="checkbtn" onClick={onDone}>✓ 완료</button>
-      <button className="small" onClick={() => setOpen(true)}>수정</button>
-      <button className="small" onClick={onSkip}>건너뛰기</button>
+      <div className="setbody">
+        {weighted && (
+          <span className="num"><NumberField decimal ariaLabel="무게" value={w} onChange={setW} /></span>
+        )}
+        <span className="num"><NumberField ariaLabel="횟수" value={r} onChange={setR} /></span>
+        <button className="checkbtn" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
+        <button className="skipbtn" onClick={onSkip}>건너뛰기</button>
+      </div>
     </div>
   )
 }

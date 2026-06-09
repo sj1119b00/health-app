@@ -3,6 +3,7 @@ import { db } from './db'
 import {
   ensureSettings, getSettings, addExercise, listExercises, ensureDefaultExercises,
   saveRoutine, getRoutine, getLatestSession, addSession, exportAll, importAll,
+  importRoutines, listRoutines,
 } from './repo'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
 
@@ -55,5 +56,29 @@ describe('repo', () => {
     expect(await db.exercises.count()).toBe(2)
     await importAll(backup)
     expect(await db.exercises.count()).toBe(1)
+  })
+
+  it('importRoutines: 기존 운동은 이름 매칭, 없는 운동은 생성하고 루틴 추가', async () => {
+    await ensureSettings()
+    const benchId = await addExercise({ name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 })
+    const before = await db.exercises.count()
+
+    const created = await importRoutines([
+      {
+        name: '가슴',
+        exercises: [
+          { name: '벤치프레스', muscle: '가슴', equipment: 'freeweight', weight: 60, reps: 12, sets: 4 }, // 기존
+          { name: '내 커스텀 운동', muscle: '가슴', equipment: 'machine', weight: 40, reps: 10, sets: 3 }, // 신규
+        ],
+      },
+    ])
+
+    expect(created).toBe(1)
+    expect(await db.exercises.count()).toBe(before + 1) // 신규 1개만 생성
+    const routines = await listRoutines()
+    expect(routines).toHaveLength(1)
+    expect(routines[0].name).toBe('가슴')
+    expect(routines[0].exercises).toHaveLength(2)
+    expect(routines[0].exercises[0]).toMatchObject({ exerciseId: benchId, targetWeight: 60, targetReps: 12, targetSets: 4 })
   })
 })
