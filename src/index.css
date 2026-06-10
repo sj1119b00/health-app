@@ -137,3 +137,29 @@ input[type="number"] { -moz-appearance: textfield; }
 .badge.warn { background: #fef3c7; color: #b45309; }
 
 a { color: var(--accent); text-decoration: none; }
+
+/* 코치마크(처음 사용 안내) */
+.coach-dim { position: fixed; inset: 0; z-index: 1000; }
+.coach-dim.shade { background: rgba(15, 23, 42, .62); }
+.coach-spot {
+  position: fixed; z-index: 1001; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, .62);
+  transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease;
+}
+.coach-tip {
+  position: fixed; z-index: 1002;
+  background: #fff; border-radius: 16px; padding: 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .25);
+}
+.coach-tip.center {
+  top: 45%; left: 50%; transform: translate(-50%, -50%);
+  width: min(320px, calc(100vw - 32px));
+}
+.coach-arrow { position: absolute; width: 0; height: 0; border: 9px solid transparent; }
+.coach-tip.below .coach-arrow { top: -18px; border-bottom-color: #fff; }
+.coach-tip.above .coach-arrow { bottom: -18px; border-top-color: #fff; }
+.coach-title { font-weight: 800; font-size: 1.05rem; margin-bottom: 6px; }
+.coach-body { color: var(--muted); font-size: .9rem; line-height: 1.55; margin-bottom: 12px; }
+.coach-foot { display: flex; align-items: center; gap: 8px; }
+.coach-foot button { min-height: 42px; }
+.coach-count { color: var(--muted); font-size: .8rem; flex: 1; font-variant-numeric: tabular-nums; }

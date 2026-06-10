@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { isTourSeen, markTourSeen } from '../lib/tour'
+
+export interface CoachStep {
+  /** 강조할 요소의 data-tour 속성값. 없으면 화면 중앙 환영 카드. */
+  target?: string
+  title: string
+  body: string
+}
+
+interface Rect { top: number; left: number; width: number; height: number }
+
+const PAD = 6 // 스포트라이트가 대상보다 살짝 크게 보이도록
+
+/**
+ * 처음 한 번만 나오는 화면 사용 안내(코치마크).
+ * 대상 요소를 스포트라이트로 강조하고 말풍선으로 설명한다.
+ * 완료/건너뛰기 후에는 localStorage에 기록되어 다시 나오지 않는다.
+ * 대상 요소가 화면에 없는 단계는 자동으로 건너뛴다.
+ */
+export default function CoachMarks({ tourId, steps }: { tourId: string; steps: CoachStep[] }) {
+  const [visible, setVisible] = useState(() => !isTourSeen(tourId))
+  const [idx, setIdx] = useState(0)
+  const [rect, setRect] = useState<Rect | null>(null)
+  const nextBtnRef = useRef<HTMLButtonElement>(null)
+
+  // 키보드/스크린리더 사용자도 안내를 조작할 수 있게 단계마다 다음 버튼에 포커스
+  useEffect(() => {
+    if (visible) nextBtnRef.current?.focus()
+  }, [visible, idx])
+
+  const finish = useCallback(() => {
+    markTourSeen(tourId)
+    setVisible(false)
+  }, [tourId])
+
+  // 현재 단계의 대상 요소를 찾아 위치를 잰다. 리사이즈/스크롤에도 따라간다.
+  // 대상이 없으면(화면에 해당 요소가 안 보이면) 그 단계는 건너뛴다.
+  useEffect(() => {
+    if (!visible) return
+    const s = steps[idx]
+    if (!s?.target) return // 중앙 카드 단계는 측정 불필요
+    const target = s.target
+    const measure = () => {
+      const el = document.querySelector(`[data-tour="${target}"]`)
+      if (el) {
+        const r = el.getBoundingClientRect()
+        setRect({ top: r.top, left: r.left, width: r.width, height: r.height })
+      }
+    }
+    const raf = requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-tour="${target}"]`)
+      if (!el) {
+        if (idx >= steps.length - 1) finish()
+        else setIdx(idx + 1)
+        return
+      }
+      el.scrollIntoView?.({ block: 'center' })
+      measure()
+    })
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', measure, true)
+    }
+  }, [visible, idx, steps, finish])
+
+  const step = visible ? steps[idx] : undefined
+  if (!step) return null
+
+  const next = () => { if (idx >= steps.length - 1) finish(); else setIdx(idx + 1) }
+  const isLast = idx === steps.length - 1
+
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const spot = step.target && rect
+    ? { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }
+    : null
+  // 말풍선: 대상 아래 공간이 충분하면 아래, 아니면 위 (높이를 몰라도 되게 top/bottom으로 고정)
+  const below = spot ? spot.top + spot.height + 190 < vh : true
+  const tipW = Math.min(320, vw - 32)
+  const cx = spot ? spot.left + spot.width / 2 : vw / 2
+  const tipLeft = Math.min(Math.max(cx - tipW / 2, 16), vw - 16 - tipW)
+  const arrowLeft = Math.min(Math.max(cx - tipLeft - 9, 14), tipW - 32)
+  const tipStyle: CSSProperties | undefined = spot
+    ? below
+      ? { top: spot.top + spot.height + 14, left: tipLeft, width: tipW }
+      : { bottom: vh - spot.top + 14, left: tipLeft, width: tipW }
+    : undefined
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="사용 안내">
+      <div className={`coach-dim${spot ? '' : ' shade'}`} onClick={next} />
+      {spot && <div className="coach-spot" style={spot} />}
+      <div className={`coach-tip ${spot ? (below ? 'below' : 'above') : 'center'}`} style={tipStyle}>
+        {spot && <span className="coach-arrow" style={{ left: arrowLeft }} />}
+        <div className="coach-title">{step.title}</div>
+        <div className="coach-body">{step.body}</div>
+        <div className="coach-foot">
+          <span className="coach-count">{idx + 1}/{steps.length}</span>
+          <button className="ghost" onClick={finish}>안내 닫기</button>
+          <button className="primary" ref={nextBtnRef} onClick={next}>{isLast ? '완료' : '다음'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}

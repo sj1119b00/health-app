@@ -73,10 +73,11 @@ describe('repo', () => {
       },
     ])
 
-    expect(created).toBe(1)
+    expect(created).toHaveLength(1)
     expect(await db.exercises.count()).toBe(before + 1) // 신규 1개만 생성
     const routines = await listRoutines()
     expect(routines).toHaveLength(1)
+    expect(routines[0].id).toBe(created[0]) // 반환된 id로 바로 편집 화면 이동 가능
     expect(routines[0].name).toBe('가슴')
     expect(routines[0].exercises).toHaveLength(2)
     expect(routines[0].exercises[0]).toMatchObject({ exerciseId: benchId, targetWeight: 60, targetReps: 12, targetSets: 4 })

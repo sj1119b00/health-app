@@ -7,6 +7,25 @@ import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import NumberField from '../components/NumberField'
+import CoachMarks, { type CoachStep } from '../components/CoachMarks'
+
+const SESSION_TOUR: CoachStep[] = [
+  {
+    target: 'set-check',
+    title: '세트 완료 체크',
+    body: '한 세트를 마치면 ✓를 누르세요. 실제로 한 무게·횟수가 목표와 다르면 숫자를 고친 뒤 체크하면 그대로 기록돼요. 체크하면 휴식 타이머가 자동으로 시작돼요.',
+  },
+  {
+    target: 'set-skip',
+    title: '건너뛰기',
+    body: '남은 세트를 못 하겠으면 이 버튼을 누르면 돼요. 이 세트부터 끝까지 건너뛴 것으로 기록돼요.',
+  },
+  {
+    target: 'finish',
+    title: '운동 종료',
+    body: '운동을 마치면 눌러서 기록을 저장하세요. 이 기록을 바탕으로 다음 운동의 무게를 자동으로 제안해 드려요.',
+  },
+]
 
 type Phase = 'loading' | 'start' | 'active'
 
@@ -239,9 +258,11 @@ export default function Session() {
       })}
 
       <div className="spacer" />
-      <button className="primary block" onClick={() => void finish()}>운동 종료</button>
+      <button className="primary block" data-tour="finish" onClick={() => void finish()}>운동 종료</button>
       <div className="spacer" />
       <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
+
+      <CoachMarks tourId="session" steps={SESSION_TOUR} />
     </div>
   )
 }
@@ -282,8 +303,8 @@ function SetRow(props: {
           <span className="num"><NumberField decimal ariaLabel="무게" value={w} onChange={setW} /></span>
         )}
         <span className="num"><NumberField ariaLabel="횟수" value={r} onChange={setR} /></span>
-        <button className="checkbtn" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
-        <button className="skipbtn" onClick={onSkip}>건너뛰기</button>
+        <button className="checkbtn" data-tour="set-check" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
+        <button className="skipbtn" data-tour="set-skip" onClick={onSkip}>건너뛰기</button>
       </div>
     </div>
   )

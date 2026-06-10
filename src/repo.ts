@@ -94,15 +94,15 @@ export async function importJson(json: string): Promise<void> {
   await importAll(parseBackup(json))
 }
 
-/** AI가 만든 루틴 JSON을 기존 데이터에 추가(교체 아님). 운동은 이름으로 매칭, 없으면 새로 생성. 생성된 루틴 수 반환. */
-export async function importRoutines(routines: ImportRoutine[]): Promise<number> {
+/** 루틴 목록을 기존 데이터에 추가(교체 아님). 운동은 이름으로 매칭, 없으면 새로 생성. 생성된 루틴 id 목록 반환. */
+export async function importRoutines(routines: ImportRoutine[]): Promise<number[]> {
   const rest = (await getSettings()).defaultRestSeconds
   const catalog = await db.exercises.toArray()
   const byName = new Map<string, number>()
   catalog.forEach((e) => { if (e.id != null) byName.set(e.name.trim().toLowerCase(), e.id) })
   const baseOrder = await db.routines.count()
 
-  let created = 0
+  const ids: number[] = []
   for (let i = 0; i < routines.length; i++) {
     const r = routines[i]
     const exercises: RoutineExercise[] = []
@@ -120,12 +120,11 @@ export async function importRoutines(routines: ImportRoutine[]): Promise<number>
       }
       exercises.push({ exerciseId, targetWeight: ie.weight, targetReps: ie.reps, targetSets: ie.sets, restSeconds: rest })
     }
-    await saveRoutine({ name: r.name, order: baseOrder + i, exercises })
-    created++
+    ids.push(await saveRoutine({ name: r.name, order: baseOrder + i, exercises }))
   }
-  return created
+  return ids
 }
 
-export function importRoutinesJson(json: string): Promise<number> {
-  return importRoutines(parseRoutineImport(json))
+export async function importRoutinesJson(json: string): Promise<number> {
+  return (await importRoutines(parseRoutineImport(json))).length
 }

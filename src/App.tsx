@@ -4,6 +4,7 @@ import RoutineEdit from './screens/RoutineEdit'
 import Session from './screens/Session'
 import History from './screens/History'
 import Settings from './screens/Settings'
+import Recommended from './screens/Recommended'
 
 export default function App() {
   return (
@@ -12,6 +13,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/routine/new" element={<RoutineEdit />} />
         <Route path="/routine/:id" element={<RoutineEdit />} />
+        <Route path="/recommended" element={<Recommended />} />
         <Route path="/session/:routineId" element={<Session />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />

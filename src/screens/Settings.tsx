@@ -6,6 +6,7 @@ import { getSettings, saveSettings, exportAllJson, importJson, importRoutinesJso
 import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
 import { hardRefresh } from '../lib/refresh'
 import NumberField from '../components/NumberField'
+import { resetAllTours } from '../lib/tour'
 
 export default function Settings() {
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
@@ -104,6 +105,10 @@ export default function Settings() {
         <h2>앱</h2>
         <p className="small-muted" style={{ marginTop: 0 }}>업데이트가 바로 안 보이면 눌러서 최신 버전을 받아오세요. (운동 기록은 유지돼요)</p>
         <button className="primary block" onClick={() => void hardRefresh()}>↻ 완전 새로고침 (최신 버전)</button>
+        <div className="spacer" />
+        <button className="block" onClick={() => { resetAllTours(); alert('처음 사용 안내를 다시 켰어요. 홈과 운동 화면에 안내가 다시 나타나요.') }}>
+          📖 처음 사용 안내 다시 보기
+        </button>
         <div className="small-muted" style={{ marginTop: 10, textAlign: 'center' }}>버전 {__BUILD__}</div>
       </div>
 
