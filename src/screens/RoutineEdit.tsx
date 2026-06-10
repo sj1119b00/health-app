@@ -15,14 +15,9 @@ const ROUTINE_TOUR: CoachStep[] = [
     body: '예: 가슴, 등/이두처럼 알아보기 쉬운 이름을 지어요.',
   },
   {
-    target: 'muscle-chips',
-    title: '부위 선택',
-    body: '부위를 누르면 아래 운동 목록이 바뀌어요.',
-  },
-  {
-    target: 'exercise-list',
-    title: '운동 담기',
-    body: '운동을 탭하면 이 루틴에 담겨요. 담은 운동은 위에서 무게·횟수·세트를 정할 수 있어요.',
+    target: 'add-exercise',
+    title: '운동 추가',
+    body: '누르면 운동이 하나 담기고, 장비 → 부위 → 종목 순서로 바로 고를 수 있어요. 무게·횟수·세트도 그 카드에서 정해요.',
   },
   {
     target: 'custom-add',
@@ -44,11 +39,11 @@ export default function RoutineEdit() {
   const [routine, setRoutine] = useState<Routine>(emptyRoutine())
   const [catalog, setCatalog] = useState<Exercise[]>([])
   const [defaultRest, setDefaultRest] = useState(90)
-  const [muscle, setMuscle] = useState<Muscle>('가슴')
 
   // 직접 추가 폼
   const [showNew, setShowNew] = useState(false)
   const [newName, setNewName] = useState('')
+  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
   const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
   // 종목 변경 콤보(장비→부위→종목)가 열려 있는 카드 인덱스
@@ -72,7 +67,6 @@ export default function RoutineEdit() {
   }, [catalog])
 
   const addedIds = useMemo(() => new Set(routine.exercises.map((re) => re.exerciseId)), [routine.exercises])
-  const filtered = useMemo(() => catalog.filter((e) => e.muscle === muscle), [catalog, muscle])
 
   function update(patch: Partial<Routine>) {
     setRoutine((r) => ({ ...r, ...patch }))
@@ -126,9 +120,10 @@ export default function RoutineEdit() {
       if (combo.length > 0) {
         alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동은 이미 모두 이 루틴에 담겨 있어요.`)
       } else {
-        // 직접 추가 폼을 이 조합에 맞춰 두어 안내가 사실이 되게 한다
-        setMuscle(muscle)
+        // 직접 추가 폼을 이 조합에 맞춰 바로 열어 안내가 사실이 되게 한다
+        setNewMuscle(muscle)
         setNewEquip(equipment)
+        setShowNew(true)
         alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동이 없어요. 아래 "직접 추가"로 만들어 담을 수 있어요.`)
       }
       return
@@ -146,14 +141,45 @@ export default function RoutineEdit() {
     }))
   }
 
+  /** 직접 추가 폼 열기: 마지막 카드의 부위·장비를 기본값으로 */
+  function openCustomForm() {
+    const last = routine.exercises.length > 0
+      ? exById[routine.exercises[routine.exercises.length - 1].exerciseId]
+      : undefined
+    if (last) {
+      setNewMuscle(last.muscle)
+      setNewEquip(last.equipment)
+    }
+    setShowNew(true)
+  }
+
+  /** "+ 운동 추가": 마지막 운동과 같은 부위·장비(없으면 같은 부위)의 첫 운동을 담고 종목 변경 콤보를 바로 연다 */
+  function addExerciseCard() {
+    const last = routine.exercises.length > 0
+      ? exById[routine.exercises[routine.exercises.length - 1].exerciseId]
+      : undefined
+    const muscle = last?.muscle ?? '가슴'
+    const equipment = last?.equipment ?? 'freeweight'
+    const next = catalog.find((e) => e.muscle === muscle && e.equipment === equipment && !addedIds.has(e.id!))
+      ?? catalog.find((e) => e.muscle === muscle && !addedIds.has(e.id!))
+      ?? catalog.find((e) => !addedIds.has(e.id!))
+    if (!next) {
+      openCustomForm()
+      alert('추가할 수 있는 운동이 없어요. 아래 "직접 추가"로 만들어 보세요.')
+      return
+    }
+    addExerciseRow(next.id!)
+    setEditingIdx(routine.exercises.length) // 새 카드의 종목 변경 콤보 열기
+  }
+
   async function createExercise() {
     const name = newName.trim()
     if (!name) { alert('운동 이름을 입력하세요'); return }
     const newId = await addExercise({
       name,
-      muscle,
+      muscle: newMuscle,
       equipment: newEquip,
-      incrementKg: newEquip === 'bodyweight' ? 0 : incrementForMuscle(muscle),
+      incrementKg: newEquip === 'bodyweight' ? 0 : incrementForMuscle(newMuscle),
     })
     setCatalog(await listExercises())
     addExerciseRow(newId)
@@ -192,7 +218,7 @@ export default function RoutineEdit() {
 
       <h2>이 루틴의 운동 ({routine.exercises.length})</h2>
       {routine.exercises.length === 0 && (
-        <p className="muted" style={{ marginTop: 0 }}>아래에서 부위를 고르고 운동을 탭해 추가하세요.</p>
+        <p className="muted" style={{ marginTop: 0 }}>아래 "+ 운동 추가" 버튼으로 운동을 담아 보세요.</p>
       )}
       {routine.exercises.map((re, idx) => {
         const ex = exById[re.exerciseId]
@@ -259,41 +285,31 @@ export default function RoutineEdit() {
       })}
 
       <div className="spacer" />
-      <h2>운동 추가</h2>
-      <div className="chips" data-tour="muscle-chips">
-        {MUSCLES.map((m) => (
-          <button key={m} className={`chip${muscle === m ? ' on' : ''}`} onClick={() => setMuscle(m)}>{m}</button>
-        ))}
-      </div>
-
-      {filtered.map((e) => {
-        const added = addedIds.has(e.id!)
-        return (
-          <button key={e.id} className={`listrow${added ? ' added' : ''}`} data-tour="exercise-list"
-            onClick={() => addExerciseRow(e.id!)} disabled={added}>
-            <span>
-              <span className="name">{e.name}</span>{' '}
-              <span className="tag">{EQUIPMENT_LABELS[e.equipment]}</span>
-            </span>
-            <span className="plus">{added ? '✓' : '+'}</span>
-          </button>
-        )
-      })}
+      <button className="primary block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={addExerciseCard}>
+        + 운동 추가
+      </button>
 
       <div className="spacer" />
       {!showNew ? (
-        <button className="block" data-tour="custom-add" onClick={() => setShowNew(true)}>+ 목록에 없는 운동 직접 추가</button>
+        <button className="block" data-tour="custom-add" onClick={openCustomForm}>+ 목록에 없는 운동 직접 추가</button>
       ) : (
         <div className="card">
-          <label className="field">새 운동 이름 ({muscle})
+          <label className="field">새 운동 이름
             <input placeholder="예: 케이블 플라이" value={newName} onChange={(e) => setNewName(e.target.value)} />
           </label>
           <div className="spacer" />
-          <label className="field">장비
-            <select value={newEquip} onChange={(e) => setNewEquip(e.target.value as Equipment)}>
-              {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
-            </select>
-          </label>
+          <div className="row">
+            <label className="field">장비
+              <select value={newEquip} onChange={(e) => setNewEquip(e.target.value as Equipment)}>
+                {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+              </select>
+            </label>
+            <label className="field">부위
+              <select value={newMuscle} onChange={(e) => setNewMuscle(e.target.value as Muscle)}>
+                {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+          </div>
           <div className="spacer" />
           <div className="row">
             <button className="primary grow" onClick={() => void createExercise()}>추가</button>

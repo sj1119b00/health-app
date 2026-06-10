@@ -87,28 +87,6 @@ input[type="number"] { -moz-appearance: textfield; }
 .grow { flex: 1; }
 .title-lg { font-size: 1.15rem; font-weight: 700; }
 
-/* 부위 선택 칩 */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.chip {
-  min-height: 42px; padding: 0 16px; border-radius: 999px;
-  border: 1px solid var(--border); background: #fff; color: var(--text);
-  font-weight: 600; font-size: .92rem;
-}
-.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-
-/* 탭해서 담는 운동 목록 행 */
-.listrow {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; text-align: left; background: #fff;
-  border: 1px solid var(--border); border-radius: 12px;
-  padding: 12px 14px; margin-bottom: 8px; min-height: 54px;
-}
-.listrow .name { font-weight: 600; }
-.listrow .tag { font-size: .8rem; color: var(--muted); }
-.listrow .plus { font-size: 1.3rem; color: var(--accent); font-weight: 700; }
-.listrow.added { opacity: .55; }
-.listrow.added .plus { color: var(--done-text); }
-
 /* 세트 행 */
 .set { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); }
 .set:first-of-type { border-top: none; }
