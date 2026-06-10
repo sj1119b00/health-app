@@ -51,6 +51,9 @@ export default function RoutineEdit() {
   const [newName, setNewName] = useState('')
   const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
+  // 종목 변경 콤보(장비→부위→종목)가 열려 있는 카드 인덱스
+  const [editingIdx, setEditingIdx] = useState<number | null>(null)
+
   useEffect(() => {
     void (async () => {
       setCatalog(await listExercises())
@@ -84,6 +87,7 @@ export default function RoutineEdit() {
   }
 
   function move(idx: number, dir: -1 | 1) {
+    setEditingIdx(null)
     setRoutine((r) => {
       const list = r.exercises.slice()
       const j = idx + dir
@@ -94,7 +98,44 @@ export default function RoutineEdit() {
   }
 
   function removeExercise(idx: number) {
+    setEditingIdx(null)
     setRoutine((r) => ({ ...r, exercises: r.exercises.filter((_, i) => i !== idx) }))
+  }
+
+  /** idx 카드에서 바꿀 수 있는 종목 후보(현재 장비·부위 기준, 다른 카드에 이미 담긴 운동 제외) */
+  function swapCandidates(idx: number): Exercise[] {
+    const cur = exById[routine.exercises[idx].exerciseId]
+    if (!cur) return []
+    const usedByOthers = new Set(routine.exercises.filter((_, i) => i !== idx).map((r) => r.exerciseId))
+    return catalog.filter((e) =>
+      e.muscle === cur.muscle && e.equipment === cur.equipment
+      && (e.id === cur.id || !usedByOthers.has(e.id!)),
+    )
+  }
+
+  /** 종목 변경 콤보에서 장비/부위를 바꾸면 그 조합의 첫 운동으로 교체(횟수·세트는 유지) */
+  function changeExerciseFilter(idx: number, patch: { muscle?: Muscle; equipment?: Equipment }) {
+    const cur = exById[routine.exercises[idx].exerciseId]
+    if (!cur) return
+    const muscle = patch.muscle ?? cur.muscle
+    const equipment = patch.equipment ?? cur.equipment
+    const usedByOthers = new Set(routine.exercises.filter((_, i) => i !== idx).map((r) => r.exerciseId))
+    const combo = catalog.filter((e) => e.muscle === muscle && e.equipment === equipment)
+    const candidates = combo.filter((e) => e.id === cur.id || !usedByOthers.has(e.id!))
+    if (candidates.length === 0) {
+      if (combo.length > 0) {
+        alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동은 이미 모두 이 루틴에 담겨 있어요.`)
+      } else {
+        // 직접 추가 폼을 이 조합에 맞춰 두어 안내가 사실이 되게 한다
+        setMuscle(muscle)
+        setNewEquip(equipment)
+        alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동이 없어요. 아래 "직접 추가"로 만들어 담을 수 있어요.`)
+      }
+      return
+    }
+    const next = candidates.find((e) => e.id === cur.id) ?? candidates[0]
+    // 맨몸 운동은 무게 개념이 없으니 0으로 — 숨은 무게가 기록에 남는 것 방지
+    updateExercise(idx, { exerciseId: next.id!, ...(next.equipment === 'bodyweight' ? { targetWeight: 0 } : {}) })
   }
 
   function addExerciseRow(exerciseId: number) {
@@ -159,16 +200,47 @@ export default function RoutineEdit() {
         return (
           <div className="card" key={idx}>
             <div className="between" style={{ marginBottom: 10 }}>
-              <div>
-                <div className="title-lg">{ex?.name ?? '(삭제된 운동)'}</div>
-                {ex && <div className="small-muted">{ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]}</div>}
-              </div>
+              <button type="button" className="exname" onClick={() => setEditingIdx(editingIdx === idx ? null : idx)}>
+                <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
+                {ex && (
+                  <span className="small-muted" style={{ display: 'block' }}>
+                    {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
+                    <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
+                      종목 변경 {editingIdx === idx ? '▴' : '▾'}
+                    </span>
+                  </span>
+                )}
+              </button>
               <div className="row">
                 <button className="small" onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
                 <button className="small" onClick={() => move(idx, 1)} disabled={idx === routine.exercises.length - 1} aria-label="아래로">↓</button>
                 <button className="small danger" onClick={() => removeExercise(idx)}>삭제</button>
               </div>
             </div>
+            {editingIdx === idx && ex && (
+              <>
+                <div className="row" style={{ marginBottom: 10 }}>
+                  <label className="field">장비
+                    <select value={ex.equipment}
+                      onChange={(e) => changeExerciseFilter(idx, { equipment: e.target.value as Equipment })}>
+                      {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">부위
+                    <select value={ex.muscle}
+                      onChange={(e) => changeExerciseFilter(idx, { muscle: e.target.value as Muscle })}>
+                      {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <label className="field" style={{ marginBottom: 10 }}>종목
+                  <select value={re.exerciseId}
+                    onChange={(e) => updateExercise(idx, { exerciseId: Number(e.target.value) })}>
+                    {swapCandidates(idx).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
             <div className="row">
               {!bodyweight && (
                 <label className="field">무게(kg)

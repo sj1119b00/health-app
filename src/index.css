@@ -138,6 +138,13 @@ input[type="number"] { -moz-appearance: textfield; }
 
 a { color: var(--accent); text-decoration: none; }
 
+/* 루틴 카드의 종목명(탭하면 장비→부위→종목 변경 콤보가 열린다) */
+.exname {
+  border: none; background: transparent; padding: 0; min-height: 44px;
+  text-align: left; font: inherit; flex: 1; min-width: 0; cursor: pointer;
+}
+.exname .small-muted { font-weight: 500; margin-top: 2px; }
+
 /* 기록 달력 */
 .cal-head { display: flex; align-items: center; margin-bottom: 8px; }
 .cal-title { flex: 1; text-align: center; font-weight: 700; }
