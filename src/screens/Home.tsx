@@ -1,7 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listRoutines } from '../repo'
+import { listRoutines, countSessions } from '../repo'
 import { hardRefresh } from '../lib/refresh'
+import { startDemo, endDemo, getDemoRoutineId } from '../lib/demo'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
 const HOME_TOUR: CoachStep[] = [
@@ -31,9 +32,42 @@ const HOME_TOUR: CoachStep[] = [
   },
 ]
 
+// 체험 마무리: 운동을 끝내고 돌아오면 기록·자동 제안 원리를 정리하고 체험 데이터를 지운다.
+const DEMO_END_TOUR: CoachStep[] = [
+  {
+    target: 'history',
+    title: '기록이 저장됐어요 ✅',
+    body: '방금 끝낸 운동이 기록 화면에 저장됐어요. 앞으로 모든 운동이 이렇게 자동으로 기록돼요.',
+  },
+  {
+    title: '다음엔 더 무겁게 📈',
+    body: '다음에 같은 루틴을 시작하면 방금 기록을 바탕으로 무게를 다시 계산해서 제안해요. 운동할수록 목표가 따라 올라가는 것, 이게 FitMate의 핵심이에요!',
+  },
+  {
+    title: '체험 끝! 🎉',
+    body: '완료를 누르면 체험용 루틴과 기록은 깨끗이 삭제돼요. 이제 진짜 내 루틴으로 시작해 보세요!',
+  },
+]
+
 export default function Home() {
   const routines = useLiveQuery(listRoutines, [], [])
   const navigate = useNavigate()
+
+  const demoId = getDemoRoutineId()
+  const demoRoutine = demoId != null ? routines.find((r) => r.id === demoId) : undefined
+  // 체험 시작 시 만든 어제 기록 1개 + 사용자가 끝낸 운동 1개 = 2개면 체험 완료
+  const demoSessionCount = useLiveQuery(
+    () => (demoId != null ? countSessions(demoId) : Promise.resolve(0)),
+    [demoId],
+    0,
+  )
+  const demoDone = demoRoutine != null && demoSessionCount >= 2
+  const myRoutines = routines.filter((r) => r.id !== demoId)
+
+  async function tryDemo() {
+    const id = await startDemo()
+    navigate(`/session/${id}`)
+  }
 
   return (
     <div>
@@ -44,13 +78,27 @@ export default function Home() {
         <Link to="/settings"><button className="ghost" data-tour="settings">설정</button></Link>
       </div>
 
-      {routines.length === 0 && (
+      {demoRoutine && !demoDone && (
         <div className="card">
-          <p className="muted" style={{ margin: 0 }}>아직 루틴이 없어요.<br />직접 만들거나, 추천 루틴에서 가져와 보세요.</p>
+          <div className="title-lg">🧪 사용법 체험 진행 중</div>
+          <div className="small-muted">체험 루틴으로 운동을 끝까지 진행해 보세요. 끝나면 자동으로 정리돼요.</div>
+          <div className="spacer" />
+          <div className="row">
+            <button className="primary grow" onClick={() => navigate(`/session/${demoRoutine.id}`)}>이어하기</button>
+            <button onClick={() => void endDemo()}>체험 그만두기</button>
+          </div>
         </div>
       )}
 
-      {routines.map((r) => (
+      {myRoutines.length === 0 && !demoRoutine && (
+        <div className="card">
+          <p className="muted" style={{ margin: 0 }}>아직 루틴이 없어요.<br />직접 만들거나, 추천 루틴에서 가져와 보세요.</p>
+          <div className="spacer" />
+          <button className="block" onClick={() => void tryDemo()}>🧪 1분 체험으로 사용법 배우기</button>
+        </div>
+      )}
+
+      {myRoutines.map((r) => (
         <div className="card between" key={r.id}>
           <div>
             <div className="title-lg">{r.name}</div>
@@ -68,7 +116,10 @@ export default function Home() {
       <div className="spacer" />
       <Link to="/recommended"><button className="block" data-tour="recommended">⭐ 유명 보디빌더 추천 루틴</button></Link>
 
-      <CoachMarks tourId="home" steps={HOME_TOUR} />
+      {/* key 분리: 같은 자리의 CoachMarks가 props만 갈아끼워지면 visible 초기값이 유지되므로 강제 재마운트 */}
+      {demoDone
+        ? <CoachMarks key="demo-end" always tourId="demo-end" steps={DEMO_END_TOUR} onFinish={() => void endDemo()} />
+        : <CoachMarks key="home" tourId="home" steps={HOME_TOUR} />}
     </div>
   )
 }

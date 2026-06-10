@@ -64,6 +64,14 @@ export async function addSession(s: Session): Promise<number> {
   return db.sessions.add(s)
 }
 
+export function countSessions(routineId: number): Promise<number> {
+  return db.sessions.where('routineId').equals(routineId).count()
+}
+
+export async function deleteSessionsForRoutine(routineId: number): Promise<void> {
+  await db.sessions.where('routineId').equals(routineId).delete()
+}
+
 export async function exportAll(): Promise<BackupData> {
   return {
     version: 1,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { Settings as SettingsT } from '../types'
 import { DEFAULT_SETTINGS } from '../types'
 import { getSettings, saveSettings, exportAllJson, importJson, importRoutinesJson } from '../repo'
@@ -7,8 +7,10 @@ import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
 import { hardRefresh } from '../lib/refresh'
 import NumberField from '../components/NumberField'
 import { resetAllTours } from '../lib/tour'
+import { startDemo, endDemo } from '../lib/demo'
 
 export default function Settings() {
+  const navigate = useNavigate()
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
   const [routineJson, setRoutineJson] = useState('')
 
@@ -17,6 +19,11 @@ export default function Settings() {
   async function save() {
     await saveSettings(s)
     alert('저장됐어요')
+  }
+
+  async function runDemo() {
+    const id = await startDemo()
+    navigate(`/session/${id}`)
   }
 
   async function copyPrompt() {
@@ -54,6 +61,8 @@ export default function Settings() {
   async function doImportBackup(file: File) {
     if (!confirm('현재 데이터를 모두 지우고 백업으로 교체합니다. 계속할까요?')) return
     try {
+      // 진행 중이던 체험을 먼저 정리: 복원된 루틴이 체험 루틴 id와 겹치면 잘못 삭제될 수 있다
+      await endDemo()
       await importJson(await file.text())
       alert('불러오기 완료')
     } catch (err) {
@@ -108,6 +117,10 @@ export default function Settings() {
         <div className="spacer" />
         <button className="block" onClick={() => { resetAllTours(); alert('처음 사용 안내를 다시 켰어요. 홈과 운동 화면에 안내가 다시 나타나요.') }}>
           📖 처음 사용 안내 다시 보기
+        </button>
+        <div className="spacer" />
+        <button className="block" onClick={() => void runDemo()}>
+          🧪 사용법 체험 (1분 데모)
         </button>
         <div className="small-muted" style={{ marginTop: 10, textAlign: 'center' }}>버전 {__BUILD__}</div>
       </div>

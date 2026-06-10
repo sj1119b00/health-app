@@ -12,14 +12,23 @@ interface Rect { top: number; left: number; width: number; height: number }
 
 const PAD = 6 // 스포트라이트가 대상보다 살짝 크게 보이도록
 
+interface Props {
+  tourId: string
+  steps: CoachStep[]
+  /** true면 본 기록과 무관하게 항상 표시하고, 닫아도 기록을 남기지 않는다(체험 모드용). */
+  always?: boolean
+  /** 안내가 닫힐 때(완료/안내 닫기) 호출 */
+  onFinish?: () => void
+}
+
 /**
  * 처음 한 번만 나오는 화면 사용 안내(코치마크).
  * 대상 요소를 스포트라이트로 강조하고 말풍선으로 설명한다.
  * 완료/건너뛰기 후에는 localStorage에 기록되어 다시 나오지 않는다.
  * 대상 요소가 화면에 없는 단계는 자동으로 건너뛴다.
  */
-export default function CoachMarks({ tourId, steps }: { tourId: string; steps: CoachStep[] }) {
-  const [visible, setVisible] = useState(() => !isTourSeen(tourId))
+export default function CoachMarks({ tourId, steps, always = false, onFinish }: Props) {
+  const [visible, setVisible] = useState(() => always || !isTourSeen(tourId))
   const [idx, setIdx] = useState(0)
   const [rect, setRect] = useState<Rect | null>(null)
   const nextBtnRef = useRef<HTMLButtonElement>(null)
@@ -30,9 +39,10 @@ export default function CoachMarks({ tourId, steps }: { tourId: string; steps: C
   }, [visible, idx])
 
   const finish = useCallback(() => {
-    markTourSeen(tourId)
+    if (!always) markTourSeen(tourId)
     setVisible(false)
-  }, [tourId])
+    onFinish?.()
+  }, [tourId, always, onFinish])
 
   // 현재 단계의 대상 요소를 찾아 위치를 잰다. 리사이즈/스크롤에도 따라간다.
   // 대상이 없으면(화면에 해당 요소가 안 보이면) 그 단계는 건너뛴다.

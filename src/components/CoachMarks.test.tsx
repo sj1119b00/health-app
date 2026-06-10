@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import CoachMarks, { type CoachStep } from './CoachMarks'
 import { resetAllTours } from '../lib/tour'
@@ -68,5 +68,20 @@ describe('CoachMarks', () => {
     cleanup()
     renderTour()
     expect(screen.getByText('환영')).toBeInTheDocument()
+  })
+
+  it('always 모드: 이미 본 투어도 다시 보인다', () => {
+    localStorage.setItem('health:tour:test', '1')
+    render(<CoachMarks tourId="test" steps={[{ title: '환영', body: 'b' }]} always />)
+    expect(screen.getByText('환영')).toBeInTheDocument()
+  })
+
+  it('always 모드: 완료 시 onFinish가 호출되고 본 기록은 남기지 않는다', () => {
+    const onFinish = vi.fn()
+    render(<CoachMarks tourId="test" steps={[{ title: '환영', body: 'b' }]} always onFinish={onFinish} />)
+    fireEvent.click(screen.getByText('완료'))
+    expect(onFinish).toHaveBeenCalledOnce()
+    expect(localStorage.getItem('health:tour:test')).toBeNull()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
