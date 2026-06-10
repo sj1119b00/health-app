@@ -88,8 +88,10 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
   const spot = step.target && rect
     ? { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }
     : null
-  // 말풍선: 대상 아래 공간이 충분하면 아래, 아니면 위 (높이를 몰라도 되게 top/bottom으로 고정)
+  // 말풍선: 대상 아래 공간이 충분하면 아래, 위 공간이 충분하면 위,
+  // 둘 다 부족하면(달력처럼 큰 대상) 화면 하단에 고정 (높이를 몰라도 되게 top/bottom으로 고정)
   const below = spot ? spot.top + spot.height + 190 < vh : true
+  const above = spot ? !below && spot.top > 210 : false
   const tipW = Math.min(320, vw - 32)
   const cx = spot ? spot.left + spot.width / 2 : vw / 2
   const tipLeft = Math.min(Math.max(cx - tipW / 2, 16), vw - 16 - tipW)
@@ -97,15 +99,18 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
   const tipStyle: CSSProperties | undefined = spot
     ? below
       ? { top: spot.top + spot.height + 14, left: tipLeft, width: tipW }
-      : { bottom: vh - spot.top + 14, left: tipLeft, width: tipW }
+      : above
+        ? { bottom: vh - spot.top + 14, left: tipLeft, width: tipW }
+        : { bottom: 16, left: tipLeft, width: tipW }
     : undefined
+  const tipClass = spot ? (below ? 'below' : above ? 'above' : 'pinned') : 'center'
 
   return (
     <div role="dialog" aria-modal="true" aria-label="사용 안내">
       <div className={`coach-dim${spot ? '' : ' shade'}`} onClick={next} />
       {spot && <div className="coach-spot" style={spot} />}
-      <div className={`coach-tip ${spot ? (below ? 'below' : 'above') : 'center'}`} style={tipStyle}>
-        {spot && <span className="coach-arrow" style={{ left: arrowLeft }} />}
+      <div className={`coach-tip ${tipClass}`} style={tipStyle}>
+        {spot && (below || above) && <span className="coach-arrow" style={{ left: arrowLeft }} />}
         <div className="coach-title">{step.title}</div>
         <div className="coach-body">{step.body}</div>
         <div className="coach-foot">

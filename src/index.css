@@ -138,6 +138,33 @@ input[type="number"] { -moz-appearance: textfield; }
 
 a { color: var(--accent); text-decoration: none; }
 
+/* 기록 달력 */
+.cal-head { display: flex; align-items: center; margin-bottom: 8px; }
+.cal-title { flex: 1; text-align: center; font-weight: 700; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-dow { text-align: center; font-size: .72rem; color: var(--muted); padding: 2px 0; }
+button.cal-cell {
+  min-height: 56px; padding: 4px 2px; border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.cal-cell .d { font-size: .85rem; font-weight: 600; line-height: 1.2; }
+.cal-cell.today { border-color: var(--accent); }
+.cal-cell.today .d { color: var(--accent); }
+.cal-cell.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cal-cell.on .d { color: #fff; }
+.cal-tag {
+  font-size: .55rem; font-weight: 600; line-height: 1.5;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: #e8effd; color: var(--accent); border-radius: 4px; padding: 0 3px;
+}
+.cal-cell.on .cal-tag { background: #fff; color: var(--accent); }
+
+/* 일자별 상세 기록 */
+.rec-entry { padding: 8px 0; border-top: 1px solid var(--border); }
+.rec-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rec-set { font-size: .8rem; font-weight: 600; background: var(--done-bg); color: var(--done-text); border-radius: 8px; padding: 3px 8px; }
+.rec-set.skip { background: #f1f5f9; color: var(--muted); }
+
 /* 코치마크(처음 사용 안내) */
 .coach-dim { position: fixed; inset: 0; z-index: 1000; }
 .coach-dim.shade { background: rgba(15, 23, 42, .62); }

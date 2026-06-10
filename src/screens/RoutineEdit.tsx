@@ -6,6 +6,35 @@ import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings,
 } from '../repo'
 import NumberField from '../components/NumberField'
+import CoachMarks, { type CoachStep } from '../components/CoachMarks'
+
+const ROUTINE_TOUR: CoachStep[] = [
+  {
+    target: 'routine-name',
+    title: '루틴 이름',
+    body: '예: 가슴, 등/이두처럼 알아보기 쉬운 이름을 지어요.',
+  },
+  {
+    target: 'muscle-chips',
+    title: '부위 선택',
+    body: '부위를 누르면 아래 운동 목록이 바뀌어요.',
+  },
+  {
+    target: 'exercise-list',
+    title: '운동 담기',
+    body: '운동을 탭하면 이 루틴에 담겨요. 담은 운동은 위에서 무게·횟수·세트를 정할 수 있어요.',
+  },
+  {
+    target: 'custom-add',
+    title: '직접 추가',
+    body: '목록에 없는 운동은 직접 만들어서 담을 수 있어요.',
+  },
+  {
+    target: 'save-routine',
+    title: '저장',
+    body: '다 담았으면 저장을 누르세요. 홈에서 시작을 누르면 오늘의 목표 무게를 확인하고 운동을 시작할 수 있어요.',
+  },
+]
 
 const emptyRoutine = (): Routine => ({ name: '', order: 0, exercises: [] })
 
@@ -115,7 +144,7 @@ export default function RoutineEdit() {
       </div>
 
       <label className="field">루틴 이름
-        <input placeholder="예: 가슴" value={routine.name}
+        <input placeholder="예: 가슴" data-tour="routine-name" value={routine.name}
           onChange={(e) => update({ name: e.target.value })} />
       </label>
       <div className="spacer" />
@@ -159,7 +188,7 @@ export default function RoutineEdit() {
 
       <div className="spacer" />
       <h2>운동 추가</h2>
-      <div className="chips">
+      <div className="chips" data-tour="muscle-chips">
         {MUSCLES.map((m) => (
           <button key={m} className={`chip${muscle === m ? ' on' : ''}`} onClick={() => setMuscle(m)}>{m}</button>
         ))}
@@ -168,7 +197,7 @@ export default function RoutineEdit() {
       {filtered.map((e) => {
         const added = addedIds.has(e.id!)
         return (
-          <button key={e.id} className={`listrow${added ? ' added' : ''}`}
+          <button key={e.id} className={`listrow${added ? ' added' : ''}`} data-tour="exercise-list"
             onClick={() => addExerciseRow(e.id!)} disabled={added}>
             <span>
               <span className="name">{e.name}</span>{' '}
@@ -181,7 +210,7 @@ export default function RoutineEdit() {
 
       <div className="spacer" />
       {!showNew ? (
-        <button className="block" onClick={() => setShowNew(true)}>+ 목록에 없는 운동 직접 추가</button>
+        <button className="block" data-tour="custom-add" onClick={() => setShowNew(true)}>+ 목록에 없는 운동 직접 추가</button>
       ) : (
         <div className="card">
           <label className="field">새 운동 이름 ({muscle})
@@ -202,13 +231,15 @@ export default function RoutineEdit() {
       )}
 
       <div className="spacer" />
-      <button className="primary block" onClick={() => void save()}>저장</button>
+      <button className="primary block" data-tour="save-routine" onClick={() => void save()}>저장</button>
       {id && (
         <>
           <div className="spacer" />
           <button className="danger block" onClick={() => void remove()}>루틴 삭제</button>
         </>
       )}
+
+      <CoachMarks tourId="routine-edit" steps={ROUTINE_TOUR} />
     </div>
   )
 }

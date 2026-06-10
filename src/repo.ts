@@ -60,6 +60,10 @@ export function listSessions(routineId: number): Promise<Session[]> {
   return db.sessions.where('routineId').equals(routineId).reverse().sortBy('date')
 }
 
+export function listAllSessions(): Promise<Session[]> {
+  return db.sessions.toArray()
+}
+
 export async function addSession(s: Session): Promise<number> {
   return db.sessions.add(s)
 }
