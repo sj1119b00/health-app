@@ -6,6 +6,7 @@ import { suggestNextTargets, type Suggestion } from '../logic/suggest'
 import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
+import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import NumberField from '../components/NumberField'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { getDemoRoutineId } from '../lib/demo'
@@ -81,7 +82,12 @@ export default function Session() {
   const [targets, setTargets] = useState<number[]>([])
   const [work, setWork] = useState<WorkEntry[]>([])
 
-  const timer = useRestTimer(() => { playBeep(); vibrate() })
+  const timer = useRestTimer(() => {
+    playBeep()
+    vibrate()
+    // 다른 앱(유튜브 등)을 보는 중이면 시스템 알림으로 알린다. 탭하면 앱 복귀.
+    if (document.visibilityState === 'hidden') void notifyRestDone()
+  })
 
   const exById = useMemo(() => {
     const m: Record<number, Exercise> = {}
@@ -124,9 +130,19 @@ export default function Session() {
     saveActive({ routineId: routine.id, targets, work, restEndsAt: timer.endsAt })
   }, [phase, routine, targets, work, timer.endsAt])
 
+  // 알림을 탭하지 않고 앱으로 돌아온 경우 트레이에 남은 휴식 끝 알림 정리
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void clearRestNotification()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
   function startWorkout() {
     if (!routine) return
     unlockAudio()
+    requestNotifyPermission() // 휴식 끝 알림용. 거부해도 앱은 그대로 동작
     setWork(routine.exercises.map((re, i) => ({
       exerciseId: re.exerciseId,
       targetWeight: targets[i],

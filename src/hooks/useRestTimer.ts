@@ -21,7 +21,7 @@ export function useRestTimer(onComplete: () => void): RestTimer {
   const endsAtRef = useRef<number | null>(null)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const onCompleteRef = useRef(onComplete)
-  onCompleteRef.current = onComplete
+  useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
 
   const clear = useCallback(() => {
     if (intervalRef.current) {
@@ -29,6 +29,15 @@ export function useRestTimer(onComplete: () => void): RestTimer {
       intervalRef.current = null
     }
   }, [])
+
+  const finish = useCallback(() => {
+    clear()
+    endsAtRef.current = null
+    setSecondsLeft(0)
+    setRunning(false)
+    setEndsAt(null)
+    onCompleteRef.current()
+  }, [clear])
 
   const begin = useCallback((end: number) => {
     clear()
@@ -39,18 +48,10 @@ export function useRestTimer(onComplete: () => void): RestTimer {
     intervalRef.current = setInterval(() => {
       const left = remaining(end)
       // 부수효과를 setState 업데이터 밖에서 실행(StrictMode 안전)
-      if (left <= 0) {
-        clear()
-        endsAtRef.current = null
-        setSecondsLeft(0)
-        setRunning(false)
-        setEndsAt(null)
-        onCompleteRef.current()
-      } else {
-        setSecondsLeft(left)
-      }
+      if (left <= 0) finish()
+      else setSecondsLeft(left)
     }, 500)
-  }, [clear])
+  }, [clear, finish])
 
   const start = useCallback((seconds: number) => begin(Date.now() + seconds * 1000), [begin])
 
@@ -71,16 +72,18 @@ export function useRestTimer(onComplete: () => void): RestTimer {
     begin(base + seconds * 1000)
   }, [begin])
 
-  // 백그라운드에서 돌아오면 즉시 남은 시간 재계산
+  // 백그라운드에서 돌아오면 즉시 재계산.
+  // 백그라운드에 있는 동안 0초를 지났다면(타이머가 멈춰 못 울린 경우) 복귀 즉시 완료 처리해서 띡 소리를 낸다.
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && endsAtRef.current) {
-        setSecondsLeft(remaining(endsAtRef.current))
-      }
+      if (document.visibilityState !== 'visible' || !endsAtRef.current) return
+      const left = remaining(endsAtRef.current)
+      if (left <= 0) finish()
+      else setSecondsLeft(left)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [])
+  }, [finish])
 
   useEffect(() => clear, [clear])
 

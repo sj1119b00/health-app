@@ -12,6 +12,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        importScripts: ['sw-notify.js'], // 알림 탭 → 앱 복귀 핸들러
+      },
       manifest: {
         name: 'FitMate',
         short_name: 'FitMate',

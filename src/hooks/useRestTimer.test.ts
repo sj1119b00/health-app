@@ -50,4 +50,31 @@ describe('useRestTimer', () => {
     act(() => result.current.start(60))
     expect(result.current.endsAt).toBeGreaterThan(Date.now())
   })
+
+  it('백그라운드에서 0초를 지나친 채 복귀하면 즉시 완료 처리(띡)한다', () => {
+    const onComplete = vi.fn()
+    const { result } = renderHook(() => useRestTimer(onComplete))
+
+    act(() => result.current.start(90))
+    // 백그라운드 동안 인터벌이 멈춘 상황: 인터벌 실행 없이 시계만 95초 앞으로
+    vi.setSystemTime(Date.now() + 95_000)
+
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(onComplete).toHaveBeenCalledTimes(1)
+    expect(result.current.running).toBe(false)
+    expect(result.current.secondsLeft).toBe(0)
+  })
+
+  it('복귀 시 아직 시간이 남았으면 남은 초만 재계산한다', () => {
+    const onComplete = vi.fn()
+    const { result } = renderHook(() => useRestTimer(onComplete))
+
+    act(() => result.current.start(90))
+    vi.setSystemTime(Date.now() + 30_000)
+
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(onComplete).not.toHaveBeenCalled()
+    expect(result.current.running).toBe(true)
+    expect(result.current.secondsLeft).toBe(60)
+  })
 })
