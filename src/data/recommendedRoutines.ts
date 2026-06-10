@@ -20,7 +20,7 @@ function routine(name: string, rows: Row[]): ImportRoutine {
   }
 }
 
-/** 세계적인 보디빌더 10명의 대표 루틴(각자 가장 유명한 분할의 하루치). */
+/** 유명 보디빌더들의 대표 루틴(각자 가장 유명한 분할의 하루치). */
 export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   {
     bodybuilder: '아놀드 슈워제네거',
@@ -132,6 +132,18 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
       ['펙덱 플라이', '가슴', 'machine', 15, 3],
       ['숄더 프레스 머신', '어깨', 'machine', 12, 4],
       ['사이드 레터럴 레이즈', '어깨', 'freeweight', 15, 4],
+    ]),
+  },
+  {
+    bodybuilder: '박재훈',
+    tagline: 'IFBB 프로 · 2023 텍사스 프로 우승 · 한국 하체의 상징',
+    routine: routine('박재훈 · 하체', [
+      ['백스쿼트', '하체', 'freeweight', 8, 5],
+      ['핵 스쿼트', '하체', 'machine', 10, 4],
+      ['레그 프레스', '하체', 'machine', 12, 4],
+      ['레그 익스텐션', '하체', 'machine', 15, 4],
+      ['루마니안 데드리프트', '하체', 'freeweight', 10, 4],
+      ['레그 컬', '하체', 'machine', 12, 4],
     ]),
   },
 ]

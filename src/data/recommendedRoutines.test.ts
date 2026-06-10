@@ -6,10 +6,10 @@ const catalogByName = new Map(DEFAULT_EXERCISES.map((e) => [e.name, e]))
 const allExercises = RECOMMENDED_ROUTINES.flatMap((r) => r.routine.exercises)
 
 describe('RECOMMENDED_ROUTINES', () => {
-  it('보디빌더 10명, 이름·루틴명 중복 없음', () => {
-    expect(RECOMMENDED_ROUTINES).toHaveLength(10)
-    expect(new Set(RECOMMENDED_ROUTINES.map((r) => r.bodybuilder)).size).toBe(10)
-    expect(new Set(RECOMMENDED_ROUTINES.map((r) => r.routine.name)).size).toBe(10)
+  it('보디빌더 11명, 이름·루틴명 중복 없음', () => {
+    expect(RECOMMENDED_ROUTINES).toHaveLength(11)
+    expect(new Set(RECOMMENDED_ROUTINES.map((r) => r.bodybuilder)).size).toBe(11)
+    expect(new Set(RECOMMENDED_ROUTINES.map((r) => r.routine.name)).size).toBe(11)
   })
 
   it('모든 운동은 기본 카탈로그에 있는 이름을 쓴다(중복 운동 생성 방지)', () => {

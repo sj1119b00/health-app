@@ -28,7 +28,7 @@ export default function Recommended() {
       </div>
 
       <p className="muted" style={{ marginTop: 0 }}>
-        전설적인 보디빌더 10명의 대표 루틴이에요. 추가하면 내 루틴 목록에 들어가고,
+        유명 보디빌더들의 대표 루틴이에요. 추가하면 내 루틴 목록에 들어가고,
         무게는 추가한 뒤 내 수준에 맞게 직접 입력해요.
       </p>
 
