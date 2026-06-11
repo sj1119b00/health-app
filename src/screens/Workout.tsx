@@ -39,7 +39,7 @@ function mapById(exs: Exercise[]): Record<number, Exercise> {
   return m
 }
 
-type Mode = 'workout' | 'pickRoutine' | 'pickExercise'
+type Mode = 'workout' | 'pickRoutine'
 
 export default function Workout() {
   const navigate = useNavigate()
@@ -56,6 +56,15 @@ export default function Workout() {
   const [routineId, setRoutineId] = useState<number>(FREE_ROUTINE_ID)
   const [routineName, setRoutineName] = useState('')
   const [work, setWork] = useState<WorkEntry[]>([])
+
+  // 종목 변경 콤보(장비→부위→종목)가 열려 있는 카드 인덱스
+  const [editingIdx, setEditingIdx] = useState<number | null>(null)
+
+  // 직접 추가 폼
+  const [showNew, setShowNew] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
+  const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
   const timer = useRestTimer(() => {
     playBeep()
@@ -137,19 +146,102 @@ export default function Workout() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
-  function addExerciseToWork(ex: Exercise) {
-    if (ex.id == null || addedIds.has(ex.id)) return
-    unlockAudio(); requestNotifyPermission()
+  // 운동의 최근 수행 무게·횟수를 기본 목표로 하는 항목을 만든다.
+  function entryFor(ex: Exercise): WorkEntry {
     const weighted = ex.equipment !== 'bodyweight'
-    const last = lastPerf[ex.id]
-    setWork((w) => [...w, {
+    const last = lastPerf[ex.id!]
+    return {
       exerciseId: ex.id!,
       targetWeight: weighted ? (last?.weight ?? 20) : 0,
       targetReps: last?.reps ?? 10,
       restSeconds: defaultRest,
       sets: Array(DEFAULT_SETS).fill(null),
-    }])
-    setMode('workout')
+    }
+  }
+
+  /** "+ 운동 추가": 마지막 운동과 같은 부위·장비(없으면 같은 부위)의 첫 운동을 담고 종목 변경 콤보를 바로 연다 */
+  function addExerciseCard() {
+    const lastEx = work.length > 0 ? exById[work[work.length - 1].exerciseId] : undefined
+    const muscle = lastEx?.muscle ?? '가슴'
+    const equipment = lastEx?.equipment ?? 'freeweight'
+    const next = catalog.find((e) => e.muscle === muscle && e.equipment === equipment && !addedIds.has(e.id!))
+      ?? catalog.find((e) => e.muscle === muscle && !addedIds.has(e.id!))
+      ?? catalog.find((e) => !addedIds.has(e.id!))
+    if (!next) {
+      openCustomForm()
+      alert('추가할 수 있는 운동이 없어요. 아래 "직접 추가"로 만들어 보세요.')
+      return
+    }
+    unlockAudio(); requestNotifyPermission()
+    setWork((w) => [...w, entryFor(next)])
+    setEditingIdx(work.length) // 새 카드의 종목 변경 콤보 열기
+  }
+
+  /** ei 카드에서 바꿀 수 있는 종목 후보(현재 장비·부위 기준, 다른 카드에 이미 담긴 운동 제외) */
+  function swapCandidates(ei: number): Exercise[] {
+    const cur = exById[work[ei].exerciseId]
+    if (!cur) return []
+    const usedByOthers = new Set(work.filter((_, i) => i !== ei).map((e) => e.exerciseId))
+    return catalog.filter((e) =>
+      e.muscle === cur.muscle && e.equipment === cur.equipment
+      && (e.id === cur.id || !usedByOthers.has(e.id!)),
+    )
+  }
+
+  /** ei 카드의 운동을 ex로 교체(목표 무게·횟수는 새 운동의 최근 수행값으로) */
+  function swapExercise(ei: number, ex: Exercise) {
+    setWork((w) => {
+      const next = w.slice()
+      const fresh = entryFor(ex)
+      next[ei] = { ...next[ei], exerciseId: fresh.exerciseId, targetWeight: fresh.targetWeight, targetReps: fresh.targetReps }
+      return next
+    })
+  }
+
+  /** 종목 변경 콤보에서 장비/부위를 바꾸면 그 조합의 첫 운동으로 교체 */
+  function changeExerciseFilter(ei: number, patch: { muscle?: Muscle; equipment?: Equipment }) {
+    const cur = exById[work[ei].exerciseId]
+    if (!cur) return
+    const muscle = patch.muscle ?? cur.muscle
+    const equipment = patch.equipment ?? cur.equipment
+    const usedByOthers = new Set(work.filter((_, i) => i !== ei).map((e) => e.exerciseId))
+    const combo = catalog.filter((e) => e.muscle === muscle && e.equipment === equipment)
+    const candidates = combo.filter((e) => e.id === cur.id || !usedByOthers.has(e.id!))
+    if (candidates.length === 0) {
+      if (combo.length > 0) {
+        alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동은 이미 모두 담겨 있어요.`)
+      } else {
+        // 직접 추가 폼을 이 조합에 맞춰 바로 열어 안내가 사실이 되게 한다
+        setNewMuscle(muscle)
+        setNewEquip(equipment)
+        setShowNew(true)
+        alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동이 없어요. 아래 "직접 추가"로 만들어 담을 수 있어요.`)
+      }
+      return
+    }
+    const next = candidates.find((e) => e.id === cur.id) ?? candidates[0]
+    swapExercise(ei, next)
+  }
+
+  /** 직접 추가 폼 열기: 마지막 카드의 부위·장비를 기본값으로 */
+  function openCustomForm() {
+    const lastEx = work.length > 0 ? exById[work[work.length - 1].exerciseId] : undefined
+    if (lastEx) { setNewMuscle(lastEx.muscle); setNewEquip(lastEx.equipment) }
+    setShowNew(true)
+  }
+
+  async function createExercise() {
+    const name = newName.trim()
+    if (!name) { alert('운동 이름을 입력하세요'); return }
+    const ex: Exercise = {
+      name, muscle: newMuscle, equipment: newEquip,
+      incrementKg: newEquip === 'bodyweight' ? 0 : incrementForMuscle(newMuscle),
+    }
+    ex.id = await addExercise(ex)
+    setCatalog(await listExercises())
+    unlockAudio(); requestNotifyPermission()
+    setWork((w) => [...w, entryFor(ex)])
+    setShowNew(false); setNewName('')
   }
 
   async function importRoutine(rid: number) {
@@ -198,6 +290,7 @@ export default function Workout() {
   }
 
   function removeExercise(ei: number) {
+    setEditingIdx(null)
     setWork((w) => w.filter((_, i) => i !== ei))
   }
 
@@ -243,18 +336,6 @@ export default function Workout() {
     )
   }
 
-  if (mode === 'pickExercise') {
-    return (
-      <ExercisePicker
-        catalog={catalog}
-        addedIds={addedIds}
-        onAdd={addExerciseToWork}
-        onCreated={async () => { setCatalog(await listExercises()) }}
-        onClose={() => setMode('workout')}
-      />
-    )
-  }
-
   const totalSets = work.reduce((a, e) => a + e.sets.length, 0)
   const doneSets = work.reduce((a, e) => a + e.sets.filter((s) => s != null).length, 0)
 
@@ -287,22 +368,62 @@ export default function Workout() {
       {work.map((e, ei) => {
         const ex = exById[e.exerciseId]
         const weighted = ex?.equipment !== 'bodyweight'
+        // 세트를 하나라도 기록하면 기록이 다른 운동에 붙지 않도록 종목 변경을 닫는다.
+        const noSets = e.sets.every((s) => s == null)
         // 이전에 기록한 세트의 무게·횟수를 다음 빈 세트 기본값으로 이어준다.
         let prevW = e.targetWeight
         let prevR = e.targetReps
         return (
           <div className="card" key={ei}>
             <div className="between" style={{ marginBottom: 6 }}>
-              <div>
-                <span className="title-lg">{ex?.name ?? '(운동)'}</span>
-                {ex && (
-                  <span className="small-muted" style={{ display: 'block' }}>
-                    {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]}
-                  </span>
-                )}
-              </div>
+              {noSets ? (
+                <button type="button" className="exname" onClick={() => setEditingIdx(editingIdx === ei ? null : ei)}>
+                  <span className="title-lg">{ex?.name ?? '(운동)'}</span>
+                  {ex && (
+                    <span className="small-muted" style={{ display: 'block' }}>
+                      {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
+                      <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
+                        종목 변경 {editingIdx === ei ? '▴' : '▾'}
+                      </span>
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <div>
+                  <span className="title-lg">{ex?.name ?? '(운동)'}</span>
+                  {ex && (
+                    <span className="small-muted" style={{ display: 'block' }}>
+                      {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]}
+                    </span>
+                  )}
+                </div>
+              )}
               <button className="small danger" onClick={() => removeExercise(ei)}>삭제</button>
             </div>
+            {editingIdx === ei && noSets && ex && (
+              <>
+                <div className="row" style={{ marginBottom: 10 }}>
+                  <label className="field">장비
+                    <select value={ex.equipment}
+                      onChange={(ev) => changeExerciseFilter(ei, { equipment: ev.target.value as Equipment })}>
+                      {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">부위
+                    <select value={ex.muscle}
+                      onChange={(ev) => changeExerciseFilter(ei, { muscle: ev.target.value as Muscle })}>
+                      {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <label className="field" style={{ marginBottom: 10 }}>종목
+                  <select value={e.exerciseId}
+                    onChange={(ev) => { const next = exById[Number(ev.target.value)]; if (next) swapExercise(ei, next) }}>
+                    {swapCandidates(ei).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
             {e.sets.map((set, si) => {
               const dW = prevW
               const dR = prevR
@@ -327,7 +448,35 @@ export default function Workout() {
         📋 루틴 가져오기
       </button>
       <div className="spacer" />
-      <button className="block" onClick={() => setMode('pickExercise')}>+ 운동 추가</button>
+      <button className="block" disabled={catalog.length === 0} onClick={addExerciseCard}>+ 운동 추가</button>
+      <div className="spacer" />
+      {!showNew ? (
+        <button className="block" onClick={openCustomForm}>+ 목록에 없는 운동 직접 추가</button>
+      ) : (
+        <div className="card">
+          <label className="field">새 운동 이름
+            <input placeholder="예: 케이블 플라이" value={newName} onChange={(ev) => setNewName(ev.target.value)} />
+          </label>
+          <div className="spacer" />
+          <div className="row">
+            <label className="field">장비
+              <select value={newEquip} onChange={(ev) => setNewEquip(ev.target.value as Equipment)}>
+                {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+              </select>
+            </label>
+            <label className="field">부위
+              <select value={newMuscle} onChange={(ev) => setNewMuscle(ev.target.value as Muscle)}>
+                {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="spacer" />
+          <div className="row">
+            <button className="primary grow" onClick={() => void createExercise()}>추가하고 담기</button>
+            <button onClick={() => { setShowNew(false); setNewName('') }}>닫기</button>
+          </div>
+        </div>
+      )}
 
       {work.length > 0 && (
         <>
@@ -413,100 +562,3 @@ function RoutinePicker(props: {
   )
 }
 
-function ExercisePicker(props: {
-  catalog: Exercise[]
-  addedIds: Set<number>
-  onAdd: (ex: Exercise) => void
-  onCreated: () => Promise<void>
-  onClose: () => void
-}) {
-  const { catalog, addedIds, onAdd, onCreated, onClose } = props
-  const [q, setQ] = useState('')
-  const [muscle, setMuscle] = useState<Muscle | ''>('')
-  const [showNew, setShowNew] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
-  const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
-
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase()
-    return catalog.filter((e) =>
-      !addedIds.has(e.id!)
-      && (muscle === '' || e.muscle === muscle)
-      && (term === '' || e.name.toLowerCase().includes(term)),
-    )
-  }, [catalog, addedIds, q, muscle])
-
-  async function create() {
-    const name = newName.trim()
-    if (!name) { alert('운동 이름을 입력하세요'); return }
-    const id = await addExercise({
-      name, muscle: newMuscle, equipment: newEquip,
-      incrementKg: newEquip === 'bodyweight' ? 0 : incrementForMuscle(newMuscle),
-    })
-    await onCreated()
-    setShowNew(false); setNewName('')
-    onAdd({ id, name, muscle: newMuscle, equipment: newEquip, incrementKg: newEquip === 'bodyweight' ? 0 : incrementForMuscle(newMuscle) })
-  }
-
-  return (
-    <div>
-      <div className="topbar">
-        <h1>운동 추가</h1>
-        <button className="ghost" onClick={onClose}>닫기</button>
-      </div>
-
-      <input placeholder="운동 검색 (예: 벤치)" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="spacer" />
-      <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-        <button className={`small${muscle === '' ? ' primary' : ''}`} onClick={() => setMuscle('')}>전체</button>
-        {MUSCLES.map((m) => (
-          <button key={m} className={`small${muscle === m ? ' primary' : ''}`} onClick={() => setMuscle(m)}>{m}</button>
-        ))}
-      </div>
-      <div className="spacer" />
-
-      {filtered.length === 0 && (
-        <p className="muted">조건에 맞는 운동이 없어요. 아래에서 직접 추가해 보세요.</p>
-      )}
-      {filtered.map((e) => (
-        <button className="card between block" key={e.id} style={{ textAlign: 'left' }} onClick={() => onAdd(e)}>
-          <div>
-            <div className="title-lg">{e.name}</div>
-            <div className="small-muted">{e.muscle} · {EQUIPMENT_LABELS[e.equipment]}</div>
-          </div>
-          <span className="badge">담기</span>
-        </button>
-      ))}
-
-      <div className="spacer" />
-      {!showNew ? (
-        <button className="block" onClick={() => setShowNew(true)}>+ 목록에 없는 운동 직접 추가</button>
-      ) : (
-        <div className="card">
-          <label className="field">새 운동 이름
-            <input placeholder="예: 케이블 플라이" value={newName} onChange={(e) => setNewName(e.target.value)} />
-          </label>
-          <div className="spacer" />
-          <div className="row">
-            <label className="field">장비
-              <select value={newEquip} onChange={(e) => setNewEquip(e.target.value as Equipment)}>
-                {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
-              </select>
-            </label>
-            <label className="field">부위
-              <select value={newMuscle} onChange={(e) => setNewMuscle(e.target.value as Muscle)}>
-                {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className="spacer" />
-          <div className="row">
-            <button className="primary grow" onClick={() => void create()}>추가하고 담기</button>
-            <button onClick={() => { setShowNew(false); setNewName('') }}>닫기</button>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
