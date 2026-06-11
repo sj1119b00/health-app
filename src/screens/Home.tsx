@@ -11,9 +11,14 @@ const HOME_TOUR: CoachStep[] = [
     body: '주요 기능을 30초 만에 알려드릴게요.',
   },
   {
+    target: 'start-workout',
+    title: '운동 시작',
+    body: '바로 운동을 시작하세요. 미리 만든 루틴을 가져올 수도 있고, 루틴 없이 그때그때 한 운동을 바로바로 기록할 수도 있어요.',
+  },
+  {
     target: 'create',
     title: '루틴 만들기',
-    body: '운동을 골라 나만의 루틴을 만들어요. 무게·횟수·세트를 자유롭게 정할 수 있어요.',
+    body: '자주 하는 운동 묶음을 루틴으로 만들어 두면, 운동 시작할 때 한 번에 가져올 수 있어요. 무게·횟수·세트도 자유롭게 정해요.',
   },
   {
     target: 'recommended',
@@ -90,14 +95,23 @@ export default function Home() {
         </div>
       )}
 
+      <button className="primary block" data-tour="start-workout" style={{ minHeight: 60, fontSize: '1.15rem' }}
+        onClick={() => navigate('/workout')}>
+        ▶ 운동 시작
+      </button>
+      <p className="small-muted" style={{ marginTop: 8, marginBottom: 18 }}>
+        바로 시작해서 루틴을 가져오거나, 루틴 없이 그때그때 한 운동을 기록할 수 있어요.
+      </p>
+
       {myRoutines.length === 0 && !demoRoutine && (
         <div className="card">
-          <p className="muted" style={{ margin: 0 }}>아직 루틴이 없어요.<br />직접 만들거나, 추천 루틴에서 가져와 보세요.</p>
+          <p className="muted" style={{ margin: 0 }}>아직 루틴이 없어요.<br />운동 시작을 눌러 바로 기록하거나, 루틴을 만들어 두면 운동할 때 가져올 수 있어요.</p>
           <div className="spacer" />
           <button className="block" onClick={() => void tryDemo()}>🧪 1분 체험으로 사용법 배우기</button>
         </div>
       )}
 
+      {myRoutines.length > 0 && <h2>내 루틴</h2>}
       {myRoutines.map((r) => (
         <div className="card between" key={r.id}>
           <div>
@@ -105,14 +119,14 @@ export default function Home() {
             <div className="small-muted">{r.exercises.length}개 운동</div>
           </div>
           <div className="row">
-            <button className="primary small" onClick={() => navigate(`/session/${r.id}`)}>시작</button>
+            <button className="primary small" onClick={() => navigate(`/workout?routine=${r.id}`)}>시작</button>
             <button className="small" onClick={() => navigate(`/routine/${r.id}`)}>편집</button>
           </div>
         </div>
       ))}
 
       <div className="spacer" />
-      <Link to="/routine/new"><button className="primary block" data-tour="create">+ 루틴 만들기</button></Link>
+      <Link to="/routine/new"><button className="block" data-tour="create">+ 루틴 만들기</button></Link>
       <div className="spacer" />
       <Link to="/recommended"><button className="block" data-tour="recommended">⭐ 유명 보디빌더 추천 루틴</button></Link>
 
