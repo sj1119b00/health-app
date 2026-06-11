@@ -55,9 +55,12 @@ export interface SessionEntry {
   sets: SetRecord[]
 }
 
+/** 루틴 없이 자유롭게 기록한 운동 세션의 routineId. (루틴 id는 1부터 시작하므로 0은 안전한 빈 값) */
+export const FREE_ROUTINE_ID = 0
+
 export interface Session {
   id?: number
-  routineId: number
+  routineId: number // FREE_ROUTINE_ID(0)이면 루틴 없이 자유 기록한 운동
   date: string // ISO
   entries: SessionEntry[]
   note: string

@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import Home from './screens/Home'
 import RoutineEdit from './screens/RoutineEdit'
 import Session from './screens/Session'
+import Workout from './screens/Workout'
 import History from './screens/History'
 import Settings from './screens/Settings'
 import Recommended from './screens/Recommended'
@@ -14,6 +15,7 @@ export default function App() {
         <Route path="/routine/new" element={<RoutineEdit />} />
         <Route path="/routine/:id" element={<RoutineEdit />} />
         <Route path="/recommended" element={<Recommended />} />
+        <Route path="/workout" element={<Workout />} />
         <Route path="/session/:routineId" element={<Session />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />

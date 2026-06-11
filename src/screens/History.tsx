@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { Session } from '../types'
+import { FREE_ROUTINE_ID, type Session } from '../types'
 import { listAllSessions, listRoutines, listExercises } from '../repo'
 import { monthCells, dateKey, sessionDateKey } from '../logic/calendar'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
@@ -63,7 +63,8 @@ export default function History() {
   const todayKey = dateKey(new Date())
   const daySessions = byDay.get(effSelected) ?? []
 
-  const routineName = (id: number) => routines.find((r) => r.id === id)?.name ?? '(삭제된 루틴)'
+  const routineName = (id: number) =>
+    id === FREE_ROUTINE_ID ? '자유 운동' : routines.find((r) => r.id === id)?.name ?? '(삭제된 루틴)'
   const exName = (id: number) => exercises.find((e) => e.id === id)?.name ?? '(운동)'
 
   function moveMonth(d: -1 | 1) {
