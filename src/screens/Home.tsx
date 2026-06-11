@@ -13,7 +13,7 @@ const HOME_TOUR: CoachStep[] = [
   {
     target: 'start-workout',
     title: '운동 시작',
-    body: '바로 운동을 시작하세요. 미리 만든 루틴을 가져올 수도 있고, 루틴 없이 그때그때 한 운동을 바로바로 기록할 수도 있어요.',
+    body: '누르면 내 루틴 목록이 나와요. 골라서 시작하거나, 루틴 없이 그때그때 한 운동을 바로바로 기록할 수도 있어요.',
   },
   {
     target: 'create',
@@ -100,7 +100,7 @@ export default function Home() {
         ▶ 운동 시작
       </button>
       <p className="small-muted" style={{ marginTop: 8, marginBottom: 18 }}>
-        바로 시작해서 루틴을 가져오거나, 루틴 없이 그때그때 한 운동을 기록할 수 있어요.
+        누르면 내 루틴을 골라 시작하거나, 루틴 없이 그때그때 한 운동을 기록할 수 있어요.
       </p>
 
       {myRoutines.length === 0 && !demoRoutine && (
@@ -118,10 +118,7 @@ export default function Home() {
             <div className="title-lg">{r.name}</div>
             <div className="small-muted">{r.exercises.length}개 운동</div>
           </div>
-          <div className="row">
-            <button className="primary small" onClick={() => navigate(`/workout?routine=${r.id}`)}>시작</button>
-            <button className="small" onClick={() => navigate(`/routine/${r.id}`)}>편집</button>
-          </div>
+          <button className="small" onClick={() => navigate(`/routine/${r.id}`)}>편집</button>
         </div>
       ))}
 

@@ -357,12 +357,29 @@ export default function Workout() {
       )}
 
       {work.length === 0 && (
-        <div className="card">
-          <p className="muted" style={{ margin: 0 }}>
-            운동을 시작했어요! 💪<br />
-            루틴을 가져오거나, 한 운동씩 바로 담아서 기록하세요.
-          </p>
-        </div>
+        <>
+          <div className="card">
+            <p className="muted" style={{ margin: 0 }}>
+              운동을 시작했어요! 💪<br />
+              {routines.length > 0
+                ? '내 루틴을 골라 시작하거나, 한 운동씩 바로 담아서 기록하세요.'
+                : '한 운동씩 바로 담아서 기록하세요.'}
+            </p>
+          </div>
+          {routines.length > 0 && <h2>내 루틴</h2>}
+          {routines.map((r) => (
+            <button className="card between block" key={r.id} style={{ textAlign: 'left' }}
+              onClick={() => void importRoutine(r.id!)}>
+              <div>
+                <div className="title-lg">{r.name}</div>
+                <div className="small-muted">
+                  {r.exercises.map((re) => exById[re.exerciseId]?.name).filter(Boolean).join(', ') || `${r.exercises.length}개 운동`}
+                </div>
+              </div>
+              <span className="badge">시작</span>
+            </button>
+          ))}
+        </>
       )}
 
       {work.map((e, ei) => {
@@ -443,10 +460,12 @@ export default function Workout() {
         )
       })}
 
-      <div className="spacer" />
-      <button className="block" onClick={() => setMode('pickRoutine')} disabled={routines.length === 0}>
-        📋 루틴 가져오기
-      </button>
+      {work.length > 0 && routines.length > 0 && (
+        <>
+          <div className="spacer" />
+          <button className="block" onClick={() => setMode('pickRoutine')}>📋 루틴 가져오기</button>
+        </>
+      )}
       <div className="spacer" />
       <button className="block" disabled={catalog.length === 0} onClick={addExerciseCard}>+ 운동 추가</button>
       <div className="spacer" />
