@@ -17,7 +17,7 @@ const ROUTINE_TOUR: CoachStep[] = [
   {
     target: 'add-exercise',
     title: '운동 추가',
-    body: '누르면 운동이 하나 담기고, 장비 → 부위 → 종목 순서로 바로 고를 수 있어요. 무게·횟수·세트도 그 카드에서 정해요.',
+    body: '누르면 장비 → 부위 → 종목 순서로 고르는 칸이 열려요. 종목을 고르면 운동이 담기고, 무게·횟수·세트는 담긴 카드에서 정해요.',
   },
   {
     target: 'custom-add',
@@ -48,6 +48,9 @@ export default function RoutineEdit() {
 
   // 종목 변경 콤보(장비→부위→종목)가 열려 있는 카드 인덱스
   const [editingIdx, setEditingIdx] = useState<number | null>(null)
+
+  // "+ 운동 추가" 고르기 카드: 장비·부위만 미리 채우고 종목은 직접 골라야 담긴다
+  const [picker, setPicker] = useState<{ muscle: Muscle; equipment: Equipment } | null>(null)
 
   useEffect(() => {
     void (async () => {
@@ -153,24 +156,19 @@ export default function RoutineEdit() {
     setShowNew(true)
   }
 
-  /** "+ 운동 추가": 마지막 운동과 같은 부위·장비(없으면 같은 부위)의 첫 운동을 담고 종목 변경 콤보를 바로 연다 */
-  function addExerciseCard() {
+  /** "+ 운동 추가": 종목이 선택되지 않은 고르기 카드를 연다 (장비·부위는 마지막 운동 기준) */
+  function openPicker() {
     const last = routine.exercises.length > 0
       ? exById[routine.exercises[routine.exercises.length - 1].exerciseId]
       : undefined
-    const muscle = last?.muscle ?? '가슴'
-    const equipment = last?.equipment ?? 'freeweight'
-    const next = catalog.find((e) => e.muscle === muscle && e.equipment === equipment && !addedIds.has(e.id!))
-      ?? catalog.find((e) => e.muscle === muscle && !addedIds.has(e.id!))
-      ?? catalog.find((e) => !addedIds.has(e.id!))
-    if (!next) {
-      openCustomForm()
-      alert('추가할 수 있는 운동이 없어요. 아래 "직접 추가"로 만들어 보세요.')
-      return
-    }
-    addExerciseRow(next.id!)
-    setEditingIdx(routine.exercises.length) // 새 카드의 종목 변경 콤보 열기
+    setEditingIdx(null)
+    setPicker({ muscle: last?.muscle ?? '가슴', equipment: last?.equipment ?? 'freeweight' })
   }
+
+  /** 고르기 카드의 종목 후보 (이미 담긴 운동 제외) */
+  const pickerCandidates = picker
+    ? catalog.filter((e) => e.muscle === picker.muscle && e.equipment === picker.equipment && !addedIds.has(e.id!))
+    : []
 
   async function createExercise() {
     const name = newName.trim()
@@ -226,7 +224,7 @@ export default function RoutineEdit() {
         return (
           <div className="card" key={idx}>
             <div className="between" style={{ marginBottom: 10 }}>
-              <button type="button" className="exname" onClick={() => setEditingIdx(editingIdx === idx ? null : idx)}>
+              <button type="button" className="exname" onClick={() => { setPicker(null); setEditingIdx(editingIdx === idx ? null : idx) }}>
                 <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
                 {ex && (
                   <span className="small-muted" style={{ display: 'block' }}>
@@ -284,8 +282,43 @@ export default function RoutineEdit() {
         )
       })}
 
+      {picker && (
+        <div className="card">
+          <div className="between" style={{ marginBottom: 10 }}>
+            <span className="title-lg">운동 고르기</span>
+            <button className="small" onClick={() => setPicker(null)}>닫기</button>
+          </div>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <label className="field">장비
+              <select value={picker.equipment}
+                onChange={(e) => setPicker({ ...picker, equipment: e.target.value as Equipment })}>
+                {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+              </select>
+            </label>
+            <label className="field">부위
+              <select value={picker.muscle}
+                onChange={(e) => setPicker({ ...picker, muscle: e.target.value as Muscle })}>
+                {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+          </div>
+          {pickerCandidates.length > 0 ? (
+            <label className="field">종목
+              <select value="" onChange={(e) => { addExerciseRow(Number(e.target.value)); setPicker(null) }}>
+                <option value="" disabled>운동을 고르세요</option>
+                {pickerCandidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          ) : (
+            <p className="small-muted" style={{ margin: 0 }}>
+              이 조합의 운동이 없거나 모두 담겨 있어요. 다른 장비·부위를 고르거나 아래 "직접 추가"로 만들어 보세요.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="spacer" />
-      <button className="primary block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={addExerciseCard}>
+      <button className="primary block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker}>
         + 운동 추가
       </button>
 

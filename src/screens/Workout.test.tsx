@@ -22,29 +22,40 @@ function renderWorkout() {
   )
 }
 
-/** "+ 운동 추가" 클릭(로딩 끝나길 기다린 후) */
+/** "+ 운동 추가" 클릭 → 고르기 카드에서 첫 종목을 골라 담는다 */
 async function addExercise() {
   fireEvent.click(await screen.findByText('+ 운동 추가'))
+  const select = screen.getByLabelText('종목') as HTMLSelectElement
+  fireEvent.change(select, { target: { value: select.options[1].value } }) // [0]은 "운동을 고르세요"
 }
 
 describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)', () => {
-  it('운동 추가를 누르면 카드가 담기고 종목 콤보가 바로 열린다', async () => {
+  it('운동 추가를 누르면 종목이 선택되지 않은 고르기 카드가 열린다', async () => {
+    renderWorkout()
+    fireEvent.click(await screen.findByText('+ 운동 추가'))
+    expect(screen.getByText('운동 고르기')).toBeInTheDocument()
+    expect((screen.getByLabelText('종목') as HTMLSelectElement).value).toBe('') // 자동 선택 없음
+    expect(screen.queryByText('벤치프레스', { selector: '.title-lg' })).not.toBeInTheDocument()
+  })
+
+  it('종목을 고르면 운동이 담기고 고르기 카드는 닫힌다', async () => {
     renderWorkout()
     await addExercise()
     expect(screen.getByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
-    expect(screen.getByLabelText('종목')).toBeInTheDocument() // 콤보 자동 열림
+    expect(screen.queryByText('운동 고르기')).not.toBeInTheDocument()
   })
 
-  it('한 번 더 누르면 같은 부위·장비의 다음 운동이 담긴다', async () => {
+  it('이미 담긴 운동은 고르기 종목 후보에서 빠진다', async () => {
     renderWorkout()
-    await addExercise()
-    await addExercise()
+    await addExercise() // 벤치프레스
+    await addExercise() // 같은 조합의 다음 운동
     expect(screen.getByText('인클라인 벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
   })
 
-  it('부위를 바꾸면 그 조합의 첫 운동으로 교체된다', async () => {
+  it('카드의 종목 변경에서 부위를 바꾸면 그 조합의 첫 운동으로 교체된다', async () => {
     renderWorkout()
     await addExercise()
+    fireEvent.click(screen.getByText(/종목 변경/))
     fireEvent.change(screen.getByLabelText('부위'), { target: { value: '등' } })
     expect(screen.getByText('데드리프트', { selector: '.title-lg' })).toBeInTheDocument()
   })
@@ -52,6 +63,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
   it('종목 콤보로 같은 조합의 다른 운동을 고를 수 있다', async () => {
     renderWorkout()
     await addExercise()
+    fireEvent.click(screen.getByText(/종목 변경/))
     const select = screen.getByLabelText('종목')
     const option = [...(select as HTMLSelectElement).options].find((o) => o.text === '덤벨 플라이')!
     fireEvent.change(select, { target: { value: option.value } })
