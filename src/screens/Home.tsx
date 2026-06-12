@@ -33,7 +33,7 @@ const HOME_TOUR: CoachStep[] = [
   {
     target: 'settings',
     title: '설정',
-    body: '휴식 시간, AI 루틴 가져오기, 데이터 백업은 여기서 해요. 이 안내를 다시 보고 싶을 때도 설정에서 켤 수 있어요.',
+    body: '루틴 관리(이름 변경·수정·삭제), 휴식 시간, AI 루틴 가져오기, 데이터 백업은 여기서 해요. 이 안내를 다시 보고 싶을 때도 설정에서 켤 수 있어요.',
   },
 ]
 
@@ -110,17 +110,6 @@ export default function Home() {
           <button className="block" onClick={() => void tryDemo()}>🧪 1분 체험으로 사용법 배우기</button>
         </div>
       )}
-
-      {myRoutines.length > 0 && <h2>내 루틴</h2>}
-      {myRoutines.map((r) => (
-        <div className="card between" key={r.id}>
-          <div>
-            <div className="title-lg">{r.name}</div>
-            <div className="small-muted">{r.exercises.length}개 운동</div>
-          </div>
-          <button className="small" onClick={() => navigate(`/routine/${r.id}`)}>편집</button>
-        </div>
-      ))}
 
       <div className="spacer" />
       <Link to="/routine/new"><button className="block" data-tour="create">+ 루틴 만들기</button></Link>

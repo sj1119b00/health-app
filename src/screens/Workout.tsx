@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { Exercise, Routine, SessionEntry, SetRecord, Equipment, Muscle } from '../types'
+import type { Exercise, Routine, RoutineExercise, SessionEntry, SetRecord, Equipment, Muscle } from '../types'
 import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS, incrementForMuscle, FREE_ROUTINE_ID } from '../types'
 import {
   listExercises, listRoutines, getRoutine, getLatestSession, listAllSessions,
-  addSession, addExercise, getSettings,
+  addSession, addExercise, getSettings, saveRoutine,
 } from '../repo'
 import { suggestNextTargets } from '../logic/suggest'
 import { finalizeSets } from '../logic/finalize'
@@ -23,6 +23,11 @@ interface WorkEntry {
 }
 
 const DEFAULT_SETS = 3
+
+/** 루틴 없이 끝낸 운동을 자동 저장할 때 쓰는 루틴 이름 (예: "2026년 6월 11일 루틴") */
+function dateRoutineName(d: Date): string {
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 루틴`
+}
 
 // 진행 중인 자유 운동을 기기에 저장 → 앱을 닫았다 열어도 이어서 한다. (루틴 세션과는 별도 키)
 const ACTIVE_KEY = 'health:freeWorkout'
@@ -296,6 +301,7 @@ export default function Workout() {
 
   async function finish() {
     const entries: SessionEntry[] = []
+    const routineExercises: RoutineExercise[] = []
     for (const e of work) {
       const sets = e.sets.slice()
       while (sets.length > 0 && sets[sets.length - 1] == null) sets.pop() // 안 한 마지막 빈 세트는 버린다
@@ -307,12 +313,29 @@ export default function Workout() {
         targetSets: sets.length,
         sets: finalizeSets(sets),
       })
+      routineExercises.push({
+        exerciseId: e.exerciseId,
+        targetWeight: e.targetWeight,
+        targetReps: e.targetReps,
+        targetSets: sets.length,
+        restSeconds: e.restSeconds,
+      })
     }
     if (entries.length === 0) {
       if (!confirm('기록된 세트가 없어요. 저장하지 않고 나갈까요?')) return
       clearActive(); navigate('/'); return
     }
-    await addSession({ routineId, date: new Date().toISOString(), entries, note: '' })
+    // 루틴 없이 한 운동은 그 날짜 이름의 루틴으로 저장하고 세션을 연결 → 다음에 가져와서 이어할 수 있다
+    let sessionRoutineId = routineId
+    if (routineId === FREE_ROUTINE_ID) {
+      const existing = await listRoutines()
+      const names = new Set(existing.map((r) => r.name))
+      const base = dateRoutineName(new Date())
+      let name = base
+      for (let n = 2; names.has(name); n++) name = `${base} (${n})`
+      sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
+    }
+    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: '' })
     clearActive()
     navigate('/')
   }
@@ -500,6 +523,11 @@ export default function Workout() {
       {work.length > 0 && (
         <>
           <div className="spacer" />
+          {routineId === FREE_ROUTINE_ID && (
+            <p className="small-muted" style={{ marginTop: 0 }}>
+              종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 설정 → 루틴 관리에서 바꿀 수 있어요.
+            </p>
+          )}
           <button className="primary block" onClick={() => void finish()}>운동 종료</button>
         </>
       )}

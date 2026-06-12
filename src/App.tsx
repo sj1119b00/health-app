@@ -6,12 +6,14 @@ import Workout from './screens/Workout'
 import History from './screens/History'
 import Settings from './screens/Settings'
 import Recommended from './screens/Recommended'
+import Routines from './screens/Routines'
 
 export default function App() {
   return (
     <div className="app">
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/routines" element={<Routines />} />
         <Route path="/routine/new" element={<RoutineEdit />} />
         <Route path="/routine/:id" element={<RoutineEdit />} />
         <Route path="/recommended" element={<Recommended />} />

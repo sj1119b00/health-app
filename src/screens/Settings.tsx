@@ -78,6 +78,12 @@ export default function Settings() {
       </div>
 
       <div className="card">
+        <h2>루틴 관리</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>루틴 이름 변경, 운동·무게 수정, 삭제는 여기서 해요.</p>
+        <button className="block" onClick={() => navigate('/routines')}>📋 루틴 관리 열기</button>
+      </div>
+
+      <div className="card">
         <h2>기본 휴식 시간</h2>
         <label className="field">초
           <NumberField value={s.defaultRestSeconds} onChange={(n) => setS({ ...s, defaultRestSeconds: n })} />
