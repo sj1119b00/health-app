@@ -111,7 +111,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .timer .t { font-size: 1.5rem; font-weight: 800; flex: 1; font-variant-numeric: tabular-nums; }
 .timer button { background: rgba(255,255,255,.22); border: none; color: #fff; min-height: 40px; }
 
-.badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--done-bg); color: var(--done-text); }
+.badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--done-bg); color: var(--done-text); white-space: nowrap; flex-shrink: 0; }
 .badge.warn { background: #fef3c7; color: #b45309; }
 
 a { color: var(--accent); text-decoration: none; }

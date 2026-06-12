@@ -487,7 +487,8 @@ export default function Workout() {
         )
       })}
 
-      {work.length > 0 && routines.length > 0 && (
+      {/* 이미 루틴으로 운동 중이면 가져오기 버튼은 숨긴다 */}
+      {work.length > 0 && routines.length > 0 && routineId === FREE_ROUTINE_ID && (
         <>
           <div className="spacer" />
           <button className="block" onClick={() => setMode('pickRoutine')}>📋 루틴 가져오기</button>
