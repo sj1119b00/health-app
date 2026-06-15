@@ -86,6 +86,7 @@ export interface Settings {
   heightCm?: number
   bodyWeightKg?: number
   skeletalMuscleKg?: number
+  ageYears?: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {

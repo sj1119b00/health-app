@@ -122,6 +122,10 @@ export default function Settings() {
           <NumberField decimal value={s.skeletalMuscleKg ?? 0} onChange={(n) => setS({ ...s, skeletalMuscleKg: n || undefined })} />
         </label>
         <div className="spacer" />
+        <label className="field">나이(세)
+          <NumberField value={s.ageYears ?? 0} onChange={(n) => setS({ ...s, ageYears: n || undefined })} />
+        </label>
+        <div className="spacer" />
         <button className="primary block" onClick={() => void save()}>저장</button>
       </div>
 
