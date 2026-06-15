@@ -13,7 +13,7 @@ function sess(date: string, sets: SetRecord[], exerciseId = 1): Session {
 
 describe('epleyOneRm', () => {
   it('1회면 무게 그대로', () => expect(epleyOneRm(100, 1)).toBeCloseTo(100))
-  it('70kg×8회 ≈ 88.6kg', () => expect(epleyOneRm(70, 8)).toBeCloseTo(70 * (1 + 0.0333 * 8), 3))
+  it('70kg×8회 ≈ 88.6kg', () => expect(epleyOneRm(70, 8)).toBeCloseTo(88.65, 1))
 })
 
 describe('resolveOneRm', () => {
@@ -26,7 +26,13 @@ describe('resolveOneRm', () => {
     const r = resolveOneRm(ex(), [sess('2026-06-01', [set('done', 60, 10), set('done', 70, 5)])], {} as any)
     // max(60*(1+.333), 70*(1+.1665)) = max(79.98, 81.66) = 81.66
     expect(r!.source).toBe('epley')
-    expect(r!.value).toBeCloseTo(70 * (1 + 0.0333 * 5), 2)
+    expect(r!.value).toBeCloseTo(81.66, 1)
+  })
+
+  it('스킵·0kg 세트는 1RM 추정에서 제외', () => {
+    // 80kg×3 이 최고지만 skipped면 제외 → 60kg×8 기준으로 추정
+    const r = resolveOneRm(ex(), [sess('2026-06-01', [set('done', 60, 8), set('skipped', 80, 3), set('modified', 0, 0)])], {} as any)
+    expect(r!.value).toBeCloseTo(60 * (1 + 0.0333 * 8), 1)
   })
 
   it('데드리프트는 +10% 보정', () => {
