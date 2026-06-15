@@ -351,6 +351,15 @@ export default function RoutineEdit() {
         </div>
       )}
 
+      {id && (
+        <>
+          <div className="spacer" />
+          <button className="block" onClick={() => navigate(`/routine/${id}/suggest`)}>📈 무게 제안받기</button>
+          <p className="small-muted" style={{ marginTop: 8 }}>
+            그동안의 기록으로 다음 무게를 계산해 제안해요. 적용하기 전엔 아무것도 안 바뀌어요.
+          </p>
+        </>
+      )}
       <div className="spacer" />
       <button className="primary block" data-tour="save-routine" onClick={() => void save()}>저장</button>
       {id && (
