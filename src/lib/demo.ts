@@ -6,7 +6,7 @@ import {
 // 기록·세트 체크 한 사이클을 직접 보여준 뒤, 끝나면 흔적 없이 지운다.
 const DEMO_KEY = 'health:demoRoutineId'
 
-export const DEMO_WEIGHT = 40 // 어제 기록 무게(kg)
+const DEMO_WEIGHT = 40 // 어제 기록 무게(kg)
 
 export function getDemoRoutineId(): number | null {
   try {
