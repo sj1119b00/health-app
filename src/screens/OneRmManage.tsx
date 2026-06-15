@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Exercise } from '../types'
 import { EQUIPMENT_LABELS } from '../types'
-import { listExercises } from '../repo'
-import { db } from '../db'
+import { listExercises, updateExercise } from '../repo'
 import NumberField from '../components/NumberField'
 
 export default function OneRmManage() {
@@ -14,7 +13,7 @@ export default function OneRmManage() {
 
   async function setOneRm(ex: Exercise, value: number) {
     const manualOneRm = value > 0 ? value : undefined
-    await db.exercises.update(ex.id!, { manualOneRm })
+    await updateExercise(ex.id!, { manualOneRm })
     setList((l) => l.map((e) => (e.id === ex.id ? { ...e, manualOneRm } : e)))
   }
 
