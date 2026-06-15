@@ -1,0 +1,45 @@
+import { describe, it, expect } from 'vitest'
+import { buildStartSuggestions } from './startSuggestions'
+import type { Exercise, Routine, Session, Settings, SetRecord } from '../types'
+
+const bench: Exercise = { id: 1, name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 }
+const incline: Exercise = { id: 2, name: '인클라인 프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 }
+const byId: Record<number, Exercise> = { 1: bench, 2: incline }
+const settings: Settings = { id: 1, defaultRestSeconds: 90, goal: 'hypertrophy' }
+const NOW = Date.parse('2026-06-15T00:00:00Z')
+
+const routine: Routine = {
+  id: 10, name: '가슴', order: 0,
+  exercises: [
+    { exerciseId: 1, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 },
+    { exerciseId: 2, targetWeight: 40, targetReps: 10, targetSets: 3, restSeconds: 90 },
+  ],
+}
+const set = (s: SetRecord['status'], w: number, r: number): SetRecord => ({ status: s, weight: w, reps: r })
+const full = (w: number) => [set('done', w, 10), set('done', w, 10), set('done', w, 10)]
+function sess(date: string, exId: number, w: number): Session {
+  return { id: 1, routineId: 10, date, note: '', entries: [{ exerciseId: exId, targetWeight: w, targetReps: 10, targetSets: 3, sets: full(w) }] }
+}
+
+describe('buildStartSuggestions', () => {
+  it('변화 없으면 빈 배열', () => {
+    // 기록 없음 → 둘 다 basis progression 유지(변화 아님)
+    const rows = buildStartSuggestions(routine, [], byId, settings, NOW, {})
+    expect(rows).toEqual([])
+  })
+
+  it('2회 연속 성공한 운동만 행으로(raised), base=직전 수행', () => {
+    const sessions = [sess('2026-06-08', 1, 60), sess('2026-06-12', 1, 60)]
+    const lastPerf = { 1: { weight: 60, reps: 10 } }
+    const rows = buildStartSuggestions(routine, sessions, byId, settings, NOW, lastPerf)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ exerciseId: 1, name: '벤치프레스', baseWeight: 60, suggestedWeight: 62.5, raised: true })
+    expect(rows[0].reason).toContain('올렸')
+  })
+
+  it('base는 lastPerf 없으면 루틴 저장값 폴백', () => {
+    const sessions = [sess('2026-06-08', 1, 60), sess('2026-06-12', 1, 60)]
+    const rows = buildStartSuggestions(routine, sessions, byId, settings, NOW, {})
+    expect(rows[0].baseWeight).toBe(60) // re.targetWeight
+  })
+})
