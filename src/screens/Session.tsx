@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, SessionEntry, SetRecord } from '../types'
-import { getRoutine, listExercises, getLatestSession, addSession, saveRoutine } from '../repo'
-import { suggestNextTargets, type Suggestion } from '../logic/suggest'
+import { getRoutine, listExercises, addSession, saveRoutine } from '../repo'
 import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
@@ -11,26 +10,16 @@ import NumberField from '../components/NumberField'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { getDemoRoutineId } from '../lib/demo'
 
-// 사용법 체험: 어제 기록 → 오늘 무게 자동 제안까지를 실제 화면으로 보여준다.
+// 사용법 체험: 어제 기록 → 오늘 세트 체크 → 기록 저장을 실제 화면으로 보여준다.
 const DEMO_TOUR: CoachStep[] = [
   {
     title: '사용법 체험 🧪',
-    body: '체험 루틴으로 어제 40kg 운동을 마쳤다고 가정한 상황이에요. 여기는 운동을 시작하기 전에 오늘 목표를 확인하는 화면이에요.',
-  },
-  {
-    target: 'last-record',
-    title: '① 지난번 기록',
-    body: '어제 40kg으로 10회씩 모든 세트를 성공한 기록이에요. FitMate는 운동할 때마다 이 기록을 기억해요.',
-  },
-  {
-    target: 'suggest-raise',
-    title: '② 무게 자동 제안',
-    body: '지난번에 모든 세트를 성공했기 때문에 오늘은 2.5kg 올린 42.5kg을 제안했어요. 세트를 다 채우지 못하면 무게를 올리지 않고, 운동 중에 무게를 낮춰서 했다면 그 무게로 제안해요. 숫자는 직접 고칠 수도 있어요.',
+    body: '체험 루틴이에요. 여기서 오늘 목표를 확인하고 운동을 시작해요. 무게는 직접 고칠 수 있어요.',
   },
   {
     target: 'start-workout',
-    title: '③ 직접 해보세요!',
-    body: '완료를 누른 뒤 운동 시작을 누르고, 세트를 마칠 때마다 ✓를 눌러보세요. 마지막에 운동 종료를 누르면 오늘 기록이 저장되고 다음 안내가 이어져요.',
+    title: '직접 해보세요!',
+    body: '운동 시작을 누르고, 세트를 마칠 때마다 ✓를 눌러보세요. 마지막에 운동 종료를 누르면 오늘 기록이 저장돼요.',
   },
 ]
 
@@ -48,7 +37,7 @@ const SESSION_TOUR: CoachStep[] = [
   {
     target: 'finish',
     title: '운동 종료',
-    body: '운동을 마치면 눌러서 기록을 저장하세요. 이 기록을 바탕으로 다음 운동의 무게를 자동으로 제안해 드려요.',
+    body: '운동을 마치면 눌러서 기록을 저장하세요. 이렇게 모든 운동이 자동으로 기록돼요.',
   },
 ]
 
@@ -78,7 +67,6 @@ export default function Session() {
   const [phase, setPhase] = useState<Phase>('loading')
   const [routine, setRoutine] = useState<Routine | null>(null)
   const [exercises, setExercises] = useState<Exercise[]>([])
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [targets, setTargets] = useState<number[]>([])
   const [work, setWork] = useState<WorkEntry[]>([])
 
@@ -112,12 +100,7 @@ export default function Session() {
         return
       }
 
-      const last = await getLatestSession(r.id!)
-      const byId: Record<number, Exercise> = {}
-      exs.forEach((e) => { if (e.id != null) byId[e.id] = e })
-      const sugg = suggestNextTargets(r, last ?? null, byId)
-      setSuggestions(sugg)
-      setTargets(sugg.map((s) => s.suggestedWeight))
+      setTargets(r.exercises.map((re) => re.targetWeight))
       setPhase('start')
     })()
     // timer.resume는 안정적(useCallback). 마운트 시 1회만 실행.
@@ -224,21 +207,12 @@ export default function Session() {
 
         {routine.exercises.map((re, i) => {
           const ex = exById[re.exerciseId]
-          const s = suggestions[i]
           const weighted = ex?.equipment !== 'bodyweight'
           return (
             <div className="card" key={i}>
               <div className="between" style={{ marginBottom: 10 }}>
                 <span className="title-lg">{ex?.name ?? '(운동)'}</span>
-                {s?.raised && <span className="badge" data-tour="suggest-raise">무게 올림 제안</span>}
-                {s?.lowered && <span className="badge warn">무게 내림 반영</span>}
               </div>
-              {s?.lastSets && (
-                <div className="small-muted" data-tour="last-record" style={{ marginBottom: 10 }}>
-                  지난번 {s.lastTargetWeight ? `${s.lastTargetWeight}kg ` : ''}
-                  {s.lastSets.map((x) => (x.status === 'skipped' ? '—' : x.reps)).join('/')}회
-                </div>
-              )}
               <div className="row">
                 {weighted ? (
                   <label className="field">무게(kg)
