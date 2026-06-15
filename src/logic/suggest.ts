@@ -1,74 +1,112 @@
-import type { Exercise, Routine, Session, SetRecord } from '../types'
+import type { Exercise, Routine, Session, SessionEntry, SetRecord, Settings } from '../types'
+import { resolveOneRm } from './oneRepMax'
+import { prescribe, roundToIncrement } from './prescription'
+import { representativeWeight, shouldRaise } from './progression'
+import { elapsedDays, detrainFactor } from './detraining'
 
 export interface Suggestion {
   exerciseId: number
   suggestedWeight: number
+  targetReps?: number
   raised: boolean
   lowered: boolean
+  reason: string
+  lowConfidence: boolean
+  basis: 'progression' | 'detraining' | 'prescription' | 'none'
   lastSets?: SetRecord[]
   lastTargetWeight?: number
 }
 
-/** 실제로 가장 많이 든 무게(동률이면 높은 쪽). */
-function representativeWeight(sets: SetRecord[]): number {
-  const counts = new Map<number, number>()
-  for (const s of sets) counts.set(s.weight, (counts.get(s.weight) ?? 0) + 1)
-  let best = 0
-  let bestCount = -1
-  for (const [w, c] of counts) {
-    if (c > bestCount || (c === bestCount && w > best)) {
-      best = w
-      bestCount = c
-    }
+/** 해당 운동이 (수행 세트 1개 이상으로) 등장하는 세션을 최신순으로. */
+function exerciseSessions(exerciseId: number, all: Session[]): { date: string; entry: SessionEntry }[] {
+  const out: { date: string; entry: SessionEntry }[] = []
+  for (const s of all) {
+    const entry = s.entries.find((e) => e.exerciseId === exerciseId)
+    if (entry && entry.sets.some((x) => x.status !== 'skipped')) out.push({ date: s.date, entry })
   }
-  return best
+  return out.sort((a, b) => b.date.localeCompare(a.date))
 }
 
-/**
- * 다음 세션 목표 제안. 실제 수행한 무게를 기준으로 한다.
- * - 모든 세트를 목표 무게·횟수 이상으로 완수 → 실제 최고 무게 + 증가폭(올림 제안)
- * - 일부 미달/감량 → 실제로 가장 많이 든 무게로 제안(내려갔으면 내림 반영)
- * - 맨몸/기록 없음 → 루틴 기준값 유지
- */
+function oneRmSuffix(exercise: Exercise, sessions: Session[], settings: Settings): string {
+  const r = resolveOneRm(exercise, sessions, settings)
+  return r ? ` (추정 1RM ~${Math.round(r.value)}kg)` : ''
+}
+
 export function suggestNextTargets(
   routine: Routine,
-  lastSession: Session | null,
+  allSessions: Session[],
   exercisesById: Record<number, Exercise>,
+  settings: Settings,
+  nowMs: number,
 ): Suggestion[] {
-  return routine.exercises.map((re) => {
+  return routine.exercises.map((re): Suggestion => {
     const ex = exercisesById[re.exerciseId]
-    let suggestedWeight = re.targetWeight
-    let raised = false
-    let lowered = false
-    let lastSets: SetRecord[] | undefined
-    let lastTargetWeight: number | undefined
-
-    const lastEntry = lastSession?.entries.find((e) => e.exerciseId === re.exerciseId)
-    if (lastEntry) {
-      lastSets = lastEntry.sets
-      lastTargetWeight = lastEntry.targetWeight
+    const blank: Suggestion = {
+      exerciseId: re.exerciseId, suggestedWeight: re.targetWeight, raised: false, lowered: false,
+      reason: '', lowConfidence: false, basis: 'none',
     }
 
-    if (ex && ex.equipment !== 'bodyweight' && lastEntry) {
-      const performed = lastEntry.sets.filter((s) => s.status !== 'skipped')
-      if (performed.length === 0) {
-        suggestedWeight = lastEntry.targetWeight
-      } else {
-        const metAll =
-          lastEntry.sets.length === lastEntry.targetSets &&
-          lastEntry.sets.every(
-            (s) => s.status !== 'skipped' && s.weight >= lastEntry.targetWeight && s.reps >= lastEntry.targetReps,
-          )
-        if (metAll) {
-          suggestedWeight = Math.max(...performed.map((s) => s.weight)) + ex.incrementKg
-          raised = true
-        } else {
-          suggestedWeight = representativeWeight(performed)
-          lowered = suggestedWeight < lastEntry.targetWeight
+    // 1) 맨몸 운동: 무게 제안 없음
+    if (!ex || ex.equipment === 'bodyweight') {
+      return { ...blank, suggestedWeight: 0, reason: '맨몸 운동이라 무게 제안이 없어요.' }
+    }
+
+    const history = exerciseSessions(re.exerciseId, allSessions)
+
+    // 2) 기록 있음 → 점진증량 + 디트레이닝
+    if (history.length > 0) {
+      const newest = history[0]
+      const performed = newest.entry.sets.filter((s) => s.status !== 'skipped')
+      const base = representativeWeight(newest.entry.sets)
+      const lastSets = newest.entry.sets
+      const lastTargetWeight = newest.entry.targetWeight
+      const days = elapsedDays(newest.date, nowMs)
+      const factor = detrainFactor(days)
+
+      if (factor < 1) {
+        const w = Math.max(ex.incrementKg, roundToIncrement(base * factor, ex.incrementKg))
+        return {
+          ...blank, suggestedWeight: w, lowered: true, basis: 'detraining', lastSets, lastTargetWeight,
+          reason: `${days}일 쉬었어요 → 관절 적응을 위해 직전 무게의 ${Math.round(factor * 100)}%로 시작하길 권해요.`,
         }
+      }
+
+      const raise = shouldRaise(history.map((h) => h.entry))
+      if (raise) {
+        const top = Math.max(...performed.map((s) => s.weight))
+        const w = roundToIncrement(top + ex.incrementKg, ex.incrementKg)
+        return {
+          ...blank, suggestedWeight: w, raised: true, basis: 'progression', lastSets, lastTargetWeight,
+          reason: `지난 2회 모두 목표를 채웠어요 → ${ex.incrementKg}kg 올렸어요.${oneRmSuffix(ex, allSessions, settings)}`,
+        }
+      }
+      const lowered = base < lastTargetWeight
+      return {
+        ...blank, suggestedWeight: base, lowered, basis: 'progression', lastSets, lastTargetWeight,
+        reason: lowered
+          ? '지난번 무게를 낮춰서 했어요 → 그 무게로 두었어요.'
+          : '아직 2회 연속으로는 다 못 채워서 같은 무게로 둘게요.',
       }
     }
 
-    return { exerciseId: re.exerciseId, suggestedWeight, raised, lowered, lastSets, lastTargetWeight }
+    // 3) 기록 없음 → 1RM(수동/신체정보)으로 목표별 처방
+    const oneRm = resolveOneRm(ex, allSessions, settings)
+    if (oneRm) {
+      const { weight, reps } = prescribe(settings.goal, oneRm.value, ex.incrementKg)
+      const note = oneRm.source === 'body'
+        ? ' 신체정보 기반 대략적인 출발점이에요(기록이 쌓이면 더 정확해져요).'
+        : oneRm.lowConfidence ? ' ⚠ 추정 정확도가 낮으니 참고만 하세요.' : ''
+      return {
+        ...blank, suggestedWeight: weight, targetReps: reps, basis: 'prescription', lowConfidence: oneRm.lowConfidence,
+        reason: `추정 1RM ~${Math.round(oneRm.value)}kg · ${pctLabel(settings.goal)}로 계산했어요.${note}`,
+      }
+    }
+
+    // 4) 아무 신호 없음
+    return { ...blank, suggestedWeight: 0, reason: '기록이 쌓이면 제안할 수 있어요.' }
   })
+}
+
+function pctLabel(goal: Settings['goal']): string {
+  return goal === 'strength' ? '근력 85%' : goal === 'endurance' ? '근지구력 60%' : '근비대 72%'
 }
