@@ -1,4 +1,4 @@
-import type { TrainingGoal, Muscle } from '../types'
+import type { TrainingGoal, Muscle, SexKey } from '../types'
 
 // ── 1RM (검증됨: 보고서 A장) ──────────────────────────────
 export const EPLEY_COEF = 0.0333 // 1RM = w × (1 + 0.0333 × r)
@@ -23,7 +23,6 @@ export const DETRAIN_MAX = 0.2 // 최대 감량 캡(−20%)
 
 // ── 신체정보 기반 거친 추정 (스펙 외 확장, 미검증 휴리스틱) ──
 // 부위별 1RM ≈ 체중 × 배수. 성별 구분, '선택안함'=neutral(보수적).
-type SexKey = 'male' | 'female' | 'neutral'
 export const BODY_MULT: Record<Muscle, Record<SexKey, number>> = {
   가슴: { male: 0.75, female: 0.45, neutral: 0.55 },
   등: { male: 0.7, female: 0.42, neutral: 0.52 },

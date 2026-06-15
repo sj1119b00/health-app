@@ -3,6 +3,8 @@ export type Muscle = '가슴' | '등' | '어깨' | '이두' | '삼두' | '하체
 
 export type TrainingGoal = 'strength' | 'hypertrophy' | 'endurance'
 export type Sex = 'male' | 'female'
+/** 성별 미선택 시 보수적 중립 배수를 쓰기 위한 키. (신체정보 추정 전용) */
+export type SexKey = 'male' | 'female' | 'neutral'
 
 export const TRAINING_GOAL_LABELS: Record<TrainingGoal, { label: string; hint: string }> = {
   hypertrophy: { label: '근비대', hint: '보통 헬스 · 근육 키우기' },
