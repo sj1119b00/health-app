@@ -52,6 +52,16 @@ describe('buildStartSuggestions', () => {
     expect(rows[0].suggestedWeight).toBeLessThan(60)
   })
 
+  it('base는 예전 최고가 아니라 직전 세션 기준(엔진과 일치)', () => {
+    // 예전 70kg(한 번) 뒤, 최근 2회 연속 60kg 성공 → 직전 세션 기준 60에서 +2.5
+    const sessions = [sess('2026-05-20', 1, 70), sess('2026-06-08', 1, 60), sess('2026-06-12', 1, 60)]
+    const lastPerf = { 1: { weight: 70, reps: 10 } } // 전 세션 통틀어 최고는 70
+    const rows = buildStartSuggestions(routine, sessions, byId, settings, NOW, lastPerf)
+    expect(rows[0].baseWeight).toBe(60) // 70 아님 — 직전 세션 대표 무게
+    expect(rows[0].suggestedWeight).toBe(62.5)
+    expect(rows[0].raised).toBe(true)
+  })
+
   it('맨몸 운동은 제외된다', () => {
     const pullup: Exercise = { id: 3, name: '풀업', equipment: 'bodyweight', muscle: '등', incrementKg: 0 }
     const r: Routine = { ...routine, exercises: [{ exerciseId: 3, targetWeight: 0, targetReps: 10, targetSets: 3, restSeconds: 60 }] }

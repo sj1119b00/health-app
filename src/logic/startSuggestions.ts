@@ -1,10 +1,11 @@
 import type { Exercise, Routine, Session, Settings } from '../types'
 import { suggestNextTargets } from './suggest'
+import { representativeWeight } from './progression'
 
 export interface StartSuggestionRow {
   exerciseId: number
   name: string
-  baseWeight: number // 현재/원래 무게: 직전 수행, 없으면 루틴 저장값
+  baseWeight: number // 현재/원래 무게: 직전 세션 대표 무게(엔진 기준과 일치), 없으면 lastPerf·루틴 저장값
   suggestedWeight: number
   raised: boolean
   lowered: boolean
@@ -31,7 +32,10 @@ export function buildStartSuggestions(
     rows.push({
       exerciseId: re.exerciseId,
       name: ex.name,
-      baseWeight: lastPerf[re.exerciseId]?.weight ?? re.targetWeight,
+      // 엔진이 비교한 "직전 세션" 기준과 맞춤 → 예전에 더 무겁게 든 기록 때문에 "현재>제안 ▲" 모순 방지
+      baseWeight: s.lastSets && s.lastSets.length > 0
+        ? representativeWeight(s.lastSets)
+        : (lastPerf[re.exerciseId]?.weight ?? re.targetWeight),
       suggestedWeight: s.suggestedWeight,
       raised: s.raised,
       lowered: s.lowered,
