@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { Settings as SettingsT } from '../types'
-import { DEFAULT_SETTINGS } from '../types'
+import type { Settings as SettingsT, TrainingGoal, Sex } from '../types'
+import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
 import { getSettings, saveSettings, exportAllJson, importJson, importRoutinesJson } from '../repo'
 import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
 import { hardRefresh } from '../lib/refresh'
@@ -81,6 +81,54 @@ export default function Settings() {
         <h2>루틴 관리</h2>
         <p className="small-muted" style={{ marginTop: 0 }}>루틴 이름 변경, 운동·무게 수정, 삭제는 여기서 해요.</p>
         <button className="block" onClick={() => navigate('/routines')}>📋 루틴 관리 열기</button>
+      </div>
+
+      <div className="card">
+        <h2>훈련 목표</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>무게 제안을 이 목표에 맞춰 계산해요. 잘 모르면 근비대로 두세요.</p>
+        {(Object.keys(TRAINING_GOAL_LABELS) as TrainingGoal[]).map((g) => (
+          <label key={g} className="row" style={{ alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <input type="radio" name="goal" checked={s.goal === g} onChange={() => setS({ ...s, goal: g })} />
+            <span><b>{TRAINING_GOAL_LABELS[g].label}</b> <span className="small-muted">— {TRAINING_GOAL_LABELS[g].hint}</span></span>
+          </label>
+        ))}
+      </div>
+
+      <div className="card">
+        <h2>내 신체정보 (선택)</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>
+          성별·키·몸무게·골격근량은 없어도 돼요. 적어두면 처음 해보는 운동의 시작 무게를 대략 잡아줄 뿐이에요. 기록이 쌓이면 기록을 우선으로 계산해요.
+        </p>
+        <label className="field">성별
+          <select value={s.sex ?? ''} onChange={(e) => setS({ ...s, sex: (e.target.value || undefined) as Sex | undefined })}>
+            <option value="">선택 안 함</option>
+            <option value="male">남</option>
+            <option value="female">여</option>
+          </select>
+        </label>
+        <div className="spacer" />
+        <div className="row">
+          <label className="field">키(cm)
+            <NumberField value={s.heightCm ?? 0} onChange={(n) => setS({ ...s, heightCm: n || undefined })} />
+          </label>
+          <label className="field">몸무게(kg)
+            <NumberField decimal value={s.bodyWeightKg ?? 0} onChange={(n) => setS({ ...s, bodyWeightKg: n || undefined })} />
+          </label>
+        </div>
+        <div className="spacer" />
+        <label className="field">골격근량(kg)
+          <NumberField decimal value={s.skeletalMuscleKg ?? 0} onChange={(n) => setS({ ...s, skeletalMuscleKg: n || undefined })} />
+        </label>
+        <div className="spacer" />
+        <button className="primary block" onClick={() => void save()}>저장</button>
+      </div>
+
+      <div className="card">
+        <h2>1RM 관리 (선택)</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>
+          1RM은 한 번에 들 수 있는 최대 무게예요. 몰라도 돼요 — 기록으로 자동 추정하니, 아는 운동만 적어두면 더 정확해져요.
+        </p>
+        <button className="block" onClick={() => navigate('/one-rm')}>🏋️ 운동별 1RM 입력 열기</button>
       </div>
 
       <div className="card">
