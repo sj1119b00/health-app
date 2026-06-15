@@ -351,7 +351,8 @@ export default function RoutineEdit() {
         </div>
       )}
 
-      {!id && (
+      {/* 새 루틴이고 아직 비어 있을 때만: 만들기 시작하면 숨겨 입력 손실(이동) 방지 */}
+      {!id && routine.exercises.length === 0 && (
         <>
           <div className="spacer" />
           <button className="block" onClick={() => navigate('/recommended')}>⭐ 추천 루틴에서 가져오기</button>
