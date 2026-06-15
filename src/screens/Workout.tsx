@@ -257,7 +257,7 @@ export default function Workout() {
     // 이미 담긴 운동은 빼고 추가
     const fresh = built.entries.filter((e) => !addedIds.has(e.exerciseId))
     setWork((w) => [...w, ...fresh])
-    // 아직 루틴이 정해지지 않았으면 이 루틴 기준으로 기록(다음 운동 무게 제안에 반영)
+    // 아직 루틴이 정해지지 않았으면 이 루틴 기준으로 기록한다(이 운동의 이력으로 남음)
     if (routineId === FREE_ROUTINE_ID) { setRoutineId(built.id); setRoutineName(built.name) }
     setMode('workout')
   }
