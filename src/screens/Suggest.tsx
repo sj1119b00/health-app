@@ -59,7 +59,7 @@ export default function Suggest() {
         const none = s.basis === 'none'
         const dir = s.raised ? { icon: '▲', color: '#16a34a' } : s.lowered ? { icon: '▼', color: '#ea580c' } : { icon: '–', color: 'var(--muted)' }
         return (
-          <div className="card" key={i}>
+          <div className="card" key={re.exerciseId}>
             <div className="between" style={{ marginBottom: 8 }}>
               <span className="title-lg">{ex?.name ?? '(운동)'}</span>
               {s.lowConfidence && <span className="badge warn">참고</span>}

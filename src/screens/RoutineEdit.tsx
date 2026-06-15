@@ -37,6 +37,7 @@ export default function RoutineEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [routine, setRoutine] = useState<Routine>(emptyRoutine())
+  const [loadedJson, setLoadedJson] = useState<string | null>(null) // 저장 시점 스냅샷(미저장 편집 감지용)
   const [catalog, setCatalog] = useState<Exercise[]>([])
   const [defaultRest, setDefaultRest] = useState(90)
 
@@ -58,7 +59,7 @@ export default function RoutineEdit() {
       setDefaultRest((await getSettings()).defaultRestSeconds)
       if (id) {
         const r = await getRoutine(Number(id))
-        if (r) setRoutine(r)
+        if (r) { setRoutine(r); setLoadedJson(JSON.stringify(r)) }
       }
     })()
   }, [id])
@@ -354,7 +355,11 @@ export default function RoutineEdit() {
       {id && (
         <>
           <div className="spacer" />
-          <button className="block" onClick={() => navigate(`/routine/${id}/suggest`)}>📈 무게 제안받기</button>
+          <button className="block" onClick={() => {
+            const dirty = loadedJson != null && JSON.stringify(routine) !== loadedJson
+            if (dirty && !confirm('저장하지 않은 변경이 있어요. 이동하면 그 변경은 사라져요. 그대로 이동할까요?')) return
+            navigate(`/routine/${id}/suggest`)
+          }}>📈 무게 제안받기</button>
           <p className="small-muted" style={{ marginTop: 8 }}>
             그동안의 기록으로 다음 무게를 계산해 제안해요. 적용하기 전엔 아무것도 안 바뀌어요.
           </p>
