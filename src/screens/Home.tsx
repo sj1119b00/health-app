@@ -21,11 +21,6 @@ const HOME_TOUR: CoachStep[] = [
     body: '자주 하는 운동 묶음을 루틴으로 만들어 두면, 운동 시작할 때 한 번에 가져올 수 있어요. 무게·횟수·세트도 자유롭게 정해요.',
   },
   {
-    target: 'recommended',
-    title: '추천 루틴',
-    body: '아놀드, 로니 콜먼, 박재훈 같은 유명 보디빌더들의 루틴이 준비돼 있어요. 버튼 하나로 내 루틴에 추가하고, 무게만 내 수준에 맞게 넣으면 끝!',
-  },
-  {
     target: 'history',
     title: '기록',
     body: '운동을 마칠 때마다 자동으로 기록돼요. 지난 운동을 한눈에 볼 수 있어요.',
@@ -113,8 +108,6 @@ export default function Home() {
 
       <div className="spacer" />
       <Link to="/routine/new"><button className="block" data-tour="create">+ 루틴 만들기</button></Link>
-      <div className="spacer" />
-      <Link to="/recommended"><button className="block" data-tour="recommended">⭐ 유명 보디빌더 추천 루틴</button></Link>
 
       {/* key 분리: 같은 자리의 CoachMarks가 props만 갈아끼워지면 visible 초기값이 유지되므로 강제 재마운트 */}
       {demoDone
