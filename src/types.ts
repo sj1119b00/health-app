@@ -1,6 +1,15 @@
 export type Equipment = 'freeweight' | 'machine' | 'bodyweight'
 export type Muscle = '가슴' | '등' | '어깨' | '이두' | '삼두' | '하체'
 
+export type TrainingGoal = 'strength' | 'hypertrophy' | 'endurance'
+export type Sex = 'male' | 'female'
+
+export const TRAINING_GOAL_LABELS: Record<TrainingGoal, { label: string; hint: string }> = {
+  hypertrophy: { label: '근비대', hint: '보통 헬스 · 근육 키우기' },
+  strength: { label: '근력', hint: '무거운 무게 · 힘 기르기' },
+  endurance: { label: '근지구력', hint: '가벼운 무게 · 여러 번 반복' },
+}
+
 export const MUSCLES: Muscle[] = ['가슴', '등', '어깨', '이두', '삼두', '하체']
 
 export const EQUIPMENTS: Equipment[] = ['freeweight', 'machine', 'bodyweight']
@@ -22,6 +31,7 @@ export interface Exercise {
   equipment: Equipment
   muscle: Muscle
   incrementKg: number
+  manualOneRm?: number // 선택. 한 번에 들 수 있는 최대 무게(kg). 있으면 자동추정보다 우선
 }
 
 export interface RoutineExercise {
@@ -69,9 +79,15 @@ export interface Session {
 export interface Settings {
   id?: number // singleton, always 1
   defaultRestSeconds: number
+  goal: TrainingGoal // 훈련 목표
+  sex?: Sex // 이하 신체정보는 모두 선택(없어도 앱은 완전히 동작)
+  heightCm?: number
+  bodyWeightKg?: number
+  skeletalMuscleKg?: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 1,
   defaultRestSeconds: 90,
+  goal: 'hypertrophy',
 }

@@ -6,7 +6,7 @@ const data: BackupData = {
   exercises: [{ id: 1, name: '벤치', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 }],
   routines: [],
   sessions: [],
-  settings: [{ id: 1, defaultRestSeconds: 90 }],
+  settings: [{ id: 1, defaultRestSeconds: 90, goal: 'hypertrophy' as const }],
 }
 
 describe('backup', () => {
