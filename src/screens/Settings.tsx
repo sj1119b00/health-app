@@ -77,11 +77,7 @@ export default function Settings() {
         <Link to="/"><button className="ghost">홈</button></Link>
       </div>
 
-      <div className="card">
-        <h2>루틴 관리</h2>
-        <p className="small-muted" style={{ marginTop: 0 }}>루틴 이름 변경, 운동·무게 수정, 삭제는 여기서 해요.</p>
-        <button className="block" onClick={() => navigate('/routines')}>📋 루틴 관리 열기</button>
-      </div>
+      <h2 className="section-title">내 정보·목표</h2>
 
       <div className="card">
         <h2>훈련 목표</h2>
@@ -137,13 +133,12 @@ export default function Settings() {
         <button className="block" onClick={() => navigate('/one-rm')}>🏋️ 운동별 1RM 입력 열기</button>
       </div>
 
+      <h2 className="section-title">루틴</h2>
+
       <div className="card">
-        <h2>기본 휴식 시간</h2>
-        <label className="field">초
-          <NumberField value={s.defaultRestSeconds} onChange={(n) => setS({ ...s, defaultRestSeconds: n })} />
-        </label>
-        <div className="spacer" />
-        <button className="primary block" onClick={() => void save()}>저장</button>
+        <h2>루틴 관리</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>루틴 이름 변경, 운동·무게 수정, 삭제는 여기서 해요.</p>
+        <button className="block" onClick={() => navigate('/routines')}>📋 루틴 관리 열기</button>
       </div>
 
       <div className="card">
@@ -169,6 +164,19 @@ export default function Settings() {
             onChange={async (e) => { const f = e.target.files?.[0]; if (f) await importRoutines(await f.text()) }} />
         </label>
       </div>
+
+      <h2 className="section-title">운동</h2>
+
+      <div className="card">
+        <h2>기본 휴식 시간</h2>
+        <label className="field">초
+          <NumberField value={s.defaultRestSeconds} onChange={(n) => setS({ ...s, defaultRestSeconds: n })} />
+        </label>
+        <div className="spacer" />
+        <button className="primary block" onClick={() => void save()}>저장</button>
+      </div>
+
+      <h2 className="section-title">앱·데이터</h2>
 
       <div className="card">
         <h2>앱</h2>
