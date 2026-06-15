@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest'
+import { epleyOneRm, resolveOneRm } from './oneRepMax'
+import type { Exercise, Session, SetRecord } from '../types'
+
+const ex = (over: Partial<Exercise> = {}): Exercise =>
+  ({ id: 1, name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5, ...over })
+
+const set = (status: SetRecord['status'], weight: number, reps: number): SetRecord => ({ status, weight, reps })
+
+function sess(date: string, sets: SetRecord[], exerciseId = 1): Session {
+  return { id: 1, routineId: 1, date, note: '', entries: [{ exerciseId, targetWeight: 0, targetReps: 0, targetSets: sets.length, sets }] }
+}
+
+describe('epleyOneRm', () => {
+  it('1회면 무게 그대로', () => expect(epleyOneRm(100, 1)).toBeCloseTo(100))
+  it('70kg×8회 ≈ 88.6kg', () => expect(epleyOneRm(70, 8)).toBeCloseTo(70 * (1 + 0.0333 * 8), 3))
+})
+
+describe('resolveOneRm', () => {
+  it('수동 1RM이 있으면 그 값 우선(source=manual)', () => {
+    const r = resolveOneRm(ex({ manualOneRm: 120 }), [sess('2026-06-01', [set('done', 70, 8)])], {} as any)
+    expect(r).toMatchObject({ value: 120, source: 'manual', lowConfidence: false })
+  })
+
+  it('기록의 ≤10회 세트에서 Epley 최댓값 추정', () => {
+    const r = resolveOneRm(ex(), [sess('2026-06-01', [set('done', 60, 10), set('done', 70, 5)])], {} as any)
+    // max(60*(1+.333), 70*(1+.1665)) = max(79.98, 81.66) = 81.66
+    expect(r!.source).toBe('epley')
+    expect(r!.value).toBeCloseTo(70 * (1 + 0.0333 * 5), 2)
+  })
+
+  it('데드리프트는 +10% 보정', () => {
+    const r = resolveOneRm(ex({ name: '데드리프트', muscle: '등' }), [sess('2026-06-01', [set('done', 100, 5)])], {} as any)
+    expect(r!.value).toBeCloseTo(100 * (1 + 0.0333 * 5) * 1.1, 2)
+  })
+
+  it('고립운동(이두)은 lowConfidence', () => {
+    const r = resolveOneRm(ex({ name: '바벨컬', muscle: '이두' }), [sess('2026-06-01', [set('done', 30, 8)])], {} as any)
+    expect(r!.lowConfidence).toBe(true)
+  })
+
+  it('>10회 세트만 있으면 추정하되 lowConfidence', () => {
+    const r = resolveOneRm(ex(), [sess('2026-06-01', [set('done', 40, 20)])], {} as any)
+    expect(r!.lowConfidence).toBe(true)
+    expect(r!.source).toBe('epley')
+  })
+
+  it('기록·수동 모두 없고 신체정보도 없으면 null', () => {
+    const r = resolveOneRm(ex(), [], { goal: 'hypertrophy' } as any)
+    expect(r).toBeNull()
+  })
+
+  it('기록·수동 없지만 신체정보 있으면 body 추정(lowConfidence)', () => {
+    const r = resolveOneRm(ex(), [], { goal: 'hypertrophy', bodyWeightKg: 80, sex: 'male' } as any)
+    expect(r!.source).toBe('body')
+    expect(r!.lowConfidence).toBe(true)
+    expect(r!.value).toBeGreaterThan(0)
+  })
+})
