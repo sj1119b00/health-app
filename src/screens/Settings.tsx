@@ -88,10 +88,12 @@ export default function Settings() {
         <p className="small-muted" style={{ marginTop: 0 }}>무게 제안을 이 목표에 맞춰 계산해요. 잘 모르면 근비대로 두세요.</p>
         {(Object.keys(TRAINING_GOAL_LABELS) as TrainingGoal[]).map((g) => (
           <label key={g} className="row" style={{ alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <input type="radio" name="goal" checked={s.goal === g} onChange={() => setS({ ...s, goal: g })} />
+            <input type="radio" name="settings-goal" checked={s.goal === g} onChange={() => setS({ ...s, goal: g })} />
             <span><b>{TRAINING_GOAL_LABELS[g].label}</b> <span className="small-muted">— {TRAINING_GOAL_LABELS[g].hint}</span></span>
           </label>
         ))}
+        <div className="spacer" />
+        <button className="primary block" onClick={() => void save()}>저장</button>
       </div>
 
       <div className="card">
