@@ -2,11 +2,11 @@ import {
   importRoutines, getRoutine, saveRoutine, addSession, deleteRoutine, deleteSessionsForRoutine,
 } from '../repo'
 
-// 사용법 체험(데모): 체험용 루틴과 "어제 전부 성공한" 가짜 기록을 만들어
-// 무게 자동 제안까지 한 사이클을 직접 보여준 뒤, 끝나면 흔적 없이 지운다.
+// 사용법 체험(데모): 체험용 루틴과 "어제 운동한" 가짜 기록을 만들어
+// 기록·세트 체크 한 사이클을 직접 보여준 뒤, 끝나면 흔적 없이 지운다.
 const DEMO_KEY = 'health:demoRoutineId'
 
-export const DEMO_WEIGHT = 40 // 어제 기록 무게(kg). 벤치프레스 증가폭 2.5 → 오늘 42.5 제안
+export const DEMO_WEIGHT = 40 // 어제 기록 무게(kg)
 
 export function getDemoRoutineId(): number | null {
   try {
