@@ -3,10 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, SessionEntry, SetRecord, Equipment, Muscle } from '../types'
 import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS, incrementForMuscle, FREE_ROUTINE_ID } from '../types'
 import {
-  listExercises, listRoutines, getRoutine, getLatestSession, listAllSessions,
+  listExercises, listRoutines, getRoutine, listAllSessions,
   addSession, addExercise, getSettings, saveRoutine,
 } from '../repo'
-import { suggestNextTargets } from '../logic/suggest'
 import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
@@ -83,15 +82,13 @@ export default function Workout() {
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
 
-  // 루틴의 운동들을 오늘 목표(자동 제안 무게)로 환산해 WorkEntry 배열로 만든다.
-  async function buildRoutineEntries(rid: number, exs: Exercise[]): Promise<{ id: number; name: string; entries: WorkEntry[] } | null> {
+  // 루틴의 운동들을 루틴 저장값 그대로 WorkEntry 배열로 만든다.
+  async function buildRoutineEntries(rid: number): Promise<{ id: number; name: string; entries: WorkEntry[] } | null> {
     const r = await getRoutine(rid)
     if (!r?.id) return null
-    const last = await getLatestSession(r.id)
-    const sugg = suggestNextTargets(r, last ?? null, mapById(exs))
-    const entries: WorkEntry[] = r.exercises.map((re, i) => ({
+    const entries: WorkEntry[] = r.exercises.map((re) => ({
       exerciseId: re.exerciseId,
-      targetWeight: sugg[i].suggestedWeight,
+      targetWeight: re.targetWeight,
       targetReps: re.targetReps,
       restSeconds: re.restSeconds,
       sets: Array(re.targetSets).fill(null),
@@ -131,7 +128,7 @@ export default function Workout() {
       const rid = searchParams.get('routine')
       if (rid) {
         unlockAudio(); requestNotifyPermission()
-        const built = await buildRoutineEntries(Number(rid), exs)
+        const built = await buildRoutineEntries(Number(rid))
         if (built) { setRoutineId(built.id); setRoutineName(built.name); setWork(built.entries) }
       }
       setReady(true)
@@ -255,7 +252,7 @@ export default function Workout() {
 
   async function importRoutine(rid: number) {
     unlockAudio(); requestNotifyPermission()
-    const built = await buildRoutineEntries(rid, catalog)
+    const built = await buildRoutineEntries(rid)
     if (!built) return
     // 이미 담긴 운동은 빼고 추가
     const fresh = built.entries.filter((e) => !addedIds.has(e.exerciseId))
