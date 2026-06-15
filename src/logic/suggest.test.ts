@@ -56,7 +56,7 @@ describe('suggestNextTargets', () => {
   })
 
   it('오래 쉼(>21일) → 디트레이닝 감량, basis=detraining', () => {
-    // 마지막 수행 2026-05-01 → 45일 경과(6주). reduction=(6-3)*2.5%=7.5% → 60×0.925=55.5 → 2.5단위 반올림 55
+    // 마지막 수행 2026-05-01 → 45일 경과(ceil=7주). reduction=(7-3)*2.5%=10% → 60×0.9=54 → 2.5단위 반올림 55
     const s = suggestNextTargets(routine, [sess('2026-05-01', full())], byId, settings, NOW)
     expect(s[0].basis).toBe('detraining')
     expect(s[0].lowered).toBe(true)

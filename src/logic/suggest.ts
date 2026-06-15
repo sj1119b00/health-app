@@ -73,7 +73,8 @@ export function suggestNextTargets(
 
       const raise = shouldRaise(history.map((h) => h.entry))
       if (raise) {
-        const top = Math.max(...performed.map((s) => s.weight))
+        // performed는 exerciseSessions 가드로 비지 않지만, 빈 배열 -Infinity 방지로 base 폴백
+        const top = performed.length > 0 ? Math.max(...performed.map((s) => s.weight)) : base
         const w = roundToIncrement(top + ex.incrementKg, ex.incrementKg)
         return {
           ...blank, suggestedWeight: w, raised: true, basis: 'progression', lastSets, lastTargetWeight,
