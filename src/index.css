@@ -76,6 +76,13 @@ input, select {
 }
 input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
 input[type="number"] { -moz-appearance: textfield; }
+/* 라디오·체크박스는 공통 input 규칙(width:100%·48px·테두리)에서 제외 — 거대해지는 문제 방지 */
+input[type="radio"], input[type="checkbox"] {
+  width: auto; min-width: 0; min-height: 0; flex: none;
+  padding: 0; border: none; border-radius: 0; background: none;
+  accent-color: var(--accent);
+}
+input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 
 .field { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; font-weight: 600; color: var(--muted); flex: 1; }
 
