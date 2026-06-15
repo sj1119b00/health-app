@@ -42,4 +42,20 @@ describe('buildStartSuggestions', () => {
     const rows = buildStartSuggestions(routine, sessions, byId, settings, NOW, {})
     expect(rows[0].baseWeight).toBe(60) // re.targetWeight
   })
+
+  it('오래 쉰 운동은 lowered 행으로 포함된다(디트레이닝)', () => {
+    // 마지막 수행 2026-05-01 → 45일 경과 → 디트레이닝 감량(lowered)
+    const sessions = [sess('2026-05-01', 1, 60)]
+    const rows = buildStartSuggestions(routine, sessions, byId, settings, NOW, { 1: { weight: 60, reps: 10 } })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ exerciseId: 1, lowered: true, raised: false })
+    expect(rows[0].suggestedWeight).toBeLessThan(60)
+  })
+
+  it('맨몸 운동은 제외된다', () => {
+    const pullup: Exercise = { id: 3, name: '풀업', equipment: 'bodyweight', muscle: '등', incrementKg: 0 }
+    const r: Routine = { ...routine, exercises: [{ exerciseId: 3, targetWeight: 0, targetReps: 10, targetSets: 3, restSeconds: 60 }] }
+    const rows = buildStartSuggestions(r, [], { 3: pullup }, settings, NOW, {})
+    expect(rows).toEqual([])
+  })
 })
