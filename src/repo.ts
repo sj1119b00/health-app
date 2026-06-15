@@ -34,6 +34,10 @@ export function listExercises(): Promise<Exercise[]> {
   return db.exercises.toArray()
 }
 
+export async function updateExercise(id: number, changes: Partial<Exercise>): Promise<void> {
+  await db.exercises.update(id, changes)
+}
+
 export async function saveRoutine(r: Routine): Promise<number> {
   return db.routines.put(r)
 }

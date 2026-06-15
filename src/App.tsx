@@ -7,7 +7,7 @@ import History from './screens/History'
 import Settings from './screens/Settings'
 import Recommended from './screens/Recommended'
 import Routines from './screens/Routines'
-
+import OneRmManage from './screens/OneRmManage'
 export default function App() {
   return (
     <div className="app">
@@ -21,6 +21,7 @@ export default function App() {
         <Route path="/session/:routineId" element={<Session />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/one-rm" element={<OneRmManage />} />
       </Routes>
     </div>
   )

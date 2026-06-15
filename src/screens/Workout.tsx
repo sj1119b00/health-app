@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { Exercise, Routine, RoutineExercise, SessionEntry, SetRecord, Equipment, Muscle } from '../types'
+import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle } from '../types'
 import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS, incrementForMuscle, FREE_ROUTINE_ID } from '../types'
 import {
-  listExercises, listRoutines, getRoutine, getLatestSession, listAllSessions,
+  listExercises, listRoutines, getRoutine, listAllSessions,
   addSession, addExercise, getSettings, saveRoutine,
 } from '../repo'
-import { suggestNextTargets } from '../logic/suggest'
 import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import NumberField from '../components/NumberField'
+import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
+import StartSuggestModal from '../components/StartSuggestModal'
 
 // 자유 운동: 루틴 없이 시작해서 그때그때 운동을 담아 기록한다. 루틴을 통째로 가져올 수도 있다.
 interface WorkEntry {
@@ -58,6 +59,11 @@ export default function Workout() {
   // 운동별 가장 최근에 실제로 한 무게·횟수 → 운동을 담을 때 기본값으로 미리 채워준다.
   const [lastPerf, setLastPerf] = useState<Record<number, { weight: number; reps: number }>>({})
 
+  // 시작 제안 모달: 대기 중인 루틴 시작 정보
+  const [pending, setPending] = useState<{ built: { id: number; name: string; entries: WorkEntry[] }; rows: StartSuggestionRow[] } | null>(null)
+  const [allSessions, setAllSessions] = useState<Session[]>([])
+  const [goalSettings, setGoalSettings] = useState<Settings | null>(null)
+
   const [routineId, setRoutineId] = useState<number>(FREE_ROUTINE_ID)
   const [routineName, setRoutineName] = useState('')
   const [work, setWork] = useState<WorkEntry[]>([])
@@ -83,28 +89,13 @@ export default function Workout() {
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
 
-  // 루틴의 운동들을 오늘 목표(자동 제안 무게)로 환산해 WorkEntry 배열로 만든다.
-  async function buildRoutineEntries(rid: number, exs: Exercise[]): Promise<{ id: number; name: string; entries: WorkEntry[] } | null> {
-    const r = await getRoutine(rid)
-    if (!r?.id) return null
-    const last = await getLatestSession(r.id)
-    const sugg = suggestNextTargets(r, last ?? null, mapById(exs))
-    const entries: WorkEntry[] = r.exercises.map((re, i) => ({
-      exerciseId: re.exerciseId,
-      targetWeight: sugg[i].suggestedWeight,
-      targetReps: re.targetReps,
-      restSeconds: re.restSeconds,
-      sets: Array(re.targetSets).fill(null),
-    }))
-    return { id: r.id, name: r.name, entries }
-  }
-
   useEffect(() => {
     void (async () => {
       const [exs, rts, sessions, st] = await Promise.all([
         listExercises(), listRoutines(), listAllSessions(), getSettings(),
       ])
       setCatalog(exs); setRoutines(rts); setDefaultRest(st.defaultRestSeconds)
+      setAllSessions(sessions); setGoalSettings(st)
 
       // 운동별 최근 수행 무게·횟수 맵 (날짜 오름차순으로 훑어 최신이 남도록)
       const perf: Record<number, { weight: number; reps: number }> = {}
@@ -129,11 +120,7 @@ export default function Workout() {
 
       // 홈에서 특정 루틴의 "시작"을 눌러 들어온 경우 그 루틴을 바로 담는다.
       const rid = searchParams.get('routine')
-      if (rid) {
-        unlockAudio(); requestNotifyPermission()
-        const built = await buildRoutineEntries(Number(rid), exs)
-        if (built) { setRoutineId(built.id); setRoutineName(built.name); setWork(built.entries) }
-      }
+      if (rid) { await startRoutine(Number(rid), sessions, mapById(exs), st, perf) }
       setReady(true)
     })()
     // 마운트 시 1회만. timer.resume은 안정적.
@@ -253,16 +240,65 @@ export default function Workout() {
     setShowNew(false); setNewName('')
   }
 
-  async function importRoutine(rid: number) {
+  // 루틴 항목을 base 무게(직전 수행, 폴백 루틴 저장값)로 만든다.
+  function buildEntriesFrom(r: Routine, perf: Record<number, { weight: number; reps: number }>): WorkEntry[] {
+    return r.exercises.map((re) => ({
+      exerciseId: re.exerciseId,
+      targetWeight: perf[re.exerciseId]?.weight ?? re.targetWeight,
+      targetReps: re.targetReps,
+      restSeconds: re.restSeconds,
+      sets: Array(re.targetSets).fill(null),
+    }))
+  }
+
+  // 루틴 새로 시작: 변화가 있으면 모달(pending), 없으면 바로 commit. 데이터는 인자로.
+  async function startRoutine(
+    rid: number,
+    sessions: Session[],
+    exMap: Record<number, Exercise>,
+    settings: Settings,
+    perf: Record<number, { weight: number; reps: number }>,
+  ) {
     unlockAudio(); requestNotifyPermission()
-    const built = await buildRoutineEntries(rid, catalog)
-    if (!built) return
-    // 이미 담긴 운동은 빼고 추가
-    const fresh = built.entries.filter((e) => !addedIds.has(e.exerciseId))
-    setWork((w) => [...w, ...fresh])
-    // 아직 루틴이 정해지지 않았으면 이 루틴 기준으로 기록(다음 운동 무게 제안에 반영)
-    if (routineId === FREE_ROUTINE_ID) { setRoutineId(built.id); setRoutineName(built.name) }
+    const r = await getRoutine(rid)
+    if (!r?.id) return
+    const built = { id: r.id, name: r.name, entries: buildEntriesFrom(r, perf) }
+    const rows = buildStartSuggestions(r, sessions, exMap, settings, Date.now(), perf)
+    if (rows.length > 0) { setPending({ built, rows }); return }
+    commitStart(built)
+  }
+
+  function commitStart(built: { id: number; name: string; entries: WorkEntry[] }) {
+    setRoutineId(built.id); setRoutineName(built.name); setWork(built.entries)
     setMode('workout')
+  }
+
+  // 모달 "이대로 시작": 수정 포함 제안 무게 반영
+  function applyPending(weightById: Record<number, number>) {
+    if (!pending) return
+    const entries = pending.built.entries.map((e) =>
+      weightById[e.exerciseId] != null && weightById[e.exerciseId] > 0
+        ? { ...e, targetWeight: weightById[e.exerciseId] }
+        : e)
+    commitStart({ ...pending.built, entries })
+    setPending(null)
+  }
+
+  async function importRoutine(rid: number) {
+    if (work.length > 0) {
+      // 진행 중 가져오기 → 모달 없이 합치기
+      unlockAudio(); requestNotifyPermission()
+      const r = await getRoutine(rid)
+      if (!r?.id) return
+      const entries = buildEntriesFrom(r, lastPerf)
+      const fresh = entries.filter((e) => !addedIds.has(e.exerciseId))
+      setWork((w) => [...w, ...fresh])
+      if (routineId === FREE_ROUTINE_ID) { setRoutineId(r.id); setRoutineName(r.name) }
+      setMode('workout')
+      return
+    }
+    if (!goalSettings) return
+    await startRoutine(rid, allSessions, exById, goalSettings, lastPerf)
   }
 
   function setSet(ei: number, si: number, rec: SetRecord | null, startRest: boolean) {
@@ -351,6 +387,16 @@ export default function Workout() {
   }
 
   if (!ready) return <p className="muted">불러오는 중…</p>
+
+  if (pending) {
+    return (
+      <StartSuggestModal
+        rows={pending.rows}
+        onAccept={applyPending}
+        onKeep={() => { commitStart(pending.built); setPending(null) }}
+      />
+    )
+  }
 
   if (mode === 'pickRoutine') {
     return (

@@ -351,6 +351,15 @@ export default function RoutineEdit() {
         </div>
       )}
 
+      {/* 새 루틴이고 아직 비어 있을 때만: 만들기 시작하면 숨겨 입력 손실(이동) 방지 */}
+      {!id && routine.exercises.length === 0 && (
+        <>
+          <div className="spacer" />
+          <button className="block" onClick={() => navigate('/recommended')}>⭐ 추천 루틴에서 가져오기</button>
+          <p className="small-muted" style={{ marginTop: 8 }}>유명 보디빌더 루틴을 그대로 가져와 무게만 맞추면 돼요.</p>
+        </>
+      )}
+
       <div className="spacer" />
       <button className="primary block" data-tour="save-routine" onClick={() => void save()}>저장</button>
       {id && (

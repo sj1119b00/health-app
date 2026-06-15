@@ -1,11 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from '../db'
 import {
-  ensureSettings, ensureDefaultExercises, getRoutine, getLatestSession, listExercises, countSessions,
+  ensureSettings, ensureDefaultExercises, getRoutine, getLatestSession, countSessions,
 } from '../repo'
-import { startDemo, endDemo, getDemoRoutineId, DEMO_WEIGHT } from './demo'
-import { suggestNextTargets } from '../logic/suggest'
-import type { Exercise } from '../types'
+import { startDemo, endDemo, getDemoRoutineId } from './demo'
 
 beforeEach(async () => {
   await db.delete()
@@ -16,7 +14,7 @@ beforeEach(async () => {
 })
 
 describe('사용법 체험(데모)', () => {
-  it('startDemo: 체험 루틴과 어제 기록을 만들고, 오늘은 무게 올림(40→42.5)을 제안한다', async () => {
+  it('startDemo: 체험 루틴과 어제 all-done 기록을 만든다', async () => {
     const id = await startDemo()
     expect(getDemoRoutineId()).toBe(id)
 
@@ -26,12 +24,6 @@ describe('사용법 체험(데모)', () => {
 
     const last = await getLatestSession(id)
     expect(last?.entries[0].sets.every((s) => s.status === 'done')).toBe(true)
-
-    const byId: Record<number, Exercise> = {}
-    for (const e of await listExercises()) if (e.id != null) byId[e.id] = e
-    const sugg = suggestNextTargets(r, last ?? null, byId)
-    expect(sugg[0].raised).toBe(true)
-    expect(sugg[0].suggestedWeight).toBe(DEMO_WEIGHT + 2.5) // 데모 투어 문구(42.5kg)와 일치해야 함
   })
 
   it('endDemo: 체험 루틴·기록·플래그를 모두 정리한다', async () => {

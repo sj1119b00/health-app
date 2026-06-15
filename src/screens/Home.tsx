@@ -21,11 +21,6 @@ const HOME_TOUR: CoachStep[] = [
     body: '자주 하는 운동 묶음을 루틴으로 만들어 두면, 운동 시작할 때 한 번에 가져올 수 있어요. 무게·횟수·세트도 자유롭게 정해요.',
   },
   {
-    target: 'recommended',
-    title: '추천 루틴',
-    body: '아놀드, 로니 콜먼, 박재훈 같은 유명 보디빌더들의 루틴이 준비돼 있어요. 버튼 하나로 내 루틴에 추가하고, 무게만 내 수준에 맞게 넣으면 끝!',
-  },
-  {
     target: 'history',
     title: '기록',
     body: '운동을 마칠 때마다 자동으로 기록돼요. 지난 운동을 한눈에 볼 수 있어요.',
@@ -37,7 +32,7 @@ const HOME_TOUR: CoachStep[] = [
   },
 ]
 
-// 체험 마무리: 운동을 끝내고 돌아오면 기록·자동 제안 원리를 정리하고 체험 데이터를 지운다.
+// 체험 마무리: 운동을 끝내고 돌아오면 기록 저장 원리를 정리하고 체험 데이터를 지운다.
 const DEMO_END_TOUR: CoachStep[] = [
   {
     target: 'history',
@@ -45,8 +40,8 @@ const DEMO_END_TOUR: CoachStep[] = [
     body: '방금 끝낸 운동이 기록 화면에 저장됐어요. 앞으로 모든 운동이 이렇게 자동으로 기록돼요.',
   },
   {
-    title: '다음엔 더 무겁게 📈',
-    body: '다음에 같은 루틴을 시작하면 방금 기록을 바탕으로 무게를 다시 계산해서 제안해요. 운동할수록 목표가 따라 올라가는 것, 이게 FitMate의 핵심이에요!',
+    title: '핵심은 기록이에요 📒',
+    body: '운동할 때마다 이렇게 자동으로 기록돼요. 기록이 쌓이면, 다음에 운동을 시작할 때 앱이 알맞은 무게를 먼저 제안해줘요. 그대로 시작할지 원래 무게로 할지는 그때 고르면 돼요.',
   },
   {
     title: '체험 끝! 🎉',
@@ -113,8 +108,6 @@ export default function Home() {
 
       <div className="spacer" />
       <Link to="/routine/new"><button className="block" data-tour="create">+ 루틴 만들기</button></Link>
-      <div className="spacer" />
-      <Link to="/recommended"><button className="block" data-tour="recommended">⭐ 유명 보디빌더 추천 루틴</button></Link>
 
       {/* key 분리: 같은 자리의 CoachMarks가 props만 갈아끼워지면 visible 초기값이 유지되므로 강제 재마운트 */}
       {demoDone
