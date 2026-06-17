@@ -142,6 +142,24 @@ a { color: var(--accent); text-decoration: none; }
 .picker-item:active { background: var(--bg); }
 .picker-name { font-weight: 600; font-size: 1rem; }
 
+/* 운동 시작 화면: 루틴을 주 액션으로 강조 */
+.routine-pick { border-color: var(--accent); }
+.go {
+  background: var(--accent); color: #fff; border-radius: 999px;
+  font-size: .8rem; font-weight: 700; padding: 7px 14px;
+  white-space: nowrap; flex-shrink: 0;
+}
+
+/* 진행 중 화면: 운동 종료를 하단 고정으로 늘 손 닿게 */
+.finish-bar {
+  position: sticky; bottom: 0;
+  margin: 8px -16px 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.finish-bar .primary { width: 100%; }
+
 /* 루틴 카드의 종목명(탭하면 검색식 종목 변경 카드가 열린다) */
 .exname {
   border: none; background: transparent; padding: 0; min-height: 44px;

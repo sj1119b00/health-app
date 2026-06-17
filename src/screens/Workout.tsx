@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle } from '../types'
-import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS, incrementForMuscle, FREE_ROUTINE_ID } from '../types'
+import { EQUIPMENT_LABELS, incrementForMuscle, FREE_ROUTINE_ID } from '../types'
 import {
   listExercises, listRoutines, getRoutine, listAllSessions,
   addSession, addExercise, getSettings, saveRoutine,
@@ -71,12 +71,6 @@ export default function Workout() {
 
   // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
   const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
-
-  // 직접 추가 폼
-  const [showNew, setShowNew] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
-  const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
   const timer = useRestTimer(() => {
     playBeep()
@@ -183,25 +177,17 @@ export default function Workout() {
     setPickerFor(null)
   }
 
-  /** 직접 추가 폼 열기: 마지막 카드의 부위·장비를 기본값으로 */
-  function openCustomForm() {
-    const lastEx = work.length > 0 ? exById[work[work.length - 1].exerciseId] : undefined
-    if (lastEx) { setNewMuscle(lastEx.muscle); setNewEquip(lastEx.equipment) }
-    setShowNew(true)
-  }
-
-  async function createExercise() {
-    const name = newName.trim()
-    if (!name) { alert('운동 이름을 입력하세요'); return }
+  /** 검색 픽커에서 직접 추가한 새 운동을 만들어 바로 담는다 */
+  async function createAndAdd(draft: { name: string; muscle: Muscle; equipment: Equipment }) {
     const ex: Exercise = {
-      name, muscle: newMuscle, equipment: newEquip,
-      incrementKg: newEquip === 'bodyweight' ? 0 : incrementForMuscle(newMuscle),
+      name: draft.name, muscle: draft.muscle, equipment: draft.equipment,
+      incrementKg: draft.equipment === 'bodyweight' ? 0 : incrementForMuscle(draft.muscle),
     }
     ex.id = await addExercise(ex)
     setCatalog(await listExercises())
     unlockAudio(); requestNotifyPermission()
     setWork((w) => [...w, entryFor(ex)])
-    setShowNew(false); setNewName('')
+    setPickerFor(null)
   }
 
   // 루틴 항목을 base 무게(직전 수행, 폴백 루틴 저장값)로 만든다.
@@ -379,7 +365,7 @@ export default function Workout() {
   return (
     <div>
       <div className="topbar">
-        <h1>{routineName || '자유 운동'}</h1>
+        <h1>{routineName || (work.length > 0 ? '자유 운동' : '운동 시작')}</h1>
         {work.length > 0
           ? <span className="muted">{doneSets}/{totalSets} 세트</span>
           : <button className="ghost" onClick={() => navigate('/')}>취소</button>}
@@ -395,27 +381,37 @@ export default function Workout() {
 
       {work.length === 0 && (
         <>
-          <div className="card">
-            <p className="muted" style={{ margin: 0 }}>
-              운동을 시작했어요! 💪<br />
-              {routines.length > 0
-                ? '내 루틴을 골라 시작하거나, 한 운동씩 바로 담아서 기록하세요.'
-                : '한 운동씩 바로 담아서 기록하세요.'}
-            </p>
-          </div>
-          {routines.length > 0 && <h2>내 루틴</h2>}
-          {routines.map((r) => (
-            <button className="card between block" key={r.id} style={{ textAlign: 'left' }}
-              onClick={() => void importRoutine(r.id!)}>
-              <div>
-                <div className="title-lg">{r.name}</div>
-                <div className="small-muted">
-                  {r.exercises.map((re) => exById[re.exerciseId]?.name).filter(Boolean).join(', ') || `${r.exercises.length}개 운동`}
-                </div>
-              </div>
-              <span className="badge">시작</span>
-            </button>
-          ))}
+          <p className="muted" style={{ marginTop: 0 }}>
+            {routines.length > 0
+              ? '오늘 뭐 할까요? 내 루틴을 고르거나, 운동을 하나씩 담아 기록하세요.'
+              : '운동을 하나씩 담아 바로 기록해요. 자주 하는 묶음은 루틴으로 만들어 두면 편해요.'}
+          </p>
+
+          {routines.length > 0 && (
+            <>
+              <h2>내 루틴</h2>
+              {routines.map((r) => (
+                <button className="card between block routine-pick" key={r.id} style={{ textAlign: 'left' }}
+                  onClick={() => void importRoutine(r.id!)}>
+                  <div>
+                    <div className="title-lg">{r.name}</div>
+                    <div className="small-muted">
+                      {r.exercises.map((re) => exById[re.exerciseId]?.name).filter(Boolean).join(', ') || `${r.exercises.length}개 운동`}
+                    </div>
+                  </div>
+                  <span className="go">▶ 시작</span>
+                </button>
+              ))}
+            </>
+          )}
+
+          {routines.length > 0 && <p className="section-title">루틴 없이 시작</p>}
+          {pickerFor === 'add' ? (
+            <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
+              onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
+          ) : (
+            <button className="block" disabled={catalog.length === 0} onClick={openPicker}>+ 운동 하나씩 담기</button>
+          )}
         </>
       )}
 
@@ -479,62 +475,36 @@ export default function Workout() {
         )
       })}
 
-      {/* 이미 루틴으로 운동 중이면 가져오기 버튼은 숨긴다 */}
-      {work.length > 0 && routines.length > 0 && routineId === FREE_ROUTINE_ID && (
-        <>
-          <div className="spacer" />
-          <button className="block" onClick={() => setMode('pickRoutine')}>📋 루틴 가져오기</button>
-        </>
-      )}
-      {pickerFor === 'add' && (
-        <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
-          onPick={onPickExercise} onClose={() => setPickerFor(null)} />
-      )}
-
-      <div className="spacer" />
-      <button className="block" disabled={catalog.length === 0} onClick={openPicker}>+ 운동 추가</button>
-      <div className="spacer" />
-      {!showNew ? (
-        <button className="block" onClick={openCustomForm}>+ 목록에 없는 운동 직접 추가</button>
-      ) : (
-        <div className="card">
-          <label className="field">새 운동 이름
-            <input placeholder="예: 케이블 플라이" value={newName} onChange={(ev) => setNewName(ev.target.value)} />
-          </label>
-          <div className="spacer" />
-          <div className="row">
-            <label className="field">장비
-              <select value={newEquip} onChange={(ev) => setNewEquip(ev.target.value as Equipment)}>
-                {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
-              </select>
-            </label>
-            <label className="field">부위
-              <select value={newMuscle} onChange={(ev) => setNewMuscle(ev.target.value as Muscle)}>
-                {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className="spacer" />
-          <div className="row">
-            <button className="primary grow" onClick={() => void createExercise()}>추가하고 담기</button>
-            <button onClick={() => { setShowNew(false); setNewName('') }}>닫기</button>
-          </div>
-        </div>
-      )}
-
       {work.length > 0 && (
         <>
-          <div className="spacer" />
+          {/* 운동 더 담기 (picker 열리면 입구 버튼 대신 picker만) */}
+          {pickerFor === 'add' ? (
+            <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
+              onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
+          ) : (
+            <>
+              <div className="spacer" />
+              <button className="block" disabled={catalog.length === 0} onClick={openPicker}>+ 운동 더 담기</button>
+              {routines.length > 0 && routineId === FREE_ROUTINE_ID && (
+                <>
+                  <div className="spacer" />
+                  <button className="ghost block" onClick={() => setMode('pickRoutine')}>📋 루틴 가져오기</button>
+                </>
+              )}
+            </>
+          )}
+
           {routineId === FREE_ROUTINE_ID && (
-            <p className="small-muted" style={{ marginTop: 0 }}>
+            <p className="small-muted" style={{ marginTop: 12 }}>
               종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 설정 → 루틴 관리에서 바꿀 수 있어요.
             </p>
           )}
-          <button className="primary block" onClick={() => void finish()}>운동 종료</button>
+          <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
+          <div className="finish-bar">
+            <button className="primary block" onClick={() => void finish()}>운동 종료</button>
+          </div>
         </>
       )}
-      <div className="spacer" />
-      <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
     </div>
   )
 }

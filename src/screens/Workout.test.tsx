@@ -25,9 +25,13 @@ function renderWorkout() {
 const inPicker = (name: string) => screen.queryByText(name, { selector: '.picker-name' })
 const asCard = (name: string) => screen.queryByText(name, { selector: '.title-lg' })
 
-/** "+ 운동 추가" → 검색 픽커에서 이름으로 골라 담는다 */
+/** 빈 화면 '+ 운동 하나씩 담기' 또는 진행중 '+ 운동 더 담기'로 검색 픽커를 연다 */
+async function openAddPicker() {
+  fireEvent.click(await screen.findByText(/\+ 운동 (하나씩 담기|더 담기)/))
+}
+/** 검색 픽커에서 이름으로 골라 담는다 */
 async function addByName(name: string) {
-  fireEvent.click(await screen.findByText('+ 운동 추가'))
+  await openAddPicker()
   fireEvent.click(await screen.findByText(name, { selector: '.picker-name' }))
 }
 async function addExercise() { await addByName('벤치프레스') }
@@ -41,7 +45,7 @@ async function swapByName(name: string, cardIdx = 0) {
 describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)', () => {
   it('운동 추가를 누르면 검색 픽커가 열린다', async () => {
     renderWorkout()
-    fireEvent.click(await screen.findByText('+ 운동 추가'))
+    await openAddPicker()
     expect(screen.getByText('운동 고르기')).toBeInTheDocument()
     expect(screen.getByLabelText('운동 검색')).toBeInTheDocument()
     expect(asCard('벤치프레스')).not.toBeInTheDocument()
@@ -57,7 +61,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
   it('이미 담긴 운동은 후보에서 빠진다', async () => {
     renderWorkout()
     await addByName('벤치프레스')
-    fireEvent.click(await screen.findByText('+ 운동 추가'))
+    await openAddPicker()
     expect(inPicker('벤치프레스')).not.toBeInTheDocument()
     expect(inPicker('인클라인 벤치프레스')).toBeInTheDocument()
   })
@@ -147,11 +151,13 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(await db.routines.count()).toBe(1) // 가슴 루틴 그대로, 새 루틴 없음
   })
 
-  it('직접 추가로 만든 운동이 바로 담긴다', async () => {
+  it('검색 픽커에서 직접 추가한 운동이 바로 담긴다', async () => {
     renderWorkout()
-    fireEvent.click(await screen.findByText('+ 목록에 없는 운동 직접 추가'))
-    fireEvent.change(screen.getByLabelText(/새 운동 이름/), { target: { value: '케이블 플라이' } })
+    await openAddPicker()
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '마이 케이블 플라이' } })
+    fireEvent.click(screen.getByText('+ "마이 케이블 플라이" 직접 추가'))
+    expect((screen.getByLabelText('운동 이름') as HTMLInputElement).value).toBe('마이 케이블 플라이')
     fireEvent.click(screen.getByText('추가하고 담기'))
-    expect(await screen.findByText('케이블 플라이', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(await screen.findByText('마이 케이블 플라이', { selector: '.title-lg' })).toBeInTheDocument()
   })
 })
