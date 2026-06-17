@@ -8,11 +8,13 @@ import { hardRefresh } from '../lib/refresh'
 import NumberField from '../components/NumberField'
 import { resetAllTours } from '../lib/tour'
 import { startDemo, endDemo } from '../lib/demo'
+import { markBackedUp, getLastBackupAt, backupAgeLabel } from '../lib/backupStatus'
 
 export default function Settings() {
   const navigate = useNavigate()
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
   const [routineJson, setRoutineJson] = useState('')
+  const [lastBackup, setLastBackup] = useState<string | null>(getLastBackupAt())
 
   useEffect(() => { void getSettings().then(setS) }, [])
 
@@ -56,6 +58,20 @@ export default function Settings() {
     a.download = `health-backup-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(url)
+    markBackedUp()
+    setLastBackup(getLastBackupAt())
+  }
+
+  async function doCopyExport() {
+    const json = await exportAllJson()
+    try {
+      await navigator.clipboard.writeText(json)
+      markBackedUp()
+      setLastBackup(getLastBackupAt())
+      alert('기록을 복사했어요. 새 폰 앱의 "붙여넣기"에 넣으면 그대로 옮겨져요.')
+    } catch {
+      alert('복사를 못 했어요. 아래 "파일로 내보내기"를 써 주세요.')
+    }
   }
 
   async function doImportBackup(file: File) {
@@ -194,12 +210,17 @@ export default function Settings() {
       </div>
 
       <div className="card">
-        <h2>전체 백업</h2>
-        <p className="small-muted" style={{ marginTop: 0 }}>모든 데이터는 이 기기에만 저장돼요. 기기 변경/백업 시 파일로 내보내세요.</p>
-        <button className="block" onClick={() => void doExport()}>내보내기 (JSON 파일)</button>
+        <h2>데이터 옮기기 · 백업</h2>
+        <p className="small-muted" style={{ marginTop: 0 }}>
+          기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 가져오면 그대로 옮겨져요.
+        </p>
+        <button className="primary block" onClick={() => void doCopyExport()}>복사하기</button>
+        <div className="spacer" />
+        <button className="block" onClick={() => void doExport()}>파일로 내보내기 (JSON)</button>
+        <p className="small-muted" style={{ marginTop: 8 }}>마지막 백업: {backupAgeLabel(lastBackup)}</p>
         <div className="spacer" />
         <label className="block" style={{ display: 'block' }}>
-          <span className="small-muted">불러오기 (전체 교체)</span>
+          <span className="small-muted">가져오기 (전체 교체) — 파일</span>
           <input type="file" accept="application/json" style={{ marginTop: 6 }}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImportBackup(f) }} />
         </label>
