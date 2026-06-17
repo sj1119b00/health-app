@@ -24,4 +24,8 @@ describe('backupStatus', () => {
     const last = new Date('2026-06-14T09:00:00.000Z').toISOString()
     expect(backupAgeLabel(last, new Date('2026-06-17T09:00:00.000Z'))).toBe('3일 전')
   })
+
+  it('손상된 값이면 "아직 안 함"', () => {
+    expect(backupAgeLabel('not-a-date')).toBe('아직 안 함')
+  })
 })

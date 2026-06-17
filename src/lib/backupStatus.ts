@@ -12,6 +12,8 @@ export function getLastBackupAt(): string | null {
 /** 백업 섹션에 작게 표시할 라벨. */
 export function backupAgeLabel(lastIso: string | null, now: Date = new Date()): string {
   if (!lastIso) return '아직 안 함'
-  const days = Math.floor((now.getTime() - new Date(lastIso).getTime()) / 86_400_000)
+  const t = new Date(lastIso).getTime()
+  if (Number.isNaN(t)) return '아직 안 함'
+  const days = Math.floor((now.getTime() - t) / 86_400_000)
   return days <= 0 ? '오늘' : `${days}일 전`
 }
