@@ -1,0 +1,88 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import ExercisePicker from './ExercisePicker'
+import type { Exercise } from '../types'
+
+afterEach(cleanup)
+
+const catalog: Exercise[] = [
+  { id: 1, name: '벤치프레스', muscle: '가슴', equipment: 'freeweight', incrementKg: 2.5 },
+  { id: 2, name: '인클라인 벤치프레스', muscle: '가슴', equipment: 'freeweight', incrementKg: 2.5 },
+  { id: 3, name: '바벨 컬', muscle: '이두', equipment: 'freeweight', incrementKg: 2.5 },
+  { id: 4, name: '백스쿼트', muscle: '하체', equipment: 'freeweight', incrementKg: 5 },
+]
+
+function setup(opts?: { exclude?: number[]; onPick?: (e: Exercise) => void }) {
+  const onPick = opts?.onPick ?? vi.fn()
+  render(
+    <ExercisePicker
+      catalog={catalog}
+      excludeIds={new Set(opts?.exclude ?? [])}
+      onPick={onPick}
+      onClose={() => {}}
+    />,
+  )
+  return { onPick }
+}
+
+const name = (text: string) => screen.queryByText(text, { selector: '.picker-name' })
+
+describe('ExercisePicker', () => {
+  it('처음엔 모든 운동을 보여준다', () => {
+    setup()
+    expect(name('벤치프레스')).toBeInTheDocument()
+    expect(name('바벨 컬')).toBeInTheDocument()
+    expect(name('백스쿼트')).toBeInTheDocument()
+  })
+
+  it('검색어로 부분 문자열 매치한다', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '벤치' } })
+    expect(name('벤치프레스')).toBeInTheDocument()
+    expect(name('인클라인 벤치프레스')).toBeInTheDocument()
+    expect(name('바벨 컬')).not.toBeInTheDocument()
+  })
+
+  it('부위 칩으로 거른다', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: '이두' }))
+    expect(name('바벨 컬')).toBeInTheDocument()
+    expect(name('벤치프레스')).not.toBeInTheDocument()
+  })
+
+  it('검색어와 부위 칩은 AND로 결합된다', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: '가슴' }))
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '인클라인' } })
+    expect(name('인클라인 벤치프레스')).toBeInTheDocument()
+    expect(name('벤치프레스')).not.toBeInTheDocument() // 정확 매치 아님
+    expect(name('바벨 컬')).not.toBeInTheDocument() // 다른 부위
+  })
+
+  it('같은 칩을 다시 누르면 전체로 돌아간다', () => {
+    setup()
+    const chip = screen.getByRole('button', { name: '이두' })
+    fireEvent.click(chip)
+    expect(name('벤치프레스')).not.toBeInTheDocument()
+    fireEvent.click(chip)
+    expect(name('벤치프레스')).toBeInTheDocument()
+  })
+
+  it('이미 담긴 운동은 후보에서 빠진다', () => {
+    setup({ exclude: [1] })
+    expect(name('벤치프레스')).not.toBeInTheDocument()
+    expect(name('인클라인 벤치프레스')).toBeInTheDocument()
+  })
+
+  it('운동을 탭하면 onPick에 그 운동을 넘긴다', () => {
+    const { onPick } = setup()
+    fireEvent.click(name('바벨 컬')!)
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 3, name: '바벨 컬' }))
+  })
+
+  it('결과가 없으면 안내 문구를 보여준다', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '없는운동zzz' } })
+    expect(screen.getByText(/검색 결과가 없어요/)).toBeInTheDocument()
+  })
+})

@@ -22,61 +22,62 @@ function renderWorkout() {
   )
 }
 
-/** "+ 운동 추가" 클릭 → 고르기 카드에서 첫 종목을 골라 담는다 */
-async function addExercise() {
+const inPicker = (name: string) => screen.queryByText(name, { selector: '.picker-name' })
+const asCard = (name: string) => screen.queryByText(name, { selector: '.title-lg' })
+
+/** "+ 운동 추가" → 검색 픽커에서 이름으로 골라 담는다 */
+async function addByName(name: string) {
   fireEvent.click(await screen.findByText('+ 운동 추가'))
-  const select = screen.getByLabelText('종목') as HTMLSelectElement
-  fireEvent.change(select, { target: { value: select.options[1].value } }) // [0]은 "운동을 고르세요"
+  fireEvent.click(await screen.findByText(name, { selector: '.picker-name' }))
+}
+async function addExercise() { await addByName('벤치프레스') }
+
+/** cardIdx 카드의 "종목 변경"을 열고 이름으로 교체한다 */
+async function swapByName(name: string, cardIdx = 0) {
+  fireEvent.click(screen.getAllByText(/종목 변경/)[cardIdx])
+  fireEvent.click(await screen.findByText(name, { selector: '.picker-name' }))
 }
 
 describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)', () => {
-  it('운동 추가를 누르면 종목이 선택되지 않은 고르기 카드가 열린다', async () => {
+  it('운동 추가를 누르면 검색 픽커가 열린다', async () => {
     renderWorkout()
     fireEvent.click(await screen.findByText('+ 운동 추가'))
     expect(screen.getByText('운동 고르기')).toBeInTheDocument()
-    expect((screen.getByLabelText('종목') as HTMLSelectElement).value).toBe('') // 자동 선택 없음
-    expect(screen.queryByText('벤치프레스', { selector: '.title-lg' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('운동 검색')).toBeInTheDocument()
+    expect(asCard('벤치프레스')).not.toBeInTheDocument()
   })
 
-  it('종목을 고르면 운동이 담기고 고르기 카드는 닫힌다', async () => {
+  it('검색에서 고르면 운동이 담기고 픽커는 닫힌다', async () => {
     renderWorkout()
     await addExercise()
-    expect(screen.getByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(asCard('벤치프레스')).toBeInTheDocument()
     expect(screen.queryByText('운동 고르기')).not.toBeInTheDocument()
   })
 
-  it('이미 담긴 운동은 고르기 종목 후보에서 빠진다', async () => {
+  it('이미 담긴 운동은 후보에서 빠진다', async () => {
     renderWorkout()
-    await addExercise() // 벤치프레스
-    await addExercise() // 같은 조합의 다음 운동
-    expect(screen.getByText('인클라인 벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+    await addByName('벤치프레스')
+    fireEvent.click(await screen.findByText('+ 운동 추가'))
+    expect(inPicker('벤치프레스')).not.toBeInTheDocument()
+    expect(inPicker('인클라인 벤치프레스')).toBeInTheDocument()
   })
 
-  it('카드의 종목 변경에서 부위를 바꾸면 그 조합의 첫 운동으로 교체된다', async () => {
+  it('종목 변경으로 다른 운동으로 교체할 수 있다', async () => {
     renderWorkout()
     await addExercise()
-    fireEvent.click(screen.getByText(/종목 변경/))
-    fireEvent.change(screen.getByLabelText('부위'), { target: { value: '등' } })
-    expect(screen.getByText('데드리프트', { selector: '.title-lg' })).toBeInTheDocument()
+    await swapByName('데드리프트')
+    expect(asCard('데드리프트')).toBeInTheDocument()
+    expect(asCard('벤치프레스')).not.toBeInTheDocument()
   })
 
-  it('종목 콤보로 같은 조합의 다른 운동을 고를 수 있다', async () => {
+  it('세트를 기록하면 그 카드의 종목 변경과 픽커가 닫히고 더 못 바꾼다', async () => {
     renderWorkout()
     await addExercise()
-    fireEvent.click(screen.getByText(/종목 변경/))
-    const select = screen.getByLabelText('종목')
-    const option = [...(select as HTMLSelectElement).options].find((o) => o.text === '덤벨 플라이')!
-    fireEvent.change(select, { target: { value: option.value } })
-    expect(screen.getByText('덤벨 플라이', { selector: '.title-lg' })).toBeInTheDocument()
-  })
-
-  it('세트를 기록하면 그 카드의 종목 변경이 닫히고 더 못 바꾼다', async () => {
-    renderWorkout()
-    await addExercise()
-    expect(screen.getByText(/종목 변경/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText(/종목 변경/)) // 변경 픽커 열기
+    expect(screen.getByText('운동 바꾸기')).toBeInTheDocument()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     expect(screen.queryByText(/종목 변경/)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('종목')).not.toBeInTheDocument()
+    expect(screen.queryByText('운동 바꾸기')).not.toBeInTheDocument()
   })
 
   it('운동 시작 직후 내 루틴 목록이 보이고, 누르면 그 루틴으로 시작한다', async () => {

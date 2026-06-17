@@ -6,6 +6,7 @@ import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings,
 } from '../repo'
 import NumberField from '../components/NumberField'
+import ExercisePicker from '../components/ExercisePicker'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
 const ROUTINE_TOUR: CoachStep[] = [
@@ -17,7 +18,7 @@ const ROUTINE_TOUR: CoachStep[] = [
   {
     target: 'add-exercise',
     title: '운동 추가',
-    body: '누르면 장비 → 부위 → 종목 순서로 고르는 칸이 열려요. 종목을 고르면 운동이 담기고, 무게·횟수·세트는 담긴 카드에서 정해요.',
+    body: '누르면 검색창이 열려요. 운동 이름을 검색하거나 부위 칩으로 걸러서 골라 담아요. 무게·횟수·세트는 담긴 카드에서 정해요.',
   },
   {
     target: 'custom-add',
@@ -46,11 +47,8 @@ export default function RoutineEdit() {
   const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
   const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
-  // 종목 변경 콤보(장비→부위→종목)가 열려 있는 카드 인덱스
-  const [editingIdx, setEditingIdx] = useState<number | null>(null)
-
-  // "+ 운동 추가" 고르기 카드: 장비·부위만 미리 채우고 종목은 직접 골라야 담긴다
-  const [picker, setPicker] = useState<{ muscle: Muscle; equipment: Equipment } | null>(null)
+  // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
+  const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
 
   useEffect(() => {
     void (async () => {
@@ -84,7 +82,7 @@ export default function RoutineEdit() {
   }
 
   function move(idx: number, dir: -1 | 1) {
-    setEditingIdx(null)
+    setPickerFor(null)
     setRoutine((r) => {
       const list = r.exercises.slice()
       const j = idx + dir
@@ -95,45 +93,8 @@ export default function RoutineEdit() {
   }
 
   function removeExercise(idx: number) {
-    setEditingIdx(null)
+    setPickerFor(null)
     setRoutine((r) => ({ ...r, exercises: r.exercises.filter((_, i) => i !== idx) }))
-  }
-
-  /** idx 카드에서 바꿀 수 있는 종목 후보(현재 장비·부위 기준, 다른 카드에 이미 담긴 운동 제외) */
-  function swapCandidates(idx: number): Exercise[] {
-    const cur = exById[routine.exercises[idx].exerciseId]
-    if (!cur) return []
-    const usedByOthers = new Set(routine.exercises.filter((_, i) => i !== idx).map((r) => r.exerciseId))
-    return catalog.filter((e) =>
-      e.muscle === cur.muscle && e.equipment === cur.equipment
-      && (e.id === cur.id || !usedByOthers.has(e.id!)),
-    )
-  }
-
-  /** 종목 변경 콤보에서 장비/부위를 바꾸면 그 조합의 첫 운동으로 교체(횟수·세트는 유지) */
-  function changeExerciseFilter(idx: number, patch: { muscle?: Muscle; equipment?: Equipment }) {
-    const cur = exById[routine.exercises[idx].exerciseId]
-    if (!cur) return
-    const muscle = patch.muscle ?? cur.muscle
-    const equipment = patch.equipment ?? cur.equipment
-    const usedByOthers = new Set(routine.exercises.filter((_, i) => i !== idx).map((r) => r.exerciseId))
-    const combo = catalog.filter((e) => e.muscle === muscle && e.equipment === equipment)
-    const candidates = combo.filter((e) => e.id === cur.id || !usedByOthers.has(e.id!))
-    if (candidates.length === 0) {
-      if (combo.length > 0) {
-        alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동은 이미 모두 이 루틴에 담겨 있어요.`)
-      } else {
-        // 직접 추가 폼을 이 조합에 맞춰 바로 열어 안내가 사실이 되게 한다
-        setNewMuscle(muscle)
-        setNewEquip(equipment)
-        setShowNew(true)
-        alert(`${muscle} · ${EQUIPMENT_LABELS[equipment]} 운동이 없어요. 아래 "직접 추가"로 만들어 담을 수 있어요.`)
-      }
-      return
-    }
-    const next = candidates.find((e) => e.id === cur.id) ?? candidates[0]
-    // 맨몸 운동은 무게 개념이 없으니 0으로 — 숨은 무게가 기록에 남는 것 방지
-    updateExercise(idx, { exerciseId: next.id!, ...(next.equipment === 'bodyweight' ? { targetWeight: 0 } : {}) })
   }
 
   function addExerciseRow(exerciseId: number) {
@@ -156,19 +117,26 @@ export default function RoutineEdit() {
     setShowNew(true)
   }
 
-  /** "+ 운동 추가": 종목이 선택되지 않은 고르기 카드를 연다 (장비·부위는 마지막 운동 기준) */
-  function openPicker() {
-    const last = routine.exercises.length > 0
-      ? exById[routine.exercises[routine.exercises.length - 1].exerciseId]
-      : undefined
-    setEditingIdx(null)
-    setPicker({ muscle: last?.muscle ?? '가슴', equipment: last?.equipment ?? 'freeweight' })
-  }
+  function openPicker() { setPickerFor('add') }
 
-  /** 고르기 카드의 종목 후보 (이미 담긴 운동 제외) */
-  const pickerCandidates = picker
-    ? catalog.filter((e) => e.muscle === picker.muscle && e.equipment === picker.equipment && !addedIds.has(e.id!))
-    : []
+  /** 고르기 카드에서 후보에서 뺄 운동 id (add: 담긴 전체 / 변경: 다른 카드에 담긴 것) */
+  const pickerExclude = useMemo(() => {
+    if (typeof pickerFor === 'number') {
+      return new Set(routine.exercises.filter((_, i) => i !== pickerFor).map((r) => r.exerciseId))
+    }
+    return addedIds
+  }, [pickerFor, addedIds, routine.exercises])
+
+  /** 고른 운동을 추가하거나(add) 그 카드의 종목을 교체한다 */
+  function pickExercise(ex: Exercise) {
+    if (typeof pickerFor === 'number') {
+      // 맨몸으로 바꾸면 무게는 0으로 — 숨은 무게가 기록에 남는 것 방지
+      updateExercise(pickerFor, { exerciseId: ex.id!, ...(ex.equipment === 'bodyweight' ? { targetWeight: 0 } : {}) })
+    } else {
+      addExerciseRow(ex.id!)
+    }
+    setPickerFor(null)
+  }
 
   async function createExercise() {
     const name = newName.trim()
@@ -222,99 +190,51 @@ export default function RoutineEdit() {
         const ex = exById[re.exerciseId]
         const bodyweight = ex?.equipment === 'bodyweight'
         return (
-          <div className="card" key={idx}>
-            <div className="between" style={{ marginBottom: 10 }}>
-              <button type="button" className="exname" onClick={() => { setPicker(null); setEditingIdx(editingIdx === idx ? null : idx) }}>
-                <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
-                {ex && (
-                  <span className="small-muted" style={{ display: 'block' }}>
-                    {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
-                    <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
-                      종목 변경 {editingIdx === idx ? '▴' : '▾'}
+          <div key={idx}>
+            <div className="card">
+              <div className="between" style={{ marginBottom: 10 }}>
+                <button type="button" className="exname" onClick={() => setPickerFor(pickerFor === idx ? null : idx)}>
+                  <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
+                  {ex && (
+                    <span className="small-muted" style={{ display: 'block' }}>
+                      {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
+                      <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
+                        종목 변경 {pickerFor === idx ? '▴' : '▾'}
+                      </span>
                     </span>
-                  </span>
-                )}
-              </button>
+                  )}
+                </button>
+                <div className="row">
+                  <button className="small" onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
+                  <button className="small" onClick={() => move(idx, 1)} disabled={idx === routine.exercises.length - 1} aria-label="아래로">↓</button>
+                  <button className="small danger" onClick={() => removeExercise(idx)}>삭제</button>
+                </div>
+              </div>
               <div className="row">
-                <button className="small" onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
-                <button className="small" onClick={() => move(idx, 1)} disabled={idx === routine.exercises.length - 1} aria-label="아래로">↓</button>
-                <button className="small danger" onClick={() => removeExercise(idx)}>삭제</button>
+                {!bodyweight && (
+                  <label className="field">무게(kg)
+                    <NumberField decimal value={re.targetWeight} onChange={(n) => updateExercise(idx, { targetWeight: n })} />
+                  </label>
+                )}
+                <label className="field">횟수
+                  <NumberField value={re.targetReps} onChange={(n) => updateExercise(idx, { targetReps: n })} />
+                </label>
+                <label className="field">세트
+                  <NumberField value={re.targetSets} onChange={(n) => updateExercise(idx, { targetSets: n })} />
+                </label>
               </div>
             </div>
-            {editingIdx === idx && ex && (
-              <>
-                <div className="row" style={{ marginBottom: 10 }}>
-                  <label className="field">장비
-                    <select value={ex.equipment}
-                      onChange={(e) => changeExerciseFilter(idx, { equipment: e.target.value as Equipment })}>
-                      {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
-                    </select>
-                  </label>
-                  <label className="field">부위
-                    <select value={ex.muscle}
-                      onChange={(e) => changeExerciseFilter(idx, { muscle: e.target.value as Muscle })}>
-                      {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
-                    </select>
-                  </label>
-                </div>
-                <label className="field" style={{ marginBottom: 10 }}>종목
-                  <select value={re.exerciseId}
-                    onChange={(e) => updateExercise(idx, { exerciseId: Number(e.target.value) })}>
-                    {swapCandidates(idx).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </label>
-              </>
+            {pickerFor === idx && (
+              <ExercisePicker title="운동 바꾸기" catalog={catalog} excludeIds={pickerExclude}
+                onPick={pickExercise} onClose={() => setPickerFor(null)} />
             )}
-            <div className="row">
-              {!bodyweight && (
-                <label className="field">무게(kg)
-                  <NumberField decimal value={re.targetWeight} onChange={(n) => updateExercise(idx, { targetWeight: n })} />
-                </label>
-              )}
-              <label className="field">횟수
-                <NumberField value={re.targetReps} onChange={(n) => updateExercise(idx, { targetReps: n })} />
-              </label>
-              <label className="field">세트
-                <NumberField value={re.targetSets} onChange={(n) => updateExercise(idx, { targetSets: n })} />
-              </label>
-            </div>
           </div>
         )
       })}
 
-      {picker && (
-        <div className="card">
-          <div className="between" style={{ marginBottom: 10 }}>
-            <span className="title-lg">운동 고르기</span>
-            <button className="small" onClick={() => setPicker(null)}>닫기</button>
-          </div>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <label className="field">장비
-              <select value={picker.equipment}
-                onChange={(e) => setPicker({ ...picker, equipment: e.target.value as Equipment })}>
-                {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
-              </select>
-            </label>
-            <label className="field">부위
-              <select value={picker.muscle}
-                onChange={(e) => setPicker({ ...picker, muscle: e.target.value as Muscle })}>
-                {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </label>
-          </div>
-          {pickerCandidates.length > 0 ? (
-            <label className="field">종목
-              <select value="" onChange={(e) => { addExerciseRow(Number(e.target.value)); setPicker(null) }}>
-                <option value="" disabled>운동을 고르세요</option>
-                {pickerCandidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </label>
-          ) : (
-            <p className="small-muted" style={{ margin: 0 }}>
-              이 조합의 운동이 없거나 모두 담겨 있어요. 다른 장비·부위를 고르거나 아래 "직접 추가"로 만들어 보세요.
-            </p>
-          )}
-        </div>
+      {pickerFor === 'add' && (
+        <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
+          onPick={pickExercise} onClose={() => setPickerFor(null)} />
       )}
 
       <div className="spacer" />
