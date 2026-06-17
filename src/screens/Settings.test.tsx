@@ -39,4 +39,23 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     await waitFor(() => expect(screen.getByText(/마지막 백업: 오늘/)).toBeInTheDocument())
     vi.unstubAllGlobals()
   })
+
+  it('백업 JSON을 붙여넣고 가져오면 전체 교체된다', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const backup = JSON.stringify({
+      version: 1, exercises: [], routines: [],
+      sessions: [{ routineId: 0, date: '2026-06-01T00:00:00.000Z', entries: [], note: '옮김' }],
+      settings: [{ id: 1, defaultRestSeconds: 90, goal: 'hypertrophy' }],
+    })
+
+    renderSettings()
+    const ta = await screen.findByPlaceholderText(/백업 JSON 붙여넣기/)
+    fireEvent.change(ta, { target: { value: backup } })
+    fireEvent.click(screen.getByText('붙여넣기로 가져오기'))
+
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    const s = (await db.sessions.toArray())[0]
+    expect(s.note).toBe('옮김')
+  })
 })

@@ -15,6 +15,7 @@ export default function Settings() {
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
   const [routineJson, setRoutineJson] = useState('')
   const [lastBackup, setLastBackup] = useState<string | null>(getLastBackupAt())
+  const [backupJson, setBackupJson] = useState('')
 
   useEffect(() => { void getSettings().then(setS) }, [])
 
@@ -80,6 +81,20 @@ export default function Settings() {
       // 진행 중이던 체험을 먼저 정리: 복원된 루틴이 체험 루틴 id와 겹치면 잘못 삭제될 수 있다
       await endDemo()
       await importJson(await file.text())
+      alert('불러오기 완료')
+    } catch (err) {
+      alert('불러오기 실패: ' + (err as Error).message)
+    }
+  }
+
+  async function doImportPaste() {
+    const json = backupJson.trim()
+    if (!json) { alert('백업 JSON을 붙여넣으세요'); return }
+    if (!confirm('현재 데이터를 모두 지우고 백업으로 교체합니다. 계속할까요?')) return
+    try {
+      await endDemo() // 진행 중 체험 정리(잘못 삭제 방지)
+      await importJson(json)
+      setBackupJson('')
       alert('불러오기 완료')
     } catch (err) {
       alert('불러오기 실패: ' + (err as Error).message)
@@ -218,6 +233,11 @@ export default function Settings() {
         <div className="spacer" />
         <button className="block" onClick={() => void doExport()}>파일로 내보내기 (JSON)</button>
         <p className="small-muted" style={{ marginTop: 8 }}>마지막 백업: {backupAgeLabel(lastBackup)}</p>
+        <div className="spacer" />
+        <textarea placeholder="② 새 폰에서: 백업 JSON 붙여넣기" value={backupJson}
+          onChange={(e) => setBackupJson(e.target.value)}
+          style={{ width: '100%', minHeight: 90, marginBottom: 8 }} />
+        <button className="block" onClick={() => void doImportPaste()}>붙여넣기로 가져오기</button>
         <div className="spacer" />
         <label className="block" style={{ display: 'block' }}>
           <span className="small-muted">가져오기 (전체 교체) — 파일</span>
