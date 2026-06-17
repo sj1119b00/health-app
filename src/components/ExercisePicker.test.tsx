@@ -83,6 +83,43 @@ describe('ExercisePicker', () => {
   it('결과가 없으면 안내 문구를 보여준다', () => {
     setup()
     fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '없는운동zzz' } })
-    expect(screen.getByText(/검색 결과가 없어요/)).toBeInTheDocument()
+    expect(screen.getByText(/찾는 운동이 없어요/)).toBeInTheDocument()
+  })
+
+  it('onCreate가 없으면 직접 추가 버튼이 없다', () => {
+    setup()
+    expect(screen.queryByText(/직접 추가/)).not.toBeInTheDocument()
+  })
+
+  it('onCreate가 있으면 검색어를 이름으로 직접 추가 폼을 연다', () => {
+    const onCreate = vi.fn()
+    render(
+      <ExercisePicker catalog={catalog} excludeIds={new Set()}
+        onPick={vi.fn()} onClose={() => {}} onCreate={onCreate} />,
+    )
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '마이런지' } })
+    fireEvent.click(screen.getByText('+ "마이런지" 직접 추가'))
+    // 폼이 열리고 이름이 검색어로 미리 채워진다
+    const nameInput = screen.getByLabelText('운동 이름') as HTMLInputElement
+    expect(nameInput.value).toBe('마이런지')
+    fireEvent.click(screen.getByText('추가하고 담기'))
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: '마이런지', equipment: 'freeweight' }),
+    )
+  })
+
+  it('직접 추가 폼은 고른 부위 칩을 기본 부위로 가져온다', () => {
+    const onCreate = vi.fn()
+    render(
+      <ExercisePicker catalog={catalog} excludeIds={new Set()}
+        onPick={vi.fn()} onClose={() => {}} onCreate={onCreate} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '이두' }))
+    fireEvent.click(screen.getByText('+ 목록에 없는 운동 직접 추가'))
+    fireEvent.change(screen.getByLabelText('운동 이름'), { target: { value: '컨센트레이션 컬' } })
+    fireEvent.click(screen.getByText('추가하고 담기'))
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: '컨센트레이션 컬', muscle: '이두' }),
+    )
   })
 })

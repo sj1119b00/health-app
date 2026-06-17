@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Equipment, Muscle } from '../types'
-import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS, incrementForMuscle } from '../types'
+import { EQUIPMENT_LABELS, incrementForMuscle } from '../types'
 import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings,
 } from '../repo'
@@ -21,11 +21,6 @@ const ROUTINE_TOUR: CoachStep[] = [
     body: '누르면 검색창이 열려요. 운동 이름을 검색하거나 부위 칩으로 걸러서 골라 담아요. 무게·횟수·세트는 담긴 카드에서 정해요.',
   },
   {
-    target: 'custom-add',
-    title: '직접 추가',
-    body: '목록에 없는 운동은 직접 만들어서 담을 수 있어요.',
-  },
-  {
     target: 'save-routine',
     title: '저장',
     body: '다 담았으면 저장을 누르세요. 홈에서 시작을 누르면 오늘의 목표 무게를 확인하고 운동을 시작할 수 있어요.',
@@ -40,12 +35,6 @@ export default function RoutineEdit() {
   const [routine, setRoutine] = useState<Routine>(emptyRoutine())
   const [catalog, setCatalog] = useState<Exercise[]>([])
   const [defaultRest, setDefaultRest] = useState(90)
-
-  // 직접 추가 폼
-  const [showNew, setShowNew] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
-  const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
   // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
   const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
@@ -105,18 +94,6 @@ export default function RoutineEdit() {
     }))
   }
 
-  /** 직접 추가 폼 열기: 마지막 카드의 부위·장비를 기본값으로 */
-  function openCustomForm() {
-    const last = routine.exercises.length > 0
-      ? exById[routine.exercises[routine.exercises.length - 1].exerciseId]
-      : undefined
-    if (last) {
-      setNewMuscle(last.muscle)
-      setNewEquip(last.equipment)
-    }
-    setShowNew(true)
-  }
-
   function openPicker() { setPickerFor('add') }
 
   /** 고르기 카드에서 후보에서 뺄 운동 id (add: 담긴 전체 / 변경: 다른 카드에 담긴 것) */
@@ -138,19 +115,17 @@ export default function RoutineEdit() {
     setPickerFor(null)
   }
 
-  async function createExercise() {
-    const name = newName.trim()
-    if (!name) { alert('운동 이름을 입력하세요'); return }
+  /** 검색 픽커에서 직접 추가한 새 운동을 만들어 바로 담는다 */
+  async function createAndAdd(draft: { name: string; muscle: Muscle; equipment: Equipment }) {
     const newId = await addExercise({
-      name,
-      muscle: newMuscle,
-      equipment: newEquip,
-      incrementKg: newEquip === 'bodyweight' ? 0 : incrementForMuscle(newMuscle),
+      name: draft.name,
+      muscle: draft.muscle,
+      equipment: draft.equipment,
+      incrementKg: draft.equipment === 'bodyweight' ? 0 : incrementForMuscle(draft.muscle),
     })
     setCatalog(await listExercises())
     addExerciseRow(newId)
-    setShowNew(false)
-    setNewName('')
+    setPickerFor(null)
   }
 
   async function save() {
@@ -234,41 +209,16 @@ export default function RoutineEdit() {
 
       {pickerFor === 'add' && (
         <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
-          onPick={pickExercise} onClose={() => setPickerFor(null)} />
+          onPick={pickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
       )}
 
-      <div className="spacer" />
-      <button className="primary block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker}>
-        + 운동 추가
-      </button>
-
-      <div className="spacer" />
-      {!showNew ? (
-        <button className="block" data-tour="custom-add" onClick={openCustomForm}>+ 목록에 없는 운동 직접 추가</button>
-      ) : (
-        <div className="card">
-          <label className="field">새 운동 이름
-            <input placeholder="예: 케이블 플라이" value={newName} onChange={(e) => setNewName(e.target.value)} />
-          </label>
+      {pickerFor !== 'add' && (
+        <>
           <div className="spacer" />
-          <div className="row">
-            <label className="field">장비
-              <select value={newEquip} onChange={(e) => setNewEquip(e.target.value as Equipment)}>
-                {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
-              </select>
-            </label>
-            <label className="field">부위
-              <select value={newMuscle} onChange={(e) => setNewMuscle(e.target.value as Muscle)}>
-                {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className="spacer" />
-          <div className="row">
-            <button className="primary grow" onClick={() => void createExercise()}>추가</button>
-            <button onClick={() => { setShowNew(false); setNewName('') }}>닫기</button>
-          </div>
-        </div>
+          <button className="primary block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker}>
+            + 운동 추가
+          </button>
+        </>
       )}
 
       {/* 새 루틴이고 아직 비어 있을 때만: 만들기 시작하면 숨겨 입력 손실(이동) 방지 */}

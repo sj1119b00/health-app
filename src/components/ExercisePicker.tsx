@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { Exercise, Muscle } from '../types'
-import { MUSCLES, EQUIPMENT_LABELS } from '../types'
+import type { Exercise, Muscle, Equipment } from '../types'
+import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS } from '../types'
 
 interface Props {
   catalog: Exercise[]
@@ -9,12 +9,20 @@ interface Props {
   onPick: (exercise: Exercise) => void
   onClose: () => void
   title?: string
+  /** 있으면 검색 결과가 없을 때 "직접 추가"로 새 운동을 만들 수 있다. */
+  onCreate?: (draft: { name: string; muscle: Muscle; equipment: Equipment }) => void
 }
 
-/** 검색바 + 부위 칩으로 운동을 찾아 고르는 카드. 추가·종목 변경에 공용으로 쓴다. */
-export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기' }: Props) {
+/** 검색바 + 부위 칩으로 운동을 찾아 고르는 카드. 없으면 그 자리에서 직접 추가까지. 추가·종목 변경 공용. */
+export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기', onCreate }: Props) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | null>(null)
+
+  // 직접 추가 폼
+  const [creating, setCreating] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
+  const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
   const results = useMemo(() => {
     const q = query.trim()
@@ -24,6 +32,49 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
       && (q === '' || e.name.includes(q)),
     )
   }, [catalog, excludeIds, query, muscle])
+
+  /** 직접 추가 폼 열기: 검색어를 이름으로, 고른 칩을 부위로 미리 채운다. */
+  function openCreate() {
+    setNewName(query.trim())
+    if (muscle) setNewMuscle(muscle)
+    setCreating(true)
+  }
+
+  function submitCreate() {
+    const name = newName.trim()
+    if (!name) return
+    onCreate?.({ name, muscle: newMuscle, equipment: newEquip })
+  }
+
+  if (creating) {
+    return (
+      <div className="card">
+        <div className="between" style={{ marginBottom: 10 }}>
+          <span className="title-lg">직접 추가</span>
+          <button className="small" onClick={() => setCreating(false)}>뒤로</button>
+        </div>
+        <label className="field">운동 이름
+          <input autoFocus placeholder="예: 케이블 플라이" value={newName}
+            onChange={(e) => setNewName(e.target.value)} />
+        </label>
+        <div className="spacer" />
+        <div className="row">
+          <label className="field">부위
+            <select value={newMuscle} onChange={(e) => setNewMuscle(e.target.value as Muscle)}>
+              {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+          <label className="field">장비
+            <select value={newEquip} onChange={(e) => setNewEquip(e.target.value as Equipment)}>
+              {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="spacer" />
+        <button className="primary block" onClick={submitCreate}>추가하고 담기</button>
+      </div>
+    )
+  }
 
   return (
     <div className="card">
@@ -58,8 +109,13 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
         </ul>
       ) : (
         <p className="small-muted" style={{ margin: '12px 0 0' }}>
-          검색 결과가 없어요. 다른 말이나 부위로 찾아보세요.
+          {query.trim() ? '찾는 운동이 없어요.' : '검색하거나 부위로 골라보세요.'}
         </p>
+      )}
+      {onCreate && (
+        <button className="block" style={{ marginTop: 10 }} onClick={openCreate}>
+          {query.trim() ? `+ "${query.trim()}" 직접 추가` : '+ 목록에 없는 운동 직접 추가'}
+        </button>
       )}
     </div>
   )

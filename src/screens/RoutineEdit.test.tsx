@@ -115,16 +115,17 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     await openPicker()
     fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '없는운동zzz' } })
-    expect(screen.getByText(/검색 결과가 없어요/)).toBeInTheDocument()
+    expect(screen.getByText(/찾는 운동이 없어요/)).toBeInTheDocument()
   })
 
-  it('직접 추가 폼은 마지막 카드의 부위·장비를 기본값으로 연다', async () => {
+  it('검색 픽커 안에서 직접 추가하면 새 운동이 담긴다', async () => {
     renderNew()
-    await addByName('백스쿼트') // 하체
-    fireEvent.click(screen.getByText('+ 목록에 없는 운동 직접 추가'))
-
-    const muscleSelects = screen.getAllByLabelText('부위')
-    const formMuscle = muscleSelects[muscleSelects.length - 1] as HTMLSelectElement
-    expect(formMuscle.value).toBe('하체')
+    await openPicker()
+    // 검색어를 이름으로 가져가는지: 없는 이름 검색 후 직접 추가
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '마이 케이블 플라이' } })
+    fireEvent.click(screen.getByText('+ "마이 케이블 플라이" 직접 추가'))
+    expect((screen.getByLabelText('운동 이름') as HTMLInputElement).value).toBe('마이 케이블 플라이')
+    fireEvent.click(screen.getByText('추가하고 담기'))
+    expect(await screen.findByText('마이 케이블 플라이', { selector: '.title-lg' })).toBeInTheDocument()
   })
 })
