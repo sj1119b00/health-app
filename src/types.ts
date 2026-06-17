@@ -33,6 +33,7 @@ export interface Exercise {
   equipment: Equipment
   muscle: Muscle
   incrementKg: number
+  isolation?: boolean // 고립운동(레이즈·컬·익스텐션 등) 여부. 컴파운드와 구분용 메타데이터.
   manualOneRm?: number // 선택. 한 번에 들 수 있는 최대 무게(kg). 있으면 자동추정보다 우선
 }
 

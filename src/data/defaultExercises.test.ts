@@ -26,4 +26,22 @@ describe('DEFAULT_EXERCISES catalog', () => {
     const names = DEFAULT_EXERCISES.map((e) => e.name)
     expect(new Set(names).size).toBe(names.length)
   })
+
+  it('모든 운동에 isolation 플래그(boolean)가 있다', () => {
+    for (const e of DEFAULT_EXERCISES) expect(typeof e.isolation).toBe('boolean')
+  })
+
+  it('이두 운동은 전부 고립운동이다', () => {
+    for (const e of DEFAULT_EXERCISES) {
+      if (e.muscle === '이두') expect(e.isolation).toBe(true)
+    }
+  })
+
+  it('주요 컴파운드는 고립으로 분류되지 않는다', () => {
+    const compounds = ['벤치프레스', '백스쿼트', '데드리프트', '오버헤드 프레스(바벨)']
+    for (const name of compounds) {
+      const e = DEFAULT_EXERCISES.find((x) => x.name === name)
+      expect(e?.isolation).toBe(false)
+    }
+  })
 })

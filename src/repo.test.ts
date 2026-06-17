@@ -29,6 +29,23 @@ describe('repo', () => {
     expect(await db.exercises.count()).toBe(first)
   })
 
+  it('ensureDefaultExercises는 이미 있으면 빠진 운동만 추가하고 사용자 운동·기존 데이터를 보존', async () => {
+    // 구버전 사용자 흉내: 기본운동 일부(isolation 태그 없음) + 사용자 커스텀 운동
+    await addExercise({ name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 })
+    await addExercise({ name: '내 커스텀 운동', equipment: 'machine', muscle: '가슴', incrementKg: 2.5 })
+
+    await ensureDefaultExercises()
+    const all = await listExercises()
+
+    // 벤치프레스는 이미 있으니 중복 추가 안 됨 → 전체 = 기본 카탈로그 + 커스텀 1개
+    expect(all.length).toBe(DEFAULT_EXERCISES.length + 1)
+    expect(all.filter((e) => e.name === '벤치프레스')).toHaveLength(1)
+    // 사용자 커스텀 운동 보존
+    expect(all.some((e) => e.name === '내 커스텀 운동')).toBe(true)
+    // 기존 벤치프레스에 isolation 태그가 보강됨
+    expect(all.find((e) => e.name === '벤치프레스')?.isolation).toBe(false)
+  })
+
   it('운동 추가/조회', async () => {
     const id = await addExercise({ name: '벤치', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 })
     const all = await listExercises()

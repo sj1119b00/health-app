@@ -12,10 +12,23 @@ export async function ensureSettings(): Promise<void> {
   if (!existing) await db.settings.put({ ...DEFAULT_SETTINGS, id: 1 })
 }
 
-/** 첫 실행 시(운동 테이블이 비어 있으면) 기본 운동 카탈로그를 시드한다. */
+/**
+ * 기본 운동 카탈로그를 보장한다.
+ * 비어 있으면 전체 시드, 이미 있으면 이름 기준으로 빠진 운동만 추가한다.
+ * (기존 사용자도 카탈로그가 늘어날 때 새 운동을 받는다. 사용자가 만든 운동·수정값은 보존.)
+ */
 export async function ensureDefaultExercises(): Promise<void> {
-  const count = await db.exercises.count()
-  if (count === 0) await db.exercises.bulkAdd(DEFAULT_EXERCISES as Exercise[])
+  const existing = await db.exercises.toArray()
+  const byName = new Map(existing.map((e) => [e.name, e]))
+  const missing = DEFAULT_EXERCISES.filter((d) => !byName.has(d.name))
+  if (missing.length) await db.exercises.bulkAdd(missing as Exercise[])
+  // 기본운동과 이름이 같은데 isolation 태그가 없던 기존 데이터만 보강(증량폭 등 다른 값은 건드리지 않음)
+  for (const d of DEFAULT_EXERCISES) {
+    const ex = byName.get(d.name)
+    if (ex && ex.isolation === undefined && d.isolation !== undefined) {
+      await db.exercises.update(ex.id!, { isolation: d.isolation })
+    }
+  }
 }
 
 export async function getSettings(): Promise<Settings> {

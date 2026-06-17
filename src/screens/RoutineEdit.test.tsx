@@ -83,7 +83,7 @@ describe('RoutineEdit 운동 추가/종목 변경', () => {
     await addExerciseAs()
     fireEvent.click(screen.getByText(/종목 변경/))
     fireEvent.change(screen.getByLabelText('장비'), { target: { value: 'machine' } })
-    expect(screen.getByText('체스트 프레스 머신', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(screen.getByText('스미스머신 벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
   })
 
   it('종목 콤보로 같은 조합의 다른 운동을 고를 수 있다', async () => {
@@ -123,8 +123,9 @@ describe('RoutineEdit 운동 추가/종목 변경', () => {
 
   it('고른 조합의 운동이 모두 담겨 있으면 종목 대신 안내가 보인다', async () => {
     renderNew()
-    await addExerciseAs('이두', 'machine') // 케이블 컬 (이두·머신 유일)
-    await openPicker() // 마지막 카드 기준 이두·머신 → 후보 없음
+    await addExerciseAs('이두', 'machine') // 케이블 컬
+    await addExerciseAs() // 머신 컬 (이두·머신 나머지)
+    await openPicker() // 마지막 카드 기준 이두·머신 → 모두 담김, 후보 없음
     expect(screen.getByText(/모두 담겨 있어요/)).toBeInTheDocument()
     expect(screen.queryByLabelText('종목')).not.toBeInTheDocument()
   })
@@ -132,11 +133,12 @@ describe('RoutineEdit 운동 추가/종목 변경', () => {
   it('해당 조합 운동이 모두 담겨 있으면 교체하지 않고 정확한 안내를 띄운다', async () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
     renderNew()
-    await addExerciseAs('이두', 'machine') // 케이블 컬 (이두·머신 유일)
+    await addExerciseAs('이두', 'machine') // 케이블 컬
+    await addExerciseAs() // 머신 컬 (이두·머신 나머지) → 이두·머신 모두 담김
     await addExerciseAs(undefined, 'freeweight') // 바벨 컬 (이두·프리웨이트 첫 운동)
 
-    fireEvent.click(screen.getAllByText(/종목 변경/)[1]) // 바벨 컬 카드의 콤보 열기
-    fireEvent.change(screen.getByLabelText('장비'), { target: { value: 'machine' } }) // 케이블 컬은 이미 담김
+    fireEvent.click(screen.getAllByText(/종목 변경/)[2]) // 바벨 컬 카드의 콤보 열기
+    fireEvent.change(screen.getByLabelText('장비'), { target: { value: 'machine' } }) // 이두·머신은 이미 모두 담김
 
     expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('이미 모두 이 루틴에 담겨 있어요'))
     expect(screen.getByText('바벨 컬', { selector: '.title-lg' })).toBeInTheDocument() // 교체 안 됨
