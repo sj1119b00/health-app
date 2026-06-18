@@ -39,6 +39,8 @@ export default function OneRmManage() {
                 step={2.5}
                 min={0}
                 unit="kg"
+                className="wide"
+                placeholder="미입력"
                 value={ex.manualOneRm ?? 0}
                 onChange={(n) => void setOneRm(ex, n)}
                 ariaLabel={`${ex.name} 1RM`}
