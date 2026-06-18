@@ -49,9 +49,9 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
   if (creating) {
     return (
       <div className="card">
-        <div className="between" style={{ marginBottom: 10 }}>
+        <div className="between" style={{ marginBottom: 13 }}>
           <span className="title-lg">직접 추가</span>
-          <button className="small" onClick={() => setCreating(false)}>뒤로</button>
+          <button className="hchip muted-chip" onClick={() => setCreating(false)}>뒤로</button>
         </div>
         <label className="field">운동 이름
           <input autoFocus placeholder="예: 케이블 플라이" value={newName}
@@ -71,22 +71,23 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
           </label>
         </div>
         <div className="spacer" />
-        <button className="primary block" onClick={submitCreate}>추가하고 담기</button>
+        <button className="dark block" onClick={submitCreate}>추가하고 담기</button>
       </div>
     )
   }
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: 10 }}>
+      <div className="between" style={{ marginBottom: 13 }}>
         <span className="title-lg">{title}</span>
-        <button className="small" onClick={onClose}>닫기</button>
+        <button className="hchip muted-chip" onClick={onClose}>닫기</button>
       </div>
       <input
         aria-label="운동 검색"
         placeholder="운동 이름 검색 (예: 벤치, 컬)"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        style={{ width: '100%', marginBottom: 2 }}
       />
       <div className="chips" role="group" aria-label="부위 필터">
         <button type="button" className={`chip${muscle === null ? ' on' : ''}`}
@@ -100,9 +101,13 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
         <ul className="picker-list">
           {results.map((e) => (
             <li key={e.id}>
-              <button type="button" className="picker-item" onClick={() => onPick(e)}>
-                <span className="picker-name">{e.name}</span>
-                <span className="small-muted">{e.muscle} · {EQUIPMENT_LABELS[e.equipment]}</span>
+              <button type="button" className="picker-item" onClick={() => onPick(e)}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                  <span className="picker-name">{e.name}</span>
+                  <span className="small-muted">{EQUIPMENT_LABELS[e.equipment]} · {e.muscle}</span>
+                </span>
+                <span aria-hidden style={{ fontWeight: 700, fontSize: 19, color: 'var(--accent)', lineHeight: 1 }}>＋</span>
               </button>
             </li>
           ))}
@@ -113,7 +118,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
         </p>
       )}
       {onCreate && (
-        <button className="block" style={{ marginTop: 10 }} onClick={openCreate}>
+        <button className="block tint" style={{ marginTop: 10 }} onClick={openCreate}>
           {query.trim() ? `+ "${query.trim()}" 직접 추가` : '+ 목록에 없는 운동 직접 추가'}
         </button>
       )}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Exercise } from '../types'
 import { EQUIPMENT_LABELS } from '../types'
 import { listExercises, updateExercise } from '../repo'
-import NumberField from '../components/NumberField'
+import Stepper from '../components/Stepper'
 
 export default function OneRmManage() {
   const navigate = useNavigate()
@@ -19,24 +19,36 @@ export default function OneRmManage() {
 
   return (
     <div>
-      <div className="topbar">
-        <h1>1RM 관리</h1>
-        <button className="ghost" onClick={() => navigate('/settings')}>설정</button>
+      <div className="row" style={{ gap: 11, marginBottom: 8 }}>
+        <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/settings')}>‹</button>
+        <h1 style={{ margin: 0, fontSize: 21 }}>1RM 관리</h1>
       </div>
-      <p className="small-muted" style={{ marginTop: 0 }}>
-        1RM은 한 번에 들 수 있는 최대 무게예요. 몰라도 돼요 — 기록으로 자동 추정하니, 아는 운동만 적어두면 더 정확해져요. 맨몸 운동은 제외돼요.
+      <p className="small-muted" style={{ margin: '0 0 18px', lineHeight: 1.6 }}>
+        몰라도 돼요 — 기록으로 자동 추정해요. 직접 알면 입력하면 더 정확한 제안을 받아요. 맨몸 운동은 제외돼요.
       </p>
-      {list.map((ex) => (
-        <div className="card" key={ex.id}>
-          <div className="between" style={{ marginBottom: 8 }}>
-            <span className="title-lg">{ex.name}</span>
-            <span className="small-muted">{ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {list.map((ex) => (
+          <div className="card" key={ex.id} style={{ marginBottom: 0, padding: '15px 16px' }}>
+            <div className="between">
+              <div>
+                <div className="title-lg">{ex.name}</div>
+                <div className="small-muted">{EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle}</div>
+              </div>
+              <Stepper
+                decimal
+                step={2.5}
+                min={0}
+                unit="kg"
+                className="wide"
+                placeholder="미입력"
+                value={ex.manualOneRm ?? 0}
+                onChange={(n) => void setOneRm(ex, n)}
+                ariaLabel={`${ex.name} 1RM`}
+              />
+            </div>
           </div>
-          <label className="field">내 1RM(kg) · 비우면 자동 추정
-            <NumberField decimal value={ex.manualOneRm ?? 0} onChange={(n) => void setOneRm(ex, n)} />
-          </label>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   )
 }

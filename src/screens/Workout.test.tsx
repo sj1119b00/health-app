@@ -25,9 +25,11 @@ function renderWorkout() {
 const inPicker = (name: string) => screen.queryByText(name, { selector: '.picker-name' })
 const asCard = (name: string) => screen.queryByText(name, { selector: '.title-lg' })
 
-/** 빈 화면 '+ 운동 하나씩 담기' 또는 진행중 '+ 운동 더 담기'로 검색 픽커를 연다 */
+/** 빈 화면 '루틴 없이 시작' 카드 또는 진행중 '＋ 운동 추가'로 검색 픽커를 연다 */
 async function openAddPicker() {
-  fireEvent.click(await screen.findByText(/\+ 운동 (하나씩 담기|더 담기)/))
+  // 진행 중이면 '＋ 운동 추가', 빈 화면이면 '루틴 없이 시작' 카드의 제목을 눌러 픽커를 연다.
+  const add = screen.queryByText('＋ 운동 추가')
+  fireEvent.click(add ?? await screen.findByText('루틴 없이 시작', { selector: '.title-lg' }))
 }
 /** 검색 픽커에서 이름으로 골라 담는다 */
 async function addByName(name: string) {
@@ -113,6 +115,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(routine.exercises).toHaveLength(1)
     const session = (await db.sessions.toArray())[0]
     expect(session.routineId).toBe(routine.id)
+    // 저장 후 바로 홈으로 가지 않고 완료 화면을 보여준다
+    expect(await screen.findByText('잘했어요!')).toBeInTheDocument()
   })
 
   it('같은 날 두 번째 자유 운동은 이름에 (2)가 붙는다', async () => {

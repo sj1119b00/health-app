@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface RestTimer {
   secondsLeft: number
+  /** 이번 휴식의 총 시간(초). 진행 링 채움 비율 계산용. +30초·복원 시 갱신. */
+  total: number
   running: boolean
   endsAt: number | null
   start: (seconds: number) => void
@@ -16,6 +18,7 @@ const remaining = (endsAt: number) => Math.max(0, Math.ceil((endsAt - Date.now()
 // 종료 시각(timestamp) 기준으로 동작 → 백그라운드/앱 종료 후 다시 열어도 남은 시간이 정확하다.
 export function useRestTimer(onComplete: () => void): RestTimer {
   const [secondsLeft, setSecondsLeft] = useState(0)
+  const [total, setTotal] = useState(0)
   const [running, setRunning] = useState(false)
   const [endsAt, setEndsAt] = useState<number | null>(null)
   const endsAtRef = useRef<number | null>(null)
@@ -34,6 +37,7 @@ export function useRestTimer(onComplete: () => void): RestTimer {
     clear()
     endsAtRef.current = null
     setSecondsLeft(0)
+    setTotal(0)
     setRunning(false)
     setEndsAt(null)
     onCompleteRef.current()
@@ -45,6 +49,7 @@ export function useRestTimer(onComplete: () => void): RestTimer {
     setEndsAt(end)
     setRunning(true)
     setSecondsLeft(remaining(end))
+    setTotal(remaining(end))
     intervalRef.current = setInterval(() => {
       const left = remaining(end)
       // 부수효과를 setState 업데이터 밖에서 실행(StrictMode 안전)
@@ -65,6 +70,7 @@ export function useRestTimer(onComplete: () => void): RestTimer {
     setRunning(false)
     setEndsAt(null)
     setSecondsLeft(0)
+    setTotal(0)
   }, [clear])
 
   const addTime = useCallback((seconds: number) => {
@@ -87,5 +93,5 @@ export function useRestTimer(onComplete: () => void): RestTimer {
 
   useEffect(() => clear, [clear])
 
-  return { secondsLeft, running, endsAt, start, resume, skip, addTime }
+  return { secondsLeft, total, running, endsAt, start, resume, skip, addTime }
 }

@@ -29,7 +29,7 @@ const inPicker = (name: string) => screen.queryByText(name, { selector: '.picker
 const asCard = (name: string) => screen.queryByText(name, { selector: '.title-lg' })
 
 async function openPicker() {
-  const btn = screen.getByText('+ 운동 추가')
+  const btn = screen.getByText('＋ 운동 추가')
   await waitFor(() => expect(btn).toBeEnabled())
   fireEvent.click(btn)
 }
