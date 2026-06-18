@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import type { Settings as SettingsT, TrainingGoal, Sex } from '../types'
 import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
 import { getSettings, saveSettings, exportAllJson, importJson, importRoutinesJson } from '../repo'
 import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
 import { hardRefresh } from '../lib/refresh'
 import NumberField from '../components/NumberField'
+import Stepper from '../components/Stepper'
 import { resetAllTours } from '../lib/tour'
 import { startDemo, endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel } from '../lib/backupStatus'
+
+// 목표별 보조 라벨(예: "72% · 10회") — 디자인 세그먼트 컨트롤의 작은 설명줄.
+const GOAL_DETAIL: Record<TrainingGoal, string> = {
+  hypertrophy: '72% · 10회',
+  strength: '85% · 5회',
+  endurance: '60% · 15회',
+}
 
 export default function Settings() {
   const navigate = useNavigate()
@@ -22,6 +30,13 @@ export default function Settings() {
   async function save() {
     await saveSettings(s)
     alert('저장됐어요')
+  }
+
+  // 목표 세그먼트는 누르면 바로 저장한다(별도 저장 버튼 없이도 반영되도록).
+  async function selectGoal(g: TrainingGoal) {
+    const next = { ...s, goal: g }
+    setS(next)
+    await saveSettings(next)
   }
 
   async function runDemo() {
@@ -101,30 +116,112 @@ export default function Settings() {
     }
   }
 
+  // 디자인의 흰색 진입 행(라운드 카드 + 우측 › 셰브론).
+  const navRow = (label: string, sub: string | null, onClick: () => void) => (
+    <button
+      onClick={onClick}
+      style={{
+        width: '100%', background: '#fff', border: '1px solid var(--border)', borderRadius: 13,
+        padding: '15px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        textAlign: 'left', minHeight: 0, boxShadow: 'none',
+      }}
+    >
+      <span>
+        <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>{label}</span>
+        {sub && <span style={{ display: 'block', fontSize: 11, fontWeight: 500, color: 'var(--slate-600)', marginTop: 2 }}>{sub}</span>}
+      </span>
+      <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--faint)' }}>›</span>
+    </button>
+  )
+
   return (
-    <div>
+    <div className="app">
       <div className="topbar">
-        <h1>설정</h1>
-        <Link to="/"><button className="ghost">홈</button></Link>
+        <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
+        <h1 className="title-lg">설정</h1>
       </div>
 
-      <h2 className="section-title">내 정보·목표</h2>
-
-      <div className="card">
-        <h2>훈련 목표</h2>
-        <p className="small-muted" style={{ marginTop: 0 }}>무게 제안을 이 목표에 맞춰 계산해요. 잘 모르면 근비대로 두세요.</p>
+      {/* ── 훈련 목표 ──────────────────────────────────────── */}
+      <h2 className="section-title">훈련 목표</h2>
+      <div className="seg" style={{ marginBottom: 8 }}>
         {(Object.keys(TRAINING_GOAL_LABELS) as TrainingGoal[]).map((g) => (
-          <label key={g} className="row" style={{ alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <input type="radio" name="settings-goal" checked={s.goal === g} onChange={() => setS({ ...s, goal: g })} />
-            <span><b>{TRAINING_GOAL_LABELS[g].label}</b> <span className="small-muted">— {TRAINING_GOAL_LABELS[g].hint}</span></span>
-          </label>
+          <button
+            key={g}
+            type="button"
+            className={`seg-item${s.goal === g ? ' on' : ''}`}
+            aria-pressed={s.goal === g}
+            onClick={() => void selectGoal(g)}
+            style={{ boxShadow: 'none' }}
+          >
+            <span className="t">{TRAINING_GOAL_LABELS[g].label}</span>
+            <span className="s">{GOAL_DETAIL[g]}</span>
+          </button>
         ))}
-        <div className="spacer" />
-        <button className="primary block" onClick={() => void save()}>저장</button>
+      </div>
+      <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', margin: '0 2px 22px' }}>
+        무게 제안을 이 목표에 맞춰 계산해요.
       </div>
 
+      {/* ── 진입 행 + 기본 휴식 시간 ─────────────────────────── */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 22 }}>
+        {navRow('운동별 1RM 입력', '더 정확한 무게 제안', () => navigate('/one-rm'))}
+        {navRow('루틴 관리', null, () => navigate('/routines'))}
+        {navRow('추천 루틴 가져오기', null, () => navigate('/recommended'))}
+        <div style={{
+          background: '#fff', border: '1px solid var(--border)', borderRadius: 13, padding: '11px 16px',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        }}>
+          <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>기본 휴식 시간</span>
+          <Stepper
+            value={s.defaultRestSeconds}
+            onChange={(n) => { const next = { ...s, defaultRestSeconds: n }; setS(next); void saveSettings(next) }}
+            step={5}
+            unit="초"
+            ariaLabel="기본 휴식 시간"
+          />
+        </div>
+      </div>
+
+      {/* ── 데이터 옮기기 · 백업 ─────────────────────────────── */}
+      <h2 className="section-title">데이터 옮기기 · 백업</h2>
+      <div style={{
+        background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)',
+        borderRadius: 15, padding: 16, marginBottom: 22,
+      }}>
+        <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
+          기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 가져오면 그대로 옮겨져요.
+        </p>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 9 }}>
+          <button
+            onClick={() => void doCopyExport()}
+            style={{ flex: 1, textAlign: 'center', background: 'var(--accent)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--accent)', minHeight: 0 }}
+          >복사하기</button>
+          <button
+            onClick={() => void doExport()}
+            style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}
+          >파일 내보내기</button>
+        </div>
+        <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-600)', textAlign: 'center' }}>
+          마지막 백업: {backupAgeLabel(lastBackup)}
+        </div>
+
+        {/* 새 폰에서 백업을 직접 붙여넣어 전체 교체(붙여넣기 가져오기) */}
+        <div className="spacer" />
+        <textarea placeholder="② 새 폰에서: 백업 JSON 붙여넣기" value={backupJson}
+          onChange={(e) => setBackupJson(e.target.value)}
+          style={{ width: '100%', minHeight: 90, marginBottom: 8, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--accent-tint-border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
+        <button className="block" onClick={() => void doImportPaste()} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
+        <div className="spacer" />
+        <label className="block" style={{ display: 'block' }}>
+          <span className="small-muted">가져오기 (전체 교체) — 파일</span>
+          <input type="file" accept="application/json" style={{ marginTop: 6 }}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImportBackup(f) }} />
+        </label>
+      </div>
+
+      {/* ── 신체정보 (선택) ─────────────────────────────────── */}
+      <h2 className="section-title">내 신체정보 (선택)</h2>
       <div className="card">
-        <h2>내 신체정보 (선택)</h2>
         <p className="small-muted" style={{ marginTop: 0 }}>
           성별·키·몸무게·골격근량은 없어도 돼요. 적어두면 처음 해보는 운동의 시작 무게를 대략 잡아줄 뿐이에요. 기록이 쌓이면 기록을 우선으로 계산해요.
         </p>
@@ -156,31 +253,16 @@ export default function Settings() {
         <button className="primary block" onClick={() => void save()}>저장</button>
       </div>
 
+      {/* ── 루틴 가져오기 (AI) ──────────────────────────────── */}
+      <h2 className="section-title">루틴 가져오기 (AI)</h2>
       <div className="card">
-        <h2>1RM 관리 (선택)</h2>
-        <p className="small-muted" style={{ marginTop: 0 }}>
-          1RM은 한 번에 들 수 있는 최대 무게예요. 몰라도 돼요 — 기록으로 자동 추정하니, 아는 운동만 적어두면 더 정확해져요.
-        </p>
-        <button className="block" onClick={() => navigate('/one-rm')}>🏋️ 운동별 1RM 입력 열기</button>
-      </div>
-
-      <h2 className="section-title">루틴</h2>
-
-      <div className="card">
-        <h2>루틴 관리</h2>
-        <p className="small-muted" style={{ marginTop: 0 }}>루틴 이름 변경, 운동·무게 수정, 삭제는 여기서 해요.</p>
-        <button className="block" onClick={() => navigate('/routines')}>📋 루틴 관리 열기</button>
-      </div>
-
-      <div className="card">
-        <h2>루틴 가져오기 (AI)</h2>
         <p className="small-muted" style={{ marginTop: 0 }}>
           ① 프롬프트를 복사해 쓰던 AI에 붙여넣고 원하는 루틴을 말하세요. ② AI가 준 JSON을 아래에 붙여넣거나 파일로 올리면 루틴이 자동 추가돼요.
         </p>
         <button className="block" onClick={() => void copyPrompt()}>① AI 프롬프트 복사</button>
         <details style={{ marginTop: 8 }}>
           <summary className="small-muted">프롬프트 보기</summary>
-          <pre style={{ whiteSpace: 'pre-wrap', fontSize: '.75rem', background: '#f8fafc', padding: 10, borderRadius: 10, border: '1px solid var(--border)' }}>{ROUTINE_IMPORT_PROMPT}</pre>
+          <pre style={{ whiteSpace: 'pre-wrap', fontSize: '.75rem', background: 'var(--surface-50)', padding: 10, borderRadius: 10, border: '1px solid var(--border)' }}>{ROUTINE_IMPORT_PROMPT}</pre>
         </details>
         <div className="spacer" />
         <textarea placeholder="② 여기에 AI가 준 JSON 붙여넣기 (```코드블록 그대로 붙여넣어도 돼요)" value={routineJson}
@@ -196,55 +278,25 @@ export default function Settings() {
         </label>
       </div>
 
-      <h2 className="section-title">운동</h2>
-
-      <div className="card">
-        <h2>기본 휴식 시간</h2>
-        <label className="field">초
-          <NumberField value={s.defaultRestSeconds} onChange={(n) => setS({ ...s, defaultRestSeconds: n })} />
-        </label>
-        <div className="spacer" />
-        <button className="primary block" onClick={() => void save()}>저장</button>
+      {/* ── 앱 (새로고침 · 안내 · 데모) ─────────────────────── */}
+      <h2 className="section-title">앱</h2>
+      <p className="small-muted" style={{ margin: '0 2px 9px' }}>업데이트가 바로 안 보이면 눌러서 최신 버전을 받아오세요. (운동 기록은 유지돼요)</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+        <button
+          onClick={() => void hardRefresh()}
+          style={{ width: '100%', background: '#fff', border: '1px solid var(--border)', borderRadius: 13, padding: '13px 16px', fontSize: 13, fontWeight: 700, color: 'var(--ink)', textAlign: 'left', minHeight: 0, boxShadow: 'none' }}
+        >↻ 완전 새로고침</button>
+        <button
+          onClick={() => { resetAllTours(); alert('처음 사용 안내를 다시 켰어요. 홈과 운동 화면에 안내가 다시 나타나요.') }}
+          style={{ width: '100%', background: '#fff', border: '1px solid var(--border)', borderRadius: 13, padding: '13px 16px', fontSize: 13, fontWeight: 700, color: 'var(--ink)', textAlign: 'left', minHeight: 0, boxShadow: 'none' }}
+        >처음 사용 안내 다시 보기</button>
+        <button
+          onClick={() => void runDemo()}
+          style={{ width: '100%', background: '#fff', border: '1px solid var(--border)', borderRadius: 13, padding: '13px 16px', fontSize: 13, fontWeight: 700, color: 'var(--ink)', textAlign: 'left', minHeight: 0, boxShadow: 'none' }}
+        >사용법 체험 (1분 데모)</button>
       </div>
 
-      <h2 className="section-title">앱·데이터</h2>
-
-      <div className="card">
-        <h2>앱</h2>
-        <p className="small-muted" style={{ marginTop: 0 }}>업데이트가 바로 안 보이면 눌러서 최신 버전을 받아오세요. (운동 기록은 유지돼요)</p>
-        <button className="primary block" onClick={() => void hardRefresh()}>↻ 완전 새로고침 (최신 버전)</button>
-        <div className="spacer" />
-        <button className="block" onClick={() => { resetAllTours(); alert('처음 사용 안내를 다시 켰어요. 홈과 운동 화면에 안내가 다시 나타나요.') }}>
-          📖 처음 사용 안내 다시 보기
-        </button>
-        <div className="spacer" />
-        <button className="block" onClick={() => void runDemo()}>
-          🧪 사용법 체험 (1분 데모)
-        </button>
-        <div className="small-muted" style={{ marginTop: 10, textAlign: 'center' }}>버전 {__BUILD__}</div>
-      </div>
-
-      <div className="card">
-        <h2>데이터 옮기기 · 백업</h2>
-        <p className="small-muted" style={{ marginTop: 0 }}>
-          기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 가져오면 그대로 옮겨져요.
-        </p>
-        <button className="primary block" onClick={() => void doCopyExport()}>복사하기</button>
-        <div className="spacer" />
-        <button className="block" onClick={() => void doExport()}>파일로 내보내기 (JSON)</button>
-        <p className="small-muted" style={{ marginTop: 8 }}>마지막 백업: {backupAgeLabel(lastBackup)}</p>
-        <div className="spacer" />
-        <textarea placeholder="② 새 폰에서: 백업 JSON 붙여넣기" value={backupJson}
-          onChange={(e) => setBackupJson(e.target.value)}
-          style={{ width: '100%', minHeight: 90, marginBottom: 8 }} />
-        <button className="block" onClick={() => void doImportPaste()}>붙여넣기로 가져오기</button>
-        <div className="spacer" />
-        <label className="block" style={{ display: 'block' }}>
-          <span className="small-muted">가져오기 (전체 교체) — 파일</span>
-          <input type="file" accept="application/json" style={{ marginTop: 6 }}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImportBackup(f) }} />
-        </label>
-      </div>
+      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>버전 {__BUILD__}</div>
     </div>
   )
 }

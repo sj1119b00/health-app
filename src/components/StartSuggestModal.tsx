@@ -15,33 +15,105 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
   )
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal-card">
-        <div className="title-lg" style={{ marginBottom: 12 }}>오늘은 이렇게 해볼까요?</div>
+    <div className="sheet-backdrop">
+      {/* 초록 강조 박스의 제안 무게를 프레임 수치(18px)대로 키운다. 공유 .stepper input(15px) 덮어쓰기 */}
+      <style>{`.stepper.suggest-box input{font-size:18px}`}</style>
+      <div className="sheet" style={{ overflowY: 'auto' }}>
+        <div className="sheet-handle" />
+        <div className="title-lg" style={{ marginBottom: 4 }}>오늘은 무게를 조정해볼까요?</div>
+        <p className="muted" style={{ margin: '0 0 18px', fontSize: '.81rem', lineHeight: 1.55 }}>
+          최근 기록을 보니 아래 운동은 무게를 올리면 좋아요. 그대로 둬도 괜찮아요.
+        </p>
+
         {rows.map((r) => {
-          const dir = r.raised ? { icon: '▲', color: '#16a34a' } : { icon: '▼', color: '#ea580c' }
+          const pill = r.raised
+            ? { icon: '▲', label: '증량', color: 'var(--green-600)', bg: 'var(--green-bg)' }
+            : { icon: '▼', label: '감량', color: 'var(--amber)', bg: '#FFF7ED' }
           return (
-            <div className="card" key={r.exerciseId} style={{ marginBottom: 10 }}>
-              <div className="row" style={{ alignItems: 'center', gap: 10 }}>
-                <span className="title-lg" style={{ fontSize: '1rem' }}>{r.name}</span>
-                {r.lowConfidence && <span className="badge warn">참고</span>}
+            <div
+              key={r.exerciseId}
+              style={{
+                background: '#fff',
+                border: '1px solid var(--border)',
+                borderRadius: 15,
+                padding: '15px 16px',
+                marginBottom: 11,
+              }}
+            >
+              <div className="row between" style={{ alignItems: 'center', marginBottom: 9 }}>
+                <span style={{ fontWeight: 700, fontSize: '.94rem', color: 'var(--ink)' }}>{r.name}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {r.lowConfidence && <span className="badge warn">참고</span>}
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      fontSize: '.69rem',
+                      color: pill.color,
+                      background: pill.bg,
+                      borderRadius: 7,
+                      padding: '4px 9px',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {pill.icon} {pill.label}
+                  </span>
+                </span>
               </div>
-              <div className="row" style={{ alignItems: 'center', gap: 10, marginTop: 6 }}>
-                <span className="small-muted">{r.baseWeight}kg</span>
-                <span style={{ color: dir.color, fontWeight: 700 }}>→ {dir.icon}</span>
-                <label className="field" style={{ margin: 0 }}>
-                  <NumberField decimal value={values[r.exerciseId]}
-                    onChange={(n) => setValues((v) => ({ ...v, [r.exerciseId]: n }))} />
-                </label>
+
+              <div className="row" style={{ alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span
+                  className="num-font"
+                  style={{
+                    fontWeight: 700,
+                    fontSize: '.94rem',
+                    color: 'var(--slate-400)',
+                    textDecoration: 'line-through',
+                  }}
+                >
+                  {r.baseWeight}kg
+                </span>
+                <span style={{ fontWeight: 700, color: 'var(--faint)' }}>→</span>
+                {/* .stepper로 내부 input의 크롬을 벗기고(아르키보 굵은 숫자), 인라인으로 디자인의
+                    초록 강조 박스 모양으로 덮어쓴다. −/+ 버튼은 프레임에 없어 넣지 않는다. */}
+                <span
+                  className="stepper suggest-box"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'baseline',
+                    gap: 1,
+                    background: 'var(--green-bg)',
+                    border: '1.5px solid var(--green)',
+                    borderRadius: 9,
+                    padding: '6px 11px',
+                  }}
+                >
+                  <NumberField
+                    decimal
+                    ariaLabel={`${r.name} 제안 무게`}
+                    value={values[r.exerciseId]}
+                    onChange={(n) => setValues((v) => ({ ...v, [r.exerciseId]: n }))}
+                  />
+                  <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>kg</span>
+                </span>
+                {/* 제안 이유: 프레임처럼 무게 행 안에 인라인으로 둔다 */}
+                <span style={{ fontWeight: 500, fontSize: '.69rem', color: 'var(--muted)', flex: 1 }}>
+                  {r.reason}
+                </span>
               </div>
-              <div className="small-muted" style={{ marginTop: 6 }}>💡 {r.reason}</div>
             </div>
           )
         })}
-        <div className="spacer" />
-        <button className="primary block" onClick={() => onAccept(values)}>이대로 시작</button>
-        <div className="spacer" />
-        <button className="ghost block" onClick={onKeep}>원래 무게로 시작</button>
+
+        <button className="primary block" style={{ marginTop: 9 }} onClick={() => onAccept(values)}>
+          이대로 시작
+        </button>
+        <button
+          className="ghost block"
+          style={{ marginTop: 2, color: 'var(--muted)', fontWeight: 700 }}
+          onClick={onKeep}
+        >
+          원래 무게로 시작
+        </button>
       </div>
     </div>
   )

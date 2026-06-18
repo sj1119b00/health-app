@@ -1,13 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Equipment, Muscle } from '../types'
 import { EQUIPMENT_LABELS, incrementForMuscle } from '../types'
 import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings,
 } from '../repo'
-import NumberField from '../components/NumberField'
+import Stepper from '../components/Stepper'
 import ExercisePicker from '../components/ExercisePicker'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
+
+/** 카드 우측 순서 이동 화살표(연한 회색 라운드 사각, 끝이면 흐리게) */
+const reorderBtn = (disabled: boolean): CSSProperties => ({
+  width: 28, height: 28, minHeight: 0, padding: 0, flex: '0 0 auto',
+  borderRadius: 9, background: 'var(--surface-50)', border: 'none',
+  color: 'var(--ink)', fontSize: 13, fontWeight: 700, boxShadow: 'none',
+  display: 'flex', alignItems: 'center', justifyContent: 'center',
+  opacity: disabled ? 0.35 : 1,
+})
 
 const ROUTINE_TOUR: CoachStep[] = [
   {
@@ -148,55 +157,71 @@ export default function RoutineEdit() {
     <div>
       <div className="topbar">
         <h1>{id ? '루틴 편집' : '루틴 만들기'}</h1>
-        <button className="ghost" onClick={() => navigate('/')}>취소</button>
+        <button className="hchip muted-chip" onClick={() => navigate('/')}>취소</button>
       </div>
 
-      <label className="field">루틴 이름
-        <input placeholder="예: 가슴" data-tour="routine-name" value={routine.name}
-          onChange={(e) => update({ name: e.target.value })} />
-      </label>
-      <div className="spacer" />
+      <div className="section-title" style={{ margin: '0 2px 6px' }}>루틴 이름</div>
+      <input placeholder="예: 가슴" data-tour="routine-name" value={routine.name}
+        onChange={(e) => update({ name: e.target.value })}
+        style={{ fontWeight: 700, marginBottom: 18 }} />
 
-      <h2>이 루틴의 운동 ({routine.exercises.length})</h2>
+      <h2>이 루틴의 운동 <span className="faint">({routine.exercises.length})</span></h2>
+
       {routine.exercises.length === 0 && (
-        <p className="muted" style={{ marginTop: 0 }}>아래 "+ 운동 추가" 버튼으로 운동을 담아 보세요.</p>
+        <div className="card" style={{
+          border: '1px dashed var(--border)', background: 'var(--bg)', boxShadow: 'none',
+          textAlign: 'center', padding: 22, color: 'var(--slate-400)',
+          fontSize: 13, fontWeight: 500,
+        }}>
+          아직 운동이 없어요. 아래에서 추가해요.
+        </div>
       )}
+
       {routine.exercises.map((re, idx) => {
         const ex = exById[re.exerciseId]
         const bodyweight = ex?.equipment === 'bodyweight'
+        const last = idx === routine.exercises.length - 1
         return (
           <div key={idx}>
             <div className="card">
-              <div className="between" style={{ marginBottom: 10 }}>
+              <div className="between" style={{ alignItems: 'flex-start', marginBottom: 12 }}>
                 <button type="button" className="exname" onClick={() => setPickerFor(pickerFor === idx ? null : idx)}>
                   <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
                   {ex && (
                     <span className="small-muted" style={{ display: 'block' }}>
-                      {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
+                      {EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle} ·{' '}
                       <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
                         종목 변경 {pickerFor === idx ? '▴' : '▾'}
                       </span>
                     </span>
                   )}
                 </button>
-                <div className="row">
-                  <button className="small" onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
-                  <button className="small" onClick={() => move(idx, 1)} disabled={idx === routine.exercises.length - 1} aria-label="아래로">↓</button>
-                  <button className="small danger" onClick={() => removeExercise(idx)}>삭제</button>
+                <div className="row" style={{ gap: 5, flex: '0 0 auto' }}>
+                  <button style={reorderBtn(idx === 0)} onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
+                  <button style={reorderBtn(last)} onClick={() => move(idx, 1)} disabled={last} aria-label="아래로">↓</button>
                 </div>
               </div>
-              <div className="row">
+              <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
                 {!bodyweight && (
-                  <label className="field">무게(kg)
-                    <NumberField decimal value={re.targetWeight} onChange={(n) => updateExercise(idx, { targetWeight: n })} />
-                  </label>
+                  <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
+                    <Stepper decimal step={2.5} value={re.targetWeight} ariaLabel="무게(kg)"
+                      onChange={(n) => updateExercise(idx, { targetWeight: n })} />
+                  </div>
                 )}
-                <label className="field">횟수
-                  <NumberField value={re.targetReps} onChange={(n) => updateExercise(idx, { targetReps: n })} />
-                </label>
-                <label className="field">세트
-                  <NumberField value={re.targetSets} onChange={(n) => updateExercise(idx, { targetSets: n })} />
-                </label>
+                <div className="field" style={{ gap: 4 }}><span>횟수</span>
+                  <Stepper value={re.targetReps} ariaLabel="횟수"
+                    onChange={(n) => updateExercise(idx, { targetReps: n })} />
+                </div>
+                <div className="field" style={{ gap: 4 }}><span>세트</span>
+                  <Stepper value={re.targetSets} ariaLabel="세트"
+                    onChange={(n) => updateExercise(idx, { targetSets: n })} />
+                </div>
+              </div>
+              <div style={{ textAlign: 'right', marginTop: 9 }}>
+                <button className="ghost" onClick={() => removeExercise(idx)}
+                  style={{ minHeight: 0, padding: '2px 4px', color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>
+                  삭제
+                </button>
               </div>
             </div>
             {pickerFor === idx && (
@@ -213,12 +238,9 @@ export default function RoutineEdit() {
       )}
 
       {pickerFor !== 'add' && (
-        <>
-          <div className="spacer" />
-          <button className="primary block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker}>
-            + 운동 추가
-          </button>
-        </>
+        <button className="tint block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker}>
+          ＋ 운동 추가
+        </button>
       )}
 
       {/* 새 루틴이고 아직 비어 있을 때만: 만들기 시작하면 숨겨 입력 손실(이동) 방지 */}
@@ -231,12 +253,14 @@ export default function RoutineEdit() {
       )}
 
       <div className="spacer" />
-      <button className="primary block" data-tour="save-routine" onClick={() => void save()}>저장</button>
+      <button className="dark block" data-tour="save-routine" onClick={() => void save()}>저장</button>
       {id && (
-        <>
-          <div className="spacer" />
-          <button className="danger block" onClick={() => void remove()}>루틴 삭제</button>
-        </>
+        <div style={{ textAlign: 'center', marginTop: 14 }}>
+          <button className="ghost" onClick={() => void remove()}
+            style={{ color: 'var(--amber)', fontSize: 13, fontWeight: 700 }}>
+            이 루틴 삭제
+          </button>
+        </div>
       )}
 
       <CoachMarks tourId="routine-edit" steps={ROUTINE_TOUR} />

@@ -6,7 +6,9 @@ import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
-import NumberField from '../components/NumberField'
+import Stepper from '../components/Stepper'
+import FinishCard from '../components/FinishCard'
+import RestTimerBar from '../components/RestTimerBar'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { getDemoRoutineId } from '../lib/demo'
 
@@ -69,6 +71,8 @@ export default function Session() {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [targets, setTargets] = useState<number[]>([])
   const [work, setWork] = useState<WorkEntry[]>([])
+  // 운동 종료 후 저장 성공 시 완료 화면(프레임 8)을 잠깐 보여주고 나서 이동한다.
+  const [finished, setFinished] = useState<{ doneSets: number; totalVolume: number } | null>(null)
 
   const timer = useRestTimer(() => {
     playBeep()
@@ -186,7 +190,13 @@ export default function Session() {
       exercises: routine.exercises.map((re, i) => ({ ...re, targetWeight: targets[i] })),
     })
     clearActive()
-    navigate('/')
+    // 완료 화면을 위한 요약(체크된 세트 수 · 총 볼륨)
+    const doneSets = work.reduce((a, e) => a + e.sets.filter((s) => s != null).length, 0)
+    const totalVolume = work.reduce(
+      (a, e) => a + e.sets.reduce((s, set) => s + (set ? set.weight * set.reps : 0), 0),
+      0,
+    )
+    setFinished({ doneSets, totalVolume: Math.round(totalVolume) })
   }
 
   function quit() {
@@ -194,37 +204,58 @@ export default function Session() {
     navigate('/')
   }
 
+  if (finished) {
+    return (
+      <FinishCard
+        title={routine?.name ?? ''}
+        doneSets={finished.doneSets}
+        totalVolume={finished.totalVolume}
+        onHome={() => navigate('/')}
+        onHistory={() => navigate('/history')}
+      />
+    )
+  }
+
   if (phase === 'loading' || !routine) return <p className="muted">불러오는 중…</p>
 
   if (phase === 'start') {
     return (
       <div>
-        <div className="topbar">
-          <h1>{routine.name}</h1>
-          <button className="ghost" onClick={() => navigate('/')}>취소</button>
+        <div className="row" style={{ marginBottom: 6 }}>
+          <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>루틴 시작</span>
         </div>
-        <p className="muted" style={{ marginTop: 0 }}>오늘 목표를 확인하고 시작하세요. 무게는 바로 고칠 수 있어요.</p>
+        <h1 style={{ marginBottom: 3 }}>{routine.name}</h1>
+        <p className="muted" style={{ marginTop: 0, marginBottom: 18 }}>오늘의 목표를 확인하고 시작해요</p>
 
-        {routine.exercises.map((re, i) => {
-          const ex = exById[re.exerciseId]
-          const weighted = ex?.equipment !== 'bodyweight'
-          return (
-            <div className="card" key={i}>
-              <div className="between" style={{ marginBottom: 10 }}>
-                <span className="title-lg">{ex?.name ?? '(운동)'}</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          {routine.exercises.map((re, i) => {
+            const ex = exById[re.exerciseId]
+            const weighted = ex?.equipment !== 'bodyweight'
+            return (
+              <div className="card" key={i} style={{ marginBottom: 0, padding: '14px 16px' }}>
+                <div className="between">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="title-lg">{ex?.name ?? '(운동)'}</div>
+                    <div className="small-muted" style={{ marginTop: 1 }}>{re.targetReps}회 × {re.targetSets}세트</div>
+                  </div>
+                  {weighted ? (
+                    <Stepper
+                      value={targets[i]}
+                      onChange={(n) => setTargets((t) => t.map((v, k) => (k === i ? n : v)))}
+                      step={2.5}
+                      decimal
+                      unit="kg"
+                      ariaLabel={`${ex?.name ?? '운동'} 무게`}
+                    />
+                  ) : (
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', background: 'var(--surface-50)', borderRadius: 8, padding: '5px 10px', whiteSpace: 'nowrap', flex: '0 0 auto' }}>맨몸 · 횟수만</span>
+                  )}
+                </div>
               </div>
-              <div className="row">
-                {weighted ? (
-                  <label className="field">무게(kg)
-                    <NumberField decimal value={targets[i]}
-                      onChange={(n) => setTargets((t) => t.map((v, k) => (k === i ? n : v)))} />
-                  </label>
-                ) : <span className="muted">맨몸 · 횟수만</span>}
-                <span className="muted">{re.targetReps}회 × {re.targetSets}세트</span>
-              </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
 
         <div className="spacer" />
         <button className="primary block" data-tour="start-workout" onClick={startWorkout}>운동 시작</button>
@@ -237,44 +268,58 @@ export default function Session() {
   // active
   const totalSets = work.reduce((a, e) => a + e.targetSets, 0)
   const doneSets = work.reduce((a, e) => a + e.sets.filter((s) => s != null).length, 0)
+  const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0
 
   return (
     <div>
-      <div className="topbar">
-        <h1>{routine.name}</h1>
-        <span className="muted">{doneSets}/{totalSets} 세트</span>
+      <div className="between" style={{ marginBottom: 12 }}>
+        <div className="row" style={{ gap: 10 }}>
+          <button className="backbtn" aria-label="뒤로" onClick={quit}>‹</button>
+          <span className="title-lg">{routine.name}</span>
+        </div>
+        <button className="dark small" data-tour="finish" onClick={() => void finish()}>운동 종료</button>
       </div>
 
+      <div className="between" style={{ alignItems: 'baseline', marginBottom: 7 }}>
+        <span className="small-muted">전체 진행</span>
+        <span>
+          <span className="num-font" style={{ fontWeight: 800, fontSize: 15, color: 'var(--ink)' }}>{doneSets}</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--slate-400)' }}> / {totalSets} 세트</span>
+        </span>
+      </div>
+      <div className="progressbar" style={{ marginBottom: 14 }}><span style={{ width: `${pct}%` }} /></div>
+
       {timer.running && (
-        <div className="timer">
-          <span className="t">{timer.secondsLeft}s</span>
-          <button onClick={() => timer.addTime(30)}>+30초</button>
-          <button onClick={timer.skip}>건너뛰기</button>
-        </div>
+        <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
+          onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
       )}
 
       {work.map((e, ei) => {
         const ex = exById[e.exerciseId]
         const weighted = ex?.equipment !== 'bodyweight'
+        const done = e.sets.filter((s) => s != null).length
         return (
           <div className="card" key={ei}>
-            <div className="between" style={{ marginBottom: 6 }}>
-              <span className="title-lg">{ex?.name ?? '(운동)'}</span>
-              <span className="small-muted">{weighted ? `${e.targetWeight}kg · ` : ''}{e.targetReps}회 × {e.targetSets}세트</span>
+            <div className="between" style={{ marginBottom: 11 }}>
+              <div style={{ minWidth: 0 }}>
+                <div className="title-lg">{ex?.name ?? '(운동)'}</div>
+                <div className="small-muted" style={{ marginTop: 1 }}>{weighted ? `목표 ${e.targetWeight}kg · ` : '맨몸 · '}{e.targetReps}회 × {e.targetSets}세트</div>
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', background: 'var(--surface-50)', borderRadius: 8, padding: '5px 9px', flex: '0 0 auto' }}>{done}/{e.targetSets}</span>
             </div>
-            {e.sets.map((set, si) => (
-              <SetRow key={si} index={si} set={set} weighted={weighted}
-                targetWeight={e.targetWeight} targetReps={e.targetReps}
-                onRecord={(w, r) => record(ei, si, w, r)}
-                onUndo={() => undo(ei, si)}
-                onSkip={() => skipFromHere(ei, si)} />
-            ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {e.sets.map((set, si) => (
+                <SetRow key={si} index={si} set={set} weighted={weighted}
+                  targetWeight={e.targetWeight} targetReps={e.targetReps}
+                  onRecord={(w, r) => record(ei, si, w, r)}
+                  onUndo={() => undo(ei, si)}
+                  onSkip={() => skipFromHere(ei, si)} />
+              ))}
+            </div>
           </div>
         )
       })}
 
-      <div className="spacer" />
-      <button className="primary block" data-tour="finish" onClick={() => void finish()}>운동 종료</button>
       <div className="spacer" />
       <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
 
@@ -298,30 +343,46 @@ function SetRow(props: {
   const [r, setR] = useState(targetReps)
 
   if (set) {
+    const skipped = set.status === 'skipped'
     return (
-      <div className="set">
-        <span className="setnum">{index + 1}</span>
-        <div className="setbody">
-          {set.status === 'skipped'
-            ? <span className="skip-label">건너뜀</span>
-            : <span className="done-label">✓ {weighted ? `${set.weight}kg ` : ''}{set.reps}회</span>}
-          <button className="ghost undo" onClick={onUndo}>되돌리기</button>
-        </div>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 11, padding: 12, borderRadius: 13,
+        background: skipped ? '#fff' : 'var(--green-bg)',
+        border: `1px solid ${skipped ? 'var(--border)' : 'var(--green-border)'}`,
+      }}>
+        <span style={{
+          width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 13, fontWeight: 700,
+          background: skipped ? 'var(--surface-50)' : 'var(--green)',
+          color: skipped ? 'var(--slate-400)' : '#fff',
+        }}>{skipped ? index + 1 : '✓'}</span>
+        {skipped
+          ? <span className="grow skip-label">건너뜀</span>
+          : <span className="grow" style={{ fontWeight: 700, color: 'var(--ink)' }}>{weighted ? `${set.weight}kg · ` : ''}{set.reps}회</span>}
+        <button className="ghost small" style={{ minHeight: 0, padding: '4px 8px', color: 'var(--muted)' }} onClick={onUndo}>되돌리기</button>
       </div>
     )
   }
 
   return (
-    <div className="set">
-      <span className="setnum">{index + 1}</span>
-      <div className="setbody">
-        {weighted && (
-          <span className="num"><NumberField decimal ariaLabel="무게" value={w} onChange={setW} /></span>
-        )}
-        <span className="num"><NumberField ariaLabel="횟수" value={r} onChange={setR} /></span>
-        <button className="checkbtn" data-tour="set-check" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
-        <button className="skipbtn" data-tour="set-skip" onClick={onSkip}>건너뛰기</button>
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px',
+      borderRadius: 13, background: '#fff', border: '1px solid var(--border)',
+    }}>
+      <span style={{
+        width: 22, height: 22, borderRadius: '50%', flex: '0 0 auto',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 11, fontWeight: 700, background: 'var(--surface-50)', color: 'var(--slate-400)',
+      }}>{index + 1}</span>
+      <div className="grow" style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+        {weighted
+          ? <Stepper value={w} onChange={setW} step={2.5} decimal unit="kg" ariaLabel="무게" />
+          : <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', background: 'var(--surface-50)', borderRadius: 8, padding: '6px 9px' }}>맨몸</span>}
+        <Stepper value={r} onChange={setR} unit="회" ariaLabel="횟수" />
       </div>
+      <button className="checkbtn" data-tour="set-check" aria-label="이 세트 완료" style={{ minWidth: 0, width: 40, height: 40, minHeight: 0, padding: 0, borderRadius: 12, borderWidth: 2, borderColor: 'var(--faint)', color: 'var(--faint)', flex: '0 0 auto' }} onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
+      <button className="skipbtn" data-tour="set-skip" style={{ minHeight: 0, padding: '4px 6px', fontSize: 11, color: 'var(--slate-400)' }} onClick={onSkip}>건너뛰기</button>
     </div>
   )
 }

@@ -21,40 +21,40 @@ export default function Recommended() {
   }
 
   return (
-    <div>
+    <div className="app">
       <div className="topbar">
-        <h1>추천 루틴</h1>
-        <Link to="/"><button className="ghost">홈</button></Link>
+        <h1 className="title-lg" style={{ fontSize: 22 }}>추천 루틴</h1>
+        <Link to="/"><span className="hchip muted-chip">닫기</span></Link>
       </div>
 
-      <p className="muted" style={{ marginTop: 0 }}>
-        유명 보디빌더들의 대표 루틴이에요. 추가하면 내 루틴 목록에 들어가고,
-        무게는 추가한 뒤 내 수준에 맞게 직접 입력해요.
+      <p className="muted" style={{ margin: '0 0 18px', fontSize: 13, lineHeight: 1.6 }}>
+        유명 보디빌더들의 대표 루틴이에요. 무게는 추가한 뒤 내 수준에 맞게 직접 입력해요.
       </p>
 
-      {RECOMMENDED_ROUTINES.map((rec) => (
-        <div className="card" key={rec.routine.name}>
-          <div className="title-lg">{rec.bodybuilder}</div>
-          <div className="small-muted">{rec.tagline}</div>
-          <details style={{ marginTop: 10 }}>
-            <summary className="small-muted" style={{ cursor: 'pointer', padding: '14px 0' }}>
-              {rec.routine.name} · 운동 {rec.routine.exercises.length}개 보기
-            </summary>
-            <div style={{ marginTop: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {RECOMMENDED_ROUTINES.map((rec) => (
+          <div className="card" key={rec.routine.name} style={{ padding: '16px 18px' }}>
+            <div style={{ font: '800 17px Pretendard', color: 'var(--ink)' }}>{rec.bodybuilder}</div>
+            <div style={{ font: '500 12px Pretendard', color: 'var(--muted)', margin: '2px 0 11px' }}>{rec.tagline}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 13 }}>
               {rec.routine.exercises.map((e) => (
-                <div className="between" key={e.name} style={{ padding: '6px 0', borderTop: '1px solid var(--border)' }}>
-                  <span>{e.name}</span>
-                  <span className="small-muted">{e.reps}회 × {e.sets}세트</span>
+                <div className="between" key={e.name}>
+                  <span style={{ font: '600 13px Pretendard', color: 'var(--slate-600)' }}>{e.name}</span>
+                  <span style={{ font: '600 11px Pretendard', color: 'var(--slate-400)' }}>{e.reps}회 × {e.sets}세트</span>
                 </div>
               ))}
             </div>
-          </details>
-          <div className="spacer" />
-          <button className="primary block" disabled={busy} onClick={() => void add(rec)}>
-            + 내 루틴에 추가
-          </button>
-        </div>
-      ))}
+            <button
+              className="tint block"
+              disabled={busy}
+              onClick={() => void add(rec)}
+              style={{ borderRadius: 11 }}
+            >
+              ＋ 내 루틴에 추가
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

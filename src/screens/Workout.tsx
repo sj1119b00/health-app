@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle } from '../types'
-import { EQUIPMENT_LABELS, incrementForMuscle, FREE_ROUTINE_ID } from '../types'
+import { incrementForMuscle, FREE_ROUTINE_ID } from '../types'
 import {
   listExercises, listRoutines, getRoutine, listAllSessions,
   addSession, addExercise, getSettings, saveRoutine,
@@ -10,8 +10,10 @@ import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
-import NumberField from '../components/NumberField'
+import Stepper from '../components/Stepper'
 import ExercisePicker from '../components/ExercisePicker'
+import FinishCard from '../components/FinishCard'
+import RestTimerBar from '../components/RestTimerBar'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
 import StartSuggestModal from '../components/StartSuggestModal'
 
@@ -48,6 +50,8 @@ function mapById(exs: Exercise[]): Record<number, Exercise> {
 
 type Mode = 'workout' | 'pickRoutine'
 
+interface FinishedSummary { title: string; doneSets: number; totalVolume: number }
+
 export default function Workout() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -68,6 +72,9 @@ export default function Workout() {
   const [routineId, setRoutineId] = useState<number>(FREE_ROUTINE_ID)
   const [routineName, setRoutineName] = useState('')
   const [work, setWork] = useState<WorkEntry[]>([])
+
+  // 운동 종료로 기록을 저장하면 완료 화면을 띄운다(바로 이동하지 않음).
+  const [finished, setFinished] = useState<FinishedSummary | null>(null)
 
   // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
   const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
@@ -327,7 +334,17 @@ export default function Workout() {
     }
     await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: '' })
     clearActive()
-    navigate('/')
+    // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
+    let doneSets = 0
+    let totalVolume = 0
+    for (const en of entries) {
+      for (const s of en.sets) {
+        if (s.status === 'skipped') continue
+        doneSets += 1
+        totalVolume += s.weight * s.reps
+      }
+    }
+    setFinished({ title: routineName || '운동', doneSets, totalVolume })
   }
 
   function quit() {
@@ -337,6 +354,18 @@ export default function Workout() {
   }
 
   if (!ready) return <p className="muted">불러오는 중…</p>
+
+  if (finished) {
+    return (
+      <FinishCard
+        title={finished.title}
+        doneSets={finished.doneSets}
+        totalVolume={finished.totalVolume}
+        onHome={() => navigate('/')}
+        onHistory={() => navigate('/history')}
+      />
+    )
+  }
 
   if (pending) {
     return (
@@ -362,57 +391,91 @@ export default function Workout() {
   const totalSets = work.reduce((a, e) => a + e.sets.length, 0)
   const doneSets = work.reduce((a, e) => a + e.sets.filter((s) => s != null).length, 0)
 
+  // ── 빈 화면: 루틴 선택(프레임 2) ──────────────────────────
+  if (work.length === 0) {
+    return (
+      <div>
+        <div className="topbar">
+          <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
+          <h1>운동 시작</h1>
+        </div>
+        <p className="muted" style={{ margin: '0 0 18px' }}>어떤 루틴으로 할까요?</p>
+
+        {routines.length > 0 && (
+          <>
+            <p className="section-title">내 루틴</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 18 }}>
+              {routines.map((r) => {
+                const sets = r.exercises.reduce((a, re) => a + re.targetSets, 0)
+                return (
+                  <button className="card between block" key={r.id} style={{ textAlign: 'left', marginBottom: 0 }}
+                    onClick={() => void importRoutine(r.id!)}>
+                    <div className="row" style={{ gap: 13 }}>
+                      <span style={{ width: 7, height: 42, borderRadius: 99, background: 'var(--accent)', flex: '0 0 auto' }} />
+                      <div>
+                        <div className="title-lg">{r.name}</div>
+                        <div className="small-muted">{r.exercises.length}개 운동 · {sets}세트</div>
+                      </div>
+                    </div>
+                    <span aria-hidden style={{
+                      width: 42, height: 42, borderRadius: 13, background: 'var(--accent)', color: '#fff',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto',
+                      fontSize: 15, paddingLeft: 3,
+                    }}>▶</span>
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        )}
+
+        {routines.length > 0 && <p className="section-title">루틴 없이 시작</p>}
+        {pickerFor === 'add' ? (
+          <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
+            onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
+        ) : (
+          <button className="card block" disabled={catalog.length === 0} onClick={openPicker}
+            style={{ borderStyle: 'dashed', borderColor: 'var(--faint)', textAlign: 'center', padding: 20 }}>
+            <span aria-hidden style={{
+              width: 48, height: 48, borderRadius: 14, background: 'var(--accent-tint)', color: 'var(--accent)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 11px',
+              fontSize: 24, fontWeight: 700,
+            }}>＋</span>
+            <span className="title-lg" style={{ display: 'block' }}>루틴 없이 시작</span>
+            <span className="small-muted" style={{ display: 'block', marginTop: 4, fontWeight: 500 }}>
+              운동을 하나씩 담고, 끝내면 오늘 날짜 루틴으로 저장돼요
+            </span>
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  // ── 진행 화면: 세트 기록 + 휴식 타이머(프레임 5·6) ───────
   return (
     <div>
-      <div className="topbar">
-        <h1>{routineName || (work.length > 0 ? '자유 운동' : '운동 시작')}</h1>
-        {work.length > 0
-          ? <span className="muted">{doneSets}/{totalSets} 세트</span>
-          : <button className="ghost" onClick={() => navigate('/')}>취소</button>}
+      <div className="topbar" style={{ marginBottom: 14 }}>
+        <button className="backbtn" aria-label="뒤로" onClick={quit}>‹</button>
+        <h1>{routineName || '자유 운동'}</h1>
+        <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>운동 종료</button>
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <div className="between" style={{ alignItems: 'baseline', marginBottom: 7 }}>
+          <span className="small-muted" style={{ fontWeight: 600 }}>전체 진행</span>
+          <span>
+            <span className="num-font" style={{ fontWeight: 800, fontSize: 15 }}>{doneSets}</span>
+            <span className="faint" style={{ fontSize: 12, fontWeight: 600 }}> / {totalSets} 세트</span>
+          </span>
+        </div>
+        <div className="progressbar">
+          <span style={{ width: totalSets > 0 ? `${(doneSets / totalSets) * 100}%` : '0%' }} />
+        </div>
       </div>
 
       {timer.running && (
-        <div className="timer">
-          <span className="t">{timer.secondsLeft}s</span>
-          <button onClick={() => timer.addTime(30)}>+30초</button>
-          <button onClick={timer.skip}>건너뛰기</button>
-        </div>
-      )}
-
-      {work.length === 0 && (
-        <>
-          <p className="muted" style={{ marginTop: 0 }}>
-            {routines.length > 0
-              ? '오늘 뭐 할까요? 내 루틴을 고르거나, 운동을 하나씩 담아 기록하세요.'
-              : '운동을 하나씩 담아 바로 기록해요. 자주 하는 묶음은 루틴으로 만들어 두면 편해요.'}
-          </p>
-
-          {routines.length > 0 && (
-            <>
-              <h2>내 루틴</h2>
-              {routines.map((r) => (
-                <button className="card between block routine-pick" key={r.id} style={{ textAlign: 'left' }}
-                  onClick={() => void importRoutine(r.id!)}>
-                  <div>
-                    <div className="title-lg">{r.name}</div>
-                    <div className="small-muted">
-                      {r.exercises.map((re) => exById[re.exerciseId]?.name).filter(Boolean).join(', ') || `${r.exercises.length}개 운동`}
-                    </div>
-                  </div>
-                  <span className="go">▶ 시작</span>
-                </button>
-              ))}
-            </>
-          )}
-
-          {routines.length > 0 && <p className="section-title">루틴 없이 시작</p>}
-          {pickerFor === 'add' ? (
-            <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
-              onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
-          ) : (
-            <button className="block" disabled={catalog.length === 0} onClick={openPicker}>+ 운동 하나씩 담기</button>
-          )}
-        </>
+        <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
+          onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
       )}
 
       {work.map((e, ei) => {
@@ -420,19 +483,23 @@ export default function Workout() {
         const weighted = ex?.equipment !== 'bodyweight'
         // 세트를 하나라도 기록하면 기록이 다른 운동에 붙지 않도록 종목 변경을 닫는다.
         const noSets = e.sets.every((s) => s == null)
+        const doneCount = e.sets.filter((s) => s != null).length
         // 이전에 기록한 세트의 무게·횟수를 다음 빈 세트 기본값으로 이어준다.
         let prevW = e.targetWeight
         let prevR = e.targetReps
+        const targetLine = weighted
+          ? `목표 ${e.targetWeight}kg · ${e.targetReps}회 × ${e.sets.length}세트`
+          : `맨몸 · ${e.targetReps}회 × ${e.sets.length}세트`
         return (
           <div key={ei}>
-            <div className="card">
-              <div className="between" style={{ marginBottom: 6 }}>
+            <div className="card" style={{ borderRadius: 18 }}>
+              <div className="between" style={{ marginBottom: 11 }}>
                 {noSets ? (
                   <button type="button" className="exname" onClick={() => setPickerFor(pickerFor === ei ? null : ei)}>
                     <span className="title-lg">{ex?.name ?? '(운동)'}</span>
                     {ex && (
                       <span className="small-muted" style={{ display: 'block' }}>
-                        {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
+                        {targetLine} ·{' '}
                         <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
                           종목 변경 {pickerFor === ei ? '▴' : '▾'}
                         </span>
@@ -440,32 +507,39 @@ export default function Workout() {
                     )}
                   </button>
                 ) : (
-                  <div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <span className="title-lg">{ex?.name ?? '(운동)'}</span>
-                    {ex && (
-                      <span className="small-muted" style={{ display: 'block' }}>
-                        {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]}
-                      </span>
-                    )}
+                    {ex && <span className="small-muted" style={{ display: 'block' }}>{targetLine}</span>}
                   </div>
                 )}
-                <button className="small danger" onClick={() => removeExercise(ei)}>삭제</button>
+                <span className="row" style={{ gap: 8, flex: '0 0 auto' }}>
+                  <span className="badge" style={{
+                    background: 'var(--surface-50)',
+                    color: doneCount > 0 && doneCount === e.sets.length ? 'var(--green-600)' : 'var(--muted)',
+                  }}>{doneCount}/{e.sets.length}</span>
+                  <button className="small danger" onClick={() => removeExercise(ei)}>삭제</button>
+                </span>
               </div>
-              {e.sets.map((set, si) => {
-                const dW = prevW
-                const dR = prevR
-                if (set && set.status !== 'skipped') { prevW = set.weight; prevR = set.reps }
-                // key에 기본값을 포함 → 앞 세트를 기록해 기본값이 바뀌면 빈 세트가 새 값으로 다시 채워진다.
-                return (
-                  <SetRow key={set ? `done-${si}` : `${si}-${dW}-${dR}`} index={si} set={set} weighted={weighted}
-                    defaultWeight={dW} defaultReps={dR}
-                    onRecord={(w, r) => record(ei, si, w, r)}
-                    onUndo={() => setSet(ei, si, null, false)}
-                    onRemove={e.sets.length > 1 ? () => removeSet(ei, si) : undefined} />
-                )
-              })}
-              <div className="spacer" />
-              <button className="small block" onClick={() => addSet(ei)}>+ 세트 추가</button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {e.sets.map((set, si) => {
+                  const dW = prevW
+                  const dR = prevR
+                  if (set && set.status !== 'skipped') { prevW = set.weight; prevR = set.reps }
+                  // key에 기본값을 포함 → 앞 세트를 기록해 기본값이 바뀌면 빈 세트가 새 값으로 다시 채워진다.
+                  return (
+                    <SetRow key={set ? `done-${si}` : `${si}-${dW}-${dR}`} index={si} set={set} weighted={weighted}
+                      defaultWeight={dW} defaultReps={dR}
+                      onRecord={(w, r) => record(ei, si, w, r)}
+                      onUndo={() => setSet(ei, si, null, false)}
+                      onRemove={e.sets.length > 1 ? () => removeSet(ei, si) : undefined} />
+                  )
+                })}
+                <button type="button" onClick={() => addSet(ei)} style={{
+                  width: '100%', minHeight: 0, padding: 8, borderRadius: 11, boxShadow: 'none',
+                  border: '1px dashed var(--border)', background: 'transparent',
+                  color: 'var(--faint)', fontSize: 12, fontWeight: 600,
+                }}>＋ 세트 추가</button>
+              </div>
             </div>
             {pickerFor === ei && noSets && (
               <ExercisePicker title="운동 바꾸기" catalog={catalog} excludeIds={pickerExclude}
@@ -475,36 +549,28 @@ export default function Workout() {
         )
       })}
 
-      {work.length > 0 && (
+      {/* 운동 더 담기 (picker 열리면 입구 버튼 대신 picker만) */}
+      {pickerFor === 'add' ? (
+        <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
+          onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
+      ) : (
         <>
-          {/* 운동 더 담기 (picker 열리면 입구 버튼 대신 picker만) */}
-          {pickerFor === 'add' ? (
-            <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
-              onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
-          ) : (
+          <button className="tint block" disabled={catalog.length === 0} onClick={openPicker}>＋ 운동 추가</button>
+          {routines.length > 0 && routineId === FREE_ROUTINE_ID && (
             <>
               <div className="spacer" />
-              <button className="block" disabled={catalog.length === 0} onClick={openPicker}>+ 운동 더 담기</button>
-              {routines.length > 0 && routineId === FREE_ROUTINE_ID && (
-                <>
-                  <div className="spacer" />
-                  <button className="ghost block" onClick={() => setMode('pickRoutine')}>📋 루틴 가져오기</button>
-                </>
-              )}
+              <button className="ghost block" onClick={() => setMode('pickRoutine')}>📋 루틴 가져오기</button>
             </>
           )}
-
-          {routineId === FREE_ROUTINE_ID && (
-            <p className="small-muted" style={{ marginTop: 12 }}>
-              종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 설정 → 루틴 관리에서 바꿀 수 있어요.
-            </p>
-          )}
-          <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
-          <div className="finish-bar">
-            <button className="primary block" onClick={() => void finish()}>운동 종료</button>
-          </div>
         </>
       )}
+
+      {routineId === FREE_ROUTINE_ID && (
+        <p className="small-muted" style={{ marginTop: 12 }}>
+          종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 설정 → 루틴 관리에서 바꿀 수 있어요.
+        </p>
+      )}
+      <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
     </div>
   )
 }
@@ -524,30 +590,51 @@ function SetRow(props: {
   const [r, setR] = useState(defaultReps)
 
   if (set) {
+    const skipped = set.status === 'skipped'
     return (
-      <div className="set">
-        <span className="setnum">{index + 1}</span>
-        <div className="setbody">
-          {set.status === 'skipped'
-            ? <span className="skip-label">건너뜀</span>
-            : <span className="done-label">✓ {weighted ? `${set.weight}kg ` : ''}{set.reps}회</span>}
-          <button className="ghost undo" onClick={onUndo}>되돌리기</button>
-        </div>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 11, padding: 12, borderRadius: 13,
+        background: skipped ? 'var(--surface-50)' : 'var(--green-bg)',
+        border: `1px solid ${skipped ? 'var(--border)' : 'var(--green-border)'}`,
+      }}>
+        <span style={{
+          width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto',
+          background: skipped ? 'var(--surface-50)' : 'var(--green)', color: skipped ? 'var(--slate-400)' : '#fff',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700,
+          border: skipped ? '1px solid var(--border)' : 'none',
+        }}>{skipped ? index + 1 : '✓'}</span>
+        <span style={{ flex: 1, fontWeight: 700, color: skipped ? 'var(--slate-400)' : 'var(--ink)' }}>
+          {skipped ? '건너뜀' : `${weighted ? `${set.weight}kg · ` : ''}${set.reps}회`}
+        </span>
+        <button className="ghost" style={{ minHeight: 0, padding: '4px 8px' }} onClick={onUndo}>되돌리기</button>
       </div>
     )
   }
 
   return (
-    <div className="set">
-      <span className="setnum">{index + 1}</span>
-      <div className="setbody">
-        {weighted && (
-          <span className="num"><NumberField decimal ariaLabel="무게" value={w} onChange={setW} /></span>
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px', borderRadius: 13,
+      background: '#fff', border: '1px solid var(--border)',
+    }}>
+      <span style={{
+        width: 22, height: 22, borderRadius: '50%', flex: '0 0 auto',
+        background: 'var(--surface-50)', color: 'var(--slate-400)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700,
+      }}>{index + 1}</span>
+      <div className="grow row" style={{ gap: 7, minWidth: 0 }}>
+        {weighted ? (
+          <Stepper value={w} onChange={setW} step={2.5} decimal unit="kg" ariaLabel="무게" />
+        ) : (
+          <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>맨몸</span>
         )}
-        <span className="num"><NumberField ariaLabel="횟수" value={r} onChange={setR} /></span>
-        <button className="checkbtn" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
-        {onRemove && <button className="skipbtn" aria-label="이 세트 삭제" onClick={onRemove}>✕</button>}
+        <Stepper value={r} onChange={setR} step={1} unit="회" ariaLabel="횟수" />
       </div>
+      <button className="checkbtn" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}
+        style={{ minWidth: 40, width: 40, height: 40, minHeight: 40, padding: 0, borderRadius: 12 }}>✓</button>
+      {onRemove && (
+        <button className="skipbtn" aria-label="이 세트 삭제" onClick={onRemove}
+          style={{ minWidth: 40, width: 40, height: 40, minHeight: 40, padding: 0 }}>✕</button>
+      )}
     </div>
   )
 }
@@ -560,24 +647,35 @@ function RoutinePicker(props: {
 }) {
   const { routines, exById, onPick, onClose } = props
   return (
-    <div>
-      <div className="topbar">
-        <h1>루틴 가져오기</h1>
-        <button className="ghost" onClick={onClose}>닫기</button>
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <div className="between" style={{ marginBottom: 4 }}>
+          <span className="title-lg">루틴 가져오기</span>
+          <button className="hchip" onClick={onClose}>닫기</button>
+        </div>
+        <p className="muted" style={{ margin: '0 0 14px' }}>가져올 루틴을 고르면 그 루틴의 운동들이 담겨요.</p>
+        <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 11 }}>
+          {routines.map((r) => {
+            const sets = r.exercises.reduce((a, re) => a + re.targetSets, 0)
+            return (
+              <button className="card between block" key={r.id} style={{ textAlign: 'left', marginBottom: 0 }}
+                onClick={() => onPick(r.id!)}>
+                <div className="row" style={{ gap: 13 }}>
+                  <span style={{ width: 7, height: 42, borderRadius: 99, background: 'var(--accent)', flex: '0 0 auto' }} />
+                  <div>
+                    <div className="title-lg">{r.name}</div>
+                    <div className="small-muted">
+                      {r.exercises.map((re) => exById[re.exerciseId]?.name).filter(Boolean).join(', ') || `${r.exercises.length}개 운동 · ${sets}세트`}
+                    </div>
+                  </div>
+                </div>
+                <span className="badge" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}>가져오기</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>가져올 루틴을 고르면 그 루틴의 운동들이 담겨요.</p>
-      {routines.map((r) => (
-        <button className="card between block" key={r.id} style={{ textAlign: 'left' }} onClick={() => onPick(r.id!)}>
-          <div>
-            <div className="title-lg">{r.name}</div>
-            <div className="small-muted">
-              {r.exercises.map((re) => exById[re.exerciseId]?.name).filter(Boolean).join(', ') || `${r.exercises.length}개 운동`}
-            </div>
-          </div>
-          <span className="badge">가져오기</span>
-        </button>
-      ))}
     </div>
   )
 }
-
