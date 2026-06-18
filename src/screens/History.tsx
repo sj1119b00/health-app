@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { FREE_ROUTINE_ID, type Session } from '../types'
-import { listAllSessions, listRoutines, listExercises } from '../repo'
+import { listAllSessions, listRoutines, listExercises, deleteSession } from '../repo'
 import { monthCells, dateKey, sessionDateKey } from '../logic/calendar'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
@@ -82,6 +82,15 @@ export default function History() {
     return `${ampm} ${h12}:${String(d.getMinutes()).padStart(2, '0')}`
   }
 
+  async function removeSession(s: Session) {
+    if (s.id == null) return
+    if (!confirm('이 기록을 삭제할까요? 되돌릴 수 없어요.')) return
+    // 자동 선택(가장 최근 날) 상태에서 삭제하면 화면이 다른 날/달로 튀므로, 보고 있던 날짜·달을 고정
+    if (selected == null) setSelected(effSelected)
+    if (ym == null) setYm(effYm)
+    await deleteSession(s.id)
+  }
+
   return (
     <div>
       <div className="topbar">
@@ -125,7 +134,16 @@ export default function History() {
         <div className="card" key={s.id} data-tour="day-detail">
           <div className="between" style={{ marginBottom: 11 }}>
             <span className="title-lg" style={{ fontSize: 15 }}>{routineName(s.routineId)}</span>
-            <span className="small-muted">{sessionTime(s.date)}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="small-muted">{sessionTime(s.date)}</span>
+              <button
+                type="button"
+                className="ghost"
+                aria-label="이 기록 삭제"
+                onClick={() => void removeSession(s)}
+                style={{ color: 'var(--slate-400)', fontSize: 15, lineHeight: 1, padding: '2px 6px' }}
+              >🗑</button>
+            </span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             {s.entries.map((e, i) => (

@@ -3,7 +3,7 @@ import { DEFAULT_EXERCISES } from './defaultExercises'
 import { MUSCLES } from '../types'
 
 describe('DEFAULT_EXERCISES catalog', () => {
-  it('6개 부위가 모두 포함된다', () => {
+  it('모든 부위가 빠짐없이 포함된다', () => {
     const present = new Set(DEFAULT_EXERCISES.map((e) => e.muscle))
     for (const m of MUSCLES) expect(present.has(m)).toBe(true)
   })

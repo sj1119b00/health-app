@@ -15,7 +15,7 @@ describe('parseRoutineImport', () => {
   })
 
   it('알 수 없는 부위/장비는 기본값(가슴/freeweight)으로 보정', () => {
-    const json = JSON.stringify({ routines: [{ name: 'A', exercises: [{ name: '운동', muscle: '복근', equipment: 'cable' }] }] })
+    const json = JSON.stringify({ routines: [{ name: 'A', exercises: [{ name: '운동', muscle: '전완', equipment: 'cable' }] }] })
     const r = parseRoutineImport(json)
     expect(r[0].exercises[0].muscle).toBe('가슴')
     expect(r[0].exercises[0].equipment).toBe('freeweight')

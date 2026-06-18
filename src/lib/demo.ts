@@ -1,10 +1,14 @@
 import {
   importRoutines, getRoutine, saveRoutine, addSession, deleteRoutine, deleteSessionsForRoutine,
+  listRoutines,
 } from '../repo'
 
 // 사용법 체험(데모): 체험용 루틴과 "어제 운동한" 가짜 기록을 만들어
 // 기록·세트 체크 한 사이클을 직접 보여준 뒤, 끝나면 흔적 없이 지운다.
 const DEMO_KEY = 'health:demoRoutineId'
+
+/** 체험용 루틴 이름. 플래그가 사라져도 이 이름으로 떠돌이 체험 흔적을 찾아 지운다. */
+export const DEMO_ROUTINE_NAME = '🧪 체험 루틴 (자동 삭제)'
 
 const DEMO_WEIGHT = 40 // 어제 기록 무게(kg)
 
@@ -31,7 +35,7 @@ export function startDemo(): Promise<number> {
 async function doStartDemo(): Promise<number> {
   await endDemo()
   const [id] = await importRoutines([{
-    name: '🧪 체험 루틴 (자동 삭제)',
+    name: DEMO_ROUTINE_NAME,
     exercises: [{ name: '벤치프레스', muscle: '가슴', equipment: 'freeweight', weight: DEMO_WEIGHT, reps: 10, sets: 2 }],
   }])
   const r = (await getRoutine(id))!
@@ -63,4 +67,22 @@ export async function endDemo(): Promise<void> {
   await deleteSessionsForRoutine(id)
   await deleteRoutine(id)
   clearDemoFlag()
+}
+
+/**
+ * 플래그가 가리키지 않는(=진행 중이 아닌) 떠돌이 체험 루틴+기록을 이름 기준으로 정리한다.
+ * 체험을 끝까지 안 했거나 플래그가 유실돼 기록에 영영 남은 경우를 자동으로 청소한다.
+ * 정리한 체험 루틴 수를 반환. (진행 중인 체험은 플래그가 가리키므로 건드리지 않는다.)
+ */
+export async function cleanupOrphanDemos(): Promise<number> {
+  const activeId = getDemoRoutineId()
+  const orphans = (await listRoutines()).filter(
+    (r) => r.name === DEMO_ROUTINE_NAME && r.id !== activeId,
+  )
+  for (const r of orphans) {
+    if (r.id == null) continue
+    await deleteSessionsForRoutine(r.id)
+    await deleteRoutine(r.id)
+  }
+  return orphans.length
 }

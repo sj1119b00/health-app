@@ -1,5 +1,5 @@
 export type Equipment = 'freeweight' | 'machine' | 'bodyweight'
-export type Muscle = '가슴' | '등' | '어깨' | '이두' | '삼두' | '하체'
+export type Muscle = '가슴' | '등' | '어깨' | '이두' | '삼두' | '하체' | '복근'
 
 export type TrainingGoal = 'strength' | 'hypertrophy' | 'endurance'
 export type Sex = 'male' | 'female'
@@ -12,7 +12,7 @@ export const TRAINING_GOAL_LABELS: Record<TrainingGoal, { label: string; hint: s
   endurance: { label: '근지구력', hint: '가벼운 무게 · 여러 번 반복' },
 }
 
-export const MUSCLES: Muscle[] = ['가슴', '등', '어깨', '이두', '삼두', '하체']
+export const MUSCLES: Muscle[] = ['가슴', '등', '어깨', '이두', '삼두', '하체', '복근']
 
 export const EQUIPMENTS: Equipment[] = ['freeweight', 'machine', 'bodyweight']
 
