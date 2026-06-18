@@ -93,6 +93,11 @@ export async function deleteSessionsForRoutine(routineId: number): Promise<void>
   await db.sessions.where('routineId').equals(routineId).delete()
 }
 
+/** 기록(세션) 1건 삭제. 기록 화면에서 잘못된·체험 기록을 지울 때 쓴다. */
+export async function deleteSession(id: number): Promise<void> {
+  await db.sessions.delete(id)
+}
+
 export async function exportAll(): Promise<BackupData> {
   return {
     version: 1,

@@ -17,6 +17,7 @@ interface Props {
 export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기', onCreate }: Props) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | null>(null)
+  const [equip, setEquip] = useState<Equipment | null>(null)
 
   // 직접 추가 폼
   const [creating, setCreating] = useState(false)
@@ -29,9 +30,10 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
     return catalog.filter((e) =>
       !excludeIds.has(e.id!)
       && (muscle === null || e.muscle === muscle)
+      && (equip === null || e.equipment === equip)
       && (q === '' || e.name.includes(q)),
     )
-  }, [catalog, excludeIds, query, muscle])
+  }, [catalog, excludeIds, query, muscle, equip])
 
   /** 직접 추가 폼 열기: 검색어를 이름으로, 고른 칩을 부위로 미리 채운다. */
   function openCreate() {
@@ -97,6 +99,14 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
             aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? null : m)}>{m}</button>
         ))}
       </div>
+      <div className="chips" role="group" aria-label="장비 필터">
+        <button type="button" className={`chip${equip === null ? ' on' : ''}`}
+          aria-pressed={equip === null} onClick={() => setEquip(null)}>전체 장비</button>
+        {EQUIPMENTS.map((eq) => (
+          <button key={eq} type="button" className={`chip${equip === eq ? ' on' : ''}`}
+            aria-pressed={equip === eq} onClick={() => setEquip(equip === eq ? null : eq)}>{EQUIPMENT_LABELS[eq]}</button>
+        ))}
+      </div>
       {results.length > 0 ? (
         <ul className="picker-list">
           {results.map((e) => (
@@ -114,7 +124,11 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
         </ul>
       ) : (
         <p className="small-muted" style={{ margin: '12px 0 0' }}>
-          {query.trim() ? '찾는 운동이 없어요.' : '검색하거나 부위로 골라보세요.'}
+          {(muscle || equip)
+            ? '이 조건에 맞는 운동이 없어요. 필터를 바꿔보세요.'
+            : query.trim()
+              ? '찾는 운동이 없어요.'
+              : '검색하거나 부위로 골라보세요.'}
         </p>
       )}
       {onCreate && (

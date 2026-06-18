@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, countSessions, listAllSessions } from '../repo'
 import type { Session } from '../types'
-import { startDemo, endDemo, getDemoRoutineId } from '../lib/demo'
+import { startDemo, endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
 const HOME_TOUR: CoachStep[] = [
@@ -88,9 +89,21 @@ export default function Home() {
     0,
   )
   const demoDone = demoRoutine != null && demoSessionCount >= 2
-  const myRoutines = routines.filter((r) => r.id !== demoId)
+  // 체험 루틴(활성 플래그 + 이름 일치 떠돌이) id 집합. 내 루틴 목록·주간 요약 어디에도 안 보이게 한다.
+  const demoRoutineIds = new Set(
+    routines.filter((r) => r.id === demoId || r.name === DEMO_ROUTINE_NAME).map((r) => r.id),
+  )
+  const myRoutines = routines.filter((r) => !demoRoutineIds.has(r.id))
 
-  const { daysWorked, sets, dots } = weekSummary(sessions)
+  // 기록에 영영 남은 떠돌이 체험 흔적(끝까지 안 한 체험 등)을 진입 시 한 번 자동 정리하고 알린다.
+  const [demoCleaned, setDemoCleaned] = useState(false)
+  useEffect(() => {
+    void cleanupOrphanDemos()
+      .then((n) => { if (n > 0) setDemoCleaned(true) })
+      .catch(() => { /* 정리 실패는 조용히 무시 */ })
+  }, [])
+
+  const { daysWorked, sets, dots } = weekSummary(sessions.filter((s) => !demoRoutineIds.has(s.routineId)))
 
   async function tryDemo() {
     const id = await startDemo()
@@ -107,6 +120,17 @@ export default function Home() {
           <Link to="/settings"><button className="hchip muted-chip" data-tour="settings">설정</button></Link>
         </div>
       </div>
+
+      {/* 떠돌이 체험 기록 자동 정리 안내 */}
+      {demoCleaned && (
+        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <span style={{ fontSize: 18 }}>🧪</span>
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--slate-600)' }}>
+            남아있던 체험용 루틴과 기록을 정리했어요.
+          </span>
+          <button className="hchip muted-chip" onClick={() => setDemoCleaned(false)}>확인</button>
+        </div>
+      )}
 
       {/* 이번 주 요약 */}
       <div style={{ background: 'var(--ink)', borderRadius: 20, padding: 20, marginBottom: 14 }}>

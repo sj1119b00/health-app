@@ -22,6 +22,10 @@ const SEEDS: Seed[] = [
   ['로우 케이블 플라이', '가슴', 'machine', true],
   ['딥스', '가슴', 'bodyweight', false],
   ['푸쉬업', '가슴', 'bodyweight', false],
+  ['인클라인 푸쉬업', '가슴', 'bodyweight', false],
+  ['디클라인 푸쉬업', '가슴', 'bodyweight', false],
+  ['와이드 푸쉬업', '가슴', 'bodyweight', false],
+  ['무릎 푸쉬업', '가슴', 'bodyweight', false],
 
   // 등
   ['데드리프트', '등', 'freeweight', false],
@@ -41,6 +45,9 @@ const SEEDS: Seed[] = [
   ['백 익스텐션', '등', 'bodyweight', true],
   ['풀업', '등', 'bodyweight', false],
   ['친업', '등', 'bodyweight', false],
+  ['네거티브 풀업', '등', 'bodyweight', false],
+  ['인버티드 로우', '등', 'bodyweight', false],
+  ['슈퍼맨', '등', 'bodyweight', true],
 
   // 어깨
   ['오버헤드 프레스(바벨)', '어깨', 'freeweight', false],
@@ -57,6 +64,8 @@ const SEEDS: Seed[] = [
   ['리어 델트 펙덱', '어깨', 'machine', true],
   ['페이스풀', '어깨', 'machine', true],
   ['업라이트 로우', '어깨', 'freeweight', false],
+  ['파이크 푸쉬업', '어깨', 'bodyweight', false],
+  ['핸드스탠드 푸쉬업', '어깨', 'bodyweight', false],
 
   // 이두
   ['바벨 컬', '이두', 'freeweight', true],
@@ -81,6 +90,7 @@ const SEEDS: Seed[] = [
   ['오버헤드 케이블 익스텐션', '삼두', 'machine', true],
   ['딥 머신', '삼두', 'machine', false],
   ['벤치 딥스', '삼두', 'bodyweight', false],
+  ['다이아몬드 푸쉬업', '삼두', 'bodyweight', false],
 
   // 하체
   ['백스쿼트', '하체', 'freeweight', false],
@@ -98,6 +108,28 @@ const SEEDS: Seed[] = [
   ['레그 컬', '하체', 'machine', true],
   ['카프 레이즈', '하체', 'machine', true],
   ['시티드 카프 레이즈', '하체', 'machine', true],
+  ['맨몸 스쿼트', '하체', 'bodyweight', false],
+  ['점프 스쿼트', '하체', 'bodyweight', false],
+  ['맨몸 런지', '하체', 'bodyweight', false],
+  ['글루트 브릿지', '하체', 'bodyweight', false],
+  ['월 싯', '하체', 'bodyweight', false],
+  ['스텝업', '하체', 'bodyweight', false],
+  ['맨몸 카프 레이즈', '하체', 'bodyweight', true],
+  ['피스톨 스쿼트', '하체', 'bodyweight', false],
+
+  // 복근
+  ['플랭크', '복근', 'bodyweight', true],
+  ['사이드 플랭크', '복근', 'bodyweight', true],
+  ['크런치', '복근', 'bodyweight', true],
+  ['싯업', '복근', 'bodyweight', true],
+  ['레그 레이즈', '복근', 'bodyweight', true],
+  ['행잉 레그 레이즈', '복근', 'bodyweight', true],
+  ['마운틴 클라이머', '복근', 'bodyweight', false],
+  ['러시안 트위스트', '복근', 'bodyweight', true],
+  ['바이시클 크런치', '복근', 'bodyweight', true],
+  ['V업', '복근', 'bodyweight', true],
+  ['할로우 홀드', '복근', 'bodyweight', true],
+  ['케이블 크런치', '복근', 'machine', true],
 ]
 
 export const DEFAULT_EXERCISES: Omit<Exercise, 'id'>[] = SEEDS.map(([name, muscle, equipment, isolation]) => ({
