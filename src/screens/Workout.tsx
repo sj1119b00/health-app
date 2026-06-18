@@ -16,15 +16,10 @@ import FinishCard from '../components/FinishCard'
 import RestTimerBar from '../components/RestTimerBar'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
 import StartSuggestModal from '../components/StartSuggestModal'
+import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkEntry } from '../lib/activeWorkout'
 
 // 자유 운동: 루틴 없이 시작해서 그때그때 운동을 담아 기록한다. 루틴을 통째로 가져올 수도 있다.
-interface WorkEntry {
-  exerciseId: number
-  targetWeight: number
-  targetReps: number
-  restSeconds: number
-  sets: (SetRecord | null)[]
-}
+type WorkEntry = ActiveWorkEntry
 
 const DEFAULT_SETS = 3
 
@@ -32,15 +27,6 @@ const DEFAULT_SETS = 3
 function dateRoutineName(d: Date): string {
   return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 루틴`
 }
-
-// 진행 중인 자유 운동을 기기에 저장 → 앱을 닫았다 열어도 이어서 한다. (루틴 세션과는 별도 키)
-const ACTIVE_KEY = 'health:freeWorkout'
-interface ActiveState { routineId: number; routineName: string; work: WorkEntry[]; restEndsAt: number | null }
-function loadActive(): ActiveState | null {
-  try { const v = localStorage.getItem(ACTIVE_KEY); return v ? (JSON.parse(v) as ActiveState) : null } catch { return null }
-}
-function saveActive(s: ActiveState) { try { localStorage.setItem(ACTIVE_KEY, JSON.stringify(s)) } catch { /* 무시 */ } }
-function clearActive() { try { localStorage.removeItem(ACTIVE_KEY) } catch { /* 무시 */ } }
 
 function mapById(exs: Exercise[]): Record<number, Exercise> {
   const m: Record<number, Exercise> = {}
@@ -109,7 +95,7 @@ export default function Workout() {
       setLastPerf(perf)
 
       // 진행 중이던 자유 운동이 있으면 이어서
-      const saved = loadActive()
+      const saved = loadActiveWorkout()
       if (saved) {
         setRoutineId(saved.routineId); setRoutineName(saved.routineName); setWork(saved.work)
         if (saved.restEndsAt) timer.resume(saved.restEndsAt)
@@ -126,11 +112,11 @@ export default function Workout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 진행 상태 저장
+  // 진행 상태 저장 (세트 체크 등 work 변경 시마다 즉시 저장 → 나가도 유지)
   useEffect(() => {
     if (!ready) return
-    if (work.length === 0 && routineId === FREE_ROUTINE_ID) { clearActive(); return }
-    saveActive({ routineId, routineName, work, restEndsAt: timer.endsAt })
+    if (work.length === 0 && routineId === FREE_ROUTINE_ID) { clearActiveWorkout(); return }
+    saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt })
   }, [ready, routineId, routineName, work, timer.endsAt])
 
   // 앱으로 돌아오면 남은 휴식 끝 알림 정리
@@ -198,14 +184,27 @@ export default function Workout() {
   }
 
   // 루틴 항목을 base 무게(직전 수행, 폴백 루틴 저장값)로 만든다.
+  // 세트별 목표(setTargets)가 있으면 그 값을 세트마다 그대로 가져와 미리채움에 쓴다.
   function buildEntriesFrom(r: Routine, perf: Record<number, { weight: number; reps: number }>): WorkEntry[] {
-    return r.exercises.map((re) => ({
-      exerciseId: re.exerciseId,
-      targetWeight: perf[re.exerciseId]?.weight ?? re.targetWeight,
-      targetReps: re.targetReps,
-      restSeconds: re.restSeconds,
-      sets: Array(re.targetSets).fill(null),
-    }))
+    return r.exercises.map((re) => {
+      if (re.setTargets && re.setTargets.length > 0) {
+        return {
+          exerciseId: re.exerciseId,
+          targetWeight: re.setTargets[0].weight,
+          targetReps: re.setTargets[0].reps,
+          restSeconds: re.restSeconds,
+          setTargets: re.setTargets,
+          sets: Array(re.setTargets.length).fill(null),
+        }
+      }
+      return {
+        exerciseId: re.exerciseId,
+        targetWeight: perf[re.exerciseId]?.weight ?? re.targetWeight,
+        targetReps: re.targetReps,
+        restSeconds: re.restSeconds,
+        sets: Array(re.targetSets).fill(null),
+      }
+    })
   }
 
   // 루틴 새로 시작: 변화가 있으면 모달(pending), 없으면 바로 commit. 데이터는 인자로.
@@ -320,7 +319,7 @@ export default function Workout() {
     }
     if (entries.length === 0) {
       if (!confirm('기록된 세트가 없어요. 저장하지 않고 나갈까요?')) return
-      clearActive(); navigate('/'); return
+      clearActiveWorkout(); navigate('/'); return
     }
     // 루틴 없이 한 운동은 그 날짜 이름의 루틴으로 저장하고 세션을 연결 → 다음에 가져와서 이어할 수 있다
     let sessionRoutineId = routineId
@@ -333,7 +332,7 @@ export default function Workout() {
       sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
     }
     await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: '' })
-    clearActive()
+    clearActiveWorkout()
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
     let doneSets = 0
     let totalVolume = 0
@@ -347,9 +346,8 @@ export default function Workout() {
     setFinished({ title: routineName || '운동', doneSets, totalVolume })
   }
 
-  function quit() {
-    if (work.some((e) => e.sets.some((s) => s != null)) && !confirm('기록하지 않고 나갈까요?')) return
-    clearActive()
+  // 뒤로/나가기는 진행상태를 지우지 않는다. 홈으로만 이동(나중에 이어하기).
+  function leave() {
     navigate('/')
   }
 
@@ -451,7 +449,7 @@ export default function Workout() {
   return (
     <div>
       <div className="topbar" style={{ marginBottom: 14 }}>
-        <button className="backbtn" aria-label="뒤로" onClick={quit}>‹</button>
+        <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
         <h1>{routineName || '자유 운동'}</h1>
         <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>운동 종료</button>
       </div>
@@ -483,9 +481,11 @@ export default function Workout() {
         // 이전에 기록한 세트의 무게·횟수를 다음 빈 세트 기본값으로 이어준다.
         let prevW = e.targetWeight
         let prevR = e.targetReps
-        const targetLine = weighted
-          ? `목표 ${e.targetWeight}kg · ${e.targetReps}회 × ${e.sets.length}세트`
-          : `맨몸 · ${e.targetReps}회 × ${e.sets.length}세트`
+        const targetLine = e.setTargets
+          ? `세트별 목표 · ${e.sets.length}세트`
+          : weighted
+            ? `목표 ${e.targetWeight}kg · ${e.targetReps}회 × ${e.sets.length}세트`
+            : `맨몸 · ${e.targetReps}회 × ${e.sets.length}세트`
         return (
           <div key={ei}>
             <div className="card" style={{ borderRadius: 18 }}>
@@ -518,8 +518,8 @@ export default function Workout() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {e.sets.map((set, si) => {
-                  const dW = prevW
-                  const dR = prevR
+                  const dW = e.setTargets ? e.setTargets[si]?.weight ?? prevW : prevW
+                  const dR = e.setTargets ? e.setTargets[si]?.reps ?? prevR : prevR
                   if (set && set.status !== 'skipped') { prevW = set.weight; prevR = set.reps }
                   // key에 기본값을 포함 → 앞 세트를 기록해 기본값이 바뀌면 빈 세트가 새 값으로 다시 채워진다.
                   return (
@@ -566,7 +566,7 @@ export default function Workout() {
           종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 설정 → 루틴 관리에서 바꿀 수 있어요.
         </p>
       )}
-      <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
+      <button className="ghost block" onClick={leave}>나중에 이어하기</button>
     </div>
   )
 }

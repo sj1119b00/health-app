@@ -1,0 +1,55 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { db } from '../db'
+import { ensureSettings, ensureDefaultExercises, listExercises, addSession } from '../repo'
+import { FREE_ROUTINE_ID } from '../types'
+import History from './History'
+
+beforeEach(async () => {
+  cleanup(); localStorage.clear()
+  localStorage.setItem('health:tour:history', '1')
+  await db.delete(); await db.open()
+  await ensureSettings(); await ensureDefaultExercises()
+})
+
+function renderHistory() {
+  return render(
+    <MemoryRouter initialEntries={['/history']}>
+      <Routes><Route path="/history" element={<History />} /></Routes>
+    </MemoryRouter>,
+  )
+}
+
+async function seedOneSession() {
+  const exs = await listExercises()
+  const bench = exs.find((e) => e.name === '벤치프레스')!
+  await addSession({
+    routineId: FREE_ROUTINE_ID, date: new Date().toISOString(), note: '',
+    entries: [{
+      exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 1,
+      sets: [{ status: 'done', weight: 60, reps: 10 }],
+    }],
+  })
+}
+
+describe('History 기록 삭제', () => {
+  it('🗑 → 확인하면 그 기록이 목록과 DB에서 사라진다', async () => {
+    await seedOneSession()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderHistory()
+    expect(await screen.findByText('자유 운동', { selector: '.title-lg' })).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('이 기록 삭제'))
+    await waitFor(async () => expect(await db.sessions.count()).toBe(0))
+    await waitFor(() => expect(screen.queryByText('자유 운동', { selector: '.title-lg' })).not.toBeInTheDocument())
+  })
+
+  it('확인을 취소하면 삭제되지 않는다', async () => {
+    await seedOneSession()
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderHistory()
+    await screen.findByText('자유 운동', { selector: '.title-lg' })
+    fireEvent.click(screen.getByLabelText('이 기록 삭제'))
+    expect(await db.sessions.count()).toBe(1)
+  })
+})

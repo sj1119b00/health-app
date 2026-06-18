@@ -37,12 +37,19 @@ export interface Exercise {
   manualOneRm?: number // 선택. 한 번에 들 수 있는 최대 무게(kg). 있으면 자동추정보다 우선
 }
 
+export interface SetTarget {
+  weight: number
+  reps: number
+}
+
 export interface RoutineExercise {
   exerciseId: number
   targetWeight: number
   targetReps: number
   targetSets: number
   restSeconds: number
+  /** 있으면 세트별 목표가 우선. 저장 시 targetSets=length, targetWeight/Reps=setTargets[0]로 동기화. */
+  setTargets?: SetTarget[]
 }
 
 export interface Routine {

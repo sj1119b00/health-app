@@ -164,4 +164,34 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByText('추가하고 담기'))
     expect(await screen.findByText('마이 케이블 플라이', { selector: '.title-lg' })).toBeInTheDocument()
   })
+
+  it('세트를 기록하고 나가기를 눌러도 진행상태가 남고, 다시 들어오면 이어진다', async () => {
+    const { unmount } = renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getByText('나중에 이어하기'))
+    expect(localStorage.getItem('health:freeWorkout')).not.toBeNull()
+    unmount(); cleanup()
+    renderWorkout()
+    expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+  })
+
+  it('세트별 목표 루틴을 시작하면 각 세트가 설정값으로 미리 채워진다', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await saveRoutine({
+      name: '세트별 루틴', order: 0,
+      exercises: [{
+        exerciseId: bench.id!, targetWeight: 40, targetReps: 15, targetSets: 3, restSeconds: 90,
+        setTargets: [{ weight: 40, reps: 15 }, { weight: 60, reps: 10 }, { weight: 70, reps: 8 }],
+      }],
+    })
+    renderWorkout()
+    fireEvent.click(await screen.findByText('세트별 루틴', { selector: '.rr-name' }))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    const weights = screen.getAllByLabelText('무게') as HTMLInputElement[]
+    expect(weights.map((w) => w.value)).toEqual(['40', '60', '70'])
+    const reps = screen.getAllByLabelText('횟수') as HTMLInputElement[]
+    expect(reps.map((r) => r.value)).toEqual(['15', '10', '8'])
+  })
 })

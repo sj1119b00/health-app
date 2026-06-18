@@ -62,6 +62,24 @@ describe('buildStartSuggestions', () => {
     expect(rows[0].raised).toBe(true)
   })
 
+  it('setTargets(세트별 목표)가 있는 운동은 제안 행에서 제외된다', () => {
+    const sessions = [sess('2026-06-08', 1, 60), sess('2026-06-12', 1, 60)]
+    const lastPerf = { 1: { weight: 60, reps: 10 } }
+    // 원래는 벤치프레스(1)가 raised로 뜬다
+    expect(buildStartSuggestions(routine, sessions, byId, settings, NOW, lastPerf)
+      .some((r) => r.exerciseId === 1)).toBe(true)
+    // 세트별 목표를 켜면 그 운동은 빠진다
+    const withPerSet: Routine = {
+      ...routine,
+      exercises: routine.exercises.map((re) =>
+        re.exerciseId === 1
+          ? { ...re, setTargets: [{ weight: 60, reps: 10 }, { weight: 60, reps: 10 }, { weight: 60, reps: 10 }] }
+          : re),
+    }
+    expect(buildStartSuggestions(withPerSet, sessions, byId, settings, NOW, lastPerf)
+      .some((r) => r.exerciseId === 1)).toBe(false)
+  })
+
   it('맨몸 운동은 제외된다', () => {
     const pullup: Exercise = { id: 3, name: '풀업', equipment: 'bodyweight', muscle: '등', incrementKg: 0 }
     const r: Routine = { ...routine, exercises: [{ exerciseId: 3, targetWeight: 0, targetReps: 10, targetSets: 3, restSeconds: 60 }] }

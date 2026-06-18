@@ -128,4 +128,24 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     fireEvent.click(screen.getByText('추가하고 담기'))
     expect(await screen.findByText('마이 케이블 플라이', { selector: '.title-lg' })).toBeInTheDocument()
   })
+
+  it('세트별로 다르게: 세트마다 무게·횟수를 저장한다', async () => {
+    renderNew()
+    fireEvent.change(screen.getByPlaceholderText('예: 가슴'), { target: { value: '가슴' } })
+    await addByName('벤치프레스')
+    fireEvent.click(screen.getByText('세트별로 다르게')) // 토글 ON (기본 3세트)
+    expect(screen.getAllByLabelText(/세트 무게$/)).toHaveLength(3)
+    fireEvent.change(screen.getByLabelText('1세트 무게'), { target: { value: '40' } })
+    fireEvent.change(screen.getByLabelText('1세트 횟수'), { target: { value: '15' } })
+    fireEvent.change(screen.getByLabelText('2세트 무게'), { target: { value: '60' } })
+    fireEvent.change(screen.getByLabelText('3세트 무게'), { target: { value: '70' } })
+    fireEvent.click(screen.getByText('저장'))
+    await waitFor(async () => expect(await db.routines.count()).toBe(1))
+    const re = (await db.routines.toArray())[0].exercises[0]
+    expect(re.setTargets).toEqual([
+      { weight: 40, reps: 15 }, { weight: 60, reps: 10 }, { weight: 70, reps: 10 },
+    ])
+    expect(re.targetSets).toBe(3)
+    expect(re.targetWeight).toBe(40)
+  })
 })
