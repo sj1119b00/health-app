@@ -21,7 +21,7 @@ export default function Recommended() {
   }
 
   return (
-    <div className="app">
+    <div>
       <div className="topbar">
         <h1 className="title-lg" style={{ fontSize: 22 }}>추천 루틴</h1>
         <Link to="/"><span className="hchip muted-chip">닫기</span></Link>
@@ -31,11 +31,14 @@ export default function Recommended() {
         유명 보디빌더들의 대표 루틴이에요. 무게는 추가한 뒤 내 수준에 맞게 직접 입력해요.
       </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
         {RECOMMENDED_ROUTINES.map((rec) => (
           <div className="card" key={rec.routine.name} style={{ padding: '16px 18px' }}>
             <div style={{ font: '800 17px Pretendard', color: 'var(--ink)' }}>{rec.bodybuilder}</div>
-            <div style={{ font: '500 12px Pretendard', color: 'var(--muted)', margin: '2px 0 11px' }}>{rec.tagline}</div>
+            <div style={{ font: '500 12px Pretendard', color: 'var(--muted)', margin: '2px 0 10px' }}>{rec.tagline}</div>
+            {/* 의도적 편차: 에디토리얼 레퍼런스는 '운동 목록 보기 ▾' 디스클로저로 접지만,
+                여기선 운동 목록을 항상 펼쳐 표시한다. 추가 탭 없이 루틴 구성을 바로 보여주는
+                편이 더 유용하고(앱이 먼저 보여주는 UX) 실제 데이터에 정직하다. */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 13 }}>
               {rec.routine.exercises.map((e) => (
                 <div className="between" key={e.name}>

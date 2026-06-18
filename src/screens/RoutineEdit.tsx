@@ -155,8 +155,8 @@ export default function RoutineEdit() {
 
   return (
     <div>
-      <div className="topbar">
-        <h1>{id ? '루틴 편집' : '루틴 만들기'}</h1>
+      <div className="between" style={{ marginBottom: 16 }}>
+        <h1 className="title-lg" style={{ fontSize: 20 }}>{id ? '루틴 편집' : '루틴 만들기'}</h1>
         <button className="hchip muted-chip" onClick={() => navigate('/')}>취소</button>
       </div>
 
@@ -167,6 +167,7 @@ export default function RoutineEdit() {
 
       <h2>이 루틴의 운동 <span className="faint">({routine.exercises.length})</span></h2>
 
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {routine.exercises.length === 0 && (
         <div className="card" style={{
           border: '1px dashed var(--border)', background: 'var(--bg)', boxShadow: 'none',
@@ -189,7 +190,7 @@ export default function RoutineEdit() {
                   <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
                   {ex && (
                     <span className="small-muted" style={{ display: 'block' }}>
-                      {EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle} ·{' '}
+                      {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
                       <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
                         종목 변경 {pickerFor === idx ? '▴' : '▾'}
                       </span>
@@ -231,6 +232,7 @@ export default function RoutineEdit() {
           </div>
         )
       })}
+      </div>
 
       {pickerFor === 'add' && (
         <ExercisePicker catalog={catalog} excludeIds={pickerExclude}

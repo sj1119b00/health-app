@@ -10,7 +10,7 @@ import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
-import Stepper from '../components/Stepper'
+import NumberField from '../components/NumberField'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
 import RestTimerBar from '../components/RestTimerBar'
@@ -395,33 +395,24 @@ export default function Workout() {
   if (work.length === 0) {
     return (
       <div>
-        <div className="topbar">
-          <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
-          <h1>운동 시작</h1>
+        <div className="between" style={{ marginBottom: 18 }}>
+          <h1 style={{ margin: 0 }}>운동 시작</h1>
+          <button className="hchip" aria-label="홈으로" onClick={() => navigate('/')}>홈</button>
         </div>
-        <p className="muted" style={{ margin: '0 0 18px' }}>어떤 루틴으로 할까요?</p>
 
         {routines.length > 0 && (
           <>
-            <p className="section-title">내 루틴</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 18 }}>
+            <p className="section-title">내 루틴으로 시작</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
               {routines.map((r) => {
                 const sets = r.exercises.reduce((a, re) => a + re.targetSets, 0)
                 return (
-                  <button className="card between block" key={r.id} style={{ textAlign: 'left', marginBottom: 0 }}
-                    onClick={() => void importRoutine(r.id!)}>
-                    <div className="row" style={{ gap: 13 }}>
-                      <span style={{ width: 7, height: 42, borderRadius: 99, background: 'var(--accent)', flex: '0 0 auto' }} />
-                      <div>
-                        <div className="title-lg">{r.name}</div>
-                        <div className="small-muted">{r.exercises.length}개 운동 · {sets}세트</div>
-                      </div>
-                    </div>
-                    <span aria-hidden style={{
-                      width: 42, height: 42, borderRadius: 13, background: 'var(--accent)', color: '#fff',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto',
-                      fontSize: 15, paddingLeft: 3,
-                    }}>▶</span>
+                  <button className="routine-row" key={r.id} onClick={() => void importRoutine(r.id!)}>
+                    <span>
+                      <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
+                      <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동 · {sets}세트</span>
+                    </span>
+                    <span className="rr-go">▶ 시작</span>
                   </button>
                 )
               })}
@@ -429,21 +420,26 @@ export default function Workout() {
           </>
         )}
 
-        {routines.length > 0 && <p className="section-title">루틴 없이 시작</p>}
+        {routines.length > 0 && (
+          <div style={{ position: 'relative', textAlign: 'center', marginBottom: 18 }}>
+            <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: 1, background: 'var(--border)' }} />
+            <span className="small-muted" style={{ position: 'relative', background: 'var(--bg)', padding: '0 12px' }}>또는</span>
+          </div>
+        )}
         {pickerFor === 'add' ? (
           <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
             onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
         ) : (
           <button className="card block" disabled={catalog.length === 0} onClick={openPicker}
-            style={{ borderStyle: 'dashed', borderColor: 'var(--faint)', textAlign: 'center', padding: 20 }}>
+            style={{ borderStyle: 'dashed', borderWidth: 1.5, borderColor: 'var(--faint)', textAlign: 'center', padding: 22 }}>
             <span aria-hidden style={{
-              width: 48, height: 48, borderRadius: 14, background: 'var(--accent-tint)', color: 'var(--accent)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 11px',
-              fontSize: 24, fontWeight: 700,
+              width: 52, height: 52, borderRadius: 15, background: 'var(--accent-tint)', color: 'var(--accent)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px',
+              fontSize: 26, fontWeight: 700,
             }}>＋</span>
             <span className="title-lg" style={{ display: 'block' }}>루틴 없이 시작</span>
-            <span className="small-muted" style={{ display: 'block', marginTop: 4, fontWeight: 500 }}>
-              운동을 하나씩 담고, 끝내면 오늘 날짜 루틴으로 저장돼요
+            <span className="small-muted" style={{ display: 'block', marginTop: 6, fontWeight: 500 }}>
+              운동을 하나씩 담아 기록하고, 끝내면 오늘 날짜 루틴으로 자동 저장돼요.
             </span>
           </button>
         )}
@@ -592,49 +588,32 @@ function SetRow(props: {
   if (set) {
     const skipped = set.status === 'skipped'
     return (
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 11, padding: 12, borderRadius: 13,
-        background: skipped ? 'var(--surface-50)' : 'var(--green-bg)',
-        border: `1px solid ${skipped ? 'var(--border)' : 'var(--green-border)'}`,
-      }}>
-        <span style={{
-          width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto',
-          background: skipped ? 'var(--surface-50)' : 'var(--green)', color: skipped ? 'var(--slate-400)' : '#fff',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700,
-          border: skipped ? '1px solid var(--border)' : 'none',
-        }}>{skipped ? index + 1 : '✓'}</span>
-        <span style={{ flex: 1, fontWeight: 700, color: skipped ? 'var(--slate-400)' : 'var(--ink)' }}>
+      <div className={`setrow-done${skipped ? ' skip' : ''}`}>
+        <span className={`setdot ${skipped ? 'skip' : 'done'}`}>{skipped ? index + 1 : '✓'}</span>
+        <span className={`setrow-label${skipped ? ' skip' : ''}`}>
           {skipped ? '건너뜀' : `${weighted ? `${set.weight}kg · ` : ''}${set.reps}회`}
         </span>
-        <button className="ghost" style={{ minHeight: 0, padding: '4px 8px' }} onClick={onUndo}>되돌리기</button>
+        <button className="setskip" onClick={onUndo}>되돌리기</button>
       </div>
     )
   }
 
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px', borderRadius: 13,
-      background: '#fff', border: '1px solid var(--border)',
-    }}>
-      <span style={{
-        width: 22, height: 22, borderRadius: '50%', flex: '0 0 auto',
-        background: 'var(--surface-50)', color: 'var(--slate-400)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700,
-      }}>{index + 1}</span>
-      <div className="grow row" style={{ gap: 7, minWidth: 0 }}>
+    <div className="setrow-active">
+      <span className="setdot active">{index + 1}</span>
+      <div className="setrow-vals">
         {weighted ? (
-          <Stepper value={w} onChange={setW} step={2.5} decimal unit="kg" ariaLabel="무게" />
+          <>
+            <span className="setval"><NumberField decimal value={w} onChange={setW} ariaLabel="무게" /><span className="u">kg</span></span>
+            <span className="setval-x">×</span>
+          </>
         ) : (
           <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>맨몸</span>
         )}
-        <Stepper value={r} onChange={setR} step={1} unit="회" ariaLabel="횟수" />
+        <span className="setval"><NumberField value={r} onChange={setR} ariaLabel="횟수" /><span className="u">회</span></span>
       </div>
-      <button className="checkbtn" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}
-        style={{ minWidth: 40, width: 40, height: 40, minHeight: 40, padding: 0, borderRadius: 12 }}>✓</button>
-      {onRemove && (
-        <button className="skipbtn" aria-label="이 세트 삭제" onClick={onRemove}
-          style={{ minWidth: 40, width: 40, height: 40, minHeight: 40, padding: 0 }}>✕</button>
-      )}
+      <button className="setcheck" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
+      {onRemove && <button className="setskip" aria-label="이 세트 삭제" onClick={onRemove}>✕</button>}
     </div>
   )
 }

@@ -94,9 +94,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
       exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }],
     })
     renderWorkout()
-    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.title-lg' }))
+    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
     expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
-    expect(screen.queryByText('내 루틴')).not.toBeInTheDocument() // 시작 후 목록은 사라짐
+    expect(screen.queryByText('내 루틴으로 시작')).not.toBeInTheDocument() // 시작 후 목록은 사라짐
     expect(screen.queryByText('📋 루틴 가져오기')).not.toBeInTheDocument() // 루틴으로 운동 중이면 가져오기 숨김
   })
 
@@ -144,7 +144,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
       exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }],
     })
     renderWorkout()
-    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.title-lg' }))
+    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
     await screen.findByText('벤치프레스', { selector: '.title-lg' })
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getByText('운동 종료'))

@@ -105,7 +105,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
                   <span className="picker-name">{e.name}</span>
-                  <span className="small-muted">{EQUIPMENT_LABELS[e.equipment]} · {e.muscle}</span>
+                  <span className="small-muted">{e.muscle} · {EQUIPMENT_LABELS[e.equipment]}</span>
                 </span>
                 <span aria-hidden style={{ fontWeight: 700, fontSize: 19, color: 'var(--accent)', lineHeight: 1 }}>＋</span>
               </button>
@@ -118,7 +118,14 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
         </p>
       )}
       {onCreate && (
-        <button className="block tint" style={{ marginTop: 10 }} onClick={openCreate}>
+        <button
+          className="block tint"
+          style={{
+            marginTop: 11, textAlign: 'center', borderStyle: 'dashed',
+            borderColor: 'var(--accent-soft)', fontWeight: 700,
+          }}
+          onClick={openCreate}
+        >
           {query.trim() ? `+ "${query.trim()}" 직접 추가` : '+ 목록에 없는 운동 직접 추가'}
         </button>
       )}

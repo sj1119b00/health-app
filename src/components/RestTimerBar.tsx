@@ -15,7 +15,7 @@ export default function RestTimerBar({ secondsLeft, total, onAddTime, onSkip }: 
       <div aria-hidden style={{
         flex: '0 0 auto', width: 42, height: 42, borderRadius: '50%',
         display: 'grid', placeItems: 'center',
-        background: `conic-gradient(#f59e0b ${frac * 360}deg, #334155 0)`,
+        background: `conic-gradient(var(--accent) ${frac * 360}deg, #334155 0)`,
       }}>
         <span style={{
           width: 32, height: 32, borderRadius: '50%', background: 'var(--ink)',
