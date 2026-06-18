@@ -8,6 +8,7 @@ import {
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
 
 beforeEach(async () => {
+  localStorage.clear()
   await db.delete()
   await db.open()
 })
@@ -73,6 +74,38 @@ describe('repo', () => {
     expect(await db.exercises.count()).toBe(2)
     await importAll(backup)
     expect(await db.exercises.count()).toBe(1)
+  })
+
+  it('export/import: 진행 중인 운동(health:freeWorkout)도 함께 옮긴다', async () => {
+    const active = { routineId: 0, routineName: '자유 운동', restEndsAt: null, work: [] }
+    localStorage.setItem('health:freeWorkout', JSON.stringify(active))
+
+    const backup = await exportAll()
+    expect(backup.activeWorkout).toMatchObject({ routineName: '자유 운동' })
+
+    // 새 폰(진행 중 운동 없음)에서 불러오면 백업의 진행 중 운동이 복원된다
+    localStorage.removeItem('health:freeWorkout')
+    await importAll(backup)
+    expect(JSON.parse(localStorage.getItem('health:freeWorkout')!)).toMatchObject({ routineName: '자유 운동' })
+  })
+
+  it('export/import: 진행 중 운동이 없으면 백업에 빠지고, 불러오면 현재 진행 중도 정리된다', async () => {
+    const backup = await exportAll() // 진행 중 없음
+    expect(backup.activeWorkout).toBeUndefined()
+
+    // 전체 교체이므로, 현재 폰의 진행 중 운동은 백업(없음)과 일치하도록 지워진다
+    localStorage.setItem('health:freeWorkout', JSON.stringify({ routineId: 0, routineName: 'x', restEndsAt: null, work: [] }))
+    await importAll(backup)
+    expect(localStorage.getItem('health:freeWorkout')).toBeNull()
+  })
+
+  it('export/import: 형태가 깨진 activeWorkout는 저장하지 않고 정리한다', async () => {
+    const backup = await exportAll()
+    // 손편집/손상된 백업: activeWorkout가 work 배열을 갖지 않는 깨진 값
+    const broken = { ...backup, activeWorkout: 42 as unknown }
+    localStorage.setItem('health:freeWorkout', JSON.stringify({ routineId: 0, routineName: 'x', restEndsAt: null, work: [] }))
+    await importAll(broken as typeof backup)
+    expect(localStorage.getItem('health:freeWorkout')).toBeNull()
   })
 
   it('importRoutines: 기존 운동은 이름 매칭, 없는 운동은 생성하고 루틴 추가', async () => {

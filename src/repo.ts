@@ -6,6 +6,7 @@ import {
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
 import { serializeBackup, parseBackup, type BackupData } from './logic/backup'
 import { parseRoutineImport, type ImportRoutine } from './logic/routineImport'
+import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkout } from './lib/activeWorkout'
 
 export async function ensureSettings(): Promise<void> {
   const existing = await db.settings.get(1)
@@ -99,12 +100,15 @@ export async function deleteSession(id: number): Promise<void> {
 }
 
 export async function exportAll(): Promise<BackupData> {
+  // 진행 중인 운동도 함께 옮긴다(폰을 바꿔도 이어서 하도록). 없으면 필드 생략.
+  const active = loadActiveWorkout()
   return {
     version: 1,
     exercises: await db.exercises.toArray(),
     routines: await db.routines.toArray(),
     sessions: await db.sessions.toArray(),
     settings: await db.settings.toArray(),
+    ...(active ? { activeWorkout: active } : {}),
   }
 }
 
@@ -122,6 +126,11 @@ export async function importAll(data: BackupData): Promise<void> {
     await db.sessions.bulkAdd(data.sessions)
     await db.settings.bulkAdd(data.settings)
   })
+  // 전체 교체: 백업에 진행 중 운동이 있으면 복원, 없으면 현재 진행 중도 정리해 백업과 일치시킨다.
+  // 손편집/손상된 백업의 깨진 값은 저장하지 않는다(형태 검증).
+  const a = data.activeWorkout
+  if (a && typeof a === 'object' && Array.isArray((a as ActiveWorkout).work)) saveActiveWorkout(a as ActiveWorkout)
+  else clearActiveWorkout()
 }
 
 export async function importJson(json: string): Promise<void> {

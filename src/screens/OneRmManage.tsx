@@ -5,11 +5,19 @@ import { EQUIPMENT_LABELS } from '../types'
 import { listExercises, updateExercise } from '../repo'
 import Stepper from '../components/Stepper'
 
+// 5대 운동만 1RM을 직접 입력받는다(나머지는 기록으로 자동 추정). 카탈로그의 정확한 이름과 일치해야 한다.
+const KEY_LIFTS = ['벤치프레스', '백스쿼트', '데드리프트', '오버헤드 프레스(바벨)', '바벨 로우']
+
 export default function OneRmManage() {
   const navigate = useNavigate()
   const [list, setList] = useState<Exercise[]>([])
 
-  useEffect(() => { void listExercises().then((xs) => setList(xs.filter((e) => e.equipment !== 'bodyweight'))) }, [])
+  useEffect(() => {
+    void listExercises().then((xs) => {
+      const byName = new Map(xs.map((e) => [e.name, e]))
+      setList(KEY_LIFTS.map((n) => byName.get(n)).filter((e): e is Exercise => e != null))
+    })
+  }, [])
 
   async function setOneRm(ex: Exercise, value: number) {
     const manualOneRm = value > 0 ? value : undefined
@@ -24,7 +32,7 @@ export default function OneRmManage() {
         <h1 style={{ margin: 0, fontSize: 22 }}>1RM 관리</h1>
       </div>
       <p className="small-muted" style={{ margin: '0 0 18px', lineHeight: 1.6 }}>
-        몰라도 돼요 — 기록으로 자동 추정해요. 직접 알면 입력하면 더 정확한 제안을 받아요. 맨몸 운동은 제외돼요.
+        대표 5대 운동만 직접 입력받아요. 몰라도 돼요 — 다른 운동은 기록으로 자동 추정해요. 알고 있으면 입력할수록 더 정확한 무게 제안을 받아요.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {list.map((ex) => (

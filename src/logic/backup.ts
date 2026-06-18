@@ -6,6 +6,8 @@ export interface BackupData {
   routines: Routine[]
   sessions: Session[]
   settings: Settings[]
+  /** 진행 중인 운동(localStorage health:freeWorkout). 진행 중이 없으면 생략된다. */
+  activeWorkout?: unknown
 }
 
 const ARRAY_KEYS: (keyof BackupData)[] = ['exercises', 'routines', 'sessions', 'settings']
