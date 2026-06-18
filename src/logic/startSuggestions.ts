@@ -25,6 +25,7 @@ export function buildStartSuggestions(
   const sugg = suggestNextTargets(routine, allSessions, exercisesById, settings, nowMs)
   const rows: StartSuggestionRow[] = []
   routine.exercises.forEach((re, i) => {
+    if (re.setTargets && re.setTargets.length > 0) return // 세트별로 직접 정한 운동은 자동 제안 제외
     const s = sugg[i]
     if (!s || !(s.raised || s.lowered)) return
     const ex = exercisesById[re.exerciseId]

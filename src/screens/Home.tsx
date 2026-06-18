@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, countSessions, listAllSessions } from '../repo'
 import type { Session } from '../types'
 import { startDemo, endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
+import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
 const HOME_TOUR: CoachStep[] = [
@@ -80,6 +81,16 @@ export default function Home() {
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const navigate = useNavigate()
 
+  // 진행 중인 운동(체크마다 저장됨). 운동 종료/삭제 전까지 유지된다. 홈 진입(재마운트) 때 읽는다.
+  const [active] = useState<ActiveWorkout | null>(() => loadActiveWorkout())
+  const hasActive = !!active && active.work.length > 0
+  const [resumeTo, setResumeTo] = useState<string | null>(null)
+  // 진행 중인 운동이 있으면 새 시작을 막고 이어하기/삭제 후 새로 시작을 묻는다.
+  function startGuarded(to: string) {
+    if (hasActive) setResumeTo(to)
+    else navigate(to)
+  }
+
   const demoId = getDemoRoutineId()
   const demoRoutine = demoId != null ? routines.find((r) => r.id === demoId) : undefined
   // 체험 시작 시 만든 어제 기록 1개 + 사용자가 끝낸 운동 1개 = 2개면 체험 완료
@@ -132,6 +143,21 @@ export default function Home() {
         </div>
       )}
 
+      {/* 진행 중인 운동 (있을 때만) */}
+      {hasActive && active && (() => {
+        const s = activeWorkoutSummary(active)
+        return (
+          <button className="routine-row" onClick={() => navigate('/workout')}
+            style={{ marginBottom: 14, borderColor: 'var(--accent)' }}>
+            <span>
+              <span className="rr-name" style={{ display: 'block' }}>진행 중인 운동</span>
+              <span className="rr-sub" style={{ display: 'block' }}>{s.title} · {s.doneSets}/{s.totalSets} 세트</span>
+            </span>
+            <span className="rr-go">이어하기 ▶</span>
+          </button>
+        )
+      })()}
+
       {/* 이번 주 요약 */}
       <div style={{ background: 'var(--ink)', borderRadius: 20, padding: 20, marginBottom: 14 }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 14 }}>이번 주</div>
@@ -157,7 +183,7 @@ export default function Home() {
       </div>
 
       {/* 큰 시작 액션 */}
-      <button className="bigstart" data-tour="start-workout" onClick={() => navigate('/workout')} style={{ marginBottom: 14 }}>
+      <button className="bigstart" data-tour="start-workout" onClick={() => startGuarded('/workout')} style={{ marginBottom: 14 }}>
         <span className="play">
           <span style={{ width: 0, height: 0, borderLeft: '20px solid #fff', borderTop: '12px solid transparent', borderBottom: '12px solid transparent', marginLeft: 5 }} />
         </span>
@@ -204,7 +230,7 @@ export default function Home() {
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 10 }}>내 루틴</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 18 }}>
             {myRoutines.map((r) => (
-              <button key={r.id} className="routine-row" onClick={() => navigate(`/workout?routine=${r.id}`)}>
+              <button key={r.id} className="routine-row" onClick={() => startGuarded(`/workout?routine=${r.id}`)}>
                 <span>
                   <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
                   <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동</span>
@@ -226,6 +252,22 @@ export default function Home() {
           </span>
           <span style={{ fontSize: 16, fontWeight: 700, color: '#b08a2e' }}>›</span>
         </button>
+      )}
+
+      {/* 진행 중인 운동이 있을 때 새 시작을 누르면: 이어하기 / 삭제 후 새로 시작 */}
+      {resumeTo && (
+        <div className="sheet-backdrop" onClick={() => setResumeTo(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
+            <div className="title-lg" style={{ marginBottom: 6 }}>진행 중인 운동이 있습니다</div>
+            <p className="muted" style={{ margin: '0 0 16px' }}>이어서 할까요, 아니면 지우고 새로 시작할까요?</p>
+            <button className="primary block" onClick={() => navigate('/workout')}>이어하기</button>
+            <button className="ghost block" style={{ marginTop: 6, color: 'var(--amber)', fontWeight: 700 }}
+              onClick={() => { clearActiveWorkout(); navigate(resumeTo) }}>
+              진행 중 운동 삭제 후 새로 시작
+            </button>
+          </div>
+        </div>
       )}
 
       {/* key 분리: 같은 자리의 CoachMarks가 props만 갈아끼워지면 visible 초기값이 유지되므로 강제 재마운트 */}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { Exercise, Routine, RoutineExercise, Equipment, Muscle } from '../types'
+import type { Exercise, Routine, RoutineExercise, SetTarget, Equipment, Muscle } from '../types'
 import { EQUIPMENT_LABELS, incrementForMuscle } from '../types'
 import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings,
@@ -79,6 +79,60 @@ export default function RoutineEdit() {
     })
   }
 
+  /** 세트별 목표 켜기/끄기. 켜면 현재 무게·횟수를 세트 수만큼 펼치고, 끄면 1세트 값으로 접는다. */
+  function toggleSetTargets(idx: number, on: boolean) {
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      const re = list[idx]
+      if (on) {
+        const st: SetTarget[] = Array.from({ length: Math.max(1, re.targetSets) },
+          () => ({ weight: re.targetWeight, reps: re.targetReps }))
+        list[idx] = { ...re, setTargets: st }
+      } else {
+        const first = re.setTargets?.[0]
+        list[idx] = {
+          ...re,
+          targetWeight: first?.weight ?? re.targetWeight,
+          targetReps: first?.reps ?? re.targetReps,
+          targetSets: re.setTargets?.length ?? re.targetSets,
+          setTargets: undefined,
+        }
+      }
+      return { ...r, exercises: list }
+    })
+  }
+
+  /** 세트 수 변경. 세트별 목표가 켜져 있으면 배열 길이를 맞춘다(늘리면 마지막 값 복사). */
+  function setSetCount(idx: number, n: number) {
+    const count = Math.max(1, n)
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      const re = list[idx]
+      if (re.setTargets) {
+        const cur = re.setTargets
+        const last = cur[cur.length - 1] ?? { weight: re.targetWeight, reps: re.targetReps }
+        const next = Array.from({ length: count }, (_, i) => cur[i] ?? { ...last })
+        list[idx] = { ...re, setTargets: next, targetSets: count }
+      } else {
+        list[idx] = { ...re, targetSets: count }
+      }
+      return { ...r, exercises: list }
+    })
+  }
+
+  /** 세트별 목표에서 si번째 세트의 무게/횟수 변경 */
+  function setPerSet(idx: number, si: number, patch: Partial<SetTarget>) {
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      const re = list[idx]
+      if (!re.setTargets) return r
+      const st = re.setTargets.slice()
+      st[si] = { ...st[si], ...patch }
+      list[idx] = { ...re, setTargets: st }
+      return { ...r, exercises: list }
+    })
+  }
+
   function move(idx: number, dir: -1 | 1) {
     setPickerFor(null)
     setRoutine((r) => {
@@ -142,7 +196,12 @@ export default function RoutineEdit() {
     if (routine.exercises.length === 0) { alert('운동을 하나 이상 추가하세요'); return }
     let order = routine.order
     if (!id) order = (await listRoutines()).length
-    await saveRoutine({ ...routine, order })
+    // 세트별 목표가 있으면 대표값(targetSets/targetWeight/targetReps)을 동기화 → 기존 읽기 코드 호환
+    const normalized = routine.exercises.map((re) =>
+      re.setTargets && re.setTargets.length > 0
+        ? { ...re, targetSets: re.setTargets.length, targetWeight: re.setTargets[0].weight, targetReps: re.setTargets[0].reps }
+        : re)
+    await saveRoutine({ ...routine, order, exercises: normalized })
     navigate('/')
   }
 
@@ -202,23 +261,54 @@ export default function RoutineEdit() {
                   <button style={reorderBtn(last)} onClick={() => move(idx, 1)} disabled={last} aria-label="아래로">↓</button>
                 </div>
               </div>
-              <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
-                {!bodyweight && (
-                  <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
-                    <Stepper decimal step={2.5} value={re.targetWeight} ariaLabel="무게(kg)"
-                      onChange={(n) => updateExercise(idx, { targetWeight: n })} />
+              {re.setTargets ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  {re.setTargets.map((st, si) => (
+                    <div className="row" key={si} style={{ alignItems: 'flex-end', gap: 8 }}>
+                      <span className="small-muted" style={{ width: 40, flex: '0 0 auto', fontWeight: 600 }}>{si + 1}세트</span>
+                      {!bodyweight && (
+                        <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
+                          <Stepper decimal step={2.5} value={st.weight} ariaLabel={`${si + 1}세트 무게`}
+                            onChange={(n) => setPerSet(idx, si, { weight: n })} />
+                        </div>
+                      )}
+                      <div className="field" style={{ gap: 4 }}><span>횟수</span>
+                        <Stepper value={st.reps} ariaLabel={`${si + 1}세트 횟수`}
+                          onChange={(n) => setPerSet(idx, si, { reps: n })} />
+                      </div>
+                    </div>
+                  ))}
+                  <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
+                    <div className="field" style={{ gap: 4 }}><span>세트</span>
+                      <Stepper value={re.targetSets} ariaLabel="세트"
+                        onChange={(n) => setSetCount(idx, n)} />
+                    </div>
                   </div>
-                )}
-                <div className="field" style={{ gap: 4 }}><span>횟수</span>
-                  <Stepper value={re.targetReps} ariaLabel="횟수"
-                    onChange={(n) => updateExercise(idx, { targetReps: n })} />
                 </div>
-                <div className="field" style={{ gap: 4 }}><span>세트</span>
-                  <Stepper value={re.targetSets} ariaLabel="세트"
-                    onChange={(n) => updateExercise(idx, { targetSets: n })} />
+              ) : (
+                <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
+                  {!bodyweight && (
+                    <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
+                      <Stepper decimal step={2.5} value={re.targetWeight} ariaLabel="무게(kg)"
+                        onChange={(n) => updateExercise(idx, { targetWeight: n })} />
+                    </div>
+                  )}
+                  <div className="field" style={{ gap: 4 }}><span>횟수</span>
+                    <Stepper value={re.targetReps} ariaLabel="횟수"
+                      onChange={(n) => updateExercise(idx, { targetReps: n })} />
+                  </div>
+                  <div className="field" style={{ gap: 4 }}><span>세트</span>
+                    <Stepper value={re.targetSets} ariaLabel="세트"
+                      onChange={(n) => setSetCount(idx, n)} />
+                  </div>
                 </div>
-              </div>
-              <div style={{ textAlign: 'right', marginTop: 9 }}>
+              )}
+              <div className="between" style={{ marginTop: 9, alignItems: 'center' }}>
+                <button type="button" className="ghost"
+                  style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 11, fontWeight: 700 }}
+                  onClick={() => toggleSetTargets(idx, !re.setTargets)}>
+                  {re.setTargets ? '세트 공통으로' : '세트별로 다르게'}
+                </button>
                 <button className="ghost" onClick={() => removeExercise(idx)}
                   style={{ minHeight: 0, padding: '2px 4px', color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>
                   삭제
