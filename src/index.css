@@ -142,7 +142,7 @@ input[type="radio"], input[type="checkbox"] {
 }
 input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 
-.field { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; font-weight: 600; color: var(--muted); flex: 1; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; font-weight: 600; color: var(--muted); flex: 1; min-width: 0; }
 
 /* ── 레이아웃 헬퍼 ─────────────────────────────────────── */
 .muted { color: var(--muted); font-size: .9rem; }
@@ -189,6 +189,9 @@ input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 }
 .stepper input:focus { box-shadow: none; border: none; }
 .st-unit { font-size: 11px; font-weight: 600; color: var(--slate-400); margin: 0 4px 0 -2px; }
+/* 라벨 달린 3열 스테퍼(루틴 편집 무게·횟수·세트)는 좁은 화면에서 칸 폭에 맞춰 줄어든다 */
+.field .stepper { display: flex; width: 100%; }
+.field .stepper input { flex: 1; min-width: 0; }
 
 /* ── 통계 타일 ─────────────────────────────────────────── */
 .stat-grid { display: flex; gap: 14px; }
