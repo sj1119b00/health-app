@@ -14,13 +14,28 @@ beforeEach(async () => {
   await ensureDefaultExercises()
 })
 
-function renderSettings() {
+function renderSettings(initial = '/settings') {
   return render(
-    <MemoryRouter initialEntries={['/settings']}>
-      <Routes><Route path="/settings" element={<Settings />} /></Routes>
+    <MemoryRouter initialEntries={[initial]}>
+      <Routes>
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/:section" element={<Settings />} />
+      </Routes>
     </MemoryRouter>,
   )
 }
+
+describe('Settings 섹션 메뉴', () => {
+  it('첫 화면은 세 섹션 메뉴를 보여주고, 누르면 그 섹션으로 들어간다', async () => {
+    renderSettings()
+    expect(await screen.findByText(/개인 설정/)).toBeInTheDocument()
+    expect(screen.getByText(/^💾 데이터$/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText(/^💾 데이터$/))
+    // 데이터 섹션 안의 항목이 보인다
+    expect(await screen.findByText(/데이터 내보내기/)).toBeInTheDocument()
+    expect(screen.getByText('🤖 루틴 가져오기')).toBeInTheDocument()
+  })
+})
 
 describe('Settings 데이터 옮기기 - 복사하기', () => {
   it('복사하기를 누르면 클립보드에 백업 JSON이 쓰이고 마지막 백업 표시가 갱신된다', async () => {
@@ -28,7 +43,7 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     vi.spyOn(window, 'alert').mockImplementation(() => {})
 
-    renderSettings()
+    renderSettings('/settings/data')
     fireEvent.click(await screen.findByText(/데이터 내보내기/)) // 패널 펼치기
     expect(await screen.findByText(/마지막 백업: 아직 안 함/)).toBeInTheDocument()
 
@@ -50,7 +65,7 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
       settings: [{ id: 1, defaultRestSeconds: 90, goal: 'hypertrophy' }],
     })
 
-    renderSettings()
+    renderSettings('/settings/data')
     fireEvent.click(await screen.findByText(/데이터 불러오기/)) // 패널 펼치기
     const ta = await screen.findByPlaceholderText(/백업 JSON 붙여넣기/)
     fireEvent.change(ta, { target: { value: backup } })
