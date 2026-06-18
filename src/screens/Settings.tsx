@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import type { Settings as SettingsT, TrainingGoal } from '../types'
 import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
 import { getSettings, saveSettings, exportAllJson, importJson } from '../repo'
@@ -21,8 +21,11 @@ const panelBox: CSSProperties = {
   borderRadius: 14, padding: 14,
 }
 
+const SECTIONS = ['personal', 'data', 'app']
+
 export default function Settings() {
   const navigate = useNavigate()
+  const { section } = useParams()
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
   const [lastBackup, setLastBackup] = useState<string | null>(getLastBackupAt())
   const [backupJson, setBackupJson] = useState('')
@@ -99,131 +102,166 @@ export default function Settings() {
     </button>
   )
 
+  // 세부 화면 상단(뒤로 + 제목)
+  const detailHeader = (title: string) => (
+    <div className="topbar">
+      <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/settings')}>‹</button>
+      <h1 className="title-lg" style={{ fontSize: 20 }}>{title}</h1>
+    </div>
+  )
+
+  // 알 수 없는 섹션은 설정 첫 화면으로
+  if (section && !SECTIONS.includes(section)) return <Navigate to="/settings" replace />
+
+  // ── 설정 첫 화면: 세 섹션 메뉴 ──────────────────────────
+  if (!section) {
+    return (
+      <div>
+        <div className="between" style={{ marginBottom: 18 }}>
+          <h1 className="title-lg" style={{ fontSize: 22 }}>설정</h1>
+          <button className="hchip muted-chip" onClick={() => navigate('/')}>홈</button>
+        </div>
+        <div className="menu-group">
+          {menuRow('👤', '개인 설정', '루틴 관리 · 훈련 목표 · 1RM · 신체정보 · 휴식', () => navigate('/settings/personal'))}
+          {menuRow('💾', '데이터', '루틴 가져오기 · 내보내기 · 불러오기', () => navigate('/settings/data'))}
+          {menuRow('⚙️', '앱', '완전 새로고침 · 사용법 체험', () => navigate('/settings/app'))}
+        </div>
+        <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>버전 {__BUILD__}</div>
+      </div>
+    )
+  }
+
   return (
     <div>
-      <div className="between" style={{ marginBottom: 18 }}>
-        <h1 className="title-lg" style={{ fontSize: 22 }}>설정</h1>
-        <button className="hchip muted-chip" onClick={() => navigate('/')}>홈</button>
-      </div>
-
       {/* ── 개인 설정 ───────────────────────────────────────── */}
-      <h2 className="section-title">개인 설정</h2>
-      <div className="menu-group" style={{ marginBottom: 22 }}>
-        {menuRow('📋', '루틴 관리', '내 루틴 이름·운동·무게 편집', () => navigate('/routines'))}
+      {section === 'personal' && (
+        <>
+          {detailHeader('개인 설정')}
+          <div className="menu-group">
+            {menuRow('📋', '루틴 관리', '내 루틴 이름·운동·무게 편집', () => navigate('/routines'))}
 
-        {/* 훈련 목표 (펼침) */}
-        <button className="menurow" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen}>
-          <span className="mr-label">🎯 훈련 목표</span>
-          <span className="mr-val">{TRAINING_GOAL_LABELS[s.goal].label} {goalOpen ? '▴' : '▾'}</span>
-        </button>
-        {goalOpen && (
-          <div>
-            <div className="seg">
-              {(Object.keys(TRAINING_GOAL_LABELS) as TrainingGoal[]).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  className={`seg-item${s.goal === g ? ' on' : ''}`}
-                  aria-pressed={s.goal === g}
-                  onClick={() => void selectGoal(g)}
-                  style={{ boxShadow: 'none' }}
-                >
-                  <span className="t">{TRAINING_GOAL_LABELS[g].label}</span>
-                  <span className="s">{GOAL_DETAIL[g]}</span>
-                </button>
-              ))}
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', margin: '8px 2px 0' }}>
-              무게 제안을 이 목표에 맞춰 계산해요.
+            {/* 훈련 목표 (펼침) */}
+            <button className="menurow" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen}>
+              <span className="mr-label">🎯 훈련 목표</span>
+              <span className="mr-val">{TRAINING_GOAL_LABELS[s.goal].label} {goalOpen ? '▴' : '▾'}</span>
+            </button>
+            {goalOpen && (
+              <div>
+                <div className="seg">
+                  {(Object.keys(TRAINING_GOAL_LABELS) as TrainingGoal[]).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      className={`seg-item${s.goal === g ? ' on' : ''}`}
+                      aria-pressed={s.goal === g}
+                      onClick={() => void selectGoal(g)}
+                      style={{ boxShadow: 'none' }}
+                    >
+                      <span className="t">{TRAINING_GOAL_LABELS[g].label}</span>
+                      <span className="s">{GOAL_DETAIL[g]}</span>
+                    </button>
+                  ))}
+                </div>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', margin: '8px 2px 0' }}>
+                  무게 제안을 이 목표에 맞춰 계산해요.
+                </div>
+              </div>
+            )}
+
+            {menuRow('🏋️', '운동별 1RM', '5대 운동 · 더 정확한 무게 제안', () => navigate('/one-rm'))}
+            {menuRow('👤', '신체정보', '선택 · 시작 무게 추정용', () => navigate('/body'))}
+
+            <div className="menurow">
+              <span className="mr-label">⏱️ 기본 휴식 시간</span>
+              <Stepper
+                value={s.defaultRestSeconds}
+                onChange={(n) => { const next = { ...s, defaultRestSeconds: n }; setS(next); void saveSettings(next) }}
+                step={5}
+                unit="초"
+                ariaLabel="기본 휴식 시간"
+              />
             </div>
           </div>
-        )}
-
-        {menuRow('🏋️', '운동별 1RM', '5대 운동 · 더 정확한 무게 제안', () => navigate('/one-rm'))}
-        {menuRow('👤', '신체정보', '선택 · 시작 무게 추정용', () => navigate('/body'))}
-
-        <div className="menurow">
-          <span className="mr-label">⏱️ 기본 휴식 시간</span>
-          <Stepper
-            value={s.defaultRestSeconds}
-            onChange={(n) => { const next = { ...s, defaultRestSeconds: n }; setS(next); void saveSettings(next) }}
-            step={5}
-            unit="초"
-            ariaLabel="기본 휴식 시간"
-          />
-        </div>
-      </div>
+        </>
+      )}
 
       {/* ── 데이터 ──────────────────────────────────────────── */}
-      <h2 className="section-title">데이터</h2>
-      <p className="small-muted" style={{ margin: '0 2px 9px', lineHeight: 1.6 }}>
-        기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.
-      </p>
-      <div className="menu-group" style={{ marginBottom: 22 }}>
-        {menuRow('🤖', '루틴 가져오기', 'AI에게 물어본 나만의 루틴 가져오기', () => navigate('/import'))}
+      {section === 'data' && (
+        <>
+          {detailHeader('데이터')}
+          <p className="small-muted" style={{ margin: '0 2px 12px', lineHeight: 1.6 }}>
+            기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.
+          </p>
+          <div className="menu-group">
+            {menuRow('🤖', '루틴 가져오기', 'AI에게 물어본 나만의 루틴 가져오기', () => navigate('/import'))}
 
-        {/* 데이터 내보내기 (펼침) */}
-        <button className="menurow" onClick={() => setDataPanel((p) => (p === 'export' ? null : 'export'))} aria-expanded={dataPanel === 'export'}>
-          <span className="mr-label">⬆️ 데이터 내보내기</span>
-          <span className="mr-chev">{dataPanel === 'export' ? '▴' : '▾'}</span>
-        </button>
-        {dataPanel === 'export' && (
-          <div style={panelBox}>
-            <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
-              내 정보·기록·루틴, 진행 중인 운동까지 통째로 내보내요.
-            </p>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 9 }}>
-              <button
-                onClick={() => void doCopyExport()}
-                style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}
-              >복사하기</button>
-              <button
-                onClick={() => void doExport()}
-                style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}
-              >파일 내보내기</button>
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-600)', textAlign: 'center' }}>
-              마지막 백업: {backupAgeLabel(lastBackup)}
-            </div>
-          </div>
-        )}
+            {/* 데이터 내보내기 (펼침) */}
+            <button className="menurow" onClick={() => setDataPanel((p) => (p === 'export' ? null : 'export'))} aria-expanded={dataPanel === 'export'}>
+              <span className="mr-label">⬆️ 데이터 내보내기</span>
+              <span className="mr-chev">{dataPanel === 'export' ? '▴' : '▾'}</span>
+            </button>
+            {dataPanel === 'export' && (
+              <div style={panelBox}>
+                <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
+                  내 정보·기록·루틴, 진행 중인 운동까지 통째로 내보내요.
+                </p>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 9 }}>
+                  <button
+                    onClick={() => void doCopyExport()}
+                    style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}
+                  >복사하기</button>
+                  <button
+                    onClick={() => void doExport()}
+                    style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}
+                  >파일 내보내기</button>
+                </div>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-600)', textAlign: 'center' }}>
+                  마지막 백업: {backupAgeLabel(lastBackup)}
+                </div>
+              </div>
+            )}
 
-        {/* 데이터 불러오기 (펼침) */}
-        <button className="menurow" onClick={() => setDataPanel((p) => (p === 'import' ? null : 'import'))} aria-expanded={dataPanel === 'import'}>
-          <span className="mr-label">⬇️ 데이터 불러오기</span>
-          <span className="mr-chev">{dataPanel === 'import' ? '▴' : '▾'}</span>
-        </button>
-        {dataPanel === 'import' && (
-          <div style={panelBox}>
-            <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
-              불러오면 지금 이 폰의 데이터는 모두 지워지고 백업 내용으로 교체돼요.
-            </p>
-            <textarea placeholder="백업 JSON 붙여넣기" value={backupJson}
-              onChange={(e) => setBackupJson(e.target.value)}
-              style={{ width: '100%', minHeight: 90, marginBottom: 8, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--accent-tint-border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
-            <button className="block" onClick={() => void doImportPaste()} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
-            <div className="spacer" />
-            <label className="block" style={{ display: 'block' }}>
-              <span className="small-muted">또는 파일로 불러오기</span>
-              <input type="file" accept="application/json" style={{ marginTop: 6 }}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImportBackup(f) }} />
-            </label>
+            {/* 데이터 불러오기 (펼침) */}
+            <button className="menurow" onClick={() => setDataPanel((p) => (p === 'import' ? null : 'import'))} aria-expanded={dataPanel === 'import'}>
+              <span className="mr-label">⬇️ 데이터 불러오기</span>
+              <span className="mr-chev">{dataPanel === 'import' ? '▴' : '▾'}</span>
+            </button>
+            {dataPanel === 'import' && (
+              <div style={panelBox}>
+                <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
+                  불러오면 지금 이 폰의 데이터는 모두 지워지고 백업 내용으로 교체돼요.
+                </p>
+                <textarea placeholder="백업 JSON 붙여넣기" value={backupJson}
+                  onChange={(e) => setBackupJson(e.target.value)}
+                  style={{ width: '100%', minHeight: 90, marginBottom: 8, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--accent-tint-border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
+                <button className="block" onClick={() => void doImportPaste()} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
+                <div className="spacer" />
+                <label className="block" style={{ display: 'block' }}>
+                  <span className="small-muted">또는 파일로 불러오기</span>
+                  <input type="file" accept="application/json" style={{ marginTop: 6 }}
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImportBackup(f) }} />
+                </label>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       {/* ── 앱 ─────────────────────────────────────────────── */}
-      <h2 className="section-title">앱</h2>
-      <p className="small-muted" style={{ margin: '0 2px 9px' }}>업데이트가 바로 안 보이면 눌러서 최신 버전을 받아오세요. (운동 기록은 유지돼요)</p>
-      <div className="menu-group">
-        <button className="menurow" onClick={() => void hardRefresh()}><span className="mr-label">↻ 완전 새로고침</span></button>
-        <button className="menurow" onClick={() => navigate('/guide')}>
-          <span className="mr-label">🧪 사용법 체험</span>
-          <span className="mr-chev">›</span>
-        </button>
-      </div>
-
-      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>버전 {__BUILD__}</div>
+      {section === 'app' && (
+        <>
+          {detailHeader('앱')}
+          <p className="small-muted" style={{ margin: '0 2px 12px', lineHeight: 1.6 }}>업데이트가 바로 안 보이면 눌러서 최신 버전을 받아오세요. (운동 기록은 유지돼요)</p>
+          <div className="menu-group">
+            <button className="menurow" onClick={() => void hardRefresh()}><span className="mr-label">↻ 완전 새로고침</span></button>
+            <button className="menurow" onClick={() => navigate('/guide')}>
+              <span className="mr-label">🧪 사용법 체험</span>
+              <span className="mr-chev">›</span>
+            </button>
+          </div>
+          <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>버전 {__BUILD__}</div>
+        </>
+      )}
     </div>
   )
 }

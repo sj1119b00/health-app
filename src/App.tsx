@@ -24,6 +24,7 @@ export default function App() {
         <Route path="/session/:routineId" element={<Session />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/:section" element={<Settings />} />
         <Route path="/one-rm" element={<OneRmManage />} />
         <Route path="/body" element={<BodyInfo />} />
         <Route path="/import" element={<ImportRoutine />} />
