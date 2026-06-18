@@ -10,6 +10,7 @@ import Routines from './screens/Routines'
 import OneRmManage from './screens/OneRmManage'
 import BodyInfo from './screens/BodyInfo'
 import ImportRoutine from './screens/ImportRoutine'
+import Guide from './screens/Guide'
 export default function App() {
   return (
     <div className="app">
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="/one-rm" element={<OneRmManage />} />
         <Route path="/body" element={<BodyInfo />} />
         <Route path="/import" element={<ImportRoutine />} />
+        <Route path="/guide" element={<Guide />} />
       </Routes>
     </div>
   )

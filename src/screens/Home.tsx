@@ -1,38 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, countSessions, listAllSessions } from '../repo'
 import type { Session } from '../types'
-import { startDemo, endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
+import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
+import { isTourSeen } from '../lib/tour'
+import { GUIDE_TOUR_ID } from './Guide'
 
-const HOME_TOUR: CoachStep[] = [
-  {
-    title: 'FitMate에 오신 걸 환영해요! 💪',
-    body: '주요 기능을 30초 만에 알려드릴게요.',
-  },
-  {
-    target: 'start-workout',
-    title: '운동 시작',
-    body: '누르면 내 루틴 목록이 나와요. 골라서 시작하거나, 루틴 없이 그때그때 한 운동을 바로바로 기록할 수도 있어요.',
-  },
-  {
-    target: 'create',
-    title: '루틴 만들기',
-    body: '자주 하는 운동 묶음을 루틴으로 만들어 두면, 운동 시작할 때 한 번에 가져올 수 있어요. 무게·횟수·세트도 자유롭게 정해요.',
-  },
-  {
-    target: 'history',
-    title: '기록',
-    body: '운동을 마칠 때마다 자동으로 기록돼요. 지난 운동을 한눈에 볼 수 있어요.',
-  },
-  {
-    target: 'settings',
-    title: '설정',
-    body: '루틴 관리(이름 변경·수정·삭제), 휴식 시간, AI 루틴 가져오기, 데이터 백업은 여기서 해요. 이 안내를 다시 보고 싶을 때도 설정에서 켤 수 있어요.',
-  },
-]
+// 홈 화면 안내는 종합 사용 설명서(Guide, /guide)로 일원화했다. 별도 홈 코치마크는 없다.
 
 // 체험 마무리: 운동을 끝내고 돌아오면 기록 저장 원리를 정리하고 체험 데이터를 지운다.
 const DEMO_END_TOUR: CoachStep[] = [
@@ -116,10 +93,9 @@ export default function Home() {
 
   const { daysWorked, sets, dots } = weekSummary(sessions.filter((s) => !demoRoutineIds.has(s.routineId)))
 
-  async function tryDemo() {
-    const id = await startDemo()
-    navigate(`/session/${id}`)
-  }
+  // 첫 실행이면 사용법 안내를 한 번 보여준다(본 뒤로는 다시 안 뜬다).
+  const [needGuide] = useState(() => !isTourSeen(GUIDE_TOUR_ID))
+  if (needGuide) return <Navigate to="/guide" replace />
 
   return (
     <div>
@@ -193,20 +169,13 @@ export default function Home() {
         </span>
       </button>
 
-      {/* 빠른 진입 2열 */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
+      {/* 빠른 진입 (추천 루틴은 루틴 만들 때만 노출하므로 홈에선 뺐다) */}
+      <div style={{ display: 'flex', marginBottom: 24 }}>
         <Link to="/routine/new" style={{ flex: 1, display: 'flex' }}>
           <button className="qcard" data-tour="create" style={{ width: '100%' }}>
             <div className="qc-icon" style={{ color: 'var(--ink)' }}>＋</div>
             <div className="qc-title">루틴 만들기</div>
             <div className="qc-sub">나만의 순서로</div>
-          </button>
-        </Link>
-        <Link to="/recommended" style={{ flex: 1, display: 'flex' }}>
-          <button className="qcard" style={{ width: '100%' }}>
-            <div className="qc-icon" style={{ color: 'var(--accent)' }}>★</div>
-            <div className="qc-title">추천 루틴</div>
-            <div className="qc-sub">유명 선수 루틴</div>
           </button>
         </Link>
       </div>
@@ -242,18 +211,6 @@ export default function Home() {
         </>
       )}
 
-      {/* 처음 사용 안내(체험 진행 중이 아닐 때) */}
-      {!demoRoutine && (
-        <button className="callout" onClick={() => void tryDemo()}>
-          <span style={{ fontSize: 18 }}>🧪</span>
-          <span style={{ flex: 1 }}>
-            <span className="co-title" style={{ display: 'block' }}>처음이신가요?</span>
-            <span className="co-sub" style={{ display: 'block' }}>1분 체험으로 사용법을 배워요</span>
-          </span>
-          <span style={{ fontSize: 16, fontWeight: 700, color: '#b08a2e' }}>›</span>
-        </button>
-      )}
-
       {/* 진행 중인 운동이 있을 때 새 시작을 누르면: 이어하기 / 삭제 후 새로 시작 */}
       {resumeTo && (
         <div className="sheet-backdrop" onClick={() => setResumeTo(null)}>
@@ -270,10 +227,8 @@ export default function Home() {
         </div>
       )}
 
-      {/* key 분리: 같은 자리의 CoachMarks가 props만 갈아끼워지면 visible 초기값이 유지되므로 강제 재마운트 */}
-      {demoDone
-        ? <CoachMarks key="demo-end" always tourId="demo-end" steps={DEMO_END_TOUR} onFinish={() => void endDemo()} />
-        : <CoachMarks key="home" tourId="home" steps={HOME_TOUR} />}
+      {/* 체험 완료 시에만 마무리 안내(항상 표시). 일반 홈 안내는 종합 설명서(/guide)가 담당. */}
+      {demoDone && <CoachMarks key="demo-end" always tourId="demo-end" steps={DEMO_END_TOUR} onFinish={() => void endDemo()} />}
     </div>
   )
 }

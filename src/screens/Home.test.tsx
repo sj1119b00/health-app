@@ -16,6 +16,7 @@ const ACTIVE = JSON.stringify({
 beforeEach(async () => {
   cleanup(); localStorage.clear()
   localStorage.setItem('health:tour:home', '1') // 코치마크 끄기
+  localStorage.setItem('health:tour:app-guide', '1') // 첫 실행 안내 자동 표시 끄기
   await db.delete(); await db.open()
   await ensureSettings(); await ensureDefaultExercises()
 })

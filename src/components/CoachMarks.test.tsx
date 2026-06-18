@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import CoachMarks, { type CoachStep } from './CoachMarks'
-import { resetAllTours } from '../lib/tour'
 
 const STEPS: CoachStep[] = [
   { title: '환영', body: '환영 본문' },
@@ -59,15 +58,6 @@ describe('CoachMarks', () => {
     fireEvent.click(screen.getByText('안내 닫기'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(localStorage.getItem('health:tour:test')).toBe('1')
-  })
-
-  it('resetAllTours로 기록을 지우면 다시 보인다', () => {
-    renderTour()
-    fireEvent.click(screen.getByText('안내 닫기'))
-    resetAllTours()
-    cleanup()
-    renderTour()
-    expect(screen.getByText('환영')).toBeInTheDocument()
   })
 
   it('always 모드: 이미 본 투어도 다시 보인다', () => {

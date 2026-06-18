@@ -24,7 +24,11 @@ const KEY = 'health:freeWorkout'
 export function loadActiveWorkout(): ActiveWorkout | null {
   try {
     const v = localStorage.getItem(KEY)
-    return v ? (JSON.parse(v) as ActiveWorkout) : null
+    if (!v) return null
+    const parsed: unknown = JSON.parse(v)
+    // 손상되거나 외부에서 불러온 깨진 값(work 배열 없음 등)은 안전하게 무시한다.
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as ActiveWorkout).work)) return null
+    return parsed as ActiveWorkout
   } catch {
     return null
   }

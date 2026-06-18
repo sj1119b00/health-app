@@ -14,6 +14,14 @@ describe('backup', () => {
     expect(parseBackup(serializeBackup(data))).toEqual(data)
   })
 
+  it('activeWorkout가 있으면 라운드트립에 보존된다', () => {
+    const withActive: BackupData = {
+      ...data,
+      activeWorkout: { routineId: 0, routineName: '자유 운동', restEndsAt: null, work: [] },
+    }
+    expect(parseBackup(serializeBackup(withActive))).toEqual(withActive)
+  })
+
   it('잘못된 JSON은 throw', () => {
     expect(() => parseBackup('not json{')).toThrow()
   })

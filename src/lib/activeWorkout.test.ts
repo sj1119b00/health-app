@@ -36,4 +36,12 @@ describe('activeWorkout', () => {
     localStorage.setItem('health:freeWorkout', '{bad')
     expect(loadActiveWorkout()).toBeNull()
   })
+
+  it('형태가 깨진 값(work 배열 없음)이면 null', () => {
+    // 손편집/손상된 백업으로 들어올 수 있는 값들 — 홈이 죽지 않게 방어
+    localStorage.setItem('health:freeWorkout', '42')
+    expect(loadActiveWorkout()).toBeNull()
+    localStorage.setItem('health:freeWorkout', JSON.stringify({ routineName: 'x' }))
+    expect(loadActiveWorkout()).toBeNull()
+  })
 })

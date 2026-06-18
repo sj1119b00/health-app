@@ -8,15 +8,3 @@ export function isTourSeen(tourId: string): boolean {
 export function markTourSeen(tourId: string): void {
   try { localStorage.setItem(keyOf(tourId), '1') } catch { /* 무시 */ }
 }
-
-/** 설정의 "안내 다시 보기": 저장된 투어 완료 기록을 모두 지운다. */
-export function resetAllTours(): void {
-  try {
-    const keys: string[] = []
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)
-      if (k && k.startsWith('health:tour:')) keys.push(k)
-    }
-    keys.forEach((k) => localStorage.removeItem(k))
-  } catch { /* 무시 */ }
-}

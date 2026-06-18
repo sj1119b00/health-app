@@ -29,6 +29,7 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     renderSettings()
+    fireEvent.click(await screen.findByText(/데이터 내보내기/)) // 패널 펼치기
     expect(await screen.findByText(/마지막 백업: 아직 안 함/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByText('복사하기'))
@@ -50,6 +51,7 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     })
 
     renderSettings()
+    fireEvent.click(await screen.findByText(/데이터 불러오기/)) // 패널 펼치기
     const ta = await screen.findByPlaceholderText(/백업 JSON 붙여넣기/)
     fireEvent.change(ta, { target: { value: backup } })
     fireEvent.click(screen.getByText('붙여넣기로 가져오기'))
