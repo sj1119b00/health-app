@@ -8,6 +8,8 @@ import Settings from './screens/Settings'
 import Recommended from './screens/Recommended'
 import Routines from './screens/Routines'
 import OneRmManage from './screens/OneRmManage'
+import BodyInfo from './screens/BodyInfo'
+import ImportRoutine from './screens/ImportRoutine'
 export default function App() {
   return (
     <div className="app">
@@ -22,6 +24,8 @@ export default function App() {
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/one-rm" element={<OneRmManage />} />
+        <Route path="/body" element={<BodyInfo />} />
+        <Route path="/import" element={<ImportRoutine />} />
       </Routes>
     </div>
   )

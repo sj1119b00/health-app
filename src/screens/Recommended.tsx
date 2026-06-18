@@ -21,7 +21,7 @@ export default function Recommended() {
   }
 
   return (
-    <div className="app">
+    <div>
       <div className="topbar">
         <h1 className="title-lg" style={{ fontSize: 22 }}>추천 루틴</h1>
         <Link to="/"><span className="hchip muted-chip">닫기</span></Link>
