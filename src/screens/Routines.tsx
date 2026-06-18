@@ -12,12 +12,12 @@ export default function Routines() {
 
   return (
     <div>
-      <div className="topbar">
-        <h1>루틴 관리</h1>
+      <div className="between" style={{ marginBottom: 8 }}>
+        <h1 className="title-lg" style={{ fontSize: 22 }}>루틴 관리</h1>
         <Link to="/settings"><button className="hchip muted-chip">닫기</button></Link>
       </div>
 
-      <p className="muted" style={{ margin: '0 0 18px' }}>
+      <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: '0 0 18px' }}>
         {myRoutines.length === 0
           ? '아직 루틴이 없어요. 루틴을 만들거나, 루틴 없이 운동을 끝내면 그 날짜의 루틴이 자동으로 만들어져요.'
           : '루틴을 누르면 이름·운동·무게를 바꾸거나 삭제할 수 있어요.'}
@@ -44,7 +44,7 @@ export default function Routines() {
         ))}
       </div>
 
-      <Link to="/routine/new"><button className="dark block">＋ 루틴 만들기</button></Link>
+      <Link to="/routine/new"><button className="dark block" style={{ fontSize: 16, fontWeight: 800 }}>＋ 루틴 만들기</button></Link>
     </div>
   )
 }

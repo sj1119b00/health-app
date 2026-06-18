@@ -74,6 +74,14 @@ export default function History() {
 
   const selDow = DOW[new Date(+effSelected.slice(0, 4), +effSelected.slice(5, 7) - 1, +effSelected.slice(8, 10)).getDay()]
 
+  const sessionTime = (iso: string) => {
+    const d = new Date(iso)
+    const h = d.getHours()
+    const ampm = h < 12 ? '오전' : '오후'
+    const h12 = h % 12 === 0 ? 12 : h % 12
+    return `${ampm} ${h12}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+
   return (
     <div>
       <div className="topbar">
@@ -116,10 +124,8 @@ export default function History() {
       {daySessions.map((s) => (
         <div className="card" key={s.id} data-tour="day-detail">
           <div className="between" style={{ marginBottom: 11 }}>
-            <span className="title-lg">{routineName(s.routineId)}</span>
-            <span className="rec-set" style={{ background: 'var(--accent-tint)', color: 'var(--accent)', borderRadius: 7, fontSize: 10 }}>
-              {s.entries.length}개 운동
-            </span>
+            <span className="title-lg" style={{ fontSize: 15 }}>{routineName(s.routineId)}</span>
+            <span className="small-muted">{sessionTime(s.date)}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             {s.entries.map((e, i) => (

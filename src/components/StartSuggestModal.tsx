@@ -22,13 +22,14 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
         <div className="sheet-handle" />
         <div className="title-lg" style={{ marginBottom: 4 }}>오늘은 무게를 조정해볼까요?</div>
         <p className="muted" style={{ margin: '0 0 18px', fontSize: '.81rem', lineHeight: 1.55 }}>
-          최근 기록을 보니 아래 운동은 무게를 올리면 좋아요. 그대로 둬도 괜찮아요.
+          최근 기록을 보니 아래 운동은 무게를 바꾸면 좋아요. 그대로 둬도 괜찮아요.
         </p>
 
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 20 }}>
         {rows.map((r) => {
           const pill = r.raised
-            ? { icon: '▲', label: '증량', color: 'var(--green-600)', bg: 'var(--green-bg)' }
-            : { icon: '▼', label: '감량', color: 'var(--amber)', bg: '#FFF7ED' }
+            ? { icon: '▲', label: '증량 추천', color: 'var(--green-600)', bg: 'var(--green-bg)', border: 'var(--green)' }
+            : { icon: '▼', label: '감량 · 참고', color: 'var(--amber)', bg: 'var(--warn-bg)', border: 'var(--amber)' }
           return (
             <div
               key={r.exerciseId}
@@ -37,7 +38,6 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
                 border: '1px solid var(--border)',
                 borderRadius: 15,
                 padding: '15px 16px',
-                marginBottom: 11,
               }}
             >
               <div className="row between" style={{ alignItems: 'center', marginBottom: 9 }}>
@@ -81,8 +81,8 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
                     display: 'inline-flex',
                     alignItems: 'baseline',
                     gap: 1,
-                    background: 'var(--green-bg)',
-                    border: '1.5px solid var(--green)',
+                    background: pill.bg,
+                    border: `1.5px solid ${pill.border}`,
                     borderRadius: 9,
                     padding: '6px 11px',
                   }}
@@ -103,8 +103,9 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
             </div>
           )
         })}
+        </div>
 
-        <button className="primary block" style={{ marginTop: 9 }} onClick={() => onAccept(values)}>
+        <button className="primary block" onClick={() => onAccept(values)}>
           이대로 시작
         </button>
         <button

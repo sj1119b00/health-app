@@ -21,7 +21,7 @@ export default function OneRmManage() {
     <div>
       <div className="row" style={{ gap: 11, marginBottom: 8 }}>
         <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/settings')}>‹</button>
-        <h1 style={{ margin: 0, fontSize: 21 }}>1RM 관리</h1>
+        <h1 style={{ margin: 0, fontSize: 22 }}>1RM 관리</h1>
       </div>
       <p className="small-muted" style={{ margin: '0 0 18px', lineHeight: 1.6 }}>
         몰라도 돼요 — 기록으로 자동 추정해요. 직접 알면 입력하면 더 정확한 제안을 받아요. 맨몸 운동은 제외돼요.
@@ -29,22 +29,24 @@ export default function OneRmManage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {list.map((ex) => (
           <div className="card" key={ex.id} style={{ marginBottom: 0, padding: '15px 16px' }}>
-            <div className="between">
-              <div>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ marginBottom: 11 }}>
                 <div className="title-lg">{ex.name}</div>
                 <div className="small-muted">{EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle}</div>
               </div>
-              <Stepper
-                decimal
-                step={2.5}
-                min={0}
-                unit="kg"
-                className="wide"
-                placeholder="미입력"
-                value={ex.manualOneRm ?? 0}
-                onChange={(n) => void setOneRm(ex, n)}
-                ariaLabel={`${ex.name} 1RM`}
-              />
+              <div className="field">
+                <Stepper
+                  decimal
+                  step={2.5}
+                  min={0}
+                  unit="kg"
+                  className="wide"
+                  placeholder="미입력"
+                  value={ex.manualOneRm ?? 0}
+                  onChange={(n) => void setOneRm(ex, n)}
+                  ariaLabel={`${ex.name} 1RM`}
+                />
+              </div>
             </div>
           </div>
         ))}

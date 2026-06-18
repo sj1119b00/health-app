@@ -7,6 +7,7 @@ import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import Stepper from '../components/Stepper'
+import NumberField from '../components/NumberField'
 import FinishCard from '../components/FinishCard'
 import RestTimerBar from '../components/RestTimerBar'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
@@ -226,7 +227,7 @@ export default function Session() {
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>루틴 시작</span>
         </div>
         <h1 style={{ marginBottom: 3 }}>{routine.name}</h1>
-        <p className="muted" style={{ marginTop: 0, marginBottom: 18 }}>오늘의 목표를 확인하고 시작해요</p>
+        <p className="muted" style={{ marginTop: 0, marginBottom: 18 }}>오늘의 목표 무게를 확인하고 시작해요</p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
           {routine.exercises.map((re, i) => {
@@ -345,44 +346,32 @@ function SetRow(props: {
   if (set) {
     const skipped = set.status === 'skipped'
     return (
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 11, padding: 12, borderRadius: 13,
-        background: skipped ? '#fff' : 'var(--green-bg)',
-        border: `1px solid ${skipped ? 'var(--border)' : 'var(--green-border)'}`,
-      }}>
-        <span style={{
-          width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 13, fontWeight: 700,
-          background: skipped ? 'var(--surface-50)' : 'var(--green)',
-          color: skipped ? 'var(--slate-400)' : '#fff',
-        }}>{skipped ? index + 1 : '✓'}</span>
-        {skipped
-          ? <span className="grow skip-label">건너뜀</span>
-          : <span className="grow" style={{ fontWeight: 700, color: 'var(--ink)' }}>{weighted ? `${set.weight}kg · ` : ''}{set.reps}회</span>}
-        <button className="ghost small" style={{ minHeight: 0, padding: '4px 8px', color: 'var(--muted)' }} onClick={onUndo}>되돌리기</button>
+      <div className={`setrow-done${skipped ? ' skip' : ''}`}>
+        <span className={`setdot ${skipped ? 'skip' : 'done'}`}>{skipped ? index + 1 : '✓'}</span>
+        <span className={`setrow-label${skipped ? ' skip' : ''}`}>
+          {skipped ? '건너뜀' : `${weighted ? `${set.weight}kg · ` : ''}${set.reps}회`}
+        </span>
+        <button className="setskip" onClick={onUndo}>되돌리기</button>
       </div>
     )
   }
 
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px',
-      borderRadius: 13, background: '#fff', border: '1px solid var(--border)',
-    }}>
-      <span style={{
-        width: 22, height: 22, borderRadius: '50%', flex: '0 0 auto',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 11, fontWeight: 700, background: 'var(--surface-50)', color: 'var(--slate-400)',
-      }}>{index + 1}</span>
-      <div className="grow" style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-        {weighted
-          ? <Stepper value={w} onChange={setW} step={2.5} decimal unit="kg" ariaLabel="무게" />
-          : <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', background: 'var(--surface-50)', borderRadius: 8, padding: '6px 9px' }}>맨몸</span>}
-        <Stepper value={r} onChange={setR} unit="회" ariaLabel="횟수" />
+    <div className="setrow-active">
+      <span className="setdot active">{index + 1}</span>
+      <div className="setrow-vals">
+        {weighted ? (
+          <>
+            <span className="setval"><NumberField decimal value={w} onChange={setW} ariaLabel="무게" /><span className="u">kg</span></span>
+            <span className="setval-x">×</span>
+          </>
+        ) : (
+          <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>맨몸</span>
+        )}
+        <span className="setval"><NumberField value={r} onChange={setR} ariaLabel="횟수" /><span className="u">회</span></span>
       </div>
-      <button className="checkbtn" data-tour="set-check" aria-label="이 세트 완료" style={{ minWidth: 0, width: 40, height: 40, minHeight: 0, padding: 0, borderRadius: 12, borderWidth: 2, borderColor: 'var(--faint)', color: 'var(--faint)', flex: '0 0 auto' }} onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
-      <button className="skipbtn" data-tour="set-skip" style={{ minHeight: 0, padding: '4px 6px', fontSize: 11, color: 'var(--slate-400)' }} onClick={onSkip}>건너뛰기</button>
+      <button className="setcheck" data-tour="set-check" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
+      <button className="setskip" data-tour="set-skip" aria-label="이 세트부터 건너뛰기" onClick={onSkip}>건너뛰기</button>
     </div>
   )
 }
