@@ -12,6 +12,17 @@ export interface BackupData {
 
 const ARRAY_KEYS: (keyof BackupData)[] = ['exercises', 'routines', 'sessions', 'settings']
 
+/** 이 앱이 만들고 읽을 수 있는 백업 형식 버전. 올라가면 parseBackup의 호환성 검사도 갱신한다. */
+export const CURRENT_BACKUP_VERSION = 1
+
+export interface BackupSummary {
+  routines: number
+  sessions: number
+  exercises: number
+  lastSessionDate: string | null
+  hasActiveWorkout: boolean
+}
+
 export function serializeBackup(data: BackupData): string {
   return JSON.stringify(data, null, 2)
 }
@@ -19,8 +30,32 @@ export function serializeBackup(data: BackupData): string {
 export function parseBackup(json: string): BackupData {
   const obj = JSON.parse(json) as Record<string, unknown>
   if (typeof obj !== 'object' || obj === null) throw new Error('백업 형식이 올바르지 않습니다')
+  // 버전 검증: 멀쩡한 백업은 항상 version을 갖는다. 없거나 더 높으면 깨진/미래 파일로 보고 거부한다
+  // (형태만 맞고 내용이 깨진 파일로 멀쩡한 기록을 통째 교체하는 사고를 막는다).
+  const version = obj.version
+  if (typeof version !== 'number' || Number.isNaN(version)) {
+    throw new Error('백업 버전 정보가 없어요. 손상되었거나 백업 파일이 아닐 수 있어요')
+  }
+  if (version > CURRENT_BACKUP_VERSION) {
+    throw new Error('더 최신 버전 앱에서 만든 백업이에요. 앱을 업데이트한 뒤 불러와 주세요')
+  }
   for (const key of ARRAY_KEYS) {
     if (!Array.isArray(obj[key])) throw new Error(`백업에 ${key} 배열이 없습니다`)
   }
   return obj as unknown as BackupData
+}
+
+/** 불러오기 전 사용자에게 "무엇으로 교체되는지" 보여주기 위한 요약. */
+export function summarizeBackup(data: BackupData): BackupSummary {
+  let last: string | null = null
+  for (const s of data.sessions) {
+    if (s && typeof s.date === 'string' && (last === null || s.date > last)) last = s.date
+  }
+  return {
+    routines: data.routines.length,
+    sessions: data.sessions.length,
+    exercises: data.exercises.length,
+    lastSessionDate: last,
+    hasActiveWorkout: data.activeWorkout != null,
+  }
 }

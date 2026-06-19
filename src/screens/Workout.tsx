@@ -11,10 +11,12 @@ import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
+import { useRestOverlay } from '../lib/restOverlayNative'
 import NumberField from '../components/NumberField'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
 import RestTimerBar from '../components/RestTimerBar'
+import OverlayPermissionBanner from '../components/OverlayPermissionBanner'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
 import StartSuggestModal from '../components/StartSuggestModal'
 import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkEntry } from '../lib/activeWorkout'
@@ -71,6 +73,8 @@ export default function Workout() {
   const [routineId, setRoutineId] = useState<number>(FREE_ROUTINE_ID)
   const [routineName, setRoutineName] = useState('')
   const [work, setWork] = useState<WorkEntry[]>([])
+  // 이번 운동 메모(선택). 진행 중에도 저장돼 나갔다 와도 유지된다.
+  const [note, setNote] = useState('')
   // 운동별 '마지막에 수정한 세트'의 무게·횟수. 세트 추가 시 새 세트 기본값으로 쓴다.
   const lastEdited = useRef<Record<number, { weight: number; reps: number }>>({})
 
@@ -88,6 +92,8 @@ export default function Workout() {
   })
   // 휴식 시작(endsAt 설정) 시 네이티브 로컬 알림 예약, 끝/건너뛰기(null) 시 취소. 웹에선 no-op.
   useRestEndNotification(timer.endsAt)
+  // 휴식 중 카운트다운을 다른 앱 위 플로팅 팝업으로(오버레이 권한 있을 때). 웹/권한없으면 no-op·알림만.
+  useRestOverlay(timer.endsAt)
 
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
@@ -116,6 +122,7 @@ export default function Workout() {
       const saved = loadActiveWorkout()
       if (saved) {
         setRoutineId(saved.routineId); setRoutineName(saved.routineName); setWork(normalizeWork(saved.work))
+        setNote(saved.note ?? '')
         if (saved.restEndsAt) timer.resume(saved.restEndsAt)
         setReady(true)
         return
@@ -134,8 +141,8 @@ export default function Workout() {
   useEffect(() => {
     if (!ready) return
     if (work.length === 0 && routineId === FREE_ROUTINE_ID) { clearActiveWorkout(); return }
-    saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt })
-  }, [ready, routineId, routineName, work, timer.endsAt])
+    saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note })
+  }, [ready, routineId, routineName, work, timer.endsAt, note])
 
   // 앱으로 돌아오면 남은 휴식 끝 알림 정리
   useEffect(() => {
@@ -331,6 +338,9 @@ export default function Workout() {
   }
 
   function undoSet(ei: number, si: number) {
+    // 완료를 취소하면 그 세트 때문에 시작된 휴식 타이머·예약 알림도 멈춘다.
+    // (endsAt이 null이 되면 useRestEndNotification이 네이티브 예약 알림을 취소한다.)
+    timer.skip()
     setWork((w) => {
       const next = w.slice()
       const sets = next[ei].sets.slice()
@@ -371,6 +381,12 @@ export default function Workout() {
   }
 
   function removeExercise(ei: number) {
+    // 진행 중 기록을 통째로 날리지 않도록, 완료/입력한 세트가 있으면 한 번 더 확인한다.
+    // (아직 아무것도 안 한 운동은 오추가로 보고 바로 뺀다.)
+    const e = work[ei]
+    const ex = exById[e.exerciseId]
+    const hasRecorded = e.sets.some((s) => s != null)
+    if (hasRecorded && !confirm(`'${ex?.name ?? '이 운동'}'을(를) 뺄까요? 완료한 세트 기록도 사라져요.`)) return
     setPickerFor(null)
     setWork((w) => w.filter((_, i) => i !== ei))
   }
@@ -411,7 +427,7 @@ export default function Workout() {
       for (let n = 2; names.has(name); n++) name = `${base} (${n})`
       sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
     }
-    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: '' })
+    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: note.trim() })
     clearActiveWorkout()
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
     let doneSets = 0
@@ -547,6 +563,8 @@ export default function Workout() {
         </div>
       </div>
 
+      <OverlayPermissionBanner />
+
       {timer.running && (
         <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
           onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
@@ -594,6 +612,11 @@ export default function Workout() {
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {lastPerf[e.exerciseId] && (
+                  <p className="small-muted" style={{ margin: '0 2px', fontSize: 11, fontWeight: 600, color: 'var(--faint)' }}>
+                    지난번 {weighted ? `${lastPerf[e.exerciseId].weight}kg · ` : ''}{lastPerf[e.exerciseId].reps}회
+                  </p>
+                )}
                 {e.sets.some((s) => s == null) && (
                   <p className="small-muted" style={{ margin: '0 2px', fontSize: 11, fontWeight: 600 }}>✓ 눌러야 완료돼요</p>
                 )}
@@ -644,6 +667,15 @@ export default function Workout() {
           종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 설정 → 루틴 관리에서 바꿀 수 있어요.
         </p>
       )}
+      <div style={{ marginTop: 14 }}>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="오늘 운동 메모 (선택) — 컨디션, 다음에 바꿀 점 등"
+          aria-label="운동 메모"
+          style={{ width: '100%', minHeight: 56, fontSize: 14, padding: 11, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }}
+        />
+      </div>
       <button className="ghost block" onClick={leave}>나중에 이어하기</button>
     </div>
   )

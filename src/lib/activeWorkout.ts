@@ -19,6 +19,8 @@ export interface ActiveWorkout {
   routineName: string
   work: ActiveWorkEntry[]
   restEndsAt: number | null
+  /** 이번 운동 메모(선택). 진행 중에도 저장돼 나갔다 와도 유지된다. */
+  note?: string
 }
 
 const KEY = 'health:freeWorkout'

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
-import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine } from '../repo'
+import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession } from '../repo'
 import Workout from './Workout'
 
 beforeEach(async () => {
@@ -234,6 +234,40 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     expect(screen.getByText('✓ 눌러야 완료돼요')).toBeInTheDocument()
+  })
+
+  it('완료를 되돌리면 휴식 타이머가 멈춘다(잘못 체크 방어)', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    expect(screen.getByText('건너뛰기')).toBeInTheDocument() // 휴식 타이머 표시됨
+    fireEvent.click(screen.getByText('되돌리기'))
+    expect(screen.queryByText('건너뛰기')).not.toBeInTheDocument() // 타이머 멈춤
+  })
+
+  it('운동 메모를 적으면 세션 note로 저장된다', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.change(screen.getByLabelText('운동 메모'), { target: { value: '어깨 살짝 뻐근' } })
+    fireEvent.click(screen.getByText('운동 종료'))
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    expect((await db.sessions.toArray())[0].note).toBe('어깨 살짝 뻐근')
+  })
+
+  it('지난번 기록이 있으면 활성 세트 위에 표시된다(#1 표면화)', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await addSession({
+      routineId: 0, date: '2026-06-01T00:00:00Z', note: '',
+      entries: [{
+        exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 1,
+        sets: [{ status: 'done', weight: 80, reps: 6 }],
+      }],
+    })
+    renderWorkout()
+    await addExercise()
+    expect(await screen.findByText(/지난번.*80kg.*6회/)).toBeInTheDocument()
   })
 
   it('자동저장: 무게를 바꾸면 체크 안 해도 바로 저장된다', async () => {

@@ -3,8 +3,9 @@ import { db } from './db'
 import {
   ensureSettings, getSettings, addExercise, listExercises, ensureDefaultExercises,
   saveRoutine, getRoutine, getLatestSession, addSession, exportAll, importAll,
-  importRoutines, listRoutines,
+  importRoutines, listRoutines, importAllSafely, undoLastImport,
 } from './repo'
+import type { BackupData } from './logic/backup'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
 
 beforeEach(async () => {
@@ -106,6 +107,27 @@ describe('repo', () => {
     localStorage.setItem('health:freeWorkout', JSON.stringify({ routineId: 0, routineName: 'x', restEndsAt: null, work: [] }))
     await importAll(broken as typeof backup)
     expect(localStorage.getItem('health:freeWorkout')).toBeNull()
+  })
+
+  it('importAllSafely 후 undoLastImport로 직전 상태 복구', async () => {
+    await addExercise({ name: '벤치', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 })
+
+    const incoming: BackupData = {
+      version: 1,
+      exercises: [{ id: 1, name: '스쿼트', equipment: 'freeweight', muscle: '하체', incrementKg: 5 }],
+      routines: [],
+      sessions: [],
+      settings: [{ id: 1, defaultRestSeconds: 90, goal: 'hypertrophy' }],
+    }
+    await importAllSafely(incoming)
+    expect((await listExercises()).map((e) => e.name)).toEqual(['스쿼트'])
+
+    // 직전 상태(벤치)로 되돌리기
+    expect(await undoLastImport()).toBe(true)
+    expect((await listExercises()).map((e) => e.name)).toEqual(['벤치'])
+
+    // 스냅샷 소진 → 두 번째 되돌리기는 false
+    expect(await undoLastImport()).toBe(false)
   })
 
   it('importRoutines: 기존 운동은 이름 매칭, 없는 운동은 생성하고 루틴 추가', async () => {

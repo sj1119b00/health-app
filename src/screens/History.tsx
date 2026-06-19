@@ -161,6 +161,11 @@ export default function History() {
               </div>
             ))}
           </div>
+          {s.note && (
+            <p style={{ margin: '12px 0 0', padding: '9px 11px', background: 'var(--surface-50)', borderRadius: 10, fontSize: 13, fontWeight: 500, color: 'var(--slate-600)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+              📝 {s.note}
+            </p>
+          )}
         </div>
       ))}
 

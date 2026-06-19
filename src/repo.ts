@@ -7,6 +7,7 @@ import { DEFAULT_EXERCISES } from './data/defaultExercises'
 import { serializeBackup, parseBackup, type BackupData } from './logic/backup'
 import { parseRoutineImport, type ImportRoutine } from './logic/routineImport'
 import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkout } from './lib/activeWorkout'
+import { savePreImportSnapshot, loadPreImportSnapshot, clearPreImportSnapshot } from './lib/importSnapshot'
 
 export async function ensureSettings(): Promise<void> {
   const existing = await db.settings.get(1)
@@ -135,6 +136,25 @@ export async function importAll(data: BackupData): Promise<void> {
 
 export async function importJson(json: string): Promise<void> {
   await importAll(parseBackup(json))
+}
+
+/**
+ * 불러오기 전 현재 상태를 한 벌 떠두고(스냅샷) 교체한다.
+ * 잘못된 백업으로 교체해도 undoLastImport로 직전 상태를 복구할 수 있다.
+ */
+export async function importAllSafely(data: BackupData): Promise<void> {
+  const current = await exportAllJson() // 교체 전 현재 상태(진행 중 운동 포함)
+  savePreImportSnapshot(current)
+  await importAll(data)
+}
+
+/** 마지막 불러오기 직전 상태로 되돌린다. 떠둔 스냅샷이 없으면 false. */
+export async function undoLastImport(): Promise<boolean> {
+  const snap = loadPreImportSnapshot()
+  if (!snap) return false
+  await importAll(parseBackup(snap.json))
+  clearPreImportSnapshot()
+  return true
 }
 
 /** 루틴 목록을 기존 데이터에 추가(교체 아님). 운동은 이름으로 매칭, 없으면 새로 생성. 생성된 루틴 id 목록 반환. */

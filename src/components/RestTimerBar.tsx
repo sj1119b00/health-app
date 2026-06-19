@@ -13,14 +13,14 @@ export default function RestTimerBar({ secondsLeft, total, onAddTime, onSkip }: 
   return (
     <div className="timer">
       <div aria-hidden style={{
-        flex: '0 0 auto', width: 42, height: 42, borderRadius: '50%',
+        flex: '0 0 auto', width: 64, height: 64, borderRadius: '50%',
         display: 'grid', placeItems: 'center',
         background: `conic-gradient(var(--accent) ${frac * 360}deg, #334155 0)`,
       }}>
         <span style={{
-          width: 32, height: 32, borderRadius: '50%', background: 'var(--ink)',
+          width: 52, height: 52, borderRadius: '50%', background: 'var(--ink)',
           display: 'grid', placeItems: 'center',
-          fontSize: 13, fontWeight: 800, color: '#fff',
+          fontSize: 20, fontWeight: 800, color: '#fff',
           fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--font-num)',
         }}>{mmss}</span>
       </div>
