@@ -154,7 +154,11 @@ export default function History() {
                 <div className="rec-sets" style={{ marginTop: 0 }}>
                   {e.sets.map((x, j) => (
                     <span key={j} className={`rec-set${x.status === 'skipped' ? ' skip' : ''}`}>
-                      {x.status === 'skipped' ? '건너뜀' : `${x.weight > 0 ? `${x.weight}·` : ''}${x.reps}`}
+                      {x.status === 'skipped'
+                        ? '건너뜀'
+                        : x.drops && x.drops.length > 0
+                          ? x.drops.map((d) => `${d.weight}·${d.reps}`).join('→')
+                          : `${x.weight > 0 ? `${x.weight}·` : ''}${x.reps}`}
                     </span>
                   ))}
                 </div>

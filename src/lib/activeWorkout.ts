@@ -1,5 +1,12 @@
 import type { SetRecord } from '../types'
 
+/** 세트별 현재 입력값(체크 전). drops가 있으면 드롭세트 편집 중이고 weight/reps는 첫 드롭과 같다. */
+export interface SetDraft {
+  weight: number
+  reps: number
+  drops?: { weight: number; reps: number }[]
+}
+
 // 진행 중인 운동을 기기에 저장 → 앱을 닫았다 열거나 화면을 나가도 이어서 한다.
 // 홈 화면과 운동 화면이 같은 한 곳을 보도록 헬퍼를 여기 모은다. (데모 세션 키와는 별도)
 export interface ActiveWorkEntry {
@@ -11,7 +18,7 @@ export interface ActiveWorkEntry {
   setTargets?: { weight: number; reps: number }[]
   sets: (SetRecord | null)[]
   /** 세트별 현재 입력값(체크 전 포함). sets와 같은 길이. 입력 즉시 저장돼 나갔다 와도 유지된다. */
-  drafts?: { weight: number; reps: number }[]
+  drafts?: SetDraft[]
 }
 
 export interface ActiveWorkout {

@@ -65,6 +65,18 @@ export interface SetRecord {
   status: SetStatus
   weight: number
   reps: number
+  /**
+   * 드롭세트: 한 세트에서 무게를 낮춰가며 이어한 묶음(예: 100×2 → 80×2 → 60×2).
+   * 있으면 weight/reps는 첫(가장 무거운) 드롭과 같게 유지한다 → 무게 기준 코드(1RM·지난기록)는 그대로 동작.
+   * 볼륨은 모든 드롭의 합으로 센다(setVolume).
+   */
+  drops?: { weight: number; reps: number }[]
+}
+
+/** 세트 볼륨(무게×횟수). 드롭세트면 모든 드롭의 합. */
+export function setVolume(s: SetRecord): number {
+  if (s.drops && s.drops.length > 0) return s.drops.reduce((a, d) => a + d.weight * d.reps, 0)
+  return s.weight * s.reps
 }
 
 export interface SessionEntry {

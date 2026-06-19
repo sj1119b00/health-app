@@ -270,6 +270,25 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(screen.getByText('운동 종료')).toBeInTheDocument()
   })
 
+  it('드롭세트로 만들어 기록하면 drops가 저장된다(#12)', async () => {
+    renderWorkout()
+    await addExercise() // 벤치프레스 3세트
+    // 첫 세트의 ⋯ 메뉴 → 드롭세트로 만들기
+    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[0])
+    fireEvent.click(screen.getByText('드롭세트로 만들기'))
+    // 드롭 2묶음 시드 → 100×2, 80×2로 수정
+    fireEvent.change(screen.getByLabelText('드롭 1 무게'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('드롭 1 횟수'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('드롭 2 무게'), { target: { value: '80' } })
+    fireEvent.change(screen.getByLabelText('드롭 2 횟수'), { target: { value: '2' } })
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 드롭세트 완료
+    fireEvent.click(screen.getByText('운동 종료')) // 나머지 미완료 → confirm(true)
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    const first = (await db.sessions.toArray())[0].entries[0].sets[0]
+    expect(first.drops).toEqual([{ weight: 100, reps: 2 }, { weight: 80, reps: 2 }])
+    expect(first.weight).toBe(100) // 첫(가장 무거운) 드롭과 동기화
+  })
+
   it('운동 메모를 적으면 세션 note로 저장된다', async () => {
     renderWorkout()
     await addExercise()
