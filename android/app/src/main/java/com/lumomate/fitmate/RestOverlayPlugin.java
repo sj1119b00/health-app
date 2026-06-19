@@ -33,10 +33,10 @@ public class RestOverlayPlugin extends Plugin {
 
     @PluginMethod
     public void startRestOverlay(PluginCall call) {
-        Double endsAt = call.getDouble("endsAt"); // epoch ms (double 안전 범위)
+        Double remainingMs = call.getDouble("remainingMs"); // JS(앱 타이머와 같은 시계)가 계산한 남은시간
         Intent i = new Intent(getContext(), RestOverlayService.class);
         i.setAction(RestOverlayService.ACTION_START);
-        i.putExtra(RestOverlayService.EXTRA_ENDS_AT, endsAt == null ? 0L : endsAt.longValue());
+        i.putExtra(RestOverlayService.EXTRA_REMAINING_MS, remainingMs == null ? 0L : remainingMs.longValue());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(i);
         else getContext().startService(i);
         call.resolve();

@@ -25,12 +25,13 @@ import androidx.core.app.NotificationCompat;
  * 휴식 타이머 카운트다운을 앱 밖에서도 보이게 하는 포그라운드 서비스.
  * - D1: ongoing 알림에 Chronometer 카운트다운(잠금화면/알림창).
  * - D2: 오버레이 권한이 있으면 다른 앱 위에 떠다니는 Chronometer(플로팅 팝업).
+ * 남은시간(remainingMs)은 JS(앱 타이머와 동일한 시계)에서 받아 쓴다 → 앱 안 타이머와 항상 일치.
  * 카운트다운은 네이티브가 elapsedRealtime 기준으로 자체 틱 → 웹뷰 JS 정지와 무관.
  */
 public class RestOverlayService extends Service {
     public static final String ACTION_START = "START";
     public static final String ACTION_STOP = "STOP";
-    public static final String EXTRA_ENDS_AT = "endsAt";
+    public static final String EXTRA_REMAINING_MS = "remainingMs";
     private static final String CHANNEL_ID = "rest_overlay";
     private static final int NOTIF_ID = 42;
 
@@ -46,16 +47,17 @@ public class RestOverlayService extends Service {
             stopAll();
             return START_NOT_STICKY;
         }
-        long endsAt = intent.getLongExtra(EXTRA_ENDS_AT, 0L);
-        long remainingMs = Math.max(0L, endsAt - System.currentTimeMillis());
-        long base = SystemClock.elapsedRealtime() + remainingMs; // Chronometer가 이 시각까지 카운트다운
+        long remainingMs = Math.max(0L, intent.getLongExtra(EXTRA_REMAINING_MS, 0L));
+        long overlayBase = SystemClock.elapsedRealtime() + remainingMs; // Chronometer가 이 시각까지 카운트다운
+        long notifWhen = System.currentTimeMillis() + remainingMs;       // 알림 카운트다운 종료 시각
 
-        startForeground(NOTIF_ID, buildNotification(endsAt));
-        showOverlay(base);
+        startForeground(NOTIF_ID, buildNotification(notifWhen));
+        removeOverlay();         // +30초 재시작 등에서 중복 방지
+        showOverlay(overlayBase);
         return START_NOT_STICKY;
     }
 
-    private Notification buildNotification(long endsAt) {
+    private Notification buildNotification(long whenMs) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(new NotificationChannel(
@@ -65,7 +67,7 @@ public class RestOverlayService extends Service {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("휴식 중")
             .setUsesChronometer(true)
-            .setWhen(endsAt)
+            .setWhen(whenMs)
             .setOngoing(true)
             .setOnlyAlertOnce(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -125,11 +127,15 @@ public class RestOverlayService extends Service {
         windowManager.addView(overlayView, lp);
     }
 
-    private void stopAll() {
+    private void removeOverlay() {
         if (overlayView != null && windowManager != null) {
             try { windowManager.removeView(overlayView); } catch (Exception ignored) {}
         }
         overlayView = null;
+    }
+
+    private void stopAll() {
+        removeOverlay();
         stopForeground(true);
         stopSelf();
     }

@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 interface RestOverlayPlugin {
   hasOverlayPermission(): Promise<{ granted: boolean }>
   requestOverlayPermission(): Promise<void>
-  startRestOverlay(opts: { endsAt: number }): Promise<void>
+  startRestOverlay(opts: { remainingMs: number }): Promise<void>
   stopRestOverlay(): Promise<void>
 }
 
@@ -30,8 +30,9 @@ export async function requestOverlayPermission(): Promise<void> {
 /** 휴식 시작 시 플로팅 오버레이(+알림 카운트다운) 시작. 웹에선 no-op. */
 export async function startRestOverlay(endsAt: number): Promise<void> {
   if (!Capacitor.isNativePlatform()) return
-  if (!overlayShouldRun(endsAt, Date.now())) return
-  await RestOverlay.startRestOverlay({ endsAt })
+  const remainingMs = endsAt - Date.now() // 앱 안 타이머와 동일한 시계로 남은시간 계산 → 표시 일치
+  if (remainingMs <= 0) return
+  await RestOverlay.startRestOverlay({ remainingMs })
 }
 
 /** 휴식 끝/건너뛰기 시 오버레이 중지. 웹에선 no-op. */
