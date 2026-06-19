@@ -209,7 +209,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(reps[reps.length - 1]).toBe('12')
   })
 
-  it('루틴 운동: 세트 추가는 목표값 우선(입력값을 따라가지 않는다)', async () => {
+  it('루틴 운동도 세트 추가는 마지막에 수정한 값으로 채워진다', async () => {
     const exs = await listExercises()
     const bench = exs.find((e) => e.name === '벤치프레스')!
     await saveRoutine({
@@ -225,14 +225,36 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByText('＋ 세트 추가'))
     const weights = (screen.getAllByLabelText('무게') as HTMLInputElement[]).map((x) => x.value)
     const reps = (screen.getAllByLabelText('횟수') as HTMLInputElement[]).map((x) => x.value)
-    // 새 세트는 루틴 목표값(20/10) 그대로, 입력한 70/5을 따라가지 않는다
-    expect(weights[weights.length - 1]).toBe('20')
-    expect(reps[reps.length - 1]).toBe('10')
+    // 새 세트는 방금 수정한 70/5로 채워진다
+    expect(weights[weights.length - 1]).toBe('70')
+    expect(reps[reps.length - 1]).toBe('5')
   })
 
-  it('미완료 세트가 있으면 체크해야 저장된다는 안내가 보인다', async () => {
+  it('미완료 세트가 있으면 완료 안내가 보인다', async () => {
     renderWorkout()
     await addExercise()
-    expect(screen.getByText('✓ 눌러야 저장돼요')).toBeInTheDocument()
+    expect(screen.getByText('✓ 눌러야 완료돼요')).toBeInTheDocument()
+  })
+
+  it('자동저장: 무게를 바꾸면 체크 안 해도 바로 저장된다', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '55' } })
+    const saved = JSON.parse(localStorage.getItem('health:freeWorkout')!)
+    expect(saved.work[0].drafts[0].weight).toBe(55)
+  })
+
+  it('자동저장: 입력값은 나갔다 와도(재마운트) 유지된다', async () => {
+    const { unmount } = renderWorkout()
+    await addExercise()
+    fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '55' } })
+    fireEvent.change(screen.getAllByLabelText('횟수')[0], { target: { value: '7' } })
+    unmount(); cleanup()
+    renderWorkout()
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    const weights = (screen.getAllByLabelText('무게') as HTMLInputElement[]).map((x) => x.value)
+    const reps = (screen.getAllByLabelText('횟수') as HTMLInputElement[]).map((x) => x.value)
+    expect(weights[0]).toBe('55')
+    expect(reps[0]).toBe('7')
   })
 })

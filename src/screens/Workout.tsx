@@ -34,6 +34,18 @@ function mapById(exs: Exercise[]): Record<number, Exercise> {
   return m
 }
 
+// 저장된(또는 옛 버전) 운동에 drafts가 없으면 채워준다. (drafts = 세트별 현재 입력값)
+function normalizeWork(work: WorkEntry[]): WorkEntry[] {
+  return work.map((e) => {
+    if (e.drafts && e.drafts.length === e.sets.length) return e
+    const drafts = e.sets.map((s) =>
+      s && s.status !== 'skipped'
+        ? { weight: s.weight, reps: s.reps }
+        : { weight: e.targetWeight, reps: e.targetReps })
+    return { ...e, drafts }
+  })
+}
+
 type Mode = 'workout' | 'pickRoutine'
 
 interface FinishedSummary { title: string; doneSets: number; totalVolume: number }
@@ -58,8 +70,8 @@ export default function Workout() {
   const [routineId, setRoutineId] = useState<number>(FREE_ROUTINE_ID)
   const [routineName, setRoutineName] = useState('')
   const [work, setWork] = useState<WorkEntry[]>([])
-  // 운동별로 지금 입력란에 적혀 있는 무게·횟수(체크 전 값). 자유운동에서 세트 추가 시 기본값으로 쓴다.
-  const liveInput = useRef<Record<number, { weight: number; reps: number }>>({})
+  // 운동별 '마지막에 수정한 세트'의 무게·횟수. 세트 추가 시 새 세트 기본값으로 쓴다.
+  const lastEdited = useRef<Record<number, { weight: number; reps: number }>>({})
 
   // 운동 종료로 기록을 저장하면 완료 화면을 띄운다(바로 이동하지 않음).
   const [finished, setFinished] = useState<FinishedSummary | null>(null)
@@ -99,7 +111,7 @@ export default function Workout() {
       // 진행 중이던 자유 운동이 있으면 이어서
       const saved = loadActiveWorkout()
       if (saved) {
-        setRoutineId(saved.routineId); setRoutineName(saved.routineName); setWork(saved.work)
+        setRoutineId(saved.routineId); setRoutineName(saved.routineName); setWork(normalizeWork(saved.work))
         if (saved.restEndsAt) timer.resume(saved.restEndsAt)
         setReady(true)
         return
@@ -132,12 +144,15 @@ export default function Workout() {
   function entryFor(ex: Exercise): WorkEntry {
     const weighted = ex.equipment !== 'bodyweight'
     const last = lastPerf[ex.id!]
+    const tw = weighted ? (last?.weight ?? 20) : 0
+    const tr = last?.reps ?? 10
     return {
       exerciseId: ex.id!,
-      targetWeight: weighted ? (last?.weight ?? 20) : 0,
-      targetReps: last?.reps ?? 10,
+      targetWeight: tw,
+      targetReps: tr,
       restSeconds: defaultRest,
       sets: Array(DEFAULT_SETS).fill(null),
+      drafts: Array.from({ length: DEFAULT_SETS }, () => ({ weight: tw, reps: tr })),
     }
   }
 
@@ -156,7 +171,14 @@ export default function Workout() {
     setWork((w) => {
       const next = w.slice()
       const fresh = entryFor(ex)
-      next[ei] = { ...next[ei], exerciseId: fresh.exerciseId, targetWeight: fresh.targetWeight, targetReps: fresh.targetReps }
+      const count = next[ei].sets.length
+      next[ei] = {
+        ...next[ei],
+        exerciseId: fresh.exerciseId,
+        targetWeight: fresh.targetWeight,
+        targetReps: fresh.targetReps,
+        drafts: Array.from({ length: count }, () => ({ weight: fresh.targetWeight, reps: fresh.targetReps })),
+      }
       return next
     })
   }
@@ -197,14 +219,18 @@ export default function Workout() {
           restSeconds: re.restSeconds,
           setTargets: re.setTargets,
           sets: Array(re.setTargets.length).fill(null),
+          drafts: re.setTargets.map((t) => ({ weight: t.weight, reps: t.reps })),
         }
       }
+      const tw = perf[re.exerciseId]?.weight ?? re.targetWeight
+      const tr = re.targetReps
       return {
         exerciseId: re.exerciseId,
-        targetWeight: perf[re.exerciseId]?.weight ?? re.targetWeight,
-        targetReps: re.targetReps,
+        targetWeight: tw,
+        targetReps: tr,
         restSeconds: re.restSeconds,
         sets: Array(re.targetSets).fill(null),
+        drafts: Array.from({ length: re.targetSets }, () => ({ weight: tw, reps: tr })),
       }
     })
   }
@@ -234,10 +260,13 @@ export default function Workout() {
   // 모달 "이대로 시작": 수정 포함 제안 무게 반영
   function applyPending(weightById: Record<number, number>) {
     if (!pending) return
-    const entries = pending.built.entries.map((e) =>
-      weightById[e.exerciseId] != null && weightById[e.exerciseId] > 0
-        ? { ...e, targetWeight: weightById[e.exerciseId] }
-        : e)
+    const entries = pending.built.entries.map((e) => {
+      const nw = weightById[e.exerciseId]
+      if (nw == null || nw <= 0 || e.setTargets) return e
+      const drafts = (e.drafts ?? e.sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps })))
+        .map((d, i) => (e.sets[i] == null ? { weight: nw, reps: d.reps } : d))
+      return { ...e, targetWeight: nw, drafts }
+    })
     commitStart({ ...pending.built, entries })
     setPending(null)
   }
@@ -259,35 +288,67 @@ export default function Workout() {
     await startRoutine(rid, allSessions, exById, goalSettings, lastPerf)
   }
 
-  function setSet(ei: number, si: number, rec: SetRecord | null, startRest: boolean) {
+  // 입력칸을 바꾸면 즉시 work에 저장(자동저장). 마지막 수정값도 기억해 세트 추가 기본값으로 쓴다.
+  function updateDraft(ei: number, si: number, weight: number, reps: number) {
+    lastEdited.current[work[ei].exerciseId] = { weight, reps }
+    setWork((w) => {
+      const next = w.slice()
+      const e = next[ei]
+      const drafts = (e.drafts ?? e.sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps }))).slice()
+      drafts[si] = { weight, reps }
+      next[ei] = { ...e, drafts }
+      return next
+    })
+  }
+
+  // ✓ = 이 세트 완료(기록 + 휴식 시작). 이후 아직 안 한 세트엔 방금 한 값을 이어준다.
+  function completeSet(ei: number, si: number) {
+    const entry = work[ei]
+    const ex = exById[entry.exerciseId]
+    const weighted = ex?.equipment !== 'bodyweight'
+    const draft = entry.drafts?.[si] ?? { weight: entry.targetWeight, reps: entry.targetReps }
+    const weight = weighted ? draft.weight : 0
+    const reps = draft.reps
+    const status = weight === entry.targetWeight && reps === entry.targetReps ? 'done' : 'modified'
+    lastEdited.current[entry.exerciseId] = { weight: draft.weight, reps: draft.reps }
+    setWork((w) => {
+      const next = w.slice()
+      const e = next[ei]
+      const sets = e.sets.slice()
+      sets[si] = { status, weight, reps }
+      const drafts = (e.drafts ?? sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps }))).slice()
+      for (let j = si + 1; j < sets.length; j++) {
+        if (sets[j] == null) drafts[j] = { weight: draft.weight, reps: draft.reps }
+      }
+      next[ei] = { ...e, sets, drafts }
+      return next
+    })
+    timer.start(entry.restSeconds)
+  }
+
+  function undoSet(ei: number, si: number) {
     setWork((w) => {
       const next = w.slice()
       const sets = next[ei].sets.slice()
-      sets[si] = rec
+      sets[si] = null
       next[ei] = { ...next[ei], sets }
       return next
     })
-    if (startRest && rec) timer.start(work[ei].restSeconds)
-  }
-
-  function record(ei: number, si: number, weight: number, reps: number) {
-    const e = work[ei]
-    const status = weight === e.targetWeight && reps === e.targetReps ? 'done' : 'modified'
-    setSet(ei, si, { status, weight, reps }, true)
   }
 
   function addSet(ei: number) {
     setWork((w) => {
       const next = w.slice()
-      const entry = next[ei]
-      // 자유운동: 지금 입력란에 적힌 무게·횟수로 새 세트를 채운다(체크 전이라도).
-      // 루틴은 목표값 우선, 세트별 목표(setTargets)도 그대로 두므로 손대지 않는다.
-      const live = routineId === FREE_ROUTINE_ID && !entry.setTargets
-        ? liveInput.current[entry.exerciseId]
-        : undefined
-      next[ei] = live
-        ? { ...entry, targetWeight: live.weight, targetReps: live.reps, sets: [...entry.sets, null] }
-        : { ...entry, sets: [...entry.sets, null] }
+      const e = next[ei]
+      const drafts = (e.drafts ?? e.sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps }))).slice()
+      // 새 세트는 '마지막에 수정한 세트' 값으로 채운다(없으면 마지막 세트 현재값 → 목표값 순).
+      const lastIdx = e.sets.length - 1
+      const lastSet = lastIdx >= 0 ? e.sets[lastIdx] : null
+      const fallback = lastSet && lastSet.status !== 'skipped'
+        ? { weight: lastSet.weight, reps: lastSet.reps }
+        : (drafts[lastIdx] ?? { weight: e.targetWeight, reps: e.targetReps })
+      const seed = lastEdited.current[e.exerciseId] ?? fallback
+      next[ei] = { ...e, sets: [...e.sets, null], drafts: [...drafts, { weight: seed.weight, reps: seed.reps }] }
       return next
     })
   }
@@ -295,7 +356,12 @@ export default function Workout() {
   function removeSet(ei: number, si: number) {
     setWork((w) => {
       const next = w.slice()
-      next[ei] = { ...next[ei], sets: next[ei].sets.filter((_, i) => i !== si) }
+      const e = next[ei]
+      next[ei] = {
+        ...e,
+        sets: e.sets.filter((_, i) => i !== si),
+        drafts: (e.drafts ?? []).filter((_, i) => i !== si),
+      }
       return next
     })
   }
@@ -488,9 +554,6 @@ export default function Workout() {
         // 세트를 하나라도 기록하면 기록이 다른 운동에 붙지 않도록 종목 변경을 닫는다.
         const noSets = e.sets.every((s) => s == null)
         const doneCount = e.sets.filter((s) => s != null).length
-        // 이전에 기록한 세트의 무게·횟수를 다음 빈 세트 기본값으로 이어준다.
-        let prevW = e.targetWeight
-        let prevR = e.targetReps
         const targetLine = e.setTargets
           ? `세트별 목표 · ${e.sets.length}세트`
           : weighted
@@ -528,19 +591,16 @@ export default function Workout() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {e.sets.some((s) => s == null) && (
-                  <p className="small-muted" style={{ margin: '0 2px', fontSize: 11, fontWeight: 600 }}>✓ 눌러야 저장돼요</p>
+                  <p className="small-muted" style={{ margin: '0 2px', fontSize: 11, fontWeight: 600 }}>✓ 눌러야 완료돼요</p>
                 )}
                 {e.sets.map((set, si) => {
-                  const dW = e.setTargets ? e.setTargets[si]?.weight ?? prevW : prevW
-                  const dR = e.setTargets ? e.setTargets[si]?.reps ?? prevR : prevR
-                  if (set && set.status !== 'skipped') { prevW = set.weight; prevR = set.reps }
-                  // key에 기본값을 포함 → 앞 세트를 기록해 기본값이 바뀌면 빈 세트가 새 값으로 다시 채워진다.
+                  const d = e.drafts?.[si] ?? { weight: e.targetWeight, reps: e.targetReps }
                   return (
-                    <SetRow key={set ? `done-${si}` : `${si}-${dW}-${dR}`} index={si} set={set} weighted={weighted}
-                      defaultWeight={dW} defaultReps={dR}
-                      onRecord={(w, r) => record(ei, si, w, r)}
-                      onUndo={() => setSet(ei, si, null, false)}
-                      onChange={(w, r) => { liveInput.current[e.exerciseId] = { weight: w, reps: r } }}
+                    <SetRow key={si} index={si} set={set} weighted={weighted}
+                      weight={d.weight} reps={d.reps}
+                      onChange={(w, r) => updateDraft(ei, si, w, r)}
+                      onComplete={() => completeSet(ei, si)}
+                      onUndo={() => undoSet(ei, si)}
                       onRemove={e.sets.length > 1 ? () => removeSet(ei, si) : undefined} />
                   )
                 })}
@@ -589,16 +649,14 @@ function SetRow(props: {
   index: number
   set: SetRecord | null
   weighted: boolean
-  defaultWeight: number
-  defaultReps: number
-  onRecord: (weight: number, reps: number) => void
+  weight: number
+  reps: number
+  onChange: (weight: number, reps: number) => void
+  onComplete: () => void
   onUndo: () => void
-  onChange?: (weight: number, reps: number) => void
   onRemove?: () => void
 }) {
-  const { index, set, weighted, defaultWeight, defaultReps, onRecord, onUndo, onChange, onRemove } = props
-  const [w, setW] = useState(defaultWeight)
-  const [r, setR] = useState(defaultReps)
+  const { index, set, weighted, weight, reps, onChange, onComplete, onUndo, onRemove } = props
 
   if (set) {
     const skipped = set.status === 'skipped'
@@ -618,15 +676,15 @@ function SetRow(props: {
       <div className="setrow-vals">
         {weighted ? (
           <>
-            <span className="setval"><NumberField decimal value={w} onChange={(n) => { setW(n); onChange?.(n, r) }} ariaLabel="무게" /><span className="u">kg</span></span>
+            <span className="setval"><NumberField decimal value={weight} onChange={(n) => onChange(n, reps)} ariaLabel="무게" /><span className="u">kg</span></span>
             <span className="setval-x">×</span>
           </>
         ) : (
           <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>맨몸</span>
         )}
-        <span className="setval"><NumberField value={r} onChange={(n) => { setR(n); onChange?.(w, n) }} ariaLabel="횟수" /><span className="u">회</span></span>
+        <span className="setval"><NumberField value={reps} onChange={(n) => onChange(weight, n)} ariaLabel="횟수" /><span className="u">회</span></span>
       </div>
-      <button className="setcheck" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
+      <button className="setcheck" aria-label="이 세트 완료" onClick={onComplete}>✓</button>
       {onRemove && <button className="setskip" aria-label="이 세트 삭제" onClick={onRemove}>✕</button>}
     </div>
   )

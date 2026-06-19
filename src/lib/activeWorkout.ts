@@ -10,6 +10,8 @@ export interface ActiveWorkEntry {
   /** 있으면 세트별 목표(루틴에서 세트마다 다르게 정한 경우). 시작 시 각 세트 기본값으로 쓴다. */
   setTargets?: { weight: number; reps: number }[]
   sets: (SetRecord | null)[]
+  /** 세트별 현재 입력값(체크 전 포함). sets와 같은 길이. 입력 즉시 저장돼 나갔다 와도 유지된다. */
+  drafts?: { weight: number; reps: number }[]
 }
 
 export interface ActiveWorkout {
