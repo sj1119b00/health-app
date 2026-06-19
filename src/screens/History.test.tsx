@@ -53,3 +53,17 @@ describe('History 기록 삭제', () => {
     expect(await db.sessions.count()).toBe(1)
   })
 })
+
+describe('History 기록 수정', () => {
+  it('✎ → 무게 수정 후 저장하면 DB가 갱신된다(#11)', async () => {
+    await seedOneSession()
+    renderHistory()
+    await screen.findByText('자유 운동', { selector: '.title-lg' })
+    fireEvent.click(screen.getByLabelText('이 기록 수정'))
+    fireEvent.change(await screen.findByLabelText('1세트 무게'), { target: { value: '65' } })
+    fireEvent.click(screen.getByText('저장'))
+    await waitFor(async () => {
+      expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(65)
+    })
+  })
+})

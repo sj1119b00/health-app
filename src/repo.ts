@@ -100,6 +100,11 @@ export async function deleteSession(id: number): Promise<void> {
   await db.sessions.delete(id)
 }
 
+/** 기록(세션) 1건 수정. 잘못 입력한 무게·횟수·메모를 종료 후에 고칠 때 쓴다. */
+export async function updateSession(id: number, changes: Partial<Session>): Promise<void> {
+  await db.sessions.update(id, changes)
+}
+
 export async function exportAll(): Promise<BackupData> {
   // 진행 중인 운동도 함께 옮긴다(폰을 바꿔도 이어서 하도록). 없으면 필드 생략.
   const active = loadActiveWorkout()
