@@ -106,7 +106,7 @@
 
 ## 9. 리스크 / 남은 결정
 - **(하드 블로커) 친구 맥이 Xcode 26(최신 macOS) 가능한지** — iOS(Phase C·E) 전제. 불가 시 클라우드 맥(Codemagic) 우회.
-- **appId/표시이름 확정 필요** — 제안: 표시이름 `FitMate`, appId `com.fitmate.app`(도메인 보유 시 그 도메인 역순 권장). `cap init` 전 확정.
+- **appId 확정**: `com.lumomate.fitmate` (보유 도메인 `lumo-mate.com` 역순 + Android 비허용 하이픈 제거). 표시이름은 `FitMate`(App Store 이름 중복 시 출시 단계서 조정). 개인정보처리방침은 `lumo-mate.com/privacy`에 호스팅 가능.
 - **라이브액티비티/오버레이 플러그인 유지보수 리스크** — 커뮤니티/소규모. 포크 또는 커스텀 플러그인 대비.
 - **Android specialUse FGS 심사** — 사람이 심사, 명분(휴식 타이머 오버레이) + 시연영상 준비. Android 15 동작은 실기기 확인.
 - **D-U-N-S 신청 리드타임**(며칠~2주) — Phase A 시작과 병렬로 미리 신청.
