@@ -1,0 +1,49 @@
+import { useEffect } from 'react'
+import { Capacitor, registerPlugin } from '@capacitor/core'
+
+interface RestOverlayPlugin {
+  hasOverlayPermission(): Promise<{ granted: boolean }>
+  requestOverlayPermission(): Promise<void>
+  startRestOverlay(opts: { endsAt: number }): Promise<void>
+  stopRestOverlay(): Promise<void>
+}
+
+const RestOverlay = registerPlugin<RestOverlayPlugin>('RestOverlay')
+
+/** 오버레이를 띄워야 하는 상태인지(순수). 미래 시각이면 true. */
+export function overlayShouldRun(endsAt: number | null, now: number): boolean {
+  return !!endsAt && endsAt > now
+}
+
+/** '다른 앱 위에 표시' 권한 여부. 웹에선 false. */
+export async function hasOverlayPermission(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false
+  return (await RestOverlay.hasOverlayPermission()).granted
+}
+
+/** 권한 설정 화면 띄우기. 웹에선 no-op. */
+export async function requestOverlayPermission(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  await RestOverlay.requestOverlayPermission()
+}
+
+/** 휴식 시작 시 플로팅 오버레이(+알림 카운트다운) 시작. 웹에선 no-op. */
+export async function startRestOverlay(endsAt: number): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  if (!overlayShouldRun(endsAt, Date.now())) return
+  await RestOverlay.startRestOverlay({ endsAt })
+}
+
+/** 휴식 끝/건너뛰기 시 오버레이 중지. 웹에선 no-op. */
+export async function stopRestOverlay(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  await RestOverlay.stopRestOverlay()
+}
+
+/** endsAt 변화에 따라 오버레이 시작/중지. 휴식 시작=시작, 끝/없음=중지. */
+export function useRestOverlay(endsAt: number | null): void {
+  useEffect(() => {
+    if (overlayShouldRun(endsAt, Date.now())) void startRestOverlay(endsAt!)
+    else void stopRestOverlay()
+  }, [endsAt])
+}
