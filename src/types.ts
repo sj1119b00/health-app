@@ -98,6 +98,15 @@ export interface Session {
   note: string
 }
 
+/** 체성분 추이 기록(생각날 때 수동 입력). 저장 시점마다 한 줄씩 쌓여 변화를 본다. */
+export interface BodyMetric {
+  id?: number
+  date: string // ISO, 기록 시점
+  weightKg?: number
+  skeletalMuscleKg?: number
+  bodyFatPct?: number
+}
+
 export interface Settings {
   id?: number // singleton, always 1
   defaultRestSeconds: number

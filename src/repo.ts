@@ -1,7 +1,7 @@
 import { db } from './db'
 import {
   DEFAULT_SETTINGS, incrementForMuscle,
-  type Exercise, type Routine, type RoutineExercise, type Session, type Settings,
+  type Exercise, type Routine, type RoutineExercise, type Session, type Settings, type BodyMetric,
 } from './types'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
 import { serializeBackup, parseBackup, type BackupData } from './logic/backup'
@@ -114,6 +114,7 @@ export async function exportAll(): Promise<BackupData> {
     routines: await db.routines.toArray(),
     sessions: await db.sessions.toArray(),
     settings: await db.settings.toArray(),
+    bodyMetrics: await db.bodyMetrics.toArray(),
     ...(active ? { activeWorkout: active } : {}),
   }
 }
@@ -123,14 +124,16 @@ export function exportAllJson(): Promise<string> {
 }
 
 export async function importAll(data: BackupData): Promise<void> {
-  await db.transaction('rw', db.exercises, db.routines, db.sessions, db.settings, async () => {
+  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.settings, db.bodyMetrics], async () => {
     await Promise.all([
-      db.exercises.clear(), db.routines.clear(), db.sessions.clear(), db.settings.clear(),
+      db.exercises.clear(), db.routines.clear(), db.sessions.clear(), db.settings.clear(), db.bodyMetrics.clear(),
     ])
     await db.exercises.bulkAdd(data.exercises)
     await db.routines.bulkAdd(data.routines)
     await db.sessions.bulkAdd(data.sessions)
     await db.settings.bulkAdd(data.settings)
+    // 옛 백업엔 bodyMetrics가 없을 수 있다(전체 교체이므로 없으면 현재도 비워 일치).
+    if (Array.isArray(data.bodyMetrics)) await db.bodyMetrics.bulkAdd(data.bodyMetrics)
   })
   // 전체 교체: 백업에 진행 중 운동이 있으면 복원, 없으면 현재 진행 중도 정리해 백업과 일치시킨다.
   // 손편집/손상된 백업의 깨진 값은 저장하지 않는다(형태 검증).
@@ -141,6 +144,26 @@ export async function importAll(data: BackupData): Promise<void> {
 
 export async function importJson(json: string): Promise<void> {
   await importAll(parseBackup(json))
+}
+
+// ── 체성분 추이 기록 ──────────────────────────────────────
+export async function addBodyMetric(m: Omit<BodyMetric, 'id'>): Promise<number> {
+  return db.bodyMetrics.add(m as BodyMetric)
+}
+
+/** 최신순(날짜 내림차순) 전체. */
+export async function listBodyMetrics(): Promise<BodyMetric[]> {
+  return db.bodyMetrics.orderBy('date').reverse().toArray()
+}
+
+export async function deleteBodyMetric(id: number): Promise<void> {
+  await db.bodyMetrics.delete(id)
+}
+
+/** 가장 최근 기록 1건(없으면 undefined). 자동무게 신선도 판단 등에 쓴다. */
+export async function latestBodyMetric(): Promise<BodyMetric | undefined> {
+  const all = await db.bodyMetrics.orderBy('date').reverse().limit(1).toArray()
+  return all[0]
 }
 
 /**

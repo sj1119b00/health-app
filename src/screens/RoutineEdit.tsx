@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, SetTarget, Equipment, Muscle } from '../types'
 import { EQUIPMENT_LABELS, incrementForMuscle } from '../types'
 import {
-  getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings,
+  getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings, latestBodyMetric,
 } from '../repo'
 import { estimateOneRmFromBody } from '../logic/bodyEstimate'
 import { prescribe } from '../logic/prescription'
@@ -172,6 +172,12 @@ export default function RoutineEdit() {
     if (!st.bodyWeightKg || st.bodyWeightKg <= 0) {
       if (confirm('자동 무게 추천에 신체정보(몸무게 등)가 필요해요. 지금 입력할까요?')) navigate('/body')
       return
+    }
+    // 마지막 체성분 기록이 한 달 넘었으면 새로 기록할지 물어본다(원하면 갱신).
+    const latest = await latestBodyMetric()
+    if (latest) {
+      const days = Math.floor((Date.now() - new Date(latest.date).getTime()) / 86_400_000)
+      if (days > 30 && confirm(`마지막 체성분 기록이 ${days}일 전이에요. 지금 몸무게를 새로 기록할까요?`)) { navigate('/body-log'); return }
     }
     const proposals = routine.exercises
       .map((re, idx) => {

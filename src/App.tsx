@@ -9,6 +9,7 @@ import Recommended from './screens/Recommended'
 import Routines from './screens/Routines'
 import OneRmManage from './screens/OneRmManage'
 import BodyInfo from './screens/BodyInfo'
+import BodyLog from './screens/BodyLog'
 import ImportRoutine from './screens/ImportRoutine'
 import Guide from './screens/Guide'
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/settings/:section" element={<Settings />} />
         <Route path="/one-rm" element={<OneRmManage />} />
         <Route path="/body" element={<BodyInfo />} />
+        <Route path="/body-log" element={<BodyLog />} />
         <Route path="/import" element={<ImportRoutine />} />
         <Route path="/guide" element={<Guide />} />
       </Routes>

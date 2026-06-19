@@ -1,4 +1,4 @@
-import type { Exercise, Routine, Session, Settings } from '../types'
+import type { Exercise, Routine, Session, Settings, BodyMetric } from '../types'
 
 export interface BackupData {
   version: number
@@ -6,6 +6,8 @@ export interface BackupData {
   routines: Routine[]
   sessions: Session[]
   settings: Settings[]
+  /** 체성분 추이 기록. 옛 백업엔 없을 수 있어 선택. */
+  bodyMetrics?: BodyMetric[]
   /** 진행 중인 운동(localStorage health:freeWorkout). 진행 중이 없으면 생략된다. */
   activeWorkout?: unknown
 }

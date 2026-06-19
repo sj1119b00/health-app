@@ -194,6 +194,7 @@ export default function Settings() {
 
             {menuRow('🏋️', '운동별 1RM', '5대 운동 · 더 정확한 무게 제안', () => navigate('/one-rm'))}
             {menuRow('👤', '신체정보', '선택 · 시작 무게 추정용', () => navigate('/body'))}
+            {menuRow('📈', '체성분 기록', '몸무게·골격근량·체지방 추이', () => navigate('/body-log'))}
 
             <div className="menurow">
               <span className="mr-label">⏱️ 기본 휴식 시간</span>

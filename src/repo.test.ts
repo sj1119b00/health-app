@@ -4,6 +4,7 @@ import {
   ensureSettings, getSettings, addExercise, listExercises, ensureDefaultExercises,
   saveRoutine, getRoutine, getLatestSession, addSession, exportAll, importAll,
   importRoutines, listRoutines, importAllSafely, undoLastImport,
+  addBodyMetric, listBodyMetrics, deleteBodyMetric, latestBodyMetric,
 } from './repo'
 import type { BackupData } from './logic/backup'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
@@ -128,6 +129,31 @@ describe('repo', () => {
 
     // 스냅샷 소진 → 두 번째 되돌리기는 false
     expect(await undoLastImport()).toBe(false)
+  })
+
+  it('체성분 기록: 추가·최신순 조회·최신 1건·삭제', async () => {
+    const a = await addBodyMetric({ date: '2026-06-01T00:00:00Z', weightKg: 80 })
+    await addBodyMetric({ date: '2026-06-10T00:00:00Z', weightKg: 79, skeletalMuscleKg: 36 })
+    expect((await listBodyMetrics()).map((m) => m.date)).toEqual(['2026-06-10T00:00:00Z', '2026-06-01T00:00:00Z'])
+    expect((await latestBodyMetric())?.weightKg).toBe(79)
+    await deleteBodyMetric(a)
+    expect(await listBodyMetrics()).toHaveLength(1)
+  })
+
+  it('export/import에 체성분 기록이 포함되고 전체 교체된다', async () => {
+    await addBodyMetric({ date: '2026-06-01T00:00:00Z', weightKg: 80 })
+    const backup = await exportAll()
+    expect(backup.bodyMetrics).toHaveLength(1)
+    await addBodyMetric({ date: '2026-06-02T00:00:00Z', weightKg: 81 })
+    expect(await listBodyMetrics()).toHaveLength(2)
+    await importAll(backup)
+    expect((await listBodyMetrics()).map((m) => m.weightKg)).toEqual([80])
+  })
+
+  it('bodyMetrics 없는(옛) 백업을 불러오면 현재 체성분도 비워진다', async () => {
+    await addBodyMetric({ date: '2026-06-01T00:00:00Z', weightKg: 80 })
+    await importAll({ version: 1, exercises: [], routines: [], sessions: [], settings: [] })
+    expect(await listBodyMetrics()).toHaveLength(0)
   })
 
   it('importRoutines: 기존 운동은 이름 매칭, 없는 운동은 생성하고 루틴 추가', async () => {
