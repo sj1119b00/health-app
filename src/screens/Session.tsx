@@ -6,6 +6,7 @@ import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
+import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
 import Stepper from '../components/Stepper'
 import NumberField from '../components/NumberField'
 import FinishCard from '../components/FinishCard'
@@ -78,9 +79,12 @@ export default function Session() {
   const timer = useRestTimer(() => {
     playBeep()
     vibrate()
+    void restEndHaptic()
     // 다른 앱(유튜브 등)을 보는 중이면 시스템 알림으로 알린다. 탭하면 앱 복귀.
     if (document.visibilityState === 'hidden') void notifyRestDone()
   })
+  // 휴식 시작 시 네이티브 로컬 알림 예약(웹에선 no-op).
+  useRestEndNotification(timer.endsAt)
 
   const exById = useMemo(() => {
     const m: Record<number, Exercise> = {}

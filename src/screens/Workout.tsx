@@ -10,6 +10,7 @@ import { finalizeSets } from '../logic/finalize'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
+import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
 import NumberField from '../components/NumberField'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
@@ -82,8 +83,11 @@ export default function Workout() {
   const timer = useRestTimer(() => {
     playBeep()
     vibrate()
+    void restEndHaptic()
     if (document.visibilityState === 'hidden') void notifyRestDone()
   })
+  // 휴식 시작(endsAt 설정) 시 네이티브 로컬 알림 예약, 끝/건너뛰기(null) 시 취소. 웹에선 no-op.
+  useRestEndNotification(timer.endsAt)
 
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
