@@ -194,4 +194,45 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     const reps = screen.getAllByLabelText('횟수') as HTMLInputElement[]
     expect(reps.map((r) => r.value)).toEqual(['15', '10', '8'])
   })
+
+  it('자유운동: 체크 전 입력한 값으로 세트가 추가된다', async () => {
+    renderWorkout()
+    await addExercise() // 벤치프레스 (기록 없음 → 기본 20/10)
+    // 첫 세트 입력란에 60kg·12회를 적되 ✓는 누르지 않는다
+    fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '60' } })
+    fireEvent.change(screen.getAllByLabelText('횟수')[0], { target: { value: '12' } })
+    fireEvent.click(screen.getByText('＋ 세트 추가'))
+    const weights = (screen.getAllByLabelText('무게') as HTMLInputElement[]).map((x) => x.value)
+    const reps = (screen.getAllByLabelText('횟수') as HTMLInputElement[]).map((x) => x.value)
+    // 새로 추가된(마지막) 세트가 방금 적은 60·12로 채워진다 (20/10이 아님)
+    expect(weights[weights.length - 1]).toBe('60')
+    expect(reps[reps.length - 1]).toBe('12')
+  })
+
+  it('루틴 운동: 세트 추가는 목표값 우선(입력값을 따라가지 않는다)', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await saveRoutine({
+      name: '가슴 루틴', order: 0,
+      exercises: [{ exerciseId: bench.id!, targetWeight: 20, targetReps: 10, targetSets: 3, restSeconds: 90 }],
+    })
+    renderWorkout()
+    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    // 첫 세트에 70kg·5회를 적되 ✓는 누르지 않는다
+    fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '70' } })
+    fireEvent.change(screen.getAllByLabelText('횟수')[0], { target: { value: '5' } })
+    fireEvent.click(screen.getByText('＋ 세트 추가'))
+    const weights = (screen.getAllByLabelText('무게') as HTMLInputElement[]).map((x) => x.value)
+    const reps = (screen.getAllByLabelText('횟수') as HTMLInputElement[]).map((x) => x.value)
+    // 새 세트는 루틴 목표값(20/10) 그대로, 입력한 70/5을 따라가지 않는다
+    expect(weights[weights.length - 1]).toBe('20')
+    expect(reps[reps.length - 1]).toBe('10')
+  })
+
+  it('미완료 세트가 있으면 체크해야 저장된다는 안내가 보인다', async () => {
+    renderWorkout()
+    await addExercise()
+    expect(screen.getByText('✓ 눌러야 저장돼요')).toBeInTheDocument()
+  })
 })
