@@ -1,0 +1,52 @@
+package com.lumomate.fitmate;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/** 휴식 카운트다운 플로팅 오버레이(+포그라운드 알림) 제어. JS에서 호출. */
+@CapacitorPlugin(name = "RestOverlay")
+public class RestOverlayPlugin extends Plugin {
+
+    @PluginMethod
+    public void hasOverlayPermission(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", Settings.canDrawOverlays(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void requestOverlayPermission(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:" + getContext().getPackageName()));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void startRestOverlay(PluginCall call) {
+        Double endsAt = call.getDouble("endsAt"); // epoch ms (double 안전 범위)
+        Intent i = new Intent(getContext(), RestOverlayService.class);
+        i.setAction(RestOverlayService.ACTION_START);
+        i.putExtra(RestOverlayService.EXTRA_ENDS_AT, endsAt == null ? 0L : endsAt.longValue());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(i);
+        else getContext().startService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopRestOverlay(PluginCall call) {
+        Intent i = new Intent(getContext(), RestOverlayService.class);
+        i.setAction(RestOverlayService.ACTION_STOP);
+        getContext().startService(i);
+        call.resolve();
+    }
+}

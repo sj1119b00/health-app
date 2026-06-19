@@ -33,6 +33,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <service
+            android:name=".RestOverlayService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="rest_timer_overlay_countdown" />
+        </service>
     </application>
 
     <!-- Permissions -->
@@ -42,4 +51,8 @@
     <!-- 휴식 타이머는 정확한 시각 알림이 필요(정당한 타이머 용도). USE_EXACT_ALARM은 자동 부여되어 doze에서도 정시 발화. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 휴식 카운트다운을 다른 앱 위에 띄우는 플로팅 팝업(D2) + 포그라운드 서비스(D1 알림 카운트다운) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 </manifest>
