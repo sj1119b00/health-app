@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listRoutines, countSessions, listAllSessions } from '../repo'
-import type { Session } from '../types'
+import { listRoutines, countSessions, listAllSessions, listExercises } from '../repo'
+import { FREE_ROUTINE_ID, type Session } from '../types'
+import { computeHomeStats, lastPerformedLabel } from '../logic/homeStats'
 import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
@@ -28,34 +29,10 @@ const DEMO_END_TOUR: CoachStep[] = [
   },
 ]
 
-const DOTS = ['월', '화', '수', '목', '금', '토', '일']
-
-// 이번 주(월요일 시작) 운동한 날 수 · 기록 세트 수 · 요일별 운동 여부.
-function weekSummary(sessions: Session[]) {
-  const today = new Date()
-  const dow = today.getDay() // 0=일
-  const monday = new Date(today)
-  monday.setHours(0, 0, 0, 0)
-  monday.setDate(today.getDate() + (dow === 0 ? -6 : 1 - dow))
-  const worked = new Set<string>()
-  let sets = 0
-  for (const s of sessions) {
-    const d = new Date(s.date)
-    if (d < monday) continue
-    worked.add(d.toDateString())
-    for (const e of s.entries) sets += e.sets.filter((x) => x.status !== 'skipped').length
-  }
-  const dots = DOTS.map((label, i) => {
-    const d = new Date(monday)
-    d.setDate(monday.getDate() + i)
-    return { label, worked: worked.has(d.toDateString()), isToday: d.toDateString() === today.toDateString() }
-  })
-  return { daysWorked: worked.size, sets, dots }
-}
-
 export default function Home() {
   const routines = useLiveQuery(listRoutines, [], [])
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
+  const exercises = useLiveQuery(listExercises, [], [])
   const navigate = useNavigate()
 
   // 진행 중인 운동(체크마다 저장됨). 운동 종료/삭제 전까지 유지된다. 홈 진입(재마운트) 때 읽는다.
@@ -91,7 +68,13 @@ export default function Home() {
       .catch(() => { /* 정리 실패는 조용히 무시 */ })
   }, [])
 
-  const { daysWorked, sets, dots } = weekSummary(sessions.filter((s) => !demoRoutineIds.has(s.routineId)))
+  const now = new Date()
+  const exNameById = (eid: number) => exercises.find((e) => e.id === eid)?.name ?? '운동'
+  const routineNameById = (rid: number) => (rid === FREE_ROUTINE_ID ? '자유 운동' : routines.find((r) => r.id === rid)?.name ?? '운동')
+  const stats = computeHomeStats(sessions.filter((s) => !demoRoutineIds.has(s.routineId)), routineNameById, exNameById, now)
+  const { daysWorked, sets, days } = stats
+  const deltaLabel = (cur: number, prev: number) => (cur === prev ? '±0' : cur > prev ? `+${cur - prev}` : `${cur - prev}`)
+  const hasPrev = stats.prevDaysWorked > 0 || stats.prevSets > 0
 
   // 첫 실행이면 사용법 안내를 한 번 보여준다(본 뒤로는 다시 안 뜬다).
   const [needGuide] = useState(() => !isTourSeen(GUIDE_TOUR_ID))
@@ -140,23 +123,53 @@ export default function Home() {
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 18, marginBottom: 18 }}>
           <div>
             <div className="num-font" style={{ fontSize: 38, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{daysWorked}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>운동한 날</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>
+              운동한 날{hasPrev && <span> · 지난주 {deltaLabel(daysWorked, stats.prevDaysWorked)}</span>}
+            </div>
           </div>
           <div style={{ width: 1, height: 38, background: '#334155' }} />
           <div>
             <div className="num-font" style={{ fontSize: 38, fontWeight: 900, color: 'var(--accent-soft)', lineHeight: 1 }}>{sets}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>기록 세트</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>
+              기록 세트{hasPrev && <span> · 지난주 {deltaLabel(sets, stats.prevSets)}</span>}
+            </div>
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          {dots.map((d, i) => (
+          {days.map((d, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               <div style={{ width: 30, height: 30, borderRadius: 9, background: d.worked ? 'var(--accent)' : 'transparent', border: d.worked ? 'none' : '1.5px solid #334155' }} />
               <span style={{ fontSize: 10, fontWeight: d.isToday ? 700 : 600, color: d.isToday ? 'var(--accent-soft)' : '#94a3b8' }}>{d.label}</span>
             </div>
           ))}
         </div>
+        {days.some((d) => d.worked && d.routineNames.length > 0) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 14 }}>
+            {days.filter((d) => d.worked && d.routineNames.length > 0).map((d) => (
+              <button key={d.dateKey} onClick={() => navigate(`/history?date=${d.dateKey}`)}
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', padding: '3px 0', minHeight: 0, boxShadow: 'none', width: '100%' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1', flex: '0 0 auto' }}>{d.label}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.routineNames.join(', ')}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* 지난주 대비 무게 변화(중립 데이터) */}
+      {stats.exerciseChanges.length > 0 && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 8 }}>지난주 대비 무게 변화</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {stats.exerciseChanges.slice(0, 5).map((c) => (
+              <div className="between" key={c.name}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--slate-700)' }}>{c.name}</span>
+                <span className="num-font" style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-500)' }}>{c.prev}kg → {c.cur}kg</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 큰 시작 액션 */}
       <button className="bigstart" data-tour="start-workout" onClick={() => startGuarded('/workout')} style={{ marginBottom: 14 }}>
@@ -202,7 +215,7 @@ export default function Home() {
               <button key={r.id} className="routine-row" onClick={() => startGuarded(`/workout?routine=${r.id}`)}>
                 <span>
                   <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
-                  <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동</span>
+                  <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동 · {lastPerformedLabel(stats.lastPerformed[r.id!], now)}</span>
                 </span>
                 <span className="rr-go">▶ 시작</span>
               </button>

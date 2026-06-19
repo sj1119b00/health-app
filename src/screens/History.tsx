@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { FREE_ROUTINE_ID, setVolume, type Session, type SessionEntry, type SetRecord } from '../types'
 import { listAllSessions, listRoutines, listExercises, deleteSession, updateSession } from '../repo'
@@ -36,7 +36,9 @@ export default function History() {
   const routines = useLiveQuery(listRoutines, [], [])
   const exercises = useLiveQuery(listExercises, [], [])
 
-  const [selected, setSelected] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  // 홈에서 "그 날짜로" 들어오면(?date=YYYY-MM-DD) 그 날을 바로 선택해서 연다.
+  const [selected, setSelected] = useState<string | null>(params.get('date'))
   const [ym, setYm] = useState<{ y: number; m: number } | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
 
