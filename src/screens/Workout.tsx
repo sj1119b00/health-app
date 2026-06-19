@@ -394,28 +394,37 @@ export default function Workout() {
   async function finish() {
     const entries: SessionEntry[] = []
     const routineExercises: RoutineExercise[] = []
+    // 완료(✓)한 세트만 기록한다. 체크 안 한 세트는 저장하지 않는다(사용자 결정).
+    const incomplete: { name: string; count: number }[] = []
     for (const e of work) {
-      const sets = e.sets.slice()
-      while (sets.length > 0 && sets[sets.length - 1] == null) sets.pop() // 안 한 마지막 빈 세트는 버린다
-      if (sets.length === 0) continue // 한 세트도 안 한 운동은 기록하지 않음
+      const completed = e.sets.filter((s): s is SetRecord => s != null)
+      const missing = e.sets.length - completed.length
+      if (missing > 0) incomplete.push({ name: exById[e.exerciseId]?.name ?? '운동', count: missing })
+      if (completed.length === 0) continue // 한 세트도 완료 안 한 운동은 기록하지 않음
       entries.push({
         exerciseId: e.exerciseId,
         targetWeight: e.targetWeight,
         targetReps: e.targetReps,
-        targetSets: sets.length,
-        sets: finalizeSets(sets),
+        targetSets: completed.length,
+        sets: finalizeSets(completed),
       })
       routineExercises.push({
         exerciseId: e.exerciseId,
         targetWeight: e.targetWeight,
         targetReps: e.targetReps,
-        targetSets: sets.length,
+        targetSets: completed.length,
         restSeconds: e.restSeconds,
       })
     }
     if (entries.length === 0) {
       if (!confirm('기록된 세트가 없어요. 저장하지 않고 나갈까요?')) return
       clearActiveWorkout(); navigate('/'); return
+    }
+    // 체크 안 한 세트가 있으면 어디에 몇 개인지 알려주고 한 번 더 확인한다.
+    if (incomplete.length > 0) {
+      const total = incomplete.reduce((a, b) => a + b.count, 0)
+      const detail = incomplete.map((i) => `${i.name} ${i.count}개`).join(', ')
+      if (!confirm(`아직 체크 안 한 세트가 ${total}개 있어요 (${detail}).\n완료한 세트만 저장하고 종료할까요? 체크 안 한 세트는 기록에 안 남아요.`)) return
     }
     // 루틴 없이 한 운동은 그 날짜 이름의 루틴으로 저장하고 세션을 연결 → 다음에 가져와서 이어할 수 있다
     let sessionRoutineId = routineId

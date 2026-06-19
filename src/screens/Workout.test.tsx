@@ -12,6 +12,8 @@ beforeEach(async () => {
   await db.open()
   await ensureSettings()
   await ensureDefaultExercises()
+  // 미완료 세트 종료 확인 등은 기본 '예'로 진행(개별 테스트에서 필요하면 덮어쓴다).
+  window.confirm = () => true
 })
 
 function renderWorkout() {
@@ -243,6 +245,29 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(screen.getByText('건너뛰기')).toBeInTheDocument() // 휴식 타이머 표시됨
     fireEvent.click(screen.getByText('되돌리기'))
     expect(screen.queryByText('건너뛰기')).not.toBeInTheDocument() // 타이머 멈춤
+  })
+
+  it('체크 안 한 세트는 저장에서 빠진다(완료한 것만 기록)', async () => {
+    renderWorkout()
+    await addExercise() // 기본 3세트
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 1세트만 완료
+    fireEvent.click(screen.getByText('운동 종료')) // 미완료 2개 → confirm(true)
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    const session = (await db.sessions.toArray())[0]
+    // 완료한 1세트만 저장되고, 미완료 2세트는 skipped가 아니라 아예 빠진다
+    expect(session.entries[0].sets).toHaveLength(1)
+    expect(session.entries[0].sets[0].status).not.toBe('skipped')
+  })
+
+  it('미완료 종료 확인을 취소하면 저장되지 않는다', async () => {
+    window.confirm = () => false
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getByText('운동 종료'))
+    // 취소 → 저장 안 되고 화면 유지
+    expect(await db.sessions.count()).toBe(0)
+    expect(screen.getByText('운동 종료')).toBeInTheDocument()
   })
 
   it('운동 메모를 적으면 세션 note로 저장된다', async () => {
