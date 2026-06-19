@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle } from '../types'
 import { incrementForMuscle, FREE_ROUTINE_ID } from '../types'
@@ -58,6 +58,8 @@ export default function Workout() {
   const [routineId, setRoutineId] = useState<number>(FREE_ROUTINE_ID)
   const [routineName, setRoutineName] = useState('')
   const [work, setWork] = useState<WorkEntry[]>([])
+  // 운동별로 지금 입력란에 적혀 있는 무게·횟수(체크 전 값). 자유운동에서 세트 추가 시 기본값으로 쓴다.
+  const liveInput = useRef<Record<number, { weight: number; reps: number }>>({})
 
   // 운동 종료로 기록을 저장하면 완료 화면을 띄운다(바로 이동하지 않음).
   const [finished, setFinished] = useState<FinishedSummary | null>(null)
@@ -277,7 +279,15 @@ export default function Workout() {
   function addSet(ei: number) {
     setWork((w) => {
       const next = w.slice()
-      next[ei] = { ...next[ei], sets: [...next[ei].sets, null] }
+      const entry = next[ei]
+      // 자유운동: 지금 입력란에 적힌 무게·횟수로 새 세트를 채운다(체크 전이라도).
+      // 루틴은 목표값 우선, 세트별 목표(setTargets)도 그대로 두므로 손대지 않는다.
+      const live = routineId === FREE_ROUTINE_ID && !entry.setTargets
+        ? liveInput.current[entry.exerciseId]
+        : undefined
+      next[ei] = live
+        ? { ...entry, targetWeight: live.weight, targetReps: live.reps, sets: [...entry.sets, null] }
+        : { ...entry, sets: [...entry.sets, null] }
       return next
     })
   }
@@ -517,6 +527,9 @@ export default function Workout() {
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {e.sets.some((s) => s == null) && (
+                  <p className="small-muted" style={{ margin: '0 2px', fontSize: 11, fontWeight: 600 }}>✓ 눌러야 저장돼요</p>
+                )}
                 {e.sets.map((set, si) => {
                   const dW = e.setTargets ? e.setTargets[si]?.weight ?? prevW : prevW
                   const dR = e.setTargets ? e.setTargets[si]?.reps ?? prevR : prevR
@@ -527,6 +540,7 @@ export default function Workout() {
                       defaultWeight={dW} defaultReps={dR}
                       onRecord={(w, r) => record(ei, si, w, r)}
                       onUndo={() => setSet(ei, si, null, false)}
+                      onChange={(w, r) => { liveInput.current[e.exerciseId] = { weight: w, reps: r } }}
                       onRemove={e.sets.length > 1 ? () => removeSet(ei, si) : undefined} />
                   )
                 })}
@@ -579,9 +593,10 @@ function SetRow(props: {
   defaultReps: number
   onRecord: (weight: number, reps: number) => void
   onUndo: () => void
+  onChange?: (weight: number, reps: number) => void
   onRemove?: () => void
 }) {
-  const { index, set, weighted, defaultWeight, defaultReps, onRecord, onUndo, onRemove } = props
+  const { index, set, weighted, defaultWeight, defaultReps, onRecord, onUndo, onChange, onRemove } = props
   const [w, setW] = useState(defaultWeight)
   const [r, setR] = useState(defaultReps)
 
@@ -600,17 +615,16 @@ function SetRow(props: {
 
   return (
     <div className="setrow-active">
-      <span className="setdot active">{index + 1}</span>
       <div className="setrow-vals">
         {weighted ? (
           <>
-            <span className="setval"><NumberField decimal value={w} onChange={setW} ariaLabel="무게" /><span className="u">kg</span></span>
+            <span className="setval"><NumberField decimal value={w} onChange={(n) => { setW(n); onChange?.(n, r) }} ariaLabel="무게" /><span className="u">kg</span></span>
             <span className="setval-x">×</span>
           </>
         ) : (
           <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>맨몸</span>
         )}
-        <span className="setval"><NumberField value={r} onChange={setR} ariaLabel="횟수" /><span className="u">회</span></span>
+        <span className="setval"><NumberField value={r} onChange={(n) => { setR(n); onChange?.(w, n) }} ariaLabel="횟수" /><span className="u">회</span></span>
       </div>
       <button className="setcheck" aria-label="이 세트 완료" onClick={() => onRecord(weighted ? w : 0, r)}>✓</button>
       {onRemove && <button className="setskip" aria-label="이 세트 삭제" onClick={onRemove}>✕</button>}
