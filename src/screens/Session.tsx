@@ -7,6 +7,7 @@ import { useRestTimer } from '../hooks/useRestTimer'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
+import { useRestOverlay } from '../lib/restOverlayNative'
 import Stepper from '../components/Stepper'
 import NumberField from '../components/NumberField'
 import FinishCard from '../components/FinishCard'
@@ -85,6 +86,7 @@ export default function Session() {
   })
   // 휴식 시작 시 네이티브 로컬 알림 예약(웹에선 no-op).
   useRestEndNotification(timer.endsAt)
+  useRestOverlay(timer.endsAt)
 
   const exById = useMemo(() => {
     const m: Record<number, Exercise> = {}
