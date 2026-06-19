@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Exercise, Muscle, Equipment } from '../types'
 import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS } from '../types'
+import { EXERCISE_INFO } from '../data/exerciseInfo'
 
 interface Props {
   catalog: Exercise[]
@@ -116,6 +117,9 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
                 <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
                   <span className="picker-name">{e.name}</span>
                   <span className="small-muted">{e.muscle} · {EQUIPMENT_LABELS[e.equipment]}</span>
+                  {EXERCISE_INFO[e.name] && (
+                    <span className="small-muted" style={{ color: 'var(--slate-400)', fontWeight: 500 }}>{EXERCISE_INFO[e.name]}</span>
+                  )}
                 </span>
                 <span aria-hidden style={{ fontWeight: 700, fontSize: 19, color: 'var(--accent)', lineHeight: 1 }}>＋</span>
               </button>

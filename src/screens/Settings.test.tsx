@@ -33,7 +33,12 @@ describe('Settings 섹션 메뉴', () => {
     fireEvent.click(screen.getByText(/^💾 데이터$/))
     // 데이터 섹션 안의 항목이 보인다
     expect(await screen.findByText(/데이터 내보내기/)).toBeInTheDocument()
-    expect(screen.getByText('🤖 루틴 가져오기')).toBeInTheDocument()
+    expect(await screen.findByText(/데이터 불러오기/)).toBeInTheDocument()
+  })
+
+  it('AI로 루틴 가져오기는 개인 설정(루틴 관리 옆)에 있다', async () => {
+    renderSettings('/settings/personal')
+    expect(await screen.findByText('🤖 AI로 루틴 가져오기')).toBeInTheDocument()
   })
 })
 

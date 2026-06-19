@@ -114,6 +114,22 @@ export default function Workout() {
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
 
+  // 루틴 없이 시작할 때 빠른 담기용: 기록에 남은 최근 한 운동(최신순, 최대 6개).
+  const recentExercises = useMemo(() => {
+    const lastDate = new Map<number, string>()
+    for (const s of allSessions) {
+      for (const e of s.entries) {
+        const prev = lastDate.get(e.exerciseId)
+        if (!prev || s.date > prev) lastDate.set(e.exerciseId, s.date)
+      }
+    }
+    return [...lastDate.entries()]
+      .sort((a, b) => b[1].localeCompare(a[1]))
+      .map(([id]) => exById[id])
+      .filter((e): e is Exercise => e != null)
+      .slice(0, 6)
+  }, [allSessions, exById])
+
   useEffect(() => {
     void (async () => {
       const [exs, rts, sessions, st] = await Promise.all([
@@ -208,6 +224,12 @@ export default function Workout() {
       }
       return next
     })
+  }
+
+  /** 최근 운동 칩에서 바로 담기 */
+  function quickAdd(ex: Exercise) {
+    unlockAudio(); requestNotifyPermission()
+    setWork((w) => [...w, entryFor(ex)])
   }
 
   /** 고른 운동을 담거나(add) 그 카드의 종목을 교체한다 */
@@ -599,6 +621,16 @@ export default function Workout() {
           <div style={{ position: 'relative', textAlign: 'center', marginBottom: 18 }}>
             <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: 1, background: 'var(--border)' }} />
             <span className="small-muted" style={{ position: 'relative', background: 'var(--bg)', padding: '0 12px' }}>또는</span>
+          </div>
+        )}
+        {pickerFor !== 'add' && recentExercises.length > 0 && (
+          <div style={{ marginBottom: 14 }}>
+            <p className="section-title">최근 한 운동</p>
+            <div className="chips">
+              {recentExercises.map((ex) => (
+                <button key={ex.id} type="button" className="chip" onClick={() => quickAdd(ex)}>＋ {ex.name}</button>
+              ))}
+            </div>
           </div>
         )}
         {pickerFor === 'add' ? (

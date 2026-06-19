@@ -146,8 +146,8 @@ export default function Settings() {
           <button className="hchip muted-chip" onClick={() => navigate('/')}>홈</button>
         </div>
         <div className="menu-group">
-          {menuRow('👤', '개인 설정', '루틴 관리 · 훈련 목표 · 1RM · 신체정보 · 휴식', () => navigate('/settings/personal'))}
-          {menuRow('💾', '데이터', '루틴 가져오기 · 내보내기 · 불러오기', () => navigate('/settings/data'))}
+          {menuRow('👤', '개인 설정', '루틴 · 목표 · 1RM · 신체정보 · 체성분', () => navigate('/settings/personal'))}
+          {menuRow('💾', '데이터', '내보내기 · 불러오기 · 되돌리기', () => navigate('/settings/data'))}
           {menuRow('⚙️', '앱', '완전 새로고침 · 사용법 체험', () => navigate('/settings/app'))}
         </div>
         <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>버전 {__BUILD__}</div>
@@ -163,6 +163,7 @@ export default function Settings() {
           {detailHeader('개인 설정')}
           <div className="menu-group">
             {menuRow('📋', '루틴 관리', '내 루틴 이름·운동·무게 편집', () => navigate('/routines'))}
+            {menuRow('🤖', 'AI로 루틴 가져오기', 'AI에게 받은 루틴 JSON 추가', () => navigate('/import'))}
 
             {/* 훈련 목표 (펼침) */}
             <button className="menurow" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen}>
@@ -218,8 +219,6 @@ export default function Settings() {
             기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.
           </p>
           <div className="menu-group">
-            {menuRow('🤖', '루틴 가져오기', 'AI에게 물어본 나만의 루틴 가져오기', () => navigate('/import'))}
-
             {/* 데이터 내보내기 (펼침) */}
             <button className="menurow" onClick={() => setDataPanel((p) => (p === 'export' ? null : 'export'))} aria-expanded={dataPanel === 'export'}>
               <span className="mr-label">⬆️ 데이터 내보내기</span>

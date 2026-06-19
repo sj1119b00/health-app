@@ -3,30 +3,34 @@ import { useNavigate } from 'react-router-dom'
 import { importRoutinesJson } from '../repo'
 import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
 
+type Msg = { kind: 'ok' | 'err'; text: string; recover?: boolean }
+
 // AI로 루틴 가져오기: 프롬프트 복사 → 챗봇 → JSON 붙여넣기/파일. 설정 → 메뉴 행에서 들어온다.
 export default function ImportRoutine() {
   const navigate = useNavigate()
   const [routineJson, setRoutineJson] = useState('')
+  const [msg, setMsg] = useState<Msg | null>(null)
 
   async function copyPrompt() {
     try {
       await navigator.clipboard.writeText(ROUTINE_IMPORT_PROMPT)
-      alert('프롬프트를 복사했어요. 쓰던 AI(챗봇)에 붙여넣고 원하는 루틴을 말한 뒤, 받은 JSON을 아래 칸에 붙여넣으세요.')
+      setMsg({ kind: 'ok', text: '프롬프트를 복사했어요. 쓰던 AI에 붙여넣고 원하는 루틴을 말한 뒤, 받은 JSON을 아래 칸에 붙여넣으세요.' })
     } catch {
-      alert('복사에 실패했어요. 아래 "프롬프트 보기"를 펼쳐 직접 복사하세요.')
+      setMsg({ kind: 'err', text: '복사에 실패했어요. 아래 "프롬프트 보기"를 펼쳐 직접 복사하세요.' })
     }
   }
 
   async function importRoutines(text: string) {
     const json = text.trim()
-    if (!json) { alert('JSON을 붙여넣거나 파일을 선택하세요'); return }
+    if (!json) { setMsg({ kind: 'err', text: 'JSON을 붙여넣거나 파일을 선택하세요.' }); return }
     try {
       const n = await importRoutinesJson(json)
       setRoutineJson('')
-      alert(`루틴 ${n}개를 가져왔어요.`)
+      setMsg({ kind: 'ok', text: `루틴 ${n}개를 가져왔어요.` })
       navigate('/routines')
     } catch (err) {
-      alert('가져오기 실패: ' + (err as Error).message)
+      // 실패 시 "다음에 뭘 하면 되는지" 복구 안내까지 보여준다(JSON을 모르는 사용자 배려).
+      setMsg({ kind: 'err', text: (err as Error).message, recover: true })
     }
   }
 
@@ -56,6 +60,24 @@ export default function ImportRoutine() {
         <input type="file" accept="application/json" style={{ marginTop: 6 }}
           onChange={async (e) => { const f = e.target.files?.[0]; if (f) await importRoutines(await f.text()) }} />
       </label>
+
+      {msg && (
+        <div role="status" style={{
+          marginTop: 14, padding: 13, borderRadius: 12, fontSize: 13, fontWeight: 600, lineHeight: 1.6,
+          background: msg.kind === 'ok' ? 'var(--accent-tint)' : '#fef2f2',
+          border: `1px solid ${msg.kind === 'ok' ? 'var(--accent-tint-border)' : '#fecaca'}`,
+          color: msg.kind === 'ok' ? 'var(--accent)' : '#b91c1c',
+        }}>
+          <div>{msg.kind === 'ok' ? '✓ ' : '⚠ '}{msg.text}</div>
+          {msg.recover && (
+            <div style={{ marginTop: 8, color: 'var(--slate-600)', fontWeight: 500 }}>
+              <div>AI가 준 게 JSON 형식이 아닐 수 있어요. AI에게 <b>"설명 빼고 순수 JSON만 줘"</b>라고 다시 요청한 뒤 그 결과만 붙여넣어 보세요.</div>
+              <button className="block" style={{ marginTop: 9, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--accent)' }}
+                onClick={() => void copyPrompt()}>프롬프트 다시 복사</button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
