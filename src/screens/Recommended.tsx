@@ -35,7 +35,21 @@ export default function Recommended() {
         {RECOMMENDED_ROUTINES.map((rec) => (
           <div className="card" key={rec.routine.name} style={{ padding: '16px 18px' }}>
             <div style={{ font: '800 17px Pretendard', color: 'var(--ink)' }}>{rec.bodybuilder}</div>
-            <div style={{ font: '500 12px Pretendard', color: 'var(--muted)', margin: '2px 0 10px' }}>{rec.tagline}</div>
+            <div style={{ font: '500 12px Pretendard', color: 'var(--muted)', margin: '2px 0 9px' }}>{rec.tagline}</div>
+            {(() => {
+              const exs = rec.routine.exercises
+              const muscles = [...new Set(exs.map((e) => e.muscle))].join('·')
+              const totalSets = exs.reduce((a, e) => a + e.sets, 0)
+              const avgReps = Math.round(exs.reduce((a, e) => a + e.reps, 0) / exs.length)
+              const emphasis = avgReps <= 6 ? '근력 중심' : avgReps <= 12 ? '근비대 중심' : '근지구력 중심'
+              return (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 11 }}>
+                  <span className="badge" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}>{muscles}</span>
+                  <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>{emphasis}</span>
+                  <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>{exs.length}개 · {totalSets}세트</span>
+                </div>
+              )
+            })()}
             {/* 의도적 편차: 에디토리얼 레퍼런스는 '운동 목록 보기 ▾' 디스클로저로 접지만,
                 여기선 운동 목록을 항상 펼쳐 표시한다. 추가 탭 없이 루틴 구성을 바로 보여주는
                 편이 더 유용하고(앱이 먼저 보여주는 UX) 실제 데이터에 정직하다. */}

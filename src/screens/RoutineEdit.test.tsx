@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
-import { ensureSettings, ensureDefaultExercises } from '../repo'
+import { ensureSettings, ensureDefaultExercises, saveSettings } from '../repo'
+import { DEFAULT_SETTINGS } from '../types'
 import RoutineEdit from './RoutineEdit'
 
 beforeEach(async () => {
@@ -93,6 +94,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     await addByName('벤치프레스')
     await addByName('인클라인 벤치프레스')
+    fireEvent.click(asCard('벤치프레스')!) // 첫 카드 펼치기(기본 접힘)
     fireEvent.click(screen.getAllByText(/종목 변경/)[0]) // 첫 카드 변경 열기
     expect(inPicker('벤치프레스')).toBeInTheDocument() // 자기 자신
     expect(inPicker('인클라인 벤치프레스')).not.toBeInTheDocument() // 다른 카드에 담김
@@ -127,6 +129,18 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     expect((screen.getByLabelText('운동 이름') as HTMLInputElement).value).toBe('마이 케이블 플라이')
     fireEvent.click(screen.getByText('추가하고 담기'))
     expect(await screen.findByText('마이 케이블 플라이', { selector: '.title-lg' })).toBeInTheDocument()
+  })
+
+  it('자동 무게 추천: 신체정보로 빈 무게 칸을 채운다(#16)', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, sex: 'male', bodyWeightKg: 80 })
+    window.confirm = () => true
+    renderNew()
+    await addByName('벤치프레스') // 무게 0(빈칸)으로 담김 + 자동 펼침
+    expect((screen.getByLabelText('무게(kg)') as HTMLInputElement).value).toBe('') // 0 = 빈칸
+    fireEvent.click(screen.getByText('🤖 신체정보로 무게 자동 채우기'))
+    await waitFor(() => {
+      expect(Number((screen.getByLabelText('무게(kg)') as HTMLInputElement).value)).toBeGreaterThan(0)
+    })
   })
 
   it('세트별로 다르게: 세트마다 무게·횟수를 저장한다', async () => {

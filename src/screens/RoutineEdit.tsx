@@ -5,6 +5,8 @@ import { EQUIPMENT_LABELS, incrementForMuscle } from '../types'
 import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings,
 } from '../repo'
+import { estimateOneRmFromBody } from '../logic/bodyEstimate'
+import { prescribe } from '../logic/prescription'
 import Stepper from '../components/Stepper'
 import ExercisePicker from '../components/ExercisePicker'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
@@ -47,6 +49,9 @@ export default function RoutineEdit() {
 
   // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
   const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
+  // 펼친 운동 카드 인덱스(기본 접힘). 저장 상태 표시용 스냅샷.
+  const [expanded, setExpanded] = useState<number | null>(null)
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(emptyRoutine()))
 
   useEffect(() => {
     void (async () => {
@@ -54,10 +59,13 @@ export default function RoutineEdit() {
       setDefaultRest((await getSettings()).defaultRestSeconds)
       if (id) {
         const r = await getRoutine(Number(id))
-        if (r) setRoutine(r)
+        if (r) { setRoutine(r); setSavedSnapshot(JSON.stringify(r)) }
       }
     })()
   }, [id])
+
+  // 저장 안 된 변경이 있는지(현재 루틴 ≠ 마지막 저장 스냅샷)
+  const dirty = JSON.stringify(routine) !== savedSnapshot
 
   const exById = useMemo(() => {
     const m: Record<number, Exercise> = {}
@@ -151,10 +159,42 @@ export default function RoutineEdit() {
 
   function addExerciseRow(exerciseId: number) {
     if (addedIds.has(exerciseId)) return // 중복 방지
+    setExpanded(routine.exercises.length) // 새로 담은 운동은 펼쳐서 바로 무게 입력
     setRoutine((r) => ({
       ...r,
       exercises: [...r.exercises, { exerciseId, targetWeight: 0, targetReps: 10, targetSets: 3, restSeconds: defaultRest }],
     }))
+  }
+
+  /** 신체정보로 추정한 시작 무게를 빈 무게 칸(0)에만 채운다(추천만 — 확인 후 적용, 값 있는 칸은 안 건드림). */
+  async function autoWeight() {
+    const st = await getSettings()
+    if (!st.bodyWeightKg || st.bodyWeightKg <= 0) {
+      if (confirm('자동 무게 추천에 신체정보(몸무게 등)가 필요해요. 지금 입력할까요?')) navigate('/body')
+      return
+    }
+    const proposals = routine.exercises
+      .map((re, idx) => {
+        const ex = exById[re.exerciseId]
+        if (!ex || ex.equipment === 'bodyweight') return null
+        if (re.targetWeight > 0 || re.setTargets) return null // 이미 정한 값/세트별 목표는 안 건드림
+        const est = estimateOneRmFromBody(ex.muscle, st)
+        if (!est) return null
+        const p = prescribe(st.goal, est.value, ex.incrementKg || incrementForMuscle(ex.muscle))
+        return { idx, name: ex.name, weight: p.weight }
+      })
+      .filter((p): p is { idx: number; name: string; weight: number } => p != null)
+    if (proposals.length === 0) {
+      alert('자동으로 채울 빈 무게 칸이 없어요. (이미 무게가 있거나 맨몸 운동이에요)')
+      return
+    }
+    const detail = proposals.map((p) => `· ${p.name} ${p.weight}kg`).join('\n')
+    if (!confirm(`내 신체정보로 추정한 시작 무게예요. 이 무게로 채울까요?\n\n${detail}\n\n대략 추정·참고예요. 빈 무게 칸만 채워요.`)) return
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      for (const p of proposals) list[p.idx] = { ...list[p.idx], targetWeight: p.weight }
+      return { ...r, exercises: list }
+    })
   }
 
   function openPicker() { setPickerFor('add') }
@@ -241,79 +281,97 @@ export default function RoutineEdit() {
         const ex = exById[re.exerciseId]
         const bodyweight = ex?.equipment === 'bodyweight'
         const last = idx === routine.exercises.length - 1
+        const isExp = expanded === idx
+        const summary = re.setTargets
+          ? `세트별 목표 · ${re.targetSets}세트`
+          : `${!bodyweight ? `${re.targetWeight || '–'}kg · ` : ''}${re.targetReps}회 × ${re.targetSets}세트`
         return (
           <div key={idx}>
             <div className="card">
-              <div className="between" style={{ alignItems: 'flex-start', marginBottom: 12 }}>
-                <button type="button" className="exname" onClick={() => setPickerFor(pickerFor === idx ? null : idx)}>
+              <div className="between" style={{ alignItems: 'flex-start' }}>
+                <button type="button" className="exname" onClick={() => setExpanded(isExp ? null : idx)} style={{ flex: 1, textAlign: 'left' }}>
                   <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
-                  {ex && (
-                    <span className="small-muted" style={{ display: 'block' }}>
-                      {ex.muscle} · {EQUIPMENT_LABELS[ex.equipment]} ·{' '}
-                      <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
-                        종목 변경 {pickerFor === idx ? '▴' : '▾'}
-                      </span>
-                    </span>
-                  )}
+                  <span className="small-muted" style={{ display: 'block' }}>
+                    {ex ? `${ex.muscle} · ` : ''}{summary}{' '}
+                    <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>{isExp ? '접기 ▴' : '편집 ▾'}</span>
+                  </span>
                 </button>
                 <div className="row" style={{ gap: 5, flex: '0 0 auto' }}>
                   <button style={reorderBtn(idx === 0)} onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
                   <button style={reorderBtn(last)} onClick={() => move(idx, 1)} disabled={last} aria-label="아래로">↓</button>
                 </div>
               </div>
-              {re.setTargets ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                  {re.setTargets.map((st, si) => (
-                    <div className="row" key={si} style={{ alignItems: 'flex-end', gap: 8 }}>
-                      <span className="small-muted" style={{ width: 40, flex: '0 0 auto', fontWeight: 600 }}>{si + 1}세트</span>
+
+              {isExp && (
+                <div style={{ marginTop: 12 }}>
+                  {ex && (
+                    <button type="button" className="ghost"
+                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 12, fontWeight: 700, marginBottom: 10 }}
+                      onClick={() => setPickerFor(pickerFor === idx ? null : idx)}>
+                      {EQUIPMENT_LABELS[ex.equipment]} · 종목 변경 {pickerFor === idx ? '▴' : '▾'}
+                    </button>
+                  )}
+                  {re.setTargets ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      {re.setTargets.map((st, si) => (
+                        <div className="row" key={si} style={{ alignItems: 'flex-end', gap: 8 }}>
+                          <span className="small-muted" style={{ width: 40, flex: '0 0 auto', fontWeight: 600 }}>{si + 1}세트</span>
+                          {!bodyweight && (
+                            <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
+                              <Stepper decimal step={2.5} value={st.weight} ariaLabel={`${si + 1}세트 무게`}
+                                onChange={(n) => setPerSet(idx, si, { weight: n })} />
+                            </div>
+                          )}
+                          <div className="field" style={{ gap: 4 }}><span>횟수</span>
+                            <Stepper value={st.reps} ariaLabel={`${si + 1}세트 횟수`}
+                              onChange={(n) => setPerSet(idx, si, { reps: n })} />
+                          </div>
+                        </div>
+                      ))}
+                      <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
+                        <div className="field" style={{ gap: 4 }}><span>세트</span>
+                          <Stepper value={re.targetSets} ariaLabel="세트"
+                            onChange={(n) => setSetCount(idx, n)} />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
                       {!bodyweight && (
                         <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
-                          <Stepper decimal step={2.5} value={st.weight} ariaLabel={`${si + 1}세트 무게`}
-                            onChange={(n) => setPerSet(idx, si, { weight: n })} />
+                          <Stepper decimal step={2.5} value={re.targetWeight} ariaLabel="무게(kg)"
+                            onChange={(n) => updateExercise(idx, { targetWeight: n })} />
                         </div>
                       )}
                       <div className="field" style={{ gap: 4 }}><span>횟수</span>
-                        <Stepper value={st.reps} ariaLabel={`${si + 1}세트 횟수`}
-                          onChange={(n) => setPerSet(idx, si, { reps: n })} />
+                        <Stepper value={re.targetReps} ariaLabel="횟수"
+                          onChange={(n) => updateExercise(idx, { targetReps: n })} />
+                      </div>
+                      <div className="field" style={{ gap: 4 }}><span>세트</span>
+                        <Stepper value={re.targetSets} ariaLabel="세트"
+                          onChange={(n) => setSetCount(idx, n)} />
                       </div>
                     </div>
-                  ))}
-                  <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
-                    <div className="field" style={{ gap: 4 }}><span>세트</span>
-                      <Stepper value={re.targetSets} ariaLabel="세트"
-                        onChange={(n) => setSetCount(idx, n)} />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
-                  {!bodyweight && (
-                    <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
-                      <Stepper decimal step={2.5} value={re.targetWeight} ariaLabel="무게(kg)"
-                        onChange={(n) => updateExercise(idx, { targetWeight: n })} />
-                    </div>
                   )}
-                  <div className="field" style={{ gap: 4 }}><span>횟수</span>
-                    <Stepper value={re.targetReps} ariaLabel="횟수"
-                      onChange={(n) => updateExercise(idx, { targetReps: n })} />
+                  <div className="row" style={{ alignItems: 'flex-end', gap: 8, marginTop: 9 }}>
+                    <div className="field" style={{ gap: 4 }}><span>휴식(초)</span>
+                      <Stepper value={re.restSeconds} step={5} ariaLabel="휴식 시간"
+                        onChange={(n) => updateExercise(idx, { restSeconds: n })} />
+                    </div>
                   </div>
-                  <div className="field" style={{ gap: 4 }}><span>세트</span>
-                    <Stepper value={re.targetSets} ariaLabel="세트"
-                      onChange={(n) => setSetCount(idx, n)} />
+                  <div className="between" style={{ marginTop: 9, alignItems: 'center' }}>
+                    <button type="button" className="ghost"
+                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 11, fontWeight: 700 }}
+                      onClick={() => toggleSetTargets(idx, !re.setTargets)}>
+                      {re.setTargets ? '세트 공통으로' : '세트별로 다르게'}
+                    </button>
+                    <button className="ghost" onClick={() => removeExercise(idx)}
+                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>
+                      삭제
+                    </button>
                   </div>
                 </div>
               )}
-              <div className="between" style={{ marginTop: 9, alignItems: 'center' }}>
-                <button type="button" className="ghost"
-                  style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 11, fontWeight: 700 }}
-                  onClick={() => toggleSetTargets(idx, !re.setTargets)}>
-                  {re.setTargets ? '세트 공통으로' : '세트별로 다르게'}
-                </button>
-                <button className="ghost" onClick={() => removeExercise(idx)}
-                  style={{ minHeight: 0, padding: '2px 4px', color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>
-                  삭제
-                </button>
-              </div>
             </div>
             {pickerFor === idx && (
               <ExercisePicker title="운동 바꾸기" catalog={catalog} excludeIds={pickerExclude}
@@ -335,6 +393,14 @@ export default function RoutineEdit() {
         </button>
       )}
 
+      {routine.exercises.length > 0 && (
+        <>
+          <div className="spacer" />
+          <button className="ghost block" onClick={() => void autoWeight()}>🤖 신체정보로 무게 자동 채우기</button>
+          <p className="small-muted" style={{ marginTop: 6 }}>빈 무게 칸만 내 신체정보로 추정해 채워요(참고). 적용은 확인 후에만요.</p>
+        </>
+      )}
+
       {/* 새 루틴이고 아직 비어 있을 때만: 만들기 시작하면 숨겨 입력 손실(이동) 방지 */}
       {!id && routine.exercises.length === 0 && (
         <>
@@ -345,6 +411,11 @@ export default function RoutineEdit() {
       )}
 
       <div className="spacer" />
+      {dirty && (
+        <p className="small-muted" style={{ textAlign: 'center', marginBottom: 8, color: 'var(--amber)', fontWeight: 700, fontSize: 12 }}>
+          ● 저장 안 된 변경사항이 있어요
+        </p>
+      )}
       <button className="dark block" data-tour="save-routine" onClick={() => void save()}>저장</button>
       {id && (
         <div style={{ textAlign: 'center', marginTop: 14 }}>
