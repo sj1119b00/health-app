@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitMate 전체 흐름 최종 시안</title>
+<style>
+:root{
+  --ink:#0f172a;--slate-700:#334155;--slate-600:#475569;--muted:#64748b;--slate-400:#94a3b8;
+  --faint:#cbd5e1;--border:#e6eaf0;--bg:#f4f6f9;--card:#fff;--surface-50:#eef2f7;
+  --accent:#2563eb;--accent-tint:#eff6ff;--accent-tint-border:#dbe6fb;
+  --green:#22c55e;--green-600:#16a34a;--green-bg:#f0fdf4;--green-border:#bbf7d0;
+  --num:'Archivo',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+.board{display:flex;gap:30px;padding:40px;width:max-content;align-items:flex-start}
+.boardtitle{font-size:22px;font-weight:900;color:#1e293b;margin:0 0 2px 2px}
+.boardsub{font-size:13px;font-weight:500;color:#64748b;margin:0 0 6px 2px}
+.col{width:384px}
+.cap{font-size:14px;font-weight:800;color:#334155;margin:0 0 3px 4px}
+.cap b{color:var(--accent)}
+.cap-sub{font-size:12px;font-weight:500;color:#64748b;margin:0 0 12px 4px;line-height:1.5}
+.phone{width:384px;background:var(--bg);border-radius:32px;border:1px solid #cbd5e1;box-shadow:0 30px 62px -26px rgba(15,23,42,.48);overflow:hidden}
+.app{padding:18px 16px 20px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.newpill{display:inline-block;background:var(--accent);color:#fff;font-size:8.5px;font-weight:800;border-radius:5px;padding:2px 5px;margin-left:5px;vertical-align:middle}
+
+/* 공통 버튼/칩 */
+.hchip{padding:8px 13px;border-radius:11px;border:none;background:#eaeef4;color:var(--muted);font-size:13px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{min-height:34px;padding:0 14px;border-radius:999px;font-size:.8rem;font-weight:600;background:#fff;border:1px solid var(--border);color:var(--muted);display:inline-flex;align-items:center}
+.small-muted{color:var(--muted);font-size:.8rem}
+.faint{color:var(--slate-400)}
+.section-title{margin:16px 4px 9px;font-size:.75rem;font-weight:700;letter-spacing:.02em;color:var(--slate-400)}
+
+/* 홈 루틴행 */
+.routine-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--border);border-radius:15px;padding:14px 16px;width:100%;text-align:left;margin-bottom:9px;box-shadow:0 6px 16px -14px rgba(20,30,60,.25)}
+.rr-name{font-size:15px;font-weight:700;color:var(--ink);display:block}
+.rr-sub{font-size:12px;font-weight:500;color:var(--muted);margin-top:1px;display:block}
+.rr-go{font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-tint);border-radius:9px;padding:7px 13px;flex:0 0 auto}
+.bigstart{width:100%;text-align:left;border:none;color:#fff;background:var(--accent);border-radius:22px;padding:20px;box-shadow:0 16px 30px -16px rgba(37,99,235,.55);display:flex;align-items:center;gap:15px;margin-bottom:14px}
+.bigstart .play{width:50px;height:50px;border-radius:50%;flex:0 0 auto;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center}
+.card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 6px 16px -14px rgba(20,30,60,.25)}
+
+/* 운동 중 */
+.topbar{display:flex;align-items:center;gap:11px;margin-bottom:16px}
+.backbtn{width:42px;height:42px;border-radius:13px;border:none;background:#eaeef4;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800;color:var(--ink);flex:0 0 auto}
+.t-titles{flex:1;min-width:0}
+.t-title{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.t-time{display:flex;align-items:center;gap:3px;font-family:var(--num);font-size:12.5px;font-weight:700;color:var(--muted);margin-top:3px}
+.endbtn{background:var(--ink);color:#fff;border:none;border-radius:14px;padding:13px 16px;font-size:14px;font-weight:800;flex:0 0 auto}
+.prog-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.prog-head .l{font-size:14px;font-weight:700;color:var(--slate-600)}
+.prog-head .r .n{font-family:var(--num);font-size:17px;font-weight:900;color:var(--ink)}
+.prog-head .r .t{font-size:12px;font-weight:600;color:var(--slate-400)}
+.bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-bottom:16px}
+.bar>span{display:block;height:100%;background:var(--accent);border-radius:99px}
+.timercard{background:#111a2e;border-radius:24px;padding:20px 18px;margin-bottom:14px;box-shadow:0 18px 40px -22px rgba(15,23,42,.55)}
+.timercard .head{text-align:center;color:#fff;font-size:16px;font-weight:800;margin-bottom:4px}
+.ring{width:184px;height:184px;border-radius:50%;background:conic-gradient(var(--accent) 248deg,#2c3a55 0);display:grid;place-items:center;margin:8px auto 16px}
+.ring-inner{width:148px;height:148px;border-radius:50%;background:#111a2e;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-time{font-family:var(--num);font-size:48px;font-weight:900;color:#fff;line-height:1}
+.ring-sub{font-size:13px;color:#94a3b8;font-weight:600;margin-top:4px}
+.t-btns{display:flex;gap:10px}
+.t-btn{flex:1;min-height:54px;border-radius:15px;font-weight:800;font-size:15px;border:none}
+.t-btn.dark{background:#2c3a55;color:#fff}
+.t-btn.light{background:#fff;color:var(--ink)}
+.ex{background:#fff;border:1px solid var(--border);border-radius:18px;margin-bottom:11px;box-shadow:0 6px 16px -14px rgba(20,30,60,.25);overflow:hidden}
+.ex-pad{padding:14px 15px}
+.numbadge{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:15px;font-weight:800;flex:0 0 auto}
+.exname{font-size:16px;font-weight:800}
+.exsub{font-size:12.5px;font-weight:500;color:var(--muted);margin-top:1px}
+.dots{font-size:19px;font-weight:800;color:var(--slate-400);background:none;border:none;padding:2px 6px}
+.cnt{font-size:12px;font-weight:700;color:var(--muted);background:#fff;border:1px solid var(--border);border-radius:9px;padding:5px 9px;flex:0 0 auto}
+.checkbox{width:40px;height:40px;border-radius:12px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;flex:0 0 auto}
+.ex.active{border:2px solid var(--accent);box-shadow:0 14px 30px -18px rgba(37,99,235,.45)}
+.ac-head{background:var(--accent-tint);padding:13px 15px;display:flex;align-items:center;gap:11px}
+.ac-head .numbadge{background:var(--accent);color:#fff}
+.memo-add{display:block;text-align:left;background:transparent;border:none;color:var(--accent);font-size:13px;font-weight:700;padding:2px;margin-bottom:11px}
+.memo-box{border:1px solid var(--accent-tint-border);border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:500;color:var(--slate-600);background:var(--accent-tint);line-height:1.5;margin-bottom:12px}
+.done-row{display:flex;align-items:center;gap:9px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:13px;padding:12px 13px;margin-bottom:12px}
+.done-row .dot{width:23px;height:23px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
+.done-row .lbl{font-size:13.5px;font-weight:800;color:var(--green-600)}
+.next{background:var(--accent-tint);border:1px solid var(--accent-tint-border);border-radius:16px;padding:15px}
+.next .ttl{text-align:center;font-size:13px;font-weight:800;color:var(--accent);margin-bottom:12px}
+.stprow{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}
+.stp{width:42px;height:42px;border-radius:11px;border:1px solid var(--border);background:#fff;color:var(--ink);font-size:21px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.bignum{font-family:var(--num);font-size:27px;font-weight:900;color:var(--ink)}
+.unit{font-size:13px;font-weight:700;color:var(--muted)}
+.mult{font-size:15px;font-weight:800;color:var(--faint)}
+.lastweek{text-align:center;font-size:11.5px;font-weight:600;color:var(--slate-400);margin-bottom:12px}
+.dobtn{width:100%;min-height:54px;border-radius:14px;background:var(--accent);border:none;color:#fff;font-size:16px;font-weight:800}
+.leave{text-align:center;color:var(--slate-400);font-weight:700;font-size:14px;padding:12px;background:none;border:none;width:100%}
+.tagmemo{display:inline-block;background:#fffbeb;border:1px solid #fde68a;color:#b45309;font-size:11px;font-weight:700;border-radius:7px;padding:3px 8px;margin-top:6px}
+
+/* 달력 */
+.cal-head{display:flex;align-items:center;margin-bottom:11px}
+.cal-title{flex:1;text-align:center;font-weight:800;font-size:17px}
+.cal-dow{text-align:center;font-size:.7rem;font-weight:600;color:var(--slate-400);padding:2px 0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-cell{min-height:46px;padding:6px 5px;border-radius:10px;border:1px solid var(--border);background:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:3px;overflow:hidden}
+.cal-cell .d{font-size:11px;font-weight:700;color:var(--ink)}
+.cal-cell.on{background:var(--accent);border-color:var(--accent)}
+.cal-cell.on .d{color:#fff}
+.cal-tag{font-size:9px;font-weight:700;background:var(--accent-tint);color:var(--accent);border-radius:5px;padding:2px 4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-cell.on .cal-tag{background:rgba(255,255,255,.22);color:#fff}
+.rec-sets{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.rec-set{font-size:.8rem;font-weight:700;background:var(--green-bg);color:var(--green-600);border-radius:6px;padding:4px 8px}
+.note-tag{display:inline-block;background:#fffbeb;border:1px solid #fde68a;color:#b45309;font-size:11px;font-weight:700;border-radius:7px;padding:3px 8px;margin-top:8px}
+.daylist{display:flex;flex-direction:column;gap:4px;margin-top:13px}
+.dayitem{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.dayitem .dl{font-size:12px;font-weight:700;color:#cbd5e1}
+.dayitem .dr{font-size:12px;font-weight:600;color:#94a3b8}
+</style>
+</head>
+<body>
+<div style="padding:40px 40px 0">
+  <div class="boardtitle">FitMate · 전체 흐름 최종 시안</div>
+  <div class="boardsub">홈 → 운동 시작 → 운동 중 → 완료 → 기록 · 새 기능(⏱ 총 운동 시간 · 운동별 메모)은 파란 NEW</div>
+</div>
+<div class="board">
+
+  <!-- 1. 홈 -->
+  <div class="col">
+    <div class="cap">1 · 홈</div>
+    <div class="cap-sub">한 운동 이름 + <b>지난주 대비 변화</b> · 루틴 행은 <b>'편집'</b>(시작은 큰 버튼)</div>
+    <div class="phone"><div class="app">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+        <span class="num" style="font-size:22px;font-weight:900">FitMate</span>
+        <span style="display:flex;gap:7px"><span class="hchip">기록</span><span class="hchip">설정</span></span>
+      </div>
+      <div style="background:#111a2e;border-radius:22px;padding:18px;margin-bottom:12px">
+        <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:12px">이번 주</div>
+        <div style="display:flex;align-items:flex-end;gap:16px;margin-bottom:15px">
+          <div><div class="num" style="font-size:34px;font-weight:900;color:#fff;line-height:1">3</div><div style="font-size:11px;font-weight:600;color:#94a3b8;margin-top:3px">운동한 날 · <span style="color:#bfd3fb">지난주 +1</span></div></div>
+          <div style="width:1px;height:34px;background:#334155"></div>
+          <div><div class="num" style="font-size:34px;font-weight:900;color:#bfd3fb;line-height:1">27</div><div style="font-size:11px;font-weight:600;color:#94a3b8;margin-top:3px">기록 세트 · <span style="color:#bfd3fb">지난주 +6</span></div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:28px;height:28px;border-radius:9px;background:var(--accent)"></div><span style="font-size:10px;font-weight:600;color:#94a3b8">월</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:28px;height:28px;border-radius:9px;border:1.5px solid #334155"></div><span style="font-size:10px;font-weight:600;color:#94a3b8">화</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:28px;height:28px;border-radius:9px;background:var(--accent)"></div><span style="font-size:10px;font-weight:600;color:#94a3b8">수</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:28px;height:28px;border-radius:9px;border:1.5px solid #334155"></div><span style="font-size:10px;font-weight:600;color:#94a3b8">목</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:28px;height:28px;border-radius:9px;background:var(--accent)"></div><span style="font-size:10px;font-weight:700;color:#bfd3fb">금</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:28px;height:28px;border-radius:9px;border:1.5px solid #334155"></div><span style="font-size:10px;font-weight:600;color:#94a3b8">토</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:28px;height:28px;border-radius:9px;border:1.5px solid #334155"></div><span style="font-size:10px;font-weight:600;color:#94a3b8">일</span></div>
+        </div>
+        <div class="daylist">
+          <div class="dayitem"><span class="dl">월</span><span class="dr">벤치 루틴</span></div>
+          <div class="dayitem"><span class="dl">수</span><span class="dr">등/이두 루틴</span></div>
+          <div class="dayitem"><span class="dl">금</span><span class="dr">상체 루틴</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-size:12px;font-weight:700;color:var(--slate-600);margin-bottom:8px">지난주 대비 무게 변화 <span class="newpill">NEW</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:13px;font-weight:600;color:var(--slate-600)">벤치프레스</span><span class="num" style="font-size:13px;font-weight:700;color:var(--slate-400)">77.5kg → 80kg</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="font-size:13px;font-weight:600;color:var(--slate-600)">스쿼트</span><span class="num" style="font-size:13px;font-weight:700;color:var(--slate-400)">95kg → 100kg</span></div>
+      </div>
+      <button class="bigstart"><span class="play"><span style="width:0;height:0;border-left:17px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:5px"></span></span><span><span style="font-size:20px;font-weight:800;color:#fff;display:block">운동 시작</span><span style="font-size:12px;font-weight:500;color:rgba(255,255,255,.9);margin-top:3px;display:block">루틴 골라 시작하거나, 그때그때 기록</span></span></button>
+      <div style="font-size:13px;font-weight:700;color:var(--slate-600);margin:4px 0 10px">내 루틴</div>
+      <button class="routine-row"><span><span class="rr-name">상체 루틴</span><span class="rr-sub">4개 운동 · 오늘</span></span><span class="rr-go" style="background:var(--surface-50);color:var(--slate-600)">✎ 편집 <span class="newpill">NEW</span></span></button>
+      <button class="routine-row" style="margin-bottom:0"><span><span class="rr-name">등/이두 루틴</span><span class="rr-sub">5개 운동 · 3일 전</span></span><span class="rr-go" style="background:var(--surface-50);color:var(--slate-600)">✎ 편집</span></button>
+    </div></div>
+  </div>
+
+  <!-- 2. 운동 시작 -->
+  <div class="col">
+    <div class="cap">2 · 운동 시작</div>
+    <div class="cap-sub">루틴 없이 시작 시 <b>최근 한 운동</b> 바로 담기</div>
+    <div class="phone"><div class="app">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px"><span style="font-size:22px;font-weight:800">운동 시작</span><span class="hchip">홈</span></div>
+      <div class="section-title" style="margin-top:0">내 루틴으로 시작</div>
+      <button class="routine-row"><span><span class="rr-name">상체 루틴</span><span class="rr-sub">4개 운동 · 10세트</span></span><span class="rr-go">▶ 시작</span></button>
+      <button class="routine-row"><span><span class="rr-name">등/이두 루틴</span><span class="rr-sub">5개 운동 · 15세트</span></span><span class="rr-go">▶ 시작</span></button>
+      <div style="position:relative;text-align:center;margin:18px 0"><div style="position:absolute;top:50%;left:0;right:0;height:1px;background:var(--border)"></div><span class="small-muted" style="position:relative;background:var(--bg);padding:0 12px">또는</span></div>
+      <div class="section-title" style="margin-top:0">최근 한 운동 <span class="newpill">NEW</span></div>
+      <div class="chips" style="margin-bottom:16px">
+        <span class="chip">＋ 벤치프레스</span><span class="chip">＋ 스쿼트</span><span class="chip">＋ 랫풀다운</span><span class="chip">＋ 데드리프트</span>
+      </div>
+      <div class="card" style="border-style:dashed;border-width:1.5px;border-color:var(--faint);text-align:center;padding:24px">
+        <div style="width:48px;height:48px;border-radius:15px;background:var(--accent-tint);color:var(--accent);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:24px;font-weight:700">＋</div>
+        <div style="font-size:16px;font-weight:800">루틴 없이 시작</div>
+        <div class="small-muted" style="margin-top:6px;font-weight:500">운동을 담아 기록하고, 끝내면 자동 저장</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 3. 운동 중 -->
+  <div class="col">
+    <div class="cap">3 · 운동 중 <b>★</b></div>
+    <div class="cap-sub">상단바 <b>⏱ 총 시간</b> · 카드마다 메모(펼침/접힘)</div>
+    <div class="phone"><div class="app">
+      <div class="topbar">
+        <button class="backbtn">‹</button>
+        <div class="t-titles"><div class="t-title">상체 루틴</div><div class="t-time">⏱ 24:31<span style="color:var(--slate-400);font-weight:600"> · 운동 중</span><span class="newpill">NEW</span></div></div>
+        <button class="endbtn">운동 종료</button>
+      </div>
+      <div class="prog-head"><span class="l">전체 진행</span><span class="r"><span class="num n">6</span><span class="t"> / 10 세트</span></span></div>
+      <div class="bar"><span style="width:60%"></span></div>
+      <div class="timercard">
+        <div class="head">휴식 중 · 다음 세트까지</div>
+        <div class="ring"><div class="ring-inner"><div class="ring-time">1:08</div><div class="ring-sub">남음</div></div></div>
+        <div class="t-btns"><button class="t-btn dark">+30초</button><button class="t-btn light">건너뛰기</button></div>
+      </div>
+      <div class="ex"><div class="ex-pad" style="display:flex;align-items:flex-start;gap:12px">
+        <span class="checkbox">✓</span>
+        <div style="flex:1;min-width:0"><div class="exname" style="color:var(--green-600)">스쿼트</div><div class="exsub">완료 · 100kg · 5회</div><span class="tagmemo">📝 무릎 컨디션 좋음 <span class="newpill">NEW</span></span></div>
+      </div></div>
+      <div class="ex active">
+        <div class="ac-head"><span class="numbadge">2</span><div style="flex:1;min-width:0"><div class="exname">벤치프레스</div><div class="exsub">목표 80kg · 10회</div></div><span class="cnt">3/4</span></div>
+        <div class="ex-pad">
+          <div class="memo-box">📝 어깨 컨디션 좋음 · 다음엔 82.5kg <span class="newpill">NEW</span></div>
+          <div class="done-row"><span class="dot">✓</span><span class="lbl">1·2·3세트 완료 · 80kg · 10회</span></div>
+          <div class="next">
+            <div class="ttl">4세트 · 다음</div>
+            <div class="stprow"><button class="stp">−</button><span class="bignum">80</span><span class="unit">kg</span><button class="stp">+</button><span class="mult">×</span><button class="stp">−</button><span class="bignum">10</span><span class="unit">회</span><button class="stp">+</button></div>
+            <div class="lastweek">지난주 같은 세트 · 80kg · 10회</div>
+            <button class="dobtn">눌러서 완료 ✓</button>
+          </div>
+        </div>
+      </div>
+      <div class="ex"><div class="ex-pad" style="display:flex;align-items:flex-start;gap:12px">
+        <span class="numbadge" style="background:var(--surface-50);color:var(--slate-400)">3</span>
+        <div style="flex:1;min-width:0"><div class="exname">랫풀다운</div><div class="exsub">목표 50kg · 12회 × 3세트</div><button class="memo-add" style="margin:6px 0 0">＋ 메모<span class="newpill">NEW</span></button></div>
+        <button class="dots">⋯</button>
+      </div></div>
+      <button class="leave">저장하지 않고 나가기</button>
+    </div></div>
+  </div>
+
+  <!-- 4. 완료 -->
+  <div class="col">
+    <div class="cap">4 · 완료</div>
+    <div class="cap-sub">완료 화면에 <b>⏱ 총 운동 시간</b></div>
+    <div class="phone"><div class="app">
+      <div class="card" style="border-radius:22px;text-align:center;padding:34px 18px;margin-top:44px">
+        <div style="font-size:36px">💪</div>
+        <div style="font-size:23px;font-weight:800;margin:12px 0 8px">잘했어요!</div>
+        <div class="small-muted" style="font-weight:600;line-height:1.8">오늘 운동<br><span class="num" style="color:var(--accent);font-weight:800;font-size:16px">⏱ 38분</span> · 10세트 · 1,560kg <span class="newpill">NEW</span></div>
+        <div style="display:flex;gap:9px;margin-top:20px">
+          <button style="flex:1;background:var(--accent-tint);border:1px solid var(--accent-tint-border);color:var(--accent);border-radius:14px;padding:14px;font-weight:800">홈으로</button>
+          <button style="flex:1;background:var(--ink);border:none;color:#fff;border-radius:14px;padding:14px;font-weight:800">기록 보기</button>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 5. 기록 -->
+  <div class="col">
+    <div class="cap">5 · 기록</div>
+    <div class="cap-sub">상세에 <b>총 시간 + 운동별 메모</b>까지</div>
+    <div class="phone"><div class="app">
+      <div class="topbar"><button class="backbtn">‹</button><div class="t-title" style="flex:1">기록</div></div>
+      <div class="cal-head"><span style="font-size:13px;color:var(--slate-400)">◀︎</span><span class="cal-title">6월</span><span style="font-size:13px;color:var(--slate-400)">▶︎</span></div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:5px">
+        <div class="cal-dow">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div><div class="cal-dow">수</div><div class="cal-dow">목</div><div class="cal-dow">금</div><div class="cal-dow">토</div>
+      </div>
+      <div class="cal-grid" style="margin-bottom:16px">
+        <div class="cal-cell"><span class="d">15</span></div>
+        <div class="cal-cell"><span class="d">16</span><span class="cal-tag">벤치</span></div>
+        <div class="cal-cell"><span class="d">17</span></div>
+        <div class="cal-cell"><span class="d">18</span><span class="cal-tag">등/이두</span></div>
+        <div class="cal-cell"><span class="d">19</span></div>
+        <div class="cal-cell on"><span class="d">20</span><span class="cal-tag">상체 루틴</span></div>
+        <div class="cal-cell"><span class="d">21</span></div>
+      </div>
+      <div style="font-size:16px;font-weight:700;margin:0 0 10px">6월 20일 · 금요일</div>
+      <div class="card" style="margin-bottom:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><span style="font-size:15px;font-weight:800">상체 루틴</span><span class="small-muted">오후 7:12</span></div>
+        <div class="small-muted" style="font-weight:600;margin-bottom:12px">10세트 · 총 1,560kg · <span class="num" style="color:var(--accent);font-weight:800">⏱ 38분</span> <span class="newpill">NEW</span></div>
+        <div style="color:var(--slate-600);font-weight:600;font-size:12px;margin-bottom:5px">벤치프레스 · 목표 80kg·10회×4</div>
+        <div class="rec-sets" style="margin-top:0"><span class="rec-set">80·10</span><span class="rec-set">80·10</span><span class="rec-set">80·10</span><span class="rec-set">80·9</span></div>
+        <div class="note-tag">📝 어깨 컨디션 좋음 · 다음엔 82.5kg <span class="newpill">NEW</span></div>
+        <div style="color:var(--slate-600);font-weight:600;font-size:12px;margin:12px 0 5px">스쿼트 · 목표 100kg·5회×1</div>
+        <div class="rec-sets" style="margin-top:0"><span class="rec-set">100·5</span></div>
+      </div>
+    </div></div>
+  </div>
+
+</div>
+</body>
+</html>
