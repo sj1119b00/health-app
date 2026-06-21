@@ -12,7 +12,7 @@ import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '
 import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
 import Stepper from '../components/Stepper'
-import NumberField from '../components/NumberField'
+import CompletedSetRow from '../components/CompletedSetRow'
 import ExerciseMemo from '../components/ExerciseMemo'
 import FinishCard from '../components/FinishCard'
 import RestTimerBar from '../components/RestTimerBar'
@@ -477,38 +477,6 @@ export default function Session() {
       <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
 
       <CoachMarks tourId="session" steps={SESSION_TOUR} />
-    </div>
-  )
-}
-
-// 완료된 세트 한 줄. 무게·횟수는 그 자리에서 수정(되돌리기 대신). 건너뛴 세트는 표시만.
-function CompletedSetRow(props: {
-  index: number
-  set: SetRecord
-  weighted: boolean
-  onEdit: (weight: number, reps: number) => void
-}) {
-  const { index, set, weighted, onEdit } = props
-  if (set.status === 'skipped') {
-    return (
-      <div className="setrow-done skip">
-        <span className="setdot skip">{index + 1}</span>
-        <span className="setrow-label skip">건너뜀</span>
-      </div>
-    )
-  }
-  return (
-    <div className="setrow-done">
-      <span className="setdot done">✓</span>
-      <div className="setrow-vals">
-        {weighted && (
-          <>
-            <span className="setval"><NumberField decimal value={set.weight} onChange={(n) => onEdit(n, set.reps)} ariaLabel={`${index + 1}세트 무게`} /><span className="u">kg</span></span>
-            <span className="setval-x">×</span>
-          </>
-        )}
-        <span className="setval"><NumberField value={set.reps} onChange={(n) => onEdit(weighted ? set.weight : 0, n)} ariaLabel={`${index + 1}세트 횟수`} /><span className="u">회</span></span>
-      </div>
     </div>
   )
 }

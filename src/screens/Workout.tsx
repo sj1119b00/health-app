@@ -8,6 +8,7 @@ import {
 } from '../repo'
 import { finalizeSets } from '../logic/finalize'
 import { formatElapsed } from '../lib/duration'
+import { summarizeDone } from '../lib/setSummary'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
@@ -15,6 +16,9 @@ import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '
 import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
 import NumberField from '../components/NumberField'
+import Stepper from '../components/Stepper'
+import CompletedSetRow from '../components/CompletedSetRow'
+import ExerciseMemo from '../components/ExerciseMemo'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
 import RestTimerBar from '../components/RestTimerBar'
@@ -92,6 +96,8 @@ export default function Workout() {
   const [note, setNote] = useState('')
   // 운동 시작(첫 운동 담긴) 시점 ms. 총 운동 시간 계산·복원용.
   const [startedAt, setStartedAt] = useState<number | null>(null)
+  // 아코디언: 펼쳐진(활성) 운동. null이면 첫 미완료 운동을 자동으로.
+  const [activeIndex, setActiveIndex] = useState<number | null>(null)
   // 운동별 '마지막에 수정한 세트'의 무게·횟수. 세트 추가 시 새 세트 기본값으로 쓴다.
   const lastEdited = useRef<Record<number, { weight: number; reps: number }>>({})
 
@@ -119,6 +125,21 @@ export default function Workout() {
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
   // 상단바 실시간 ⏱: 운동이 담겨 있을 때만 흐른다.
   const elapsed = useElapsed(work.length > 0 ? startedAt : null)
+
+  // 운동별 '지난번 기록' = 그 운동을 마지막으로 한 세션의 세트들(루틴 무관·세트번호 매칭).
+  const lastByExercise = useMemo(() => {
+    const lastDate: Record<number, string> = {}
+    const map: Record<number, SetRecord[]> = {}
+    for (const s of allSessions) {
+      for (const e of s.entries) {
+        if (!lastDate[e.exerciseId] || s.date > lastDate[e.exerciseId]) {
+          lastDate[e.exerciseId] = s.date
+          map[e.exerciseId] = e.sets
+        }
+      }
+    }
+    return map
+  }, [allSessions])
 
   // 루틴 없이 시작할 때 빠른 담기용: 기록에 남은 최근 한 운동(최신순, 최대 6개).
   const recentExercises = useMemo(() => {
@@ -364,6 +385,11 @@ export default function Workout() {
     })
   }
 
+  // 운동별 메모 자동저장.
+  function setEntryNote(ei: number, note: string) {
+    setWork((w) => { const next = w.slice(); next[ei] = { ...next[ei], note }; return next })
+  }
+
   // 세트별 현재 draft를 안전하게 꺼낸다.
   function draftAt(e: WorkEntry, si: number): SetDraft {
     return e.drafts?.[si] ?? { weight: e.targetWeight, reps: e.targetReps }
@@ -436,24 +462,34 @@ export default function Workout() {
       const sets = e.sets.slice()
       sets[si] = record
       const drafts = (e.drafts ?? sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps }))).slice()
-      for (let j = si + 1; j < sets.length; j++) {
-        if (sets[j] == null) drafts[j] = { weight: draft.weight, reps: draft.reps }
+      // 다음 빈 세트들을 방금 한 값으로 이어준다. 단 세트별 목표(setTargets)가 있으면 그 값을 보존한다.
+      if (!e.setTargets) {
+        for (let j = si + 1; j < sets.length; j++) {
+          if (sets[j] == null) drafts[j] = { weight: draft.weight, reps: draft.reps }
+        }
       }
       next[ei] = { ...e, sets, drafts }
       return next
     })
     timer.start(entry.restSeconds)
+    // 이 세트가 마지막 빈 세트였으면 운동 완료 → 다음 미완료 운동으로 활성 이동.
+    if (entry.sets.filter((s) => s == null).length <= 1) {
+      const nextEx = work.findIndex((we, k) => k !== ei && we.sets.some((s) => s == null))
+      if (nextEx >= 0) setActiveIndex(nextEx)
+    }
   }
 
-  function undoSet(ei: number, si: number) {
-    // 완료를 취소하면 그 세트 때문에 시작된 휴식 타이머·예약 알림도 멈춘다.
-    // (endsAt이 null이 되면 useRestEndNotification이 네이티브 예약 알림을 취소한다.)
-    timer.skip()
+  // 완료된 세트의 무게·횟수를 그 자리에서 수정(되돌리기 대신). 휴식은 시작하지 않음.
+  function editCompletedSet(ei: number, si: number, weight: number, reps: number) {
     setWork((w) => {
       const next = w.slice()
-      const sets = next[ei].sets.slice()
-      sets[si] = null
-      next[ei] = { ...next[ei], sets }
+      const e = next[ei]
+      const sets = e.sets.slice()
+      const prev = sets[si]
+      if (!prev) return w
+      const status = weight === e.targetWeight && reps === e.targetReps ? 'done' : 'modified'
+      sets[si] = { ...prev, status, weight, reps }
+      next[ei] = { ...e, sets }
       return next
     })
   }
@@ -515,6 +551,7 @@ export default function Workout() {
         targetReps: e.targetReps,
         targetSets: completed.length,
         sets: finalizeSets(completed),
+        ...(e.note?.trim() ? { note: e.note.trim() } : {}),
       })
       routineExercises.push({
         exerciseId: e.exerciseId,
@@ -670,6 +707,12 @@ export default function Workout() {
     )
   }
 
+  // 아코디언 활성 운동: 사용자가 고른 것(activeIndex) 우선, 없으면 첫 미완료, 그것도 없으면 0.
+  const firstIncomplete = work.findIndex((e) => e.sets.some((s) => s == null))
+  const effectiveActive = activeIndex != null && activeIndex < work.length
+    ? activeIndex
+    : firstIncomplete >= 0 ? firstIncomplete : 0
+
   // ── 진행 화면: 세트 기록 + 휴식 타이머(프레임 5·6) ───────
   return (
     <div>
@@ -705,41 +748,58 @@ export default function Workout() {
       {work.map((e, ei) => {
         const ex = exById[e.exerciseId]
         const weighted = ex?.equipment !== 'bodyweight'
-        // 세트를 하나라도 기록하면 기록이 다른 운동에 붙지 않도록 종목 변경을 닫는다.
-        const noSets = e.sets.every((s) => s == null)
+        const name = ex?.name ?? '(운동)'
+        const total = e.sets.length
         const doneCount = e.sets.filter((s) => s != null).length
-        const targetLine = e.setTargets
-          ? `세트별 목표 · ${e.sets.length}세트`
-          : weighted
-            ? `목표 ${e.targetWeight}kg · ${e.targetReps}회 × ${e.sets.length}세트`
-            : `맨몸 · ${e.targetReps}회 × ${e.sets.length}세트`
+        const fullyDone = total > 0 && doneCount === total
+        const noSets = e.sets.every((s) => s == null)
+
+        // ── 접힌 카드: 탭하면 펼침 ──
+        if (ei !== effectiveActive) {
+          return (
+            <button type="button" key={ei} className="card block" onClick={() => setActiveIndex(ei)}
+              style={{ textAlign: 'left', display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 15px' }}>
+              <span aria-hidden style={fullyDone
+                ? { width: 36, height: 36, borderRadius: 11, background: 'var(--green)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800, flex: '0 0 auto' }
+                : { width: 36, height: 36, borderRadius: 11, background: 'var(--surface-50)', color: 'var(--slate-400)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 800, flex: '0 0 auto', fontFamily: 'var(--font-num)' }}>
+                {fullyDone ? '✓' : ei + 1}
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="title-lg" style={{ color: fullyDone ? 'var(--green-600)' : 'var(--ink)' }}>{name}</div>
+                <div className="small-muted" style={{ marginTop: 1 }}>
+                  {fullyDone ? `완료 · ${summarizeDone(e.sets.filter((s): s is SetRecord => s != null), weighted)}` : `${doneCount}/${total} 세트`}
+                </div>
+                {e.note?.trim()
+                  ? <span style={{ display: 'inline-block', marginTop: 6, background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', fontSize: 11, fontWeight: 700, borderRadius: 7, padding: '3px 8px' }}>📝 {e.note}</span>
+                  : !fullyDone && <span style={{ display: 'inline-block', marginTop: 6, color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>＋ 메모</span>}
+              </div>
+            </button>
+          )
+        }
+
+        // ── 펼친(활성) 카드 ──
+        const nextIdx = e.sets.findIndex((s) => s == null)
+        const subLine = weighted ? `${e.targetReps}회 목표 · ${total}세트` : `맨몸 · ${total}세트`
         return (
           <div key={ei}>
-            <div className="card" style={{ borderRadius: 18 }}>
-              <div className="between" style={{ marginBottom: 11 }}>
-                {noSets ? (
-                  <button type="button" className="exname" onClick={() => setPickerFor(pickerFor === ei ? null : ei)}>
-                    <span className="title-lg">{ex?.name ?? '(운동)'}</span>
-                    {ex && (
-                      <span className="small-muted" style={{ display: 'block' }}>
-                        {targetLine} ·{' '}
-                        <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
-                          종목 변경 {pickerFor === ei ? '▴' : '▾'}
-                        </span>
-                      </span>
-                    )}
-                  </button>
-                ) : (
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <span className="title-lg">{ex?.name ?? '(운동)'}</span>
-                    {ex && <span className="small-muted" style={{ display: 'block' }}>{targetLine}</span>}
-                  </div>
-                )}
+            <div className="card" style={{ border: '2px solid var(--accent)', boxShadow: '0 14px 30px -18px rgba(37,99,235,.45)' }}>
+              <div className="between" style={{ marginBottom: 12 }}>
+                <div className="row" style={{ gap: 11, minWidth: 0 }}>
+                  <span aria-hidden style={{ width: 36, height: 36, borderRadius: 11, background: 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 800, flex: '0 0 auto', fontFamily: 'var(--font-num)' }}>{ei + 1}</span>
+                  {noSets ? (
+                    <button type="button" className="exname" style={{ minWidth: 0 }} onClick={() => setPickerFor(pickerFor === ei ? null : ei)}>
+                      <span className="title-lg">{name}</span>
+                      {ex && <span className="small-muted" style={{ display: 'block' }}>{subLine} · <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>종목 변경 {pickerFor === ei ? '▴' : '▾'}</span></span>}
+                    </button>
+                  ) : (
+                    <div style={{ minWidth: 0 }}>
+                      <div className="title-lg">{name}</div>
+                      {ex && <div className="small-muted" style={{ marginTop: 1 }}>{subLine}</div>}
+                    </div>
+                  )}
+                </div>
                 <span className="row" style={{ gap: 8, flex: '0 0 auto' }}>
-                  <span className="badge" style={{
-                    background: 'var(--surface-50)',
-                    color: doneCount > 0 && doneCount === e.sets.length ? 'var(--green-600)' : 'var(--muted)',
-                  }}>{doneCount}/{e.sets.length}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', background: 'var(--surface-50)', borderRadius: 9, padding: '5px 9px' }}>{doneCount}/{total}</span>
                   <span style={{ position: 'relative' }}>
                     <button className="small" aria-label="운동 메뉴" onClick={() => setExMenu(exMenu === ei ? null : ei)}
                       style={{ padding: '4px 9px', lineHeight: 1, fontWeight: 800, color: 'var(--muted)' }}>⋯</button>
@@ -751,31 +811,77 @@ export default function Workout() {
                   </span>
                 </span>
               </div>
+
+              <ExerciseMemo value={e.note ?? ''} onChange={(v) => setEntryNote(ei, v)} />
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {lastPerf[e.exerciseId] && (
-                  <p className="small-muted" style={{ margin: '0 2px', fontSize: 11, fontWeight: 600, color: 'var(--faint)' }}>
-                    지난번 {weighted ? `${lastPerf[e.exerciseId].weight}kg · ` : ''}{lastPerf[e.exerciseId].reps}회
-                  </p>
-                )}
-                {e.sets.some((s) => s == null) && (
-                  <p className="small-muted" style={{ margin: '0 2px', fontSize: 11, fontWeight: 600 }}>✓ 눌러야 완료돼요</p>
-                )}
                 {e.sets.map((set, si) => {
-                  const d = e.drafts?.[si] ?? { weight: e.targetWeight, reps: e.targetReps }
+                  if (set != null) {
+                    return <CompletedSetRow key={si} index={si} set={set} weighted={weighted}
+                      onEdit={(w, r) => editCompletedSet(ei, si, w, r)} />
+                  }
+                  if (si !== nextIdx) return null
+                  const d = draftAt(e, si)
+                  const isDrop = !!d.drops && d.drops.length > 0
                   const key = `${ei}:${si}`
+                  const last = lastByExercise[e.exerciseId]?.[si]
+                  const setMenuEl = (
+                    <span style={{ position: 'relative' }}>
+                      <button className="setskip" aria-label="세트 메뉴" onClick={() => setSetMenu(setMenu === key ? null : key)} style={{ fontWeight: 800 }}>⋯</button>
+                      {setMenu === key && (
+                        <div style={overflowMenuStyle}>
+                          {weighted && (isDrop
+                            ? <button style={menuItemStyle} onClick={() => convertToNormalSet(ei, si)}>일반 세트로</button>
+                            : <button style={menuItemStyle} onClick={() => convertToDropSet(ei, si)}>드롭세트로 만들기</button>)}
+                          {e.sets.length > 1 && <button style={{ ...menuItemStyle, color: '#dc2626' }} onClick={() => { setSetMenu(null); removeSet(ei, si) }}>세트 삭제</button>}
+                        </div>
+                      )}
+                    </span>
+                  )
                   return (
-                    <SetRow key={si} index={si} set={set} weighted={weighted} draft={d}
-                      menuOpen={setMenu === key}
-                      onToggleMenu={() => setSetMenu(setMenu === key ? null : key)}
-                      onChange={(w, r) => updateDraft(ei, si, w, r)}
-                      onChangeDrop={(di, w, r) => updateDrop(ei, si, di, w, r)}
-                      onAddDrop={() => addDrop(ei, si)}
-                      onRemoveDrop={(di) => removeDrop(ei, si, di)}
-                      onConvertToDrop={() => convertToDropSet(ei, si)}
-                      onConvertToNormal={() => convertToNormalSet(ei, si)}
-                      onComplete={() => completeSet(ei, si)}
-                      onUndo={() => undoSet(ei, si)}
-                      onRemove={e.sets.length > 1 ? () => { setSetMenu(null); removeSet(ei, si) } : undefined} />
+                    <div key={si} style={{ background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', borderRadius: 16, padding: 16 }}>
+                      <div className="between" style={{ marginBottom: 11 }}>
+                        <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)' }}>{isDrop ? '드롭세트' : `${si + 1}세트 · 다음`}</span>
+                        {setMenuEl}
+                      </div>
+                      {isDrop ? (
+                        <>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 11 }}>
+                            {d.drops!.map((dr, di) => (
+                              <div key={di} className="setrow-active" style={{ background: '#fff', borderRadius: 9, padding: '4px 8px' }}>
+                                <span className="small-muted" style={{ width: 16, fontWeight: 700 }}>{di + 1}</span>
+                                <div className="setrow-vals">
+                                  <span className="setval"><NumberField decimal value={dr.weight} onChange={(n) => updateDrop(ei, si, di, n, dr.reps)} ariaLabel={`드롭 ${di + 1} 무게`} /><span className="u">kg</span></span>
+                                  <span className="setval-x">×</span>
+                                  <span className="setval"><NumberField value={dr.reps} onChange={(n) => updateDrop(ei, si, di, dr.weight, n)} ariaLabel={`드롭 ${di + 1} 횟수`} /><span className="u">회</span></span>
+                                </div>
+                                {d.drops!.length > 1 && <button className="setskip" aria-label={`드롭 ${di + 1} 삭제`} onClick={() => removeDrop(ei, si, di)}>✕</button>}
+                              </div>
+                            ))}
+                          </div>
+                          <button type="button" onClick={() => addDrop(ei, si)} style={{ width: '100%', minHeight: 0, padding: 7, marginBottom: 11, borderRadius: 10, boxShadow: 'none', border: '1px dashed var(--accent-tint-border)', background: '#fff', color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>＋ 드롭 추가</button>
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, marginBottom: 11 }}>
+                            {weighted && (
+                              <>
+                                <Stepper value={d.weight} onChange={(n) => updateDraft(ei, si, n, d.reps)} step={2.5} decimal unit="kg" ariaLabel="무게" />
+                                <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--faint)' }}>×</span>
+                              </>
+                            )}
+                            <Stepper value={d.reps} onChange={(n) => updateDraft(ei, si, weighted ? d.weight : 0, n)} step={1} unit="회" ariaLabel="횟수" />
+                          </div>
+                          {last && last.status !== 'skipped' && (
+                            <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, color: 'var(--slate-400)', marginBottom: 11 }}>
+                              지난번 · {last.drops && last.drops.length > 0 ? last.drops.map((x) => `${x.weight}×${x.reps}`).join('→') : `${weighted ? `${last.weight}kg·` : ''}${last.reps}회`}
+                            </div>
+                          )}
+                        </>
+                      )}
+                      <button data-tour="set-check" aria-label="이 세트 완료" onClick={() => completeSet(ei, si)}
+                        style={{ width: '100%', minHeight: 54, borderRadius: 14, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800 }}>눌러서 완료 ✓</button>
+                    </div>
                   )
                 })}
                 <button type="button" onClick={() => addSet(ei)} style={{
@@ -815,128 +921,16 @@ export default function Workout() {
         </p>
       )}
       <div style={{ marginTop: 14 }}>
+        <div className="small-muted" style={{ fontWeight: 600, marginBottom: 6 }}>오늘 전체 메모</div>
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="오늘 운동 메모 (선택) — 컨디션, 다음에 바꿀 점 등"
-          aria-label="운동 메모"
+          placeholder="오늘 운동 전체 메모 (선택) — 컨디션, 다음에 바꿀 점 등"
+          aria-label="전체 메모"
           style={{ width: '100%', minHeight: 56, fontSize: 14, padding: 11, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }}
         />
       </div>
       <button className="ghost block" onClick={leave}>나중에 이어하기</button>
-    </div>
-  )
-}
-
-function SetRow(props: {
-  index: number
-  set: SetRecord | null
-  weighted: boolean
-  draft: SetDraft
-  menuOpen: boolean
-  onToggleMenu: () => void
-  onChange: (weight: number, reps: number) => void
-  onChangeDrop: (di: number, weight: number, reps: number) => void
-  onAddDrop: () => void
-  onRemoveDrop: (di: number) => void
-  onConvertToDrop: () => void
-  onConvertToNormal: () => void
-  onComplete: () => void
-  onUndo: () => void
-  onRemove?: () => void
-}) {
-  const {
-    index, set, weighted, draft, menuOpen, onToggleMenu, onChange, onChangeDrop, onAddDrop,
-    onRemoveDrop, onConvertToDrop, onConvertToNormal, onComplete, onUndo, onRemove,
-  } = props
-
-  // 완료된 세트(드롭세트면 묶음 전체) 표시
-  if (set) {
-    const skipped = set.status === 'skipped'
-    const dropped = set.drops && set.drops.length > 0
-    const label = skipped
-      ? '건너뜀'
-      : dropped
-        ? set.drops!.map((d) => `${d.weight}kg×${d.reps}`).join(' → ')
-        : `${weighted ? `${set.weight}kg · ` : ''}${set.reps}회`
-    return (
-      <div className={`setrow-done${skipped ? ' skip' : ''}`}>
-        <span className={`setdot ${skipped ? 'skip' : 'done'}`}>{skipped ? index + 1 : '✓'}</span>
-        <span className={`setrow-label${skipped ? ' skip' : ''}`} style={{ minWidth: 0 }}>
-          {dropped && <span className="badge" style={{ marginRight: 6, background: 'var(--accent-tint)', color: 'var(--accent)' }}>드롭</span>}
-          {label}
-        </span>
-        <button className="setskip" onClick={onUndo}>되돌리기</button>
-      </div>
-    )
-  }
-
-  const isDrop = !!draft.drops && draft.drops.length > 0
-  const hasMenu = weighted || !!onRemove
-  const menu = hasMenu && (
-    <span style={{ position: 'relative' }}>
-      <button className="setskip" aria-label="세트 메뉴" onClick={onToggleMenu} style={{ fontWeight: 800 }}>⋯</button>
-      {menuOpen && (
-        <div style={overflowMenuStyle}>
-          {weighted && (isDrop
-            ? <button style={menuItemStyle} onClick={onConvertToNormal}>일반 세트로</button>
-            : <button style={menuItemStyle} onClick={onConvertToDrop}>드롭세트로 만들기</button>)}
-          {onRemove && <button style={{ ...menuItemStyle, color: '#dc2626' }} onClick={onRemove}>세트 삭제</button>}
-        </div>
-      )}
-    </span>
-  )
-
-  // 드롭세트 편집(한 세트 = 무게를 낮춰가며 여러 묶음)
-  if (isDrop) {
-    const drops = draft.drops!
-    return (
-      <div style={{ border: '1px solid var(--accent-tint-border)', borderRadius: 12, padding: 10, background: 'var(--accent-tint)' }}>
-        <div className="between" style={{ marginBottom: 8 }}>
-          <span className="badge" style={{ background: 'var(--accent)', color: '#fff' }}>드롭세트</span>
-          <span className="row" style={{ gap: 6 }}>
-            <button className="setcheck" aria-label="이 세트 완료" onClick={onComplete}>✓</button>
-            {menu}
-          </span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          {drops.map((dr, di) => (
-            <div key={di} className="setrow-active" style={{ background: '#fff', borderRadius: 9, padding: '4px 8px' }}>
-              <span className="small-muted" style={{ width: 16, fontWeight: 700 }}>{di + 1}</span>
-              <div className="setrow-vals">
-                <span className="setval"><NumberField decimal value={dr.weight} onChange={(n) => onChangeDrop(di, n, dr.reps)} ariaLabel={`드롭 ${di + 1} 무게`} /><span className="u">kg</span></span>
-                <span className="setval-x">×</span>
-                <span className="setval"><NumberField value={dr.reps} onChange={(n) => onChangeDrop(di, dr.weight, n)} ariaLabel={`드롭 ${di + 1} 횟수`} /><span className="u">회</span></span>
-              </div>
-              {drops.length > 1 && <button className="setskip" aria-label={`드롭 ${di + 1} 삭제`} onClick={() => onRemoveDrop(di)}>✕</button>}
-            </div>
-          ))}
-        </div>
-        <button type="button" onClick={onAddDrop} style={{
-          width: '100%', minHeight: 0, padding: 7, marginTop: 8, borderRadius: 10, boxShadow: 'none',
-          border: '1px dashed var(--accent-tint-border)', background: '#fff',
-          color: 'var(--accent)', fontSize: 12, fontWeight: 700,
-        }}>＋ 드롭 추가</button>
-      </div>
-    )
-  }
-
-  // 일반 세트 입력
-  return (
-    <div className="setrow-active">
-      <div className="setrow-vals">
-        {weighted ? (
-          <>
-            <span className="setval"><NumberField decimal value={draft.weight} onChange={(n) => onChange(n, draft.reps)} ariaLabel="무게" /><span className="u">kg</span></span>
-            <span className="setval-x">×</span>
-          </>
-        ) : (
-          <span className="badge" style={{ background: 'var(--surface-50)', color: 'var(--muted)' }}>맨몸</span>
-        )}
-        <span className="setval"><NumberField value={draft.reps} onChange={(n) => onChange(draft.weight, n)} ariaLabel="횟수" /><span className="u">회</span></span>
-      </div>
-      <button className="setcheck" aria-label="이 세트 완료" onClick={onComplete}>✓</button>
-      {menu}
     </div>
   )
 }

@@ -19,6 +19,8 @@ export interface ActiveWorkEntry {
   sets: (SetRecord | null)[]
   /** 세트별 현재 입력값(체크 전 포함). sets와 같은 길이. 입력 즉시 저장돼 나갔다 와도 유지된다. */
   drafts?: SetDraft[]
+  /** 운동별 메모(선택). 입력 즉시 저장. */
+  note?: string
 }
 
 export interface ActiveWorkout {
