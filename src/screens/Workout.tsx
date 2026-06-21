@@ -782,7 +782,15 @@ export default function Workout() {
 
         // ── 펼친(활성) 카드 ──
         const nextIdx = e.sets.findIndex((s) => s == null)
-        const subLine = weighted ? `${e.targetReps}회 목표 · ${total}세트` : `맨몸 · ${total}세트`
+        // 루틴으로 시작한 운동은 목표(무게·횟수)를 보여준다. 자유운동은 목표 줄 없이 횟수·세트만.
+        const isRoutine = routineId !== FREE_ROUTINE_ID
+        const subLine = e.setTargets
+          ? `세트별 목표 · ${total}세트`
+          : !weighted
+            ? `맨몸 · ${e.targetReps}회 · ${total}세트`
+            : isRoutine
+              ? `목표 ${e.targetWeight}kg · ${e.targetReps}회 · ${total}세트`
+              : `${e.targetReps}회 · ${total}세트`
         return (
           <div key={ei}>
             <div className="card" style={{ border: '2px solid var(--accent)', boxShadow: '0 14px 30px -18px rgba(37,99,235,.45)' }}>
