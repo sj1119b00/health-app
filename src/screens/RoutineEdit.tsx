@@ -141,6 +141,63 @@ export default function RoutineEdit() {
     })
   }
 
+  /** 세트별 목표에서 si번째 세트를 드롭세트로 켜기/끄기(현재 무게·횟수로 드롭 2단계 시드). */
+  function toggleSetDrop(idx: number, si: number, on: boolean) {
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      const re = list[idx]
+      if (!re.setTargets) return r
+      const st = re.setTargets.slice()
+      const cur = st[si]
+      st[si] = on
+        ? { ...cur, drops: [{ weight: cur.weight, reps: cur.reps }, { weight: cur.weight, reps: cur.reps }] }
+        : { weight: cur.drops?.[0].weight ?? cur.weight, reps: cur.drops?.[0].reps ?? cur.reps }
+      list[idx] = { ...re, setTargets: st }
+      return { ...r, exercises: list }
+    })
+  }
+  function setDropStep(idx: number, si: number, di: number, patch: Partial<{ weight: number; reps: number }>) {
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      const re = list[idx]
+      if (!re.setTargets?.[si]?.drops) return r
+      const st = re.setTargets.slice()
+      const drops = st[si].drops!.slice()
+      drops[di] = { ...drops[di], ...patch }
+      st[si] = { ...st[si], drops, weight: drops[0].weight, reps: drops[0].reps }
+      list[idx] = { ...re, setTargets: st }
+      return { ...r, exercises: list }
+    })
+  }
+  function addDropStep(idx: number, si: number) {
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      const re = list[idx]
+      const drops0 = re.setTargets?.[si]?.drops
+      if (!drops0) return r
+      const st = re.setTargets!.slice()
+      const last = drops0[drops0.length - 1]
+      st[si] = { ...st[si], drops: [...drops0, { weight: last.weight, reps: last.reps }] }
+      list[idx] = { ...re, setTargets: st }
+      return { ...r, exercises: list }
+    })
+  }
+  function removeDropStep(idx: number, si: number, di: number) {
+    setRoutine((r) => {
+      const list = r.exercises.slice()
+      const re = list[idx]
+      const drops0 = re.setTargets?.[si]?.drops
+      if (!drops0) return r
+      const st = re.setTargets!.slice()
+      const drops = drops0.filter((_, i) => i !== di)
+      st[si] = drops.length < 2
+        ? { weight: (drops[0] ?? st[si]).weight, reps: (drops[0] ?? st[si]).reps }
+        : { ...st[si], drops, weight: drops[0].weight, reps: drops[0].reps }
+      list[idx] = { ...re, setTargets: st }
+      return { ...r, exercises: list }
+    })
+  }
+
   function move(idx: number, dir: -1 | 1) {
     setPickerFor(null)
     setRoutine((r) => {
@@ -319,21 +376,65 @@ export default function RoutineEdit() {
                   )}
                   {re.setTargets ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {re.setTargets.map((st, si) => (
-                        <div className="row" key={si} style={{ alignItems: 'flex-end', gap: 8 }}>
-                          <span className="small-muted" style={{ width: 40, flex: '0 0 auto', fontWeight: 600 }}>{si + 1}세트</span>
-                          {!bodyweight && (
-                            <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
-                              <Stepper decimal step={2.5} value={st.weight} ariaLabel={`${si + 1}세트 무게`}
-                                onChange={(n) => setPerSet(idx, si, { weight: n })} />
+                      {re.setTargets.map((st, si) => {
+                        const isDrop = !!st.drops && st.drops.length > 0
+                        return (
+                          <div key={si}>
+                            <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
+                              <span className="small-muted" style={{ width: 40, flex: '0 0 auto', fontWeight: 600 }}>{si + 1}세트</span>
+                              {isDrop ? (
+                                <span className="small-muted" style={{ flex: 1, fontWeight: 700, color: 'var(--accent)' }}>드롭세트</span>
+                              ) : (
+                                <>
+                                  {!bodyweight && (
+                                    <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
+                                      <Stepper decimal step={2.5} value={st.weight} ariaLabel={`${si + 1}세트 무게`}
+                                        onChange={(n) => setPerSet(idx, si, { weight: n })} />
+                                    </div>
+                                  )}
+                                  <div className="field" style={{ gap: 4 }}><span>횟수</span>
+                                    <Stepper value={st.reps} ariaLabel={`${si + 1}세트 횟수`}
+                                      onChange={(n) => setPerSet(idx, si, { reps: n })} />
+                                  </div>
+                                </>
+                              )}
+                              {!bodyweight && (
+                                <button type="button" className="ghost" aria-label={`${si + 1}세트 드롭세트`}
+                                  style={{ minHeight: 0, padding: '4px 8px', color: 'var(--accent)', fontSize: 11, fontWeight: 700, flex: '0 0 auto' }}
+                                  onClick={() => toggleSetDrop(idx, si, !isDrop)}>
+                                  {isDrop ? '일반' : '드롭'}
+                                </button>
+                              )}
                             </div>
-                          )}
-                          <div className="field" style={{ gap: 4 }}><span>횟수</span>
-                            <Stepper value={st.reps} ariaLabel={`${si + 1}세트 횟수`}
-                              onChange={(n) => setPerSet(idx, si, { reps: n })} />
+                            {isDrop && (
+                              <div style={{ marginTop: 6, paddingLeft: 48, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                {st.drops!.map((dr, di) => (
+                                  <div className="row" key={di} style={{ alignItems: 'flex-end', gap: 8 }}>
+                                    <span className="small-muted" style={{ width: 16, flex: '0 0 auto', fontWeight: 700 }}>{di + 1}</span>
+                                    <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
+                                      <Stepper decimal step={2.5} value={dr.weight} ariaLabel={`${si + 1}세트 드롭 ${di + 1} 무게`}
+                                        onChange={(n) => setDropStep(idx, si, di, { weight: n })} />
+                                    </div>
+                                    <div className="field" style={{ gap: 4 }}><span>횟수</span>
+                                      <Stepper value={dr.reps} ariaLabel={`${si + 1}세트 드롭 ${di + 1} 횟수`}
+                                        onChange={(n) => setDropStep(idx, si, di, { reps: n })} />
+                                    </div>
+                                    {st.drops!.length > 1 && (
+                                      <button type="button" className="ghost" aria-label={`드롭 ${di + 1} 삭제`}
+                                        style={{ minHeight: 0, padding: '4px 8px', color: 'var(--amber)', fontSize: 12, fontWeight: 700, flex: '0 0 auto' }}
+                                        onClick={() => removeDropStep(idx, si, di)}>✕</button>
+                                    )}
+                                  </div>
+                                ))}
+                                <button type="button" onClick={() => addDropStep(idx, si)} style={{
+                                  alignSelf: 'flex-start', minHeight: 0, padding: '4px 8px', borderRadius: 8, boxShadow: 'none',
+                                  border: '1px dashed var(--accent-tint-border)', background: 'var(--accent-tint)', color: 'var(--accent)', fontSize: 11, fontWeight: 700,
+                                }}>＋ 드롭 추가</button>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                       <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
                         <div className="field" style={{ gap: 4 }}><span>세트</span>
                           <Stepper value={re.targetSets} ariaLabel="세트"

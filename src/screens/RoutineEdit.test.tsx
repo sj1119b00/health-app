@@ -162,4 +162,21 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     expect(re.targetSets).toBe(3)
     expect(re.targetWeight).toBe(40)
   })
+
+  it('세트별 드롭세트: 드롭 단계를 저장한다', async () => {
+    renderNew()
+    fireEvent.change(screen.getByPlaceholderText('예: 가슴'), { target: { value: '가슴' } })
+    await addByName('벤치프레스')
+    fireEvent.click(screen.getByText('세트별로 다르게')) // 토글 ON (기본 3세트)
+    fireEvent.click(screen.getByLabelText('1세트 드롭세트')) // 1세트를 드롭세트로
+    fireEvent.change(screen.getByLabelText('1세트 드롭 1 무게'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('1세트 드롭 1 횟수'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('1세트 드롭 2 무게'), { target: { value: '80' } })
+    fireEvent.change(screen.getByLabelText('1세트 드롭 2 횟수'), { target: { value: '3' } })
+    fireEvent.click(screen.getByText('저장'))
+    await waitFor(async () => expect(await db.routines.count()).toBe(1))
+    const re = (await db.routines.toArray())[0].exercises[0]
+    expect(re.setTargets![0].drops).toEqual([{ weight: 100, reps: 3 }, { weight: 80, reps: 3 }])
+    expect(re.setTargets![0].weight).toBe(100) // 대표값은 첫 드롭과 동기화
+  })
 })

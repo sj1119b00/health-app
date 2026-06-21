@@ -40,6 +40,8 @@ export interface Exercise {
 export interface SetTarget {
   weight: number
   reps: number
+  /** 이 세트를 드롭세트로 정한 경우의 드롭 단계(무게·횟수). 있으면 운동 시작 시 그대로 미리채움. */
+  drops?: { weight: number; reps: number }[]
 }
 
 export interface RoutineExercise {

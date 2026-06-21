@@ -3,6 +3,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine } from '../repo'
+import type { SetTarget } from '../types'
 import Session from './Session'
 
 beforeEach(async () => {
@@ -19,6 +20,15 @@ async function seedRoutine(): Promise<number> {
   return saveRoutine({
     name: '테스트 루틴', order: 0,
     exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 2, restSeconds: 90 }],
+  })
+}
+
+async function seedDropRoutine(setTargets: SetTarget[]): Promise<number> {
+  const exs = await listExercises()
+  const bench = exs.find((e) => e.name === '벤치프레스')!
+  return saveRoutine({
+    name: '드롭 루틴', order: 0,
+    exercises: [{ exerciseId: bench.id!, targetWeight: setTargets[0].weight, targetReps: setTargets[0].reps, targetSets: setTargets.length, restSeconds: 90, setTargets }],
   })
 }
 
@@ -82,5 +92,35 @@ describe('Session 아코디언 운동 흐름', () => {
     expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(65)
     // 되돌리기 버튼은 더 이상 없다
     expect(screen.queryByText('되돌리기')).not.toBeInTheDocument()
+  })
+
+  it('루틴 드롭세트를 시작하면 드롭 값이 미리 채워지고 완료 시 drops가 저장된다', async () => {
+    const id = await seedDropRoutine([{ weight: 100, reps: 3, drops: [{ weight: 100, reps: 3 }, { weight: 80, reps: 3 }] }])
+    renderSession(id)
+    fireEvent.click(await screen.findByText('운동 시작'))
+    expect(await screen.findByText('드롭세트')).toBeInTheDocument()
+    expect((screen.getByLabelText('드롭 1 무게') as HTMLInputElement).value).toBe('100')
+    expect((screen.getByLabelText('드롭 2 무게') as HTMLInputElement).value).toBe('80')
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    fireEvent.click(screen.getByText('운동 종료'))
+    await waitFor(async () => expect(await db.sessions.count()).toBe(1))
+    expect((await db.sessions.toArray())[0].entries[0].sets[0].drops).toEqual([{ weight: 100, reps: 3 }, { weight: 80, reps: 3 }])
+  })
+
+  it('운동 중 일반 세트를 드롭세트로 전환해 직접 입력하면 drops가 저장된다(자동채움 없음)', async () => {
+    const id = await seedRoutine()
+    renderSession(id)
+    fireEvent.click(await screen.findByText('운동 시작'))
+    fireEvent.click(screen.getByLabelText('세트 메뉴'))
+    fireEvent.click(screen.getByText('드롭세트로 만들기'))
+    fireEvent.change(screen.getByLabelText('드롭 1 무게'), { target: { value: '90' } })
+    fireEvent.change(screen.getByLabelText('드롭 1 횟수'), { target: { value: '4' } })
+    fireEvent.change(screen.getByLabelText('드롭 2 무게'), { target: { value: '70' } })
+    fireEvent.change(screen.getByLabelText('드롭 2 횟수'), { target: { value: '4' } })
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트(드롭) 완료
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 2세트 완료
+    fireEvent.click(screen.getByText('운동 종료'))
+    await waitFor(async () => expect(await db.sessions.count()).toBe(1))
+    expect((await db.sessions.toArray())[0].entries[0].sets[0].drops).toEqual([{ weight: 90, reps: 4 }, { weight: 70, reps: 4 }])
   })
 })

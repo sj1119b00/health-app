@@ -303,7 +303,10 @@ export default function Workout() {
           restSeconds: re.restSeconds,
           setTargets: re.setTargets,
           sets: Array(re.setTargets.length).fill(null),
-          drafts: re.setTargets.map((t) => ({ weight: t.weight, reps: t.reps })),
+          // 루틴에 드롭세트로 정해 둔 세트는 드롭 단계를 그대로 미리채운다.
+          drafts: re.setTargets.map((t) => t.drops && t.drops.length > 0
+            ? { weight: t.drops[0].weight, reps: t.drops[0].reps, drops: t.drops.map((d) => ({ ...d })) }
+            : { weight: t.weight, reps: t.reps }),
         }
       }
       const tw = perf[re.exerciseId]?.weight ?? re.targetWeight
