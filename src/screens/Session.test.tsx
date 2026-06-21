@@ -60,6 +60,18 @@ describe('Session 아코디언 운동 흐름', () => {
     expect(s.durationSec).toBeGreaterThanOrEqual(0)
   })
 
+  it('전체(세션) 메모를 입력하면 세션 note로 저장된다', async () => {
+    const id = await seedRoutine()
+    renderSession(id)
+    fireEvent.click(await screen.findByText('운동 시작'))
+    fireEvent.change(screen.getByLabelText('전체 메모'), { target: { value: '오늘 컨디션 좋음' } })
+    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+    fireEvent.click(screen.getByText('운동 종료'))
+    await waitFor(async () => expect(await db.sessions.count()).toBe(1))
+    expect((await db.sessions.toArray())[0].note).toBe('오늘 컨디션 좋음')
+  })
+
   it('운동별 메모를 입력하면 기록에 저장된다', async () => {
     const id = await seedRoutine()
     renderSession(id)

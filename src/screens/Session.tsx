@@ -68,7 +68,7 @@ interface WorkEntry {
 
 // 진행 중인 운동을 기기에 저장 → 앱을 닫았다 열어도 이어서 한다.
 const ACTIVE_KEY = 'health:activeSession'
-interface ActiveState { routineId: number; targets: number[]; work: WorkEntry[]; restEndsAt: number | null; startedAt?: number }
+interface ActiveState { routineId: number; targets: number[]; work: WorkEntry[]; restEndsAt: number | null; startedAt?: number; note?: string }
 function loadActive(): ActiveState | null {
   try { const v = localStorage.getItem(ACTIVE_KEY); return v ? (JSON.parse(v) as ActiveState) : null } catch { return null }
 }
@@ -134,6 +134,8 @@ export default function Session() {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   // 활성 세트 박스의 ⋯ 메뉴(드롭 전환·세트) 열림 상태: "ei:si"
   const [setMenu, setSetMenu] = useState<string | null>(null)
+  // 오늘 전체(세션) 메모. 운동별 메모와 별개로 유지.
+  const [sessionNote, setSessionNote] = useState('')
   // 운동별 지난번 기록(루틴 무관·세트번호 매칭): 그 운동을 마지막으로 한 세션의 세트들.
   const [lastByExercise, setLastByExercise] = useState<Record<number, SetRecord[]>>({})
   // 운동 종료 후 저장 성공 시 완료 화면(프레임 8)을 잠깐 보여주고 나서 이동한다.
@@ -170,6 +172,7 @@ export default function Session() {
         setTargets(saved.targets)
         setWork(w)
         setActiveIndex(firstActiveIndex(w))
+        setSessionNote(saved.note ?? '')
         setStartedAt(saved.startedAt ?? Date.now())
         setPhase('active')
         if (saved.restEndsAt) timer.resume(saved.restEndsAt)
@@ -186,8 +189,8 @@ export default function Session() {
   // 진행 상태 저장
   useEffect(() => {
     if (phase !== 'active' || !routine?.id) return
-    saveActive({ routineId: routine.id, targets, work, restEndsAt: timer.endsAt, startedAt: startedAt ?? undefined })
-  }, [phase, routine, targets, work, timer.endsAt, startedAt])
+    saveActive({ routineId: routine.id, targets, work, restEndsAt: timer.endsAt, startedAt: startedAt ?? undefined, note: sessionNote || undefined })
+  }, [phase, routine, targets, work, timer.endsAt, startedAt, sessionNote])
 
   // 알림을 탭하지 않고 앱으로 돌아온 경우 트레이에 남은 휴식 끝 알림 정리
   useEffect(() => {
@@ -363,7 +366,7 @@ export default function Session() {
       ...(e.note?.trim() ? { note: e.note.trim() } : {}),
     }))
     const durationSec = startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined
-    await addSession({ routineId: routine.id!, date: new Date().toISOString(), entries, note: '', durationSec })
+    await addSession({ routineId: routine.id!, date: new Date().toISOString(), entries, note: sessionNote.trim(), durationSec })
     await saveRoutine({
       ...routine,
       exercises: routine.exercises.map((re, i) => ({ ...re, targetWeight: targets[i] })),
@@ -601,6 +604,17 @@ export default function Session() {
           </div>
         )
       })}
+
+      <div style={{ marginTop: 14 }}>
+        <div className="small-muted" style={{ fontWeight: 600, marginBottom: 6 }}>오늘 전체 메모</div>
+        <textarea
+          value={sessionNote}
+          onChange={(e) => setSessionNote(e.target.value)}
+          placeholder="오늘 운동 전체 메모 (선택) — 컨디션, 다음에 바꿀 점 등"
+          aria-label="전체 메모"
+          style={{ width: '100%', minHeight: 56, fontSize: 14, padding: 11, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }}
+        />
+      </div>
 
       <div className="spacer" />
       <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>

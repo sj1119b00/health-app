@@ -201,6 +201,9 @@ export default function History() {
                     </span>
                   ))}
                 </div>
+                {e.note && (
+                  <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700, color: '#b45309' }}>📝 {e.note}</div>
+                )}
               </div>
             ))}
           </div>
@@ -240,6 +243,8 @@ function SessionEditor(props: {
       const drops = s.drops.map((d, k) => (k !== di ? d : { weight, reps }))
       return { ...s, drops, weight: drops[0].weight, reps: drops[0].reps }
     })
+  const setEntryNoteEdit = (ei: number, note: string) =>
+    setEntries((es) => es.map((e, i) => (i !== ei ? e : { ...e, note })))
 
   return (
     <div className="card">
@@ -278,9 +283,12 @@ function SessionEditor(props: {
                 </div>
               ))}
             </div>
+            <input value={e.note ?? ''} onChange={(ev) => setEntryNoteEdit(ei, ev.target.value)}
+              placeholder="운동 메모 (선택)" aria-label={`운동 메모 ${ei + 1}`}
+              style={{ width: '100%', marginTop: 6, fontSize: 13, padding: '7px 10px', borderRadius: 9, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
           </div>
         ))}
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="메모 (선택)" aria-label="기록 메모"
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="전체 메모 (선택)" aria-label="기록 메모"
           style={{ width: '100%', minHeight: 48, fontSize: 14, padding: 10, borderRadius: 10, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
       </div>
       <div className="row" style={{ gap: 8, marginTop: 13 }}>

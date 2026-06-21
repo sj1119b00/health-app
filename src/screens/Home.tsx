@@ -212,12 +212,12 @@ export default function Home() {
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 10 }}>내 루틴</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 18 }}>
             {myRoutines.map((r) => (
-              <button key={r.id} className="routine-row" onClick={() => startGuarded(`/workout?routine=${r.id}`)}>
+              <button key={r.id} className="routine-row" onClick={() => navigate(`/routine/${r.id}`)}>
                 <span>
                   <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
                   <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동 · {lastPerformedLabel(stats.lastPerformed[r.id!], now)}</span>
                 </span>
-                <span className="rr-go">▶ 시작</span>
+                <span className="rr-go" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}>✎ 편집</span>
               </button>
             ))}
           </div>

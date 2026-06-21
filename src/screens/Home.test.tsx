@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
-import { ensureSettings, ensureDefaultExercises } from '../repo'
+import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine } from '../repo'
 import Home from './Home'
 
 const ACTIVE = JSON.stringify({
@@ -60,5 +60,25 @@ describe('Home 진행 중 운동', () => {
     fireEvent.click(screen.getByText('운동 시작'))
     fireEvent.click(await screen.findByText('진행 중 운동 삭제 후 새로 시작'))
     expect(localStorage.getItem('health:freeWorkout')).toBeNull()
+  })
+})
+
+describe('Home 내 루틴 행', () => {
+  it('루틴 행은 "편집"이고 누르면 루틴 편집으로 이동한다(시작은 큰 버튼으로 일원화)', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await saveRoutine({ name: '가슴 루틴', order: 0, exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }] })
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/routine/:id" element={<div>루틴편집화면</div>} />
+          <Route path="/workout" element={<div>운동화면</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const edit = await screen.findByText('✎ 편집')
+    fireEvent.click(edit)
+    expect(await screen.findByText('루틴편집화면')).toBeInTheDocument()
   })
 })
