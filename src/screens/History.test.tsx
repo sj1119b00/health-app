@@ -54,6 +54,22 @@ describe('History 기록 삭제', () => {
   })
 })
 
+describe('History ⏱ 총 운동 시간', () => {
+  it('durationSec가 있으면 상세에 "⏱ N분"이 보인다', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await addSession({
+      routineId: FREE_ROUTINE_ID, date: new Date().toISOString(), note: '', durationSec: 2280,
+      entries: [{
+        exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 1,
+        sets: [{ status: 'done', weight: 60, reps: 10 }],
+      }],
+    })
+    renderHistory()
+    expect(await screen.findByText('⏱ 38분')).toBeInTheDocument()
+  })
+})
+
 describe('History 기록 수정', () => {
   it('✎ → 무게 수정 후 저장하면 DB가 갱신된다(#11)', async () => {
     await seedOneSession()

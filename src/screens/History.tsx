@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { FREE_ROUTINE_ID, setVolume, type Session, type SessionEntry, type SetRecord } from '../types'
 import { listAllSessions, listRoutines, listExercises, deleteSession, updateSession } from '../repo'
 import { monthCells, dateKey, sessionDateKey } from '../logic/calendar'
+import { formatDuration } from '../lib/duration'
 import NumberField from '../components/NumberField'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
@@ -179,6 +180,7 @@ export default function History() {
             return (
               <div className="small-muted" style={{ marginBottom: 11, fontSize: 12, fontWeight: 600 }}>
                 {st.sets}세트{st.volume > 0 ? ` · 총 ${st.volume.toLocaleString()}kg` : ''}
+                {s.durationSec != null && <> · <span style={{ color: 'var(--accent)', fontWeight: 700 }}>⏱ {formatDuration(s.durationSec)}</span></>}
               </div>
             )
           })()}

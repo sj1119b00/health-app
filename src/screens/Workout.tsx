@@ -7,7 +7,9 @@ import {
   addSession, addExercise, getSettings, saveRoutine,
 } from '../repo'
 import { finalizeSets } from '../logic/finalize'
+import { formatElapsed } from '../lib/duration'
 import { useRestTimer } from '../hooks/useRestTimer'
+import { useElapsed } from '../hooks/useElapsed'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
@@ -64,7 +66,7 @@ function normalizeWork(work: WorkEntry[]): WorkEntry[] {
 
 type Mode = 'workout' | 'pickRoutine'
 
-interface FinishedSummary { title: string; doneSets: number; totalVolume: number }
+interface FinishedSummary { title: string; doneSets: number; totalVolume: number; durationSec?: number }
 
 export default function Workout() {
   const navigate = useNavigate()
@@ -88,6 +90,8 @@ export default function Workout() {
   const [work, setWork] = useState<WorkEntry[]>([])
   // 이번 운동 메모(선택). 진행 중에도 저장돼 나갔다 와도 유지된다.
   const [note, setNote] = useState('')
+  // 운동 시작(첫 운동 담긴) 시점 ms. 총 운동 시간 계산·복원용.
+  const [startedAt, setStartedAt] = useState<number | null>(null)
   // 운동별 '마지막에 수정한 세트'의 무게·횟수. 세트 추가 시 새 세트 기본값으로 쓴다.
   const lastEdited = useRef<Record<number, { weight: number; reps: number }>>({})
 
@@ -113,6 +117,8 @@ export default function Workout() {
 
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
+  // 상단바 실시간 ⏱: 운동이 담겨 있을 때만 흐른다.
+  const elapsed = useElapsed(work.length > 0 ? startedAt : null)
 
   // 루틴 없이 시작할 때 빠른 담기용: 기록에 남은 최근 한 운동(최신순, 최대 6개).
   const recentExercises = useMemo(() => {
@@ -155,6 +161,7 @@ export default function Workout() {
       if (saved) {
         setRoutineId(saved.routineId); setRoutineName(saved.routineName); setWork(normalizeWork(saved.work))
         setNote(saved.note ?? '')
+        setStartedAt(saved.startedAt ?? Date.now())
         if (saved.restEndsAt) timer.resume(saved.restEndsAt)
         setReady(true)
         return
@@ -169,12 +176,19 @@ export default function Workout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // 첫 운동이 담기는 순간 운동 시작 시각을 기록(이미 있으면 유지). 비면 초기화.
+  useEffect(() => {
+    if (!ready) return
+    if (work.length > 0 && startedAt == null) setStartedAt(Date.now())
+    else if (work.length === 0 && routineId === FREE_ROUTINE_ID && startedAt != null) setStartedAt(null)
+  }, [ready, work.length, startedAt, routineId])
+
   // 진행 상태 저장 (세트 체크 등 work 변경 시마다 즉시 저장 → 나가도 유지)
   useEffect(() => {
     if (!ready) return
     if (work.length === 0 && routineId === FREE_ROUTINE_ID) { clearActiveWorkout(); return }
-    saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note })
-  }, [ready, routineId, routineName, work, timer.endsAt, note])
+    saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note, startedAt: startedAt ?? undefined })
+  }, [ready, routineId, routineName, work, timer.endsAt, note, startedAt])
 
   // 앱으로 돌아오면 남은 휴식 끝 알림 정리
   useEffect(() => {
@@ -530,7 +544,8 @@ export default function Workout() {
       for (let n = 2; names.has(name); n++) name = `${base} (${n})`
       sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
     }
-    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: note.trim() })
+    const durationSec = startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined
+    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: note.trim(), durationSec })
     clearActiveWorkout()
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
     let doneSets = 0
@@ -542,7 +557,7 @@ export default function Workout() {
         totalVolume += setVolume(s)
       }
     }
-    setFinished({ title: routineName || '운동', doneSets, totalVolume })
+    setFinished({ title: routineName || '운동', doneSets, totalVolume, durationSec })
   }
 
   // 뒤로/나가기는 진행상태를 지우지 않는다. 홈으로만 이동(나중에 이어하기).
@@ -558,6 +573,7 @@ export default function Workout() {
         title={finished.title}
         doneSets={finished.doneSets}
         totalVolume={finished.totalVolume}
+        durationSec={finished.durationSec}
         onHome={() => navigate('/')}
         onHistory={() => navigate('/history')}
       />
@@ -659,7 +675,10 @@ export default function Workout() {
     <div>
       <div className="topbar" style={{ marginBottom: 14 }}>
         <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
-        <h1>{routineName || '자유 운동'}</h1>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 style={{ margin: 0 }}>{routineName || '자유 운동'}</h1>
+          <div className="num-font" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>⏱ {formatElapsed(elapsed)}<span style={{ color: 'var(--slate-400)', fontWeight: 600 }}> · 운동 중</span></div>
+        </div>
         <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>운동 종료</button>
       </div>
 

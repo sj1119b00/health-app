@@ -3,7 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, SessionEntry, SetRecord } from '../types'
 import { getRoutine, listExercises, addSession, saveRoutine } from '../repo'
 import { finalizeSets } from '../logic/finalize'
+import { formatElapsed } from '../lib/duration'
 import { useRestTimer } from '../hooks/useRestTimer'
+import { useElapsed } from '../hooks/useElapsed'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
@@ -59,7 +61,7 @@ interface WorkEntry {
 
 // 진행 중인 운동을 기기에 저장 → 앱을 닫았다 열어도 이어서 한다.
 const ACTIVE_KEY = 'health:activeSession'
-interface ActiveState { routineId: number; targets: number[]; work: WorkEntry[]; restEndsAt: number | null }
+interface ActiveState { routineId: number; targets: number[]; work: WorkEntry[]; restEndsAt: number | null; startedAt?: number }
 function loadActive(): ActiveState | null {
   try { const v = localStorage.getItem(ACTIVE_KEY); return v ? (JSON.parse(v) as ActiveState) : null } catch { return null }
 }
@@ -74,8 +76,11 @@ export default function Session() {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [targets, setTargets] = useState<number[]>([])
   const [work, setWork] = useState<WorkEntry[]>([])
+  // 운동 시작(운동 시작 버튼 누른) 시점. 총 운동 시간 계산·복원용.
+  const [startedAt, setStartedAt] = useState<number | null>(null)
+  const elapsed = useElapsed(phase === 'active' ? startedAt : null)
   // 운동 종료 후 저장 성공 시 완료 화면(프레임 8)을 잠깐 보여주고 나서 이동한다.
-  const [finished, setFinished] = useState<{ doneSets: number; totalVolume: number } | null>(null)
+  const [finished, setFinished] = useState<{ doneSets: number; totalVolume: number; durationSec?: number } | null>(null)
 
   const timer = useRestTimer(() => {
     playBeep()
@@ -106,6 +111,7 @@ export default function Session() {
       if (saved && saved.routineId === r.id) {
         setTargets(saved.targets)
         setWork(saved.work)
+        setStartedAt(saved.startedAt ?? Date.now())
         setPhase('active')
         if (saved.restEndsAt) timer.resume(saved.restEndsAt)
         return
@@ -121,8 +127,8 @@ export default function Session() {
   // 진행 상태 저장
   useEffect(() => {
     if (phase !== 'active' || !routine?.id) return
-    saveActive({ routineId: routine.id, targets, work, restEndsAt: timer.endsAt })
-  }, [phase, routine, targets, work, timer.endsAt])
+    saveActive({ routineId: routine.id, targets, work, restEndsAt: timer.endsAt, startedAt: startedAt ?? undefined })
+  }, [phase, routine, targets, work, timer.endsAt, startedAt])
 
   // 알림을 탭하지 않고 앱으로 돌아온 경우 트레이에 남은 휴식 끝 알림 정리
   useEffect(() => {
@@ -145,6 +151,7 @@ export default function Session() {
       restSeconds: re.restSeconds,
       sets: Array(re.targetSets).fill(null),
     })))
+    setStartedAt(Date.now())
     setPhase('active')
   }
 
@@ -191,7 +198,8 @@ export default function Session() {
       targetSets: e.targetSets,
       sets: finalizeSets(e.sets),
     }))
-    await addSession({ routineId: routine.id!, date: new Date().toISOString(), entries, note: '' })
+    const durationSec = startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined
+    await addSession({ routineId: routine.id!, date: new Date().toISOString(), entries, note: '', durationSec })
     await saveRoutine({
       ...routine,
       exercises: routine.exercises.map((re, i) => ({ ...re, targetWeight: targets[i] })),
@@ -203,7 +211,7 @@ export default function Session() {
       (a, e) => a + e.sets.reduce((s, set) => s + (set ? set.weight * set.reps : 0), 0),
       0,
     )
-    setFinished({ doneSets, totalVolume: Math.round(totalVolume) })
+    setFinished({ doneSets, totalVolume: Math.round(totalVolume), durationSec })
   }
 
   function quit() {
@@ -217,6 +225,7 @@ export default function Session() {
         title={routine?.name ?? ''}
         doneSets={finished.doneSets}
         totalVolume={finished.totalVolume}
+        durationSec={finished.durationSec}
         onHome={() => navigate('/')}
         onHistory={() => navigate('/history')}
       />
@@ -280,9 +289,12 @@ export default function Session() {
   return (
     <div>
       <div className="between" style={{ marginBottom: 12 }}>
-        <div className="row" style={{ gap: 10 }}>
+        <div className="row" style={{ gap: 10, minWidth: 0 }}>
           <button className="backbtn" aria-label="뒤로" onClick={quit}>‹</button>
-          <span className="title-lg">{routine.name}</span>
+          <div style={{ minWidth: 0 }}>
+            <span className="title-lg">{routine.name}</span>
+            <div className="num-font" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>⏱ {formatElapsed(elapsed)}<span style={{ color: 'var(--slate-400)', fontWeight: 600 }}> · 운동 중</span></div>
+          </div>
         </div>
         <button className="dark small" data-tour="finish" onClick={() => void finish()}>운동 종료</button>
       </div>

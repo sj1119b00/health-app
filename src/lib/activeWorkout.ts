@@ -28,6 +28,8 @@ export interface ActiveWorkout {
   restEndsAt: number | null
   /** 이번 운동 메모(선택). 진행 중에도 저장돼 나갔다 와도 유지된다. */
   note?: string
+  /** 운동 시작(첫 운동 담긴) 시점 ms. 총 운동 시간 계산·복원용. */
+  startedAt?: number
 }
 
 const KEY = 'health:freeWorkout'

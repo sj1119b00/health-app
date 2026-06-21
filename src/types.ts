@@ -85,6 +85,8 @@ export interface SessionEntry {
   targetReps: number
   targetSets: number
   sets: SetRecord[]
+  /** 운동별 메모(선택). 진행 중 입력 즉시 저장돼 기록에도 남는다. */
+  note?: string
 }
 
 /** 루틴 없이 자유롭게 기록한 운동 세션의 routineId. (루틴 id는 1부터 시작하므로 0은 안전한 빈 값) */
@@ -96,6 +98,8 @@ export interface Session {
   date: string // ISO
   entries: SessionEntry[]
   note: string
+  /** 총 운동 시간(초). 운동 시작~종료. 옛 기록엔 없어 선택. */
+  durationSec?: number
 }
 
 /** 체성분 추이 기록(생각날 때 수동 입력). 저장 시점마다 한 줄씩 쌓여 변화를 본다. */
