@@ -1,0 +1,86 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { db } from '../db'
+import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine } from '../repo'
+import Session from './Session'
+
+beforeEach(async () => {
+  cleanup(); localStorage.clear()
+  localStorage.setItem('health:tour:session', '1')
+  await db.delete(); await db.open()
+  await ensureSettings(); await ensureDefaultExercises()
+})
+
+// 벤치프레스 1종, 목표 60kg·10회×2세트짜리 루틴을 만들고 그 id를 돌려준다.
+async function seedRoutine(): Promise<number> {
+  const exs = await listExercises()
+  const bench = exs.find((e) => e.name === '벤치프레스')!
+  return saveRoutine({
+    name: '테스트 루틴', order: 0,
+    exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 2, restSeconds: 90 }],
+  })
+}
+
+function renderSession(id: number) {
+  return render(
+    <MemoryRouter initialEntries={[`/session/${id}`]}>
+      <Routes><Route path="/session/:routineId" element={<Session />} /></Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('Session 아코디언 운동 흐름', () => {
+  it('운동 시작 → 눌러서 완료로 두 세트 기록 → 종료하면 DB에 저장된다', async () => {
+    const id = await seedRoutine()
+    renderSession(id)
+    fireEvent.click(await screen.findByText('운동 시작'))
+
+    // 활성 카드: 1세트 다음 박스 → 눌러서 완료
+    expect(await screen.findByText('1세트 · 다음')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+    // 2세트로 넘어감
+    expect(await screen.findByText('2세트 · 다음')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+
+    fireEvent.click(screen.getByText('운동 종료'))
+    await waitFor(async () => expect(await db.sessions.count()).toBe(1))
+    const s = (await db.sessions.toArray())[0]
+    expect(s.entries[0].sets.filter((x) => x.status !== 'skipped')).toHaveLength(2)
+    expect(s.durationSec).toBeGreaterThanOrEqual(0)
+  })
+
+  it('운동별 메모를 입력하면 기록에 저장된다', async () => {
+    const id = await seedRoutine()
+    renderSession(id)
+    fireEvent.click(await screen.findByText('운동 시작'))
+
+    fireEvent.click(await screen.findByText('＋ 메모'))
+    fireEvent.change(await screen.findByLabelText('운동 메모'), { target: { value: '어깨 컨디션 좋음' } })
+    // 한 세트 완료 후 종료
+    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+    fireEvent.click(screen.getByText('운동 종료'))
+
+    await waitFor(async () => expect(await db.sessions.count()).toBe(1))
+    expect((await db.sessions.toArray())[0].entries[0].note).toBe('어깨 컨디션 좋음')
+  })
+
+  it('완료한 세트의 무게를 그 자리에서 수정할 수 있다(되돌리기 대신)', async () => {
+    const id = await seedRoutine()
+    renderSession(id)
+    fireEvent.click(await screen.findByText('운동 시작'))
+    fireEvent.click(await screen.findByText('눌러서 완료 ✓'))
+
+    // 1세트가 완료행으로 바뀌고, 그 무게를 65로 수정
+    const w = await screen.findByLabelText('1세트 무게')
+    fireEvent.change(w, { target: { value: '65' } })
+    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+    fireEvent.click(screen.getByText('운동 종료'))
+
+    await waitFor(async () => expect(await db.sessions.count()).toBe(1))
+    expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(65)
+    // 되돌리기 버튼은 더 이상 없다
+    expect(screen.queryByText('되돌리기')).not.toBeInTheDocument()
+  })
+})
