@@ -18,6 +18,7 @@ import { useRestOverlay } from '../lib/restOverlayNative'
 import NumberField from '../components/NumberField'
 import Stepper from '../components/Stepper'
 import CompletedSetRow from '../components/CompletedSetRow'
+import UpcomingSetRow from '../components/UpcomingSetRow'
 import ExerciseMemo from '../components/ExerciseMemo'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
@@ -831,7 +832,10 @@ export default function Workout() {
                     return <CompletedSetRow key={si} index={si} set={set} weighted={weighted}
                       onEdit={(w, r) => editCompletedSet(ei, si, w, r)} />
                   }
-                  if (si !== nextIdx) return null
+                  // 아직 안 한 세트 중 '다음'이 아닌 것은 계획 미리보기로(전체 세트 한눈에).
+                  if (si !== nextIdx) {
+                    return <UpcomingSetRow key={si} index={si} weighted={weighted} draft={draftAt(e, si)} />
+                  }
                   const d = draftAt(e, si)
                   const isDrop = !!d.drops && d.drops.length > 0
                   const key = `${ei}:${si}`

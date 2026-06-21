@@ -72,6 +72,16 @@ describe('Session 아코디언 운동 흐름', () => {
     expect((await db.sessions.toArray())[0].note).toBe('오늘 컨디션 좋음')
   })
 
+  it('펼친 카드에 예정 세트들의 계획(무게·횟수)이 모두 보인다', async () => {
+    const id = await seedDropRoutine([{ weight: 40, reps: 15 }, { weight: 60, reps: 10 }, { weight: 70, reps: 8 }])
+    renderSession(id)
+    fireEvent.click(await screen.findByText('운동 시작'))
+    // 1세트는 활성 입력 박스, 2·3세트는 계획 미리보기로 한눈에 보인다.
+    expect(await screen.findByText('1세트 · 다음')).toBeInTheDocument()
+    expect(screen.getByText('60kg × 10회')).toBeInTheDocument()
+    expect(screen.getByText('70kg × 8회')).toBeInTheDocument()
+  })
+
   it('운동별 메모를 입력하면 기록에 저장된다', async () => {
     const id = await seedRoutine()
     renderSession(id)
