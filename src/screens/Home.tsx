@@ -97,13 +97,7 @@ export default function Home() {
       {/* 헤더: 로고 + 오늘 날짜 */}
       <div className="between" style={{ marginBottom: 18 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-          <span style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <span style={{ width: 3, height: 12, background: '#fff', borderRadius: 1 }} />
-              <span style={{ width: 7, height: 3, background: '#fff' }} />
-              <span style={{ width: 3, height: 12, background: '#fff', borderRadius: 1 }} />
-            </span>
-          </span>
+          <img src="/icon-192.png" alt="FitMate" width={30} height={30} style={{ borderRadius: 8, display: 'block', flex: '0 0 auto' }} />
           <span className="num-font" style={{ fontSize: 21, fontWeight: 900, letterSpacing: '-.01em', color: 'var(--ink)' }}>FitMate</span>
         </span>
         <div style={{ textAlign: 'right', lineHeight: 1.15 }}>
