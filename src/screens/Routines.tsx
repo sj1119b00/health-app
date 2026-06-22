@@ -20,13 +20,13 @@ export default function Routines() {
       {/* 만들기 · 추천 가져오기 */}
       <div className="row" style={{ gap: 11, marginBottom: 22 }}>
         <Link to="/routine/new" style={{ flex: 1, display: 'flex' }}>
-          <button className="dark block" style={{ flexDirection: 'column', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
+          <button className="dark block" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
             <span style={{ fontSize: 22, lineHeight: 1 }}>＋</span>
             루틴 만들기
           </button>
         </Link>
         <Link to="/recommended" style={{ flex: 1, display: 'flex' }}>
-          <button className="tint block" style={{ flexDirection: 'column', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
+          <button className="tint block" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
             <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
             추천 가져오기
           </button>
