@@ -3,7 +3,8 @@ import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, countSessions, listAllSessions, listExercises } from '../repo'
 import { FREE_ROUTINE_ID, type Session } from '../types'
-import { computeHomeStats, lastPerformedLabel } from '../logic/homeStats'
+import { computeHomeStats } from '../logic/homeStats'
+import { sessionDateKey } from '../logic/calendar'
 import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
@@ -58,7 +59,6 @@ export default function Home() {
   const demoRoutineIds = new Set(
     routines.filter((r) => r.id === demoId || r.name === DEMO_ROUTINE_NAME).map((r) => r.id),
   )
-  const myRoutines = routines.filter((r) => !demoRoutineIds.has(r.id))
 
   // 기록에 영영 남은 떠돌이 체험 흔적(끝까지 안 한 체험 등)을 진입 시 한 번 자동 정리하고 알린다.
   const [demoCleaned, setDemoCleaned] = useState(false)
@@ -80,14 +80,35 @@ export default function Home() {
   const [needGuide] = useState(() => !isTourSeen(GUIDE_TOUR_ID))
   if (needGuide) return <Navigate to="/guide" replace />
 
+  const WD = ['일', '월', '화', '수', '목', '금', '토']
+  const dateLabel = `${now.getMonth() + 1}월 ${now.getDate()}일`
+  const todayWd = WD[now.getDay()]
+  // 최근 기록: 데모 제외, 최신순 3개
+  const recent = sessions
+    .filter((s) => !demoRoutineIds.has(s.routineId))
+    .slice()
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3)
+  const doneSetCount = (s: Session) =>
+    s.entries.reduce((a, e) => a + e.sets.filter((x) => x.status !== 'skipped').length, 0)
+
   return (
     <div>
-      {/* 헤더 */}
-      <div className="between" style={{ marginBottom: 20 }}>
-        <span className="num-font" style={{ fontSize: 22, fontWeight: 900, letterSpacing: '-.01em', color: 'var(--ink)' }}>FitMate</span>
-        <div style={{ display: 'flex', gap: 7 }}>
-          <Link to="/history"><button className="hchip muted-chip" data-tour="history">기록</button></Link>
-          <Link to="/settings"><button className="hchip muted-chip" data-tour="settings">설정</button></Link>
+      {/* 헤더: 로고 + 오늘 날짜 */}
+      <div className="between" style={{ marginBottom: 18 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+          <span style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <span style={{ width: 3, height: 12, background: '#fff', borderRadius: 1 }} />
+              <span style={{ width: 7, height: 3, background: '#fff' }} />
+              <span style={{ width: 3, height: 12, background: '#fff', borderRadius: 1 }} />
+            </span>
+          </span>
+          <span className="num-font" style={{ fontSize: 21, fontWeight: 900, letterSpacing: '-.01em', color: 'var(--ink)' }}>FitMate</span>
+        </span>
+        <div style={{ textAlign: 'right', lineHeight: 1.15 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{dateLabel}</div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--slate-400)' }}>{todayWd}</div>
         </div>
       </div>
 
@@ -117,52 +138,80 @@ export default function Home() {
         )
       })()}
 
-      {/* 이번 주 요약 */}
-      <div style={{ background: 'var(--ink)', borderRadius: 20, padding: 20, marginBottom: 14 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 14 }}>이번 주</div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 18, marginBottom: 18 }}>
+      {/* 큰 시작 액션 (맨 위) */}
+      <button className="bigstart" data-tour="start-workout" onClick={() => startGuarded('/workout')} style={{ marginBottom: 14 }}>
+        <span className="play">
+          <span style={{ width: 0, height: 0, borderLeft: '20px solid #fff', borderTop: '12px solid transparent', borderBottom: '12px solid transparent', marginLeft: 5 }} />
+        </span>
+        <span>
+          <span className="bs-title" style={{ display: 'block' }}>운동 시작</span>
+          <span className="bs-sub" style={{ display: 'block' }}>루틴을 고르거나 그때그때 기록해요</span>
+        </span>
+      </button>
+
+      {/* 이번 주 요약(밝은 카드) */}
+      <div className="card" style={{ marginBottom: 14 }}>
+        <div className="between">
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>이번 주</span>
+          <Link to="/stats" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>추이 보기 ›</Link>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 28, margin: '12px 0 16px' }}>
           <div>
-            <div className="num-font" style={{ fontSize: 38, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{daysWorked}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>
-              운동한 날{hasPrev && <span> · 지난주 {deltaLabel(daysWorked, stats.prevDaysWorked)}</span>}
-            </div>
+            <div className="num-font" style={{ fontSize: 34, fontWeight: 900, color: 'var(--ink)', lineHeight: 1 }}>{daysWorked}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 3 }}>운동한 날{hasPrev && <span className="faint"> · {deltaLabel(daysWorked, stats.prevDaysWorked)}</span>}</div>
           </div>
-          <div style={{ width: 1, height: 38, background: '#334155' }} />
           <div>
-            <div className="num-font" style={{ fontSize: 38, fontWeight: 900, color: 'var(--accent-soft)', lineHeight: 1 }}>{sets}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>
-              기록 세트{hasPrev && <span> · 지난주 {deltaLabel(sets, stats.prevSets)}</span>}
-            </div>
+            <div className="num-font" style={{ fontSize: 34, fontWeight: 900, color: 'var(--accent)', lineHeight: 1 }}>{sets}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 3 }}>기록 세트{hasPrev && <span className="faint"> · {deltaLabel(sets, stats.prevSets)}</span>}</div>
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
           {days.map((d, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-              <div style={{ width: 30, height: 30, borderRadius: 9, background: d.worked ? 'var(--accent)' : 'transparent', border: d.worked ? 'none' : '1.5px solid #334155' }} />
-              <span style={{ fontSize: 10, fontWeight: d.isToday ? 700 : 600, color: d.isToday ? 'var(--accent-soft)' : '#94a3b8' }}>{d.label}</span>
+              <div style={{ width: 30, height: 30, borderRadius: 9, background: d.worked ? 'var(--accent)' : '#fff', border: d.worked ? 'none' : '1.5px solid var(--border)' }} />
+              <span style={{ fontSize: 10, fontWeight: d.isToday ? 700 : 600, color: d.isToday ? 'var(--accent)' : 'var(--slate-400)' }}>{d.label}</span>
             </div>
           ))}
         </div>
-        {days.some((d) => d.worked && d.routineNames.length > 0) && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 14 }}>
-            {days.filter((d) => d.worked && d.routineNames.length > 0).map((d) => (
-              <button key={d.dateKey} onClick={() => navigate(`/history?date=${d.dateKey}`)}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', padding: '3px 0', minHeight: 0, boxShadow: 'none', width: '100%' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1', flex: '0 0 auto' }}>{d.label}</span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.routineNames.join(', ')}</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* 지난주 대비 무게 변화(중립 데이터) */}
-      {stats.exerciseChanges.length > 0 && (
+      {/* 최근 기록 */}
+      {recent.length > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <div className="between" style={{ margin: '4px 2px 10px' }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>최근 기록</span>
+            <Link to="/history" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>전체 보기 ›</Link>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            {recent.map((s) => {
+              const dt = new Date(s.date)
+              return (
+                <button key={s.id} className="routine-row" onClick={() => navigate(`/history?date=${sessionDateKey(s.date)}`)}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+                    <span style={{ textAlign: 'center', flex: '0 0 auto', width: 26 }}>
+                      <span className="num-font" style={{ display: 'block', fontSize: 19, fontWeight: 800, color: 'var(--ink)', lineHeight: 1 }}>{dt.getDate()}</span>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--slate-400)' }}>{WD[dt.getDay()]}</span>
+                    </span>
+                    <span style={{ minWidth: 0 }}>
+                      <span className="rr-name" style={{ display: 'block' }}>{routineNameById(s.routineId)}</span>
+                      <span className="rr-sub" style={{ display: 'block' }}>{s.entries.length}개 운동 · {doneSetCount(s)}세트</span>
+                    </span>
+                  </span>
+                  <span style={{ color: 'var(--faint)', fontWeight: 700, fontSize: 18, flex: '0 0 auto' }}>›</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 지난주 대비 무게 변화(중립 데이터, 확정 기능이라 홈 유지) */}
+      {exercises.length > 0 && stats.exerciseChanges.length > 0 && (
         <div className="card" style={{ marginBottom: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 8 }}>지난주 대비 무게 변화</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {stats.exerciseChanges.slice(0, 5).map((c) => (
-              <div className="between" key={c.name}>
+            {stats.exerciseChanges.slice(0, 5).map((c, i) => (
+              <div className="between" key={`${c.name}-${i}`}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--slate-700)' }}>{c.name}</span>
                 <span className="num-font" style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-500)' }}>{c.prev}kg → {c.cur}kg</span>
               </div>
@@ -170,28 +219,6 @@ export default function Home() {
           </div>
         </div>
       )}
-
-      {/* 큰 시작 액션 */}
-      <button className="bigstart" data-tour="start-workout" onClick={() => startGuarded('/workout')} style={{ marginBottom: 14 }}>
-        <span className="play">
-          <span style={{ width: 0, height: 0, borderLeft: '20px solid #fff', borderTop: '12px solid transparent', borderBottom: '12px solid transparent', marginLeft: 5 }} />
-        </span>
-        <span>
-          <span className="bs-title" style={{ display: 'block' }}>운동 시작</span>
-          <span className="bs-sub" style={{ display: 'block' }}>루틴을 골라 시작하거나, 그때그때 운동을 기록해요</span>
-        </span>
-      </button>
-
-      {/* 빠른 진입 (추천 루틴은 루틴 만들 때만 노출하므로 홈에선 뺐다) */}
-      <div style={{ display: 'flex', marginBottom: 24 }}>
-        <Link to="/routine/new" style={{ flex: 1, display: 'flex' }}>
-          <button className="qcard" data-tour="create" style={{ width: '100%' }}>
-            <div className="qc-icon" style={{ color: 'var(--ink)' }}>＋</div>
-            <div className="qc-title">루틴 만들기</div>
-            <div className="qc-sub">나만의 순서로</div>
-          </button>
-        </Link>
-      </div>
 
       {/* 체험 진행 중 */}
       {demoRoutine && !demoDone && (
@@ -204,24 +231,6 @@ export default function Home() {
             <button onClick={() => void endDemo()}>체험 그만두기</button>
           </div>
         </div>
-      )}
-
-      {/* 내 루틴 */}
-      {myRoutines.length > 0 && (
-        <>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 10 }}>내 루틴</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 18 }}>
-            {myRoutines.map((r) => (
-              <button key={r.id} className="routine-row" onClick={() => navigate(`/routine/${r.id}`)}>
-                <span>
-                  <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
-                  <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동 · {lastPerformedLabel(stats.lastPerformed[r.id!], now)}</span>
-                </span>
-                <span className="rr-go" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}>✎ 편집</span>
-              </button>
-            ))}
-          </div>
-        </>
       )}
 
       {/* 진행 중인 운동이 있을 때 새 시작을 누르면: 이어하기 / 삭제 후 새로 시작 */}

@@ -649,10 +649,11 @@ export default function Workout() {
   if (work.length === 0) {
     return (
       <div>
-        <div className="between" style={{ marginBottom: 18 }}>
+        <div className="topbar" style={{ marginBottom: 6 }}>
+          <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
           <h1 style={{ margin: 0 }}>운동 시작</h1>
-          <button className="hchip" aria-label="홈으로" onClick={() => navigate('/')}>홈</button>
         </div>
+        <p className="muted" style={{ fontSize: 13, margin: '0 0 18px' }}>어떤 루틴으로 할까요?</p>
 
         {routines.length > 0 && (
           <>
@@ -661,12 +662,17 @@ export default function Workout() {
               {routines.map((r) => {
                 const sets = r.exercises.reduce((a, re) => a + re.targetSets, 0)
                 return (
-                  <button className="routine-row" key={r.id} onClick={() => void importRoutine(r.id!)}>
-                    <span>
-                      <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
-                      <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동 · {sets}세트</span>
+                  <button className="card between block" key={r.id} style={{ textAlign: 'left', marginBottom: 0, padding: '14px 16px' }} onClick={() => void importRoutine(r.id!)}>
+                    <span className="row" style={{ gap: 13, minWidth: 0 }}>
+                      <span style={{ width: 6, height: 40, borderRadius: 99, background: 'var(--accent)', flex: '0 0 auto' }} />
+                      <span style={{ minWidth: 0 }}>
+                        <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
+                        <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동 · {sets}세트</span>
+                      </span>
                     </span>
-                    <span className="rr-go">▶ 시작</span>
+                    <span aria-hidden style={{ width: 42, height: 42, borderRadius: 999, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', boxShadow: 'var(--shadow-blue)' }}>
+                      <span style={{ width: 0, height: 0, borderLeft: '13px solid #fff', borderTop: '8px solid transparent', borderBottom: '8px solid transparent', marginLeft: 3 }} />
+                    </span>
                   </button>
                 )
               })}
@@ -800,8 +806,9 @@ export default function Workout() {
                   <span aria-hidden style={{ width: 36, height: 36, borderRadius: 11, background: 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 800, flex: '0 0 auto', fontFamily: 'var(--font-num)' }}>{ei + 1}</span>
                   {noSets ? (
                     <button type="button" className="exname" style={{ minWidth: 0 }} onClick={() => setPickerFor(pickerFor === ei ? null : ei)}>
-                      <span className="title-lg">{name}</span>
-                      {ex && <span className="small-muted" style={{ display: 'block' }}>{subLine} · <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>종목 변경 {pickerFor === ei ? '▴' : '▾'}</span></span>}
+                      <span className="title-lg" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+                      {ex && <span className="small-muted" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subLine}</span>}
+                      {ex && <span style={{ display: 'block', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>종목 변경 {pickerFor === ei ? '▴' : '▾'}</span>}
                     </button>
                   ) : (
                     <div style={{ minWidth: 0 }}>

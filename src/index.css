@@ -7,12 +7,14 @@
   --muted: #64748b;     /* slate-500 */
   --slate-400: #94a3b8;
   --faint: #cbd5e1;     /* slate-300 (플레이스홀더) */
-  --border: #e2e8f0;
+  --border: #e6eaf0;
   /* 표면 */
-  --bg: #f8fafc;
+  --bg: #f4f6f9;
   --card: #ffffff;
-  --surface-50: #f1f5f9;
+  --surface-50: #eef2f7;
   --surface-100: #f8fafc;
+  /* 하단 탭바 높이(콘텐츠 여백·탭바 공용 참조) */
+  --tabbar-h: 56px;
   /* 강조(파랑) */
   --accent: #2563eb;
   --accent-press: #1d4ed8;
@@ -56,7 +58,8 @@ body {
   letter-spacing: -0.01em;
 }
 
-.app { max-width: 480px; margin: 0 auto; padding: 16px 18px calc(40px + env(safe-area-inset-bottom)); }
+/* 모든 화면 하단에 고정 탭바가 있으므로 본문 아래 여백으로 가림 방지 */
+.app { max-width: 480px; margin: 0 auto; padding: 16px 18px calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom)); }
 
 /* 숫자(무게·횟수·통계)는 Archivo로 또렷하게 */
 .num-font, .archivo { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
@@ -88,11 +91,30 @@ p { line-height: 1.5; }
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 16px;
   margin-bottom: 12px;
   box-shadow: var(--shadow-card);
 }
+
+/* ── 하단 탭바 (홈·루틴·기록·설정) ─────────────────────── */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  max-width: 480px; margin: 0 auto;
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--card); border-top: 1px solid var(--border);
+  display: flex;
+}
+.tab-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--slate-400); text-decoration: none;
+  font-size: 10px; font-weight: 600; letter-spacing: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab-item svg { width: 23px; height: 23px; display: block; }
+.tab-item.on { color: var(--accent); }
+.tab-item.on span { font-weight: 700; }
 
 /* ── 버튼 ───────────────────────────────────────────────── */
 button {

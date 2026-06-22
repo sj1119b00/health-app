@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { FREE_ROUTINE_ID, setVolume, type Session, type SessionEntry, type SetRecord } from '../types'
 import { listAllSessions, listRoutines, listExercises, deleteSession, updateSession } from '../repo'
 import { monthCells, dateKey, sessionDateKey } from '../logic/calendar'
-import { formatDuration } from '../lib/duration'
+import { formatElapsed } from '../lib/duration'
 import NumberField from '../components/NumberField'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
@@ -112,10 +112,7 @@ export default function History() {
 
   return (
     <div>
-      <div className="topbar">
-        <Link to="/" className="backbtn" aria-label="홈">‹</Link>
-        <h1>기록</h1>
-      </div>
+      <h1>기록</h1>
 
       <div className="cal-head" data-tour="month-nav">
         <button className="ghost" aria-label="이전 달" onClick={() => moveMonth(-1)}>{'◀︎'}</button>
@@ -156,8 +153,11 @@ export default function History() {
       ) : (
         <div className="card" key={s.id} data-tour="day-detail">
           <div className="between" style={{ marginBottom: 11 }}>
-            <span className="title-lg" style={{ fontSize: 15 }}>{routineName(s.routineId)}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <span className="title-lg" style={{ fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{routineName(s.routineId)}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', borderRadius: 7, padding: '3px 8px', flexShrink: 0 }}>{s.entries.length}개 운동</span>
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
               <span className="small-muted">{sessionTime(s.date)}</span>
               <button
                 type="button"
@@ -180,15 +180,18 @@ export default function History() {
             return (
               <div className="small-muted" style={{ marginBottom: 11, fontSize: 12, fontWeight: 600 }}>
                 {st.sets}세트{st.volume > 0 ? ` · 총 ${st.volume.toLocaleString()}kg` : ''}
-                {s.durationSec != null && <> · <span style={{ color: 'var(--accent)', fontWeight: 700 }}>⏱ {formatDuration(s.durationSec)}</span></>}
+                {s.durationSec != null && <> · <span style={{ color: 'var(--accent)', fontWeight: 700 }}>⏱ {formatElapsed(s.durationSec)}</span></>}
               </div>
             )
           })()}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             {s.entries.map((e, i) => (
               <div key={i}>
-                <div style={{ color: 'var(--slate-600)', fontWeight: 600, fontSize: 12, marginBottom: 5 }}>
-                  {exName(e.exerciseId)} · 목표 {e.targetWeight > 0 ? `${e.targetWeight}kg·` : ''}{e.targetReps}회×{e.targetSets}
+                <div className="between" style={{ marginBottom: 5 }}>
+                  <div style={{ color: 'var(--slate-600)', fontWeight: 600, fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {exName(e.exerciseId)} · 목표 {e.targetWeight > 0 ? `${e.targetWeight}kg·` : ''}{e.targetReps}회×{e.targetSets}
+                  </div>
+                  <Link to={`/trend/${e.exerciseId}`} style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', flexShrink: 0, marginLeft: 8 }}>추이 ›</Link>
                 </div>
                 <div className="rec-sets" style={{ marginTop: 0 }}>
                   {e.sets.map((x, j) => (

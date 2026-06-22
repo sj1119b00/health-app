@@ -55,7 +55,7 @@ describe('History 기록 삭제', () => {
 })
 
 describe('History ⏱ 총 운동 시간', () => {
-  it('durationSec가 있으면 상세에 "⏱ N분"이 보인다', async () => {
+  it('durationSec가 있으면 상세에 "⏱ m:ss"가 보인다', async () => {
     const exs = await listExercises()
     const bench = exs.find((e) => e.name === '벤치프레스')!
     await addSession({
@@ -66,7 +66,7 @@ describe('History ⏱ 총 운동 시간', () => {
       }],
     })
     renderHistory()
-    expect(await screen.findByText('⏱ 38분')).toBeInTheDocument()
+    expect(await screen.findByText('⏱ 38:00')).toBeInTheDocument()
   })
 })
 

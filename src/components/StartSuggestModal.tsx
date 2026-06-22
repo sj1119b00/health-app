@@ -95,10 +95,10 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
                   />
                   <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>kg</span>
                 </span>
-                {/* 제안 이유: 프레임처럼 무게 행 안에 인라인으로 둔다 */}
-                <span style={{ fontWeight: 500, fontSize: '.69rem', color: 'var(--muted)', flex: 1 }}>
-                  {r.reason}
-                </span>
+              </div>
+              {/* 제안 이유: 좁은 화면에서 어색하게 끼지 않도록 무게 줄 아래 한 줄로 */}
+              <div style={{ fontWeight: 500, fontSize: '.72rem', color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
+                {r.reason}
               </div>
             </div>
           )

@@ -216,7 +216,7 @@ export default function RoutineEdit() {
 
   function addExerciseRow(exerciseId: number) {
     if (addedIds.has(exerciseId)) return // 중복 방지
-    setExpanded(routine.exercises.length) // 새로 담은 운동은 펼쳐서 바로 무게 입력
+    setExpanded(null) // 기본 무게·횟수·세트는 항상 보이므로 세부 설정은 접힌 채로 추가
     setRoutine((r) => ({
       ...r,
       exercises: [...r.exercises, { exerciseId, targetWeight: 0, targetReps: 10, targetSets: 3, restSeconds: defaultRest }],
@@ -322,7 +322,7 @@ export default function RoutineEdit() {
         <button className="hchip muted-chip" onClick={() => navigate('/')}>취소</button>
       </div>
 
-      <div className="section-title" style={{ margin: '0 2px 6px' }}>루틴 이름</div>
+      <div className="section-title" style={{ margin: '0 2px 6px' }}>이름</div>
       <input placeholder="예: 가슴" data-tour="routine-name" value={routine.name}
         onChange={(e) => update({ name: e.target.value })}
         style={{ fontWeight: 700, marginBottom: 18 }} />
@@ -344,36 +344,23 @@ export default function RoutineEdit() {
         const ex = exById[re.exerciseId]
         const bodyweight = ex?.equipment === 'bodyweight'
         const last = idx === routine.exercises.length - 1
-        const isExp = expanded === idx
-        const summary = re.setTargets
-          ? `세트별 목표 · ${re.targetSets}세트`
-          : `${!bodyweight ? `${re.targetWeight || '–'}kg · ` : ''}${re.targetReps}회 × ${re.targetSets}세트`
+        const detailOpen = expanded === idx
         return (
           <div key={idx}>
             <div className="card">
-              <div className="between" style={{ alignItems: 'flex-start' }}>
-                <button type="button" className="exname" onClick={() => setExpanded(isExp ? null : idx)} style={{ flex: 1, textAlign: 'left' }}>
-                  <span className="title-lg">{ex?.name ?? '(삭제된 운동)'}</span>
-                  <span className="small-muted" style={{ display: 'block' }}>
-                    {ex ? `${ex.muscle} · ` : ''}{summary}{' '}
-                    <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>{isExp ? '접기 ▴' : '편집 ▾'}</span>
-                  </span>
-                </button>
+              <div className="between" style={{ alignItems: 'flex-start', marginBottom: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div className="title-lg">{ex?.name ?? '(삭제된 운동)'}</div>
+                  {ex && <div className="small-muted">{EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle}</div>}
+                </div>
                 <div className="row" style={{ gap: 5, flex: '0 0 auto' }}>
                   <button style={reorderBtn(idx === 0)} onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
                   <button style={reorderBtn(last)} onClick={() => move(idx, 1)} disabled={last} aria-label="아래로">↓</button>
                 </div>
               </div>
 
-              {isExp && (
-                <div style={{ marginTop: 12 }}>
-                  {ex && (
-                    <button type="button" className="ghost"
-                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 12, fontWeight: 700, marginBottom: 10 }}
-                      onClick={() => setPickerFor(pickerFor === idx ? null : idx)}>
-                      {EQUIPMENT_LABELS[ex.equipment]} · 종목 변경 {pickerFor === idx ? '▴' : '▾'}
-                    </button>
-                  )}
+              {/* 무게 · 횟수 · 세트 (세트별 목표면 세트별 편집) — 항상 표시 */}
+              <div>
                   {re.setTargets ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                       {re.setTargets.map((st, si) => {
@@ -460,25 +447,44 @@ export default function RoutineEdit() {
                       </div>
                     </div>
                   )}
-                  <div className="row" style={{ alignItems: 'flex-end', gap: 8, marginTop: 9 }}>
+              </div>
+
+              {/* 세부 설정 (접힘): 종목 변경 · 휴식 · 세트별로 다르게 */}
+              <button type="button" className="ghost"
+                style={{ minHeight: 0, padding: '7px 2px 2px', marginTop: 4, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
+                onClick={() => setExpanded(detailOpen ? null : idx)} aria-expanded={detailOpen}>
+                세부 설정 {detailOpen ? '▴' : '▾'}
+              </button>
+              {detailOpen && (
+                <div style={{ marginTop: 6 }}>
+                  {ex && (
+                    <button type="button" className="ghost"
+                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 12, fontWeight: 700, marginBottom: 10, display: 'block' }}
+                      onClick={() => setPickerFor(pickerFor === idx ? null : idx)}>
+                      종목 변경 {pickerFor === idx ? '▴' : '▾'}
+                    </button>
+                  )}
+                  <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
                     <div className="field" style={{ gap: 4 }}><span>휴식(초)</span>
                       <Stepper value={re.restSeconds} step={5} ariaLabel="휴식 시간"
                         onChange={(n) => updateExercise(idx, { restSeconds: n })} />
                     </div>
                   </div>
-                  <div className="between" style={{ marginTop: 9, alignItems: 'center' }}>
-                    <button type="button" className="ghost"
-                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 11, fontWeight: 700 }}
-                      onClick={() => toggleSetTargets(idx, !re.setTargets)}>
-                      {re.setTargets ? '세트 공통으로' : '세트별로 다르게'}
-                    </button>
-                    <button className="ghost" onClick={() => removeExercise(idx)}
-                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>
-                      삭제
-                    </button>
-                  </div>
+                  <button type="button" className="ghost"
+                    style={{ minHeight: 0, padding: '8px 4px 2px', color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
+                    onClick={() => toggleSetTargets(idx, !re.setTargets)}>
+                    {re.setTargets ? '세트 공통으로' : '세트별로 다르게'}
+                  </button>
                 </div>
               )}
+
+              {/* 삭제 — 항상 */}
+              <div style={{ textAlign: 'right', marginTop: 8 }}>
+                <button className="ghost" onClick={() => removeExercise(idx)}
+                  style={{ minHeight: 0, padding: '2px 4px', color: 'var(--amber)', fontSize: 12, fontWeight: 700 }}>
+                  삭제
+                </button>
+              </div>
             </div>
             {pickerFor === idx && (
               <ExercisePicker title="운동 바꾸기" catalog={catalog} excludeIds={pickerExclude}

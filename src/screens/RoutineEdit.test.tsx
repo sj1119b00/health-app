@@ -41,9 +41,15 @@ async function addByName(name: string) {
   fireEvent.click(await screen.findByText(name, { selector: '.picker-name' }))
 }
 
-/** cardIdx 카드의 "종목 변경"을 열고 이름으로 교체한다 */
+/** cardIdx 카드의 "세부 설정"을 펼친다(종목 변경·휴식·세트별 등 고급 설정) */
+function openDetail(cardIdx = 0) {
+  fireEvent.click(screen.getAllByText(/세부 설정/)[cardIdx])
+}
+
+/** cardIdx 카드의 세부 설정을 펼치고 "종목 변경"으로 이름 교체한다 */
 async function swapByName(name: string, cardIdx = 0) {
-  fireEvent.click(screen.getAllByText(/종목 변경/)[cardIdx])
+  if (screen.queryAllByText(/종목 변경/).length === 0) openDetail(cardIdx) // 이미 펼쳐졌으면 다시 토글하지 않음
+  fireEvent.click(screen.getAllByText(/종목 변경/)[0])
   fireEvent.click(await screen.findByText(name, { selector: '.picker-name' }))
 }
 
@@ -94,7 +100,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     await addByName('벤치프레스')
     await addByName('인클라인 벤치프레스')
-    fireEvent.click(asCard('벤치프레스')!) // 첫 카드 펼치기(기본 접힘)
+    openDetail(0) // 첫 카드 세부 설정 펼치기(기본 접힘)
     fireEvent.click(screen.getAllByText(/종목 변경/)[0]) // 첫 카드 변경 열기
     expect(inPicker('벤치프레스')).toBeInTheDocument() // 자기 자신
     expect(inPicker('인클라인 벤치프레스')).not.toBeInTheDocument() // 다른 카드에 담김
@@ -147,6 +153,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     fireEvent.change(screen.getByPlaceholderText('예: 가슴'), { target: { value: '가슴' } })
     await addByName('벤치프레스')
+    openDetail(0) // 세부 설정에서 세트별 토글 접근
     fireEvent.click(screen.getByText('세트별로 다르게')) // 토글 ON (기본 3세트)
     expect(screen.getAllByLabelText(/세트 무게$/)).toHaveLength(3)
     fireEvent.change(screen.getByLabelText('1세트 무게'), { target: { value: '40' } })
@@ -167,6 +174,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     fireEvent.change(screen.getByPlaceholderText('예: 가슴'), { target: { value: '가슴' } })
     await addByName('벤치프레스')
+    openDetail(0) // 세부 설정에서 세트별 토글 접근
     fireEvent.click(screen.getByText('세트별로 다르게')) // 토글 ON (기본 3세트)
     fireEvent.click(screen.getByLabelText('1세트 드롭세트')) // 1세트를 드롭세트로
     fireEvent.change(screen.getByLabelText('1세트 드롭 1 무게'), { target: { value: '100' } })

@@ -141,10 +141,7 @@ export default function Settings() {
   if (!section) {
     return (
       <div>
-        <div className="between" style={{ marginBottom: 18 }}>
-          <h1 className="title-lg" style={{ fontSize: 22 }}>설정</h1>
-          <button className="hchip muted-chip" onClick={() => navigate('/')}>홈</button>
-        </div>
+        <h1>설정</h1>
         <div className="menu-group">
           {menuRow('👤', '개인 설정', '루틴 · 목표 · 1RM · 신체정보 · 체성분', () => navigate('/settings/personal'))}
           {menuRow('💾', '데이터', '내보내기 · 불러오기 · 되돌리기', () => navigate('/settings/data'))}

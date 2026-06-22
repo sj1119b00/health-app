@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { RECOMMENDED_ROUTINES, type RecommendedRoutine } from '../data/recommendedRoutines'
 import { importRoutines } from '../repo'
 
@@ -23,8 +23,8 @@ export default function Recommended() {
   return (
     <div>
       <div className="topbar">
-        <h1 className="title-lg" style={{ fontSize: 22 }}>추천 루틴</h1>
-        <Link to="/"><span className="hchip muted-chip">닫기</span></Link>
+        <button className="backbtn" aria-label="뒤로" onClick={() => navigate(-1)}>‹</button>
+        <h1 style={{ margin: 0 }}>추천 루틴</h1>
       </div>
 
       <p className="muted" style={{ margin: '0 0 18px', fontSize: 13, lineHeight: 1.6 }}>
