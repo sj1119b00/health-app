@@ -3,7 +3,7 @@ import { resolveOneRm } from './oneRepMax'
 import { prescribe, roundToIncrement } from './prescription'
 import { workingWeight, decideProgression } from './progression'
 import { elapsedDays, detrainFactor } from './detraining'
-import { PRESCRIPTION } from './suggestionConstants'
+import { REP_RANGE } from './suggestionConstants'
 
 export interface Suggestion {
   exerciseId: number
@@ -74,8 +74,8 @@ export function suggestNextTargets(
       }
 
       // 기록 기반 자가학습 더블 프로그레션 (세션 저장 목표값 의존 X — 자유운동에선 가짜라서).
-      const goalTop = PRESCRIPTION[settings.goal].reps
-      const d = decideProgression(history, ex.incrementKg, goalTop)
+      // 목표별 반복수 범위로 판정(근력 저반복도 정상 동작).
+      const d = decideProgression(history, ex.incrementKg, REP_RANGE[settings.goal])
       if (d.kind === 'deload') {
         const reason = d.reason === 'returned'
           ? `오랜만에 복귀했네요 → 가볍게 ${d.weight}kg부터 다시 쌓아가요.`
@@ -91,7 +91,7 @@ export function suggestNextTargets(
         return {
           ...blank, suggestedWeight: d.weight, raised: true, targetReps: d.repsReset, basis: 'progression',
           lowConfidence: d.lowConfidence, lastSets, lastTargetWeight,
-          reason: `${base}kg에서 ${d.lastReps}회로 정체됐어요(당신의 증량 기준 ${d.ceiling}회) → ${ex.incrementKg}kg 올려요. 모든 세트가 이 횟수를 넘으면 또 올려드릴게요.${oneRmSuffix(ex, allSessions, settings)}`,
+          reason: `${base}kg에서 ${d.lastReps}회로 정체됐어요(당신의 증량 기준 약 ${d.ceiling}회) → ${ex.incrementKg}kg 올려요. 모든 세트가 이 횟수를 넘으면 또 올려드릴게요.${oneRmSuffix(ex, allSessions, settings)}`,
         }
       }
       // build/hold — 천장 전이거나 같은무게 기록 부족: 반복수부터 쌓기.

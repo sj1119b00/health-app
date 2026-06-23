@@ -24,8 +24,8 @@ export default function RecommendBodyLogToggles({ settings, onPatch }: Props) {
     <>
       <button className="menurow" aria-pressed={suggestOn} onClick={() => onPatch({ suggestWeight: !suggestOn })}>
         <span>
-          <span className="mr-label">🏋️ 무게 추천 받기</span>
-          <span className="mr-sub" style={{ display: 'block' }}>기록을 보고 다음 무게를 먼저 제안해요</span>
+          <span className="mr-label">🏋️ 무게·횟수 추천 받기</span>
+          <span className="mr-sub" style={{ display: 'block' }}>기록을 보고 무게를 올릴지·횟수를 더 쌓을지 먼저 알려줘요</span>
         </span>
         <span className="mr-val">{suggestOn ? '켜짐' : '꺼짐'}</span>
       </button>

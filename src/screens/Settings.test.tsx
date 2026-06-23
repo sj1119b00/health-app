@@ -45,7 +45,7 @@ describe('Settings 섹션 메뉴', () => {
 describe('Settings 무게추천·체성분 토글', () => {
   it('무게 추천 받기를 끄면 suggestWeight=false로 저장된다', async () => {
     renderSettings('/settings/personal')
-    const btn = await screen.findByText('🏋️ 무게 추천 받기')
+    const btn = await screen.findByText('🏋️ 무게·횟수 추천 받기')
     expect(screen.getByText('켜짐')).toBeInTheDocument() // 기본 켜짐
     fireEvent.click(btn)
     await waitFor(async () => {
