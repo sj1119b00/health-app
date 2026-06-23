@@ -749,22 +749,41 @@ export default function Workout() {
     ? activeIndex
     : firstIncomplete >= 0 ? firstIncomplete : 0
 
+  // 카드 표시 순서: 펼친(활성) 운동을 항상 맨 위로, 모든 세트를 완료한 운동은 맨 아래로.
+  // 같은 그룹 안에서는 원래 순서를 유지한다(안정 정렬). 실제 인덱스(ei)는 그대로 두고 표시만 재배치.
+  const cardRank = (i: number): number => {
+    if (i === effectiveActive) return 0
+    const e = work[i]
+    const fullyDone = e.sets.length > 0 && e.sets.every((s) => s != null)
+    return fullyDone ? 2 : 1
+  }
+  const displayOrder = work.map((_, i) => i).sort((a, b) => cardRank(a) - cardRank(b))
+
   // ── 진행 화면: 세트 기록 + 휴식 타이머(프레임 5·6) ───────
   return (
     <div>
       {bodyPrompt && (
         <BodyCompPrompt fields={bodyLog.fields} onSave={(m) => void saveBody(m)} onSkip={() => setBodyPrompt(false)} />
       )}
-      <div className="topbar" style={{ marginBottom: 14 }}>
-        <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ margin: 0 }}>{routineName || '자유 운동'}</h1>
-          <div className="num-font" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>⏱ {formatElapsed(elapsed)}<span style={{ color: 'var(--slate-400)', fontWeight: 600 }}> · 운동 중</span></div>
+      {/* 상단 고정 헤더: 타이머·제목·종료 (+ 휴식 중엔 휴식 타이머). 운동 목록만 스크롤된다. */}
+      <div style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--bg)' }}>
+        <div className="topbar" style={{ margin: '0 0 4px' }}>
+          <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h1 style={{ margin: 0 }}>{routineName || '자유 운동'}</h1>
+            <div className="num-font" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>⏱ {formatElapsed(elapsed)}<span style={{ color: 'var(--slate-400)', fontWeight: 600 }}> · 운동 중</span></div>
+          </div>
+          <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>운동 종료</button>
         </div>
-        <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>운동 종료</button>
+        {timer.running && (
+          <div style={{ paddingTop: 8, paddingBottom: 12 }}>
+            <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
+              onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
+          </div>
+        )}
       </div>
 
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginTop: 14, marginBottom: 16 }}>
         <div className="between" style={{ alignItems: 'baseline', marginBottom: 7 }}>
           <span className="small-muted" style={{ fontWeight: 600 }}>전체 진행</span>
           <span>
@@ -779,15 +798,8 @@ export default function Workout() {
 
       <OverlayPermissionBanner />
 
-      {timer.running && (
-        // 휴식 타이머: 운동 목록을 스크롤해도 항상 보이도록 상단 고정. 배경+하단여백으로 가림.
-        <div style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--bg)', paddingBottom: 14 }}>
-          <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
-            onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
-        </div>
-      )}
-
-      {work.map((e, ei) => {
+      {displayOrder.map((ei) => {
+        const e = work[ei]
         const ex = exById[e.exerciseId]
         const weighted = ex?.equipment !== 'bodyweight'
         const name = ex?.name ?? '(운동)'

@@ -12,28 +12,28 @@ export default function RestTimerBar({ secondsLeft, total, onAddTime, onSkip }: 
   const mmss = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
   return (
     <div style={{
-      background: '#111a2e', borderRadius: 24, padding: '20px 18px',
+      background: '#111a2e', borderRadius: 20, padding: '14px 16px',
       boxShadow: '0 18px 40px -22px rgba(15,23,42,.55)',
     }}>
-      <div style={{ textAlign: 'center', color: '#fff', fontSize: 16, fontWeight: 800, marginBottom: 4 }}>
+      <div style={{ textAlign: 'center', color: '#fff', fontSize: 14, fontWeight: 800, marginBottom: 3 }}>
         휴식 중 · 다음 세트까지
       </div>
       <div aria-hidden style={{
-        width: 184, height: 184, borderRadius: '50%', margin: '8px auto 16px',
+        width: 122, height: 122, borderRadius: '50%', margin: '6px auto 12px',
         display: 'grid', placeItems: 'center',
         background: `conic-gradient(var(--accent) ${frac * 360}deg, #2c3a55 0)`,
       }}>
         <div style={{
-          width: 148, height: 148, borderRadius: '50%', background: '#111a2e',
+          width: 98, height: 98, borderRadius: '50%', background: '#111a2e',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         }}>
-          <span style={{ fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', fontSize: 48, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{mmss}</span>
-          <span style={{ fontSize: 13, color: '#94a3b8', fontWeight: 600, marginTop: 4 }}>남음</span>
+          <span style={{ fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', fontSize: 32, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{mmss}</span>
+          <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginTop: 3 }}>남음</span>
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button onClick={onAddTime} style={{ flex: 1, minHeight: 54, borderRadius: 15, border: 'none', fontWeight: 800, fontSize: 15, background: '#2c3a55', color: '#fff', boxShadow: 'none' }}>+30초</button>
-        <button onClick={onSkip} style={{ flex: 1, minHeight: 54, borderRadius: 15, border: 'none', fontWeight: 800, fontSize: 15, background: '#fff', color: 'var(--ink)', boxShadow: 'none' }}>건너뛰기</button>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button onClick={onAddTime} style={{ flex: 1, minHeight: 44, borderRadius: 13, border: 'none', fontWeight: 800, fontSize: 14, background: '#2c3a55', color: '#fff', boxShadow: 'none' }}>+30초</button>
+        <button onClick={onSkip} style={{ flex: 1, minHeight: 44, borderRadius: 13, border: 'none', fontWeight: 800, fontSize: 14, background: '#fff', color: 'var(--ink)', boxShadow: 'none' }}>건너뛰기</button>
       </div>
     </div>
   )
