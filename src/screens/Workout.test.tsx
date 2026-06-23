@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
-import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession } from '../repo'
+import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession, getSettings, saveSettings } from '../repo'
 import Workout from './Workout'
 
 beforeEach(async () => {
@@ -342,6 +342,33 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '55' } })
     const saved = JSON.parse(localStorage.getItem('health:freeWorkout')!)
     expect(saved.work[0].drafts[0].weight).toBe(55)
+  })
+
+  it('무게 추천 OFF면 루틴 시작 시 제안 모달이 안 뜬다', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await saveRoutine({
+      name: '가슴 루틴', order: 0,
+      exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }],
+    })
+    // 천장(12회) 도달한 최근 2세션 → 평소라면 증량 제안 모달이 뜬다
+    const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
+    const ceil = [
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+    ]
+    for (const d of [day(5), day(2)]) {
+      await addSession({ routineId: 0, date: d, note: '', entries: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, sets: ceil }] })
+    }
+    const s = await getSettings()
+    await saveSettings({ ...s, suggestWeight: false })
+
+    renderWorkout()
+    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    // 제안 모달 없이 바로 운동 화면
+    expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(screen.queryByText('오늘은 무게를 조정해볼까요?')).not.toBeInTheDocument()
   })
 
   it('자동저장: 입력값은 나갔다 와도(재마운트) 유지된다', async () => {

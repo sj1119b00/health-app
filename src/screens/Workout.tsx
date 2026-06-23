@@ -335,7 +335,8 @@ export default function Workout() {
     const r = await getRoutine(rid)
     if (!r?.id) return
     const built = { id: r.id, name: r.name, entries: buildEntriesFrom(r, perf) }
-    const rows = buildStartSuggestions(r, sessions, exMap, settings, Date.now(), perf)
+    // 무게 추천 끔(suggestWeight===false)이면 시작 제안 모달을 띄우지 않는다(지난번 무게로 미리채움·참고표시는 유지).
+    const rows = settings.suggestWeight === false ? [] : buildStartSuggestions(r, sessions, exMap, settings, Date.now(), perf)
     if (rows.length > 0) { setPending({ built, rows }); return }
     commitStart(built)
   }
