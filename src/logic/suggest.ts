@@ -3,7 +3,7 @@ import { resolveOneRm } from './oneRepMax'
 import { prescribe, roundToIncrement } from './prescription'
 import { workingWeight, decideProgression } from './progression'
 import { elapsedDays, detrainFactor } from './detraining'
-import { REP_RANGE } from './suggestionConstants'
+import { REP_RANGE, DELOAD_PCT } from './suggestionConstants'
 
 export interface Suggestion {
   exerciseId: number
@@ -81,7 +81,7 @@ export function suggestNextTargets(
           ? `오랜만에 복귀했네요 → 가볍게 ${d.weight}kg부터 다시 쌓아가요.`
           : d.reason === 'stuck'
             ? `이 무게가 아직 버거워 보여요(${d.lastReps}회) → ${d.weight}kg로 살짝 낮춰 반복수부터 쌓아요.`
-            : `이 무게에서 반복수가 줄고 있어요 → 약 10% 낮춰(${d.weight}kg) 폼을 다지고 다시 올려요.`
+            : `이 무게에서 반복수가 줄고 있어요 → 약 ${Math.round(DELOAD_PCT * 100)}% 낮춰(${d.weight}kg) 폼을 다지고 다시 올려요.`
         return {
           ...blank, suggestedWeight: d.weight, lowered: true, basis: 'progression',
           lowConfidence: d.lowConfidence, lastSets, lastTargetWeight, reason,
@@ -91,7 +91,7 @@ export function suggestNextTargets(
         return {
           ...blank, suggestedWeight: d.weight, raised: true, targetReps: d.repsReset, basis: 'progression',
           lowConfidence: d.lowConfidence, lastSets, lastTargetWeight,
-          reason: `${base}kg에서 ${d.lastReps}회로 정체됐어요(당신의 증량 기준 약 ${d.ceiling}회) → ${ex.incrementKg}kg 올려요. 모든 세트가 이 횟수를 넘으면 또 올려드릴게요.${oneRmSuffix(ex, allSessions, settings)}`,
+          reason: `${base}kg에서 ${d.lastReps}회로 정체됐어요(당신의 증량 기준 약 ${d.ceiling}회) → ${ex.incrementKg}kg 올려요. 이 무게에 익숙해지면 또 올려드릴게요.${oneRmSuffix(ex, allSessions, settings)}`,
         }
       }
       // build/hold — 천장 전이거나 같은무게 기록 부족: 반복수부터 쌓기.

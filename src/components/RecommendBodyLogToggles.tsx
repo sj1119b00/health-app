@@ -17,6 +17,7 @@ export default function RecommendBodyLogToggles({ settings, onPatch }: Props) {
 
   const toggleField = (f: BodyField) => {
     const next = fields.includes(f) ? fields.filter((x) => x !== f) : [...fields, f]
+    if (next.length === 0) return // 최소 1개 유지(0개면 다음 운동에 전부 다시 묻는 모순 방지)
     onPatch({ bodyLogFields: next })
   }
 

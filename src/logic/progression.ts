@@ -166,8 +166,9 @@ export function decideProgression(
   if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 <= range.lo - STUCK_MARGIN) {
     return { kind: 'deload', weight: deloadWeight(), ceiling, lastReps: r0, reason: 'stuck', lowConfidence }
   }
-  // (C) BUMP — 천장 부근에서 정체(증량 게이트도 ±1회 슬랙, 대칭). 리셋은 목표범위 하한.
-  if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 >= ceiling - REP_TOL) {
+  // (C) BUMP — 천장(목표 reps)에 도달한 채 정체. 증량은 천장을 실제로 찍어야(조기발화 방지),
+  //     정체 판정만 ±1회 슬랙. 리셋은 목표범위 하한.
+  if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 >= ceiling) {
     const weight = roundToIncrement(base + inc, inc)
     return { kind: 'bump', weight, repsReset: range.lo, ceiling, lastReps: r0, lowConfidence }
   }

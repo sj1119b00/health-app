@@ -126,19 +126,23 @@ describe('decideProgression', () => {
     if (d.kind === 'deload') expect(d.weight).toBeLessThanOrEqual(95)
   })
 
-  // ── 근력 목표(저반복)에서도 정상 동작해야 한다(리뷰 P0 회귀 방지) ──
+  // ── 근력 목표(저반복)에서도 정상 동작해야 한다(리뷰 P0/R2 회귀 방지) ──
   it('근력: 5×5를 2세션 채우면 bump(영구 build 아님)', () => {
     const h = [sess('2026-06-10', 100, 5), sess('2026-06-07', 100, 5)]
     const d = decideProgression(h, 5, STR)
     expect(d.kind).toBe('bump')
     if (d.kind === 'bump') { expect(d.weight).toBe(105); expect(d.repsReset).toBe(3) }
   })
-  it('근력: 3회 정체는 아직 build(범위 안, 천장 전)', () => {
+  it('근력: 4회 정체는 아직 build(천장 5 미도달 — 조기 bump 방지)', () => {
+    const h = [sess('2026-06-10', 100, 4), sess('2026-06-07', 100, 4)]
+    expect(decideProgression(h, 5, STR).kind).toBe('build')
+  })
+  it('근력: 3회 정체는 build(범위 안, 천장 전)', () => {
     const h = [sess('2026-06-10', 100, 3), sess('2026-06-07', 100, 3)]
     expect(decideProgression(h, 5, STR).kind).toBe('build')
   })
-  it('근력: 1회 정체는 stuck(범위 하한−2 이하 = 너무 무거움)', () => {
-    const h = [sess('2026-06-10', 100, 1), sess('2026-06-07', 100, 1)]
+  it('근력: 2회 정체는 stuck(범위 하한−1 이하 = 너무 무거움 — R2 사각 해소)', () => {
+    const h = [sess('2026-06-10', 100, 2), sess('2026-06-07', 100, 2)]
     const d = decideProgression(h, 5, STR)
     expect(d.kind).toBe('deload')
     if (d.kind === 'deload') expect(d.reason).toBe('stuck')
