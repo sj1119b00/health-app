@@ -20,13 +20,28 @@ export interface Suggestion {
 
 /** 해당 운동이 (수행 세트 1개 이상으로) 등장하는 세션을 최신순으로. */
 function exerciseSessions(exerciseId: number, all: Session[]): { date: string; id?: number; entry: SessionEntry }[] {
-  const out: { date: string; id?: number; entry: SessionEntry }[] = []
+  // 같은 날(YYYY-MM-DD) 같은 운동을 여러 번 기록해도 진행 판정에선 '하루=한 세션'으로 합친다(세트 이어붙임)
+  // → "연속 2세션"이 '연속 2일'을 뜻하게(오전·오후 비교로 조기 증감 방지). 기록 화면 표시는 세션별 카드 그대로.
+  const byDay = new Map<string, { date: string; id?: number; entry: SessionEntry }>()
   for (const s of all) {
     const entry = s.entries.find((e) => e.exerciseId === exerciseId)
-    if (entry && entry.sets.some((x) => x.status !== 'skipped')) out.push({ date: s.date, id: s.id, entry })
+    if (!entry || !entry.sets.some((x) => x.status !== 'skipped')) continue
+    const day = s.date.slice(0, 10)
+    const prev = byDay.get(day)
+    if (!prev) {
+      byDay.set(day, { date: s.date, id: s.id, entry })
+    } else {
+      // 같은 날 두 번째 기록: 세트를 합치고, 더 늦은 시각/큰 id를 대표로.
+      const later = s.date > prev.date || (s.date === prev.date && (s.id ?? 0) > (prev.id ?? 0))
+      byDay.set(day, {
+        date: later ? s.date : prev.date,
+        id: later ? s.id : prev.id,
+        entry: { ...prev.entry, sets: [...prev.entry.sets, ...entry.sets] },
+      })
+    }
   }
   // 같은 날짜(또는 날짜만 있는 옛 기록)의 동점은 삽입 id 내림차순으로 결정적 정렬.
-  return out.sort((a, b) => b.date.localeCompare(a.date) || (b.id ?? 0) - (a.id ?? 0))
+  return [...byDay.values()].sort((a, b) => b.date.localeCompare(a.date) || (b.id ?? 0) - (a.id ?? 0))
 }
 
 function oneRmSuffix(exercise: Exercise, sessions: Session[], settings: Settings): string {
