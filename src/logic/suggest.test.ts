@@ -81,6 +81,14 @@ describe('suggestNextTargets', () => {
     expect(s[0]).toMatchObject({ suggestedWeight: 60, raised: false, basis: 'progression' })
   })
 
+  it('같은 날 두 번 기록은 한 논리 세션으로 묶여 조기 증량하지 않는다', () => {
+    const top = () => [set('done', 60, 12), set('done', 60, 12), set('done', 60, 12)]
+    // 같은 날(06-12) 오전·오후 두 번 천장(12회) — 그룹핑 안 하면 2세션으로 보여 bump됨
+    const sameDay = [sess('2026-06-12T01:00:00Z', top()), sess('2026-06-12T09:00:00Z', top())]
+    const s = suggestNextTargets(routine, sameDay, byId, settings, NOW)
+    expect(s[0].raised).toBe(false) // 하루=한 세션 → 2세션 아님 → 증량 보류
+  })
+
   it('오래 쉼(>21일) → 디트레이닝 감량, basis=detraining', () => {
     // 마지막 수행 2026-05-01 → 45일 경과(ceil=7주). reduction=(7-3)*2.5%=10% → 60×0.9=54 → 2.5단위 반올림 55
     const s = suggestNextTargets(routine, [sess('2026-05-01', full())], byId, settings, NOW)
