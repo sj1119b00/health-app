@@ -16,6 +16,19 @@ export const PRESCRIPTION: Record<TrainingGoal, { pct: number; reps: number }> =
 // ── 점진적 과부하 (검증됨: 보고서 C장, NSCA 2-for-2) ──────
 export const PROGRESSION_CONSECUTIVE = 2 // 2세션 연속 목표 달성 시 증량
 
+// ── 점진증량: 기록 기반 개인 천장 학습(배워서 올린다) ──────
+// 모두 suggestionConstants 한 곳에서 튜닝. 근거: ACSM 2-10%·NSCA 2-for-2 + 2026-06-23 딥리서치/적대적 검증.
+export const PROGRESSION_WINDOW = PROGRESSION_CONSECUTIVE // = 2, 같은 무게 최근 2세션으로 판정
+export const COLD_BUFFER = 2          // 증량 이력 없을 때 천장 = 목표상한 + 2
+export const REP_TOL = 1              // ±1회 흔들림 허용(증량·하락 게이트 대칭)
+export const STUCK_GAP = 3            // r0 ≤ 목표상한−3 이고 정체 → 너무 무거움(디로드)
+export const DELOAD_PCT = 0.10        // 디로드 폭 −10%
+export const MAX_BUMP_STEPS = 3       // 천장 학습: 증가가 inc*3 초과면 오타/단위오류로 폐기
+export const CEILING_RECENT_DAYS = 45 // 이 일수 넘은 증량 이벤트는 천장 표본에서 제외
+export const CEIL_MIN = 3             // 천장 하한 클램프
+export const CEIL_MAX = 30            // 천장 상한 클램프
+export const WEIGHT_EPS = 0.5         // "같은 무게" 절대 epsilon(kg). 실제 band = min(0.5, 0.49*inc)
+
 // ── 디트레이닝 (보수적 기본값: 보고서 D-2, 정확 %는 미검증) ──
 export const DETRAIN_GRACE_DAYS = 21 // 이 일수 이하면 감량 없음(근력 ~3주 유지)
 export const DETRAIN_PER_WEEK = 0.025 // 임계 후 주당 감량 비율

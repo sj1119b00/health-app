@@ -1,5 +1,10 @@
 import type { SessionEntry, SetRecord } from '../types'
-import { PROGRESSION_CONSECUTIVE } from './suggestionConstants'
+import {
+  PROGRESSION_CONSECUTIVE, PROGRESSION_WINDOW, COLD_BUFFER, REP_TOL, STUCK_GAP,
+  DELOAD_PCT, MAX_BUMP_STEPS, CEILING_RECENT_DAYS, CEIL_MIN, CEIL_MAX, WEIGHT_EPS,
+} from './suggestionConstants'
+import { elapsedDays } from './detraining'
+import { roundToIncrement } from './prescription'
 
 /** 실제로 가장 많이 든 무게(동률이면 높은 쪽). 수행 세트만 대상. */
 export function representativeWeight(sets: SetRecord[]): number {
@@ -26,4 +31,144 @@ export function metTarget(entry: SessionEntry): boolean {
 export function shouldRaise(entriesNewestFirst: SessionEntry[]): boolean {
   if (entriesNewestFirst.length < PROGRESSION_CONSECUTIVE) return false
   return entriesNewestFirst.slice(0, PROGRESSION_CONSECUTIVE).every(metTarget)
+}
+
+// ── 기록 기반 자가학습 더블 프로그레션 ─────────────────────────
+// 세션 저장 목표값(targetReps/targetWeight)에 의존하지 않는다 — 자유운동에선 가짜라서.
+// 실제 weight×reps×status + 날짜만 본다. 전부 제안용(자동 적용 X).
+
+const median = (xs: number[]): number => {
+  const a = [...xs].sort((x, y) => x - y)
+  const m = a.length >> 1
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2
+}
+const clampN = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x))
+/** "같은 무게" 판정 band(kg). 절대 0.5kg, 단 증분의 절반 미만으로 캡(진짜 1증분은 절대 안 묶이게). */
+const sameBand = (inc: number): number => Math.min(WEIGHT_EPS, 0.49 * inc)
+
+/**
+ * 작업무게: 빈도 ≥2인 최빈 무게(동률이면 높은 쪽). 모두 다르면(피라미드/탑싱글) 중앙값(최댓값 아님).
+ * representativeWeight와 달리 단발 헤비싱글이 작업무게를 납치하지 않는다. skipped 제외.
+ */
+export function workingWeight(sets: SetRecord[]): number {
+  const performed = sets.filter((s) => s.status !== 'skipped')
+  if (performed.length === 0) return 0
+  // 1) 빈도 ≥2인 최빈 무게(동률이면 높은 쪽) — 보통의 스트레이트 세트.
+  const counts = new Map<number, number>()
+  for (const s of performed) counts.set(s.weight, (counts.get(s.weight) ?? 0) + 1)
+  let best = 0
+  let bestCount = 1
+  for (const [wt, c] of counts) {
+    if (c >= 2 && (c > bestCount || (c === bestCount && wt > best))) { best = wt; bestCount = c }
+  }
+  if (bestCount >= 2) return best
+  // 2) 전부 다른 무게(피라미드/탑싱글): 총 반복수가 가장 많은 무게(동률이면 높은 쪽).
+  //    → 단발 저반복 헤비싱글이 작업무게를 납치하지 않는다(작업은 반복수 많은 곳에서 일어남).
+  const repsByWeight = new Map<number, number>()
+  for (const s of performed) repsByWeight.set(s.weight, (repsByWeight.get(s.weight) ?? 0) + s.reps)
+  let wBest = 0
+  let repsBest = -1
+  for (const [wt, r] of repsByWeight) {
+    if (r > repsBest || (r === repsBest && wt > wBest)) { wBest = wt; repsBest = r }
+  }
+  return wBest
+}
+
+/** 작업무게 부근 세트들의 reps 중앙값(MIN 아님 → 마지막 한 세트 노이즈에 강함). 없으면 null. */
+export function sessionReps(entry: SessionEntry, inc: number): number | null {
+  const W = workingWeight(entry.sets)
+  const band = sameBand(inc)
+  const at = entry.sets.filter((s) => s.status !== 'skipped' && Math.abs(s.weight - W) <= band)
+  if (at.length === 0) return null
+  return Math.round(median(at.map((s) => s.reps)))
+}
+
+/**
+ * 개인 천장 학습: 과거에 "무게를 올린" 시점의 직전(OLD) 무게 reps를 표본으로 모아 중앙값.
+ * 증량 이력 없으면 콜드스타트(목표상한 + COLD_BUFFER), lowConfidence.
+ */
+export function learnCeiling(
+  history: { date: string; entry: SessionEntry }[], inc: number, goalTop: number,
+): { ceiling: number; lowConfidence: boolean } {
+  const band = sameBand(inc)
+  const chrono = [...history].reverse() // oldest → newest
+  const pts = chrono
+    .map((h) => ({ date: h.date, w: workingWeight(h.entry.sets), reps: sessionReps(h.entry, inc) }))
+    .filter((p): p is { date: string; w: number; reps: number } => p.reps != null)
+
+  const samples: number[] = []
+  for (let i = 1; i < pts.length; i++) {
+    const prev = pts[i - 1]
+    const cur = pts[i]
+    const gap = Math.abs(elapsedDays(prev.date, Date.parse(cur.date)))
+    const realBump = cur.w >= prev.w + inc - band // 진짜 1증분 이상 ↑(부동소수 슬랙만)
+    const sane = cur.w - prev.w <= MAX_BUMP_STEPS * inc // 오타/단위오류 점프 제외
+    const recent = gap <= CEILING_RECENT_DAYS // 오래된 시기는 지금을 정의 못 함
+    if (realBump && sane && recent) samples.push(prev.reps) // OLD 무게의 reps = 천장 표본
+  }
+  if (samples.length === 0) {
+    return { ceiling: clampN(goalTop + COLD_BUFFER, CEIL_MIN, CEIL_MAX), lowConfidence: true }
+  }
+  const sorted = [...samples].sort((a, b) => a - b)
+  const core = sorted.length >= 4 ? sorted.slice(1, -1) : sorted // ≥4면 1상·1하 트림
+  let c = Math.round(median(core))
+  c = clampN(c, goalTop - 2, goalTop + 6) // 목표 상대 band
+  return { ceiling: clampN(c, CEIL_MIN, CEIL_MAX), lowConfidence: samples.length === 1 }
+}
+
+/** 최신부터 같은 작업무게가 이어지는 구간의 reps(최신우선). band 밖이거나 null이면 멈춘다. */
+export function sameWeightRun(history: { entry: SessionEntry }[], inc: number): number[] {
+  const band = sameBand(inc)
+  const W = workingWeight(history[0].entry.sets)
+  const out: number[] = []
+  for (const h of history) {
+    if (Math.abs(workingWeight(h.entry.sets) - W) > band) break
+    const r = sessionReps(h.entry, inc)
+    if (r == null) break
+    out.push(r)
+  }
+  return out
+}
+
+export type Decision =
+  | { kind: 'deload'; weight: number; ceiling: number; lastReps: number; reason: 'decline' | 'stuck' | 'returned' }
+  | { kind: 'bump'; weight: number; repsReset: number; ceiling: number; lastReps: number }
+  | { kind: 'build'; ceiling: number; lastReps: number | null }
+
+/**
+ * 같은 작업무게의 reps 추이로 결정: decline → stuck-low → bump → build (먼저 맞는 것).
+ * history는 최신우선. 디트레이닝(장기공백)은 호출 전에 이미 처리된다는 전제.
+ */
+export function decideProgression(
+  history: { date: string; entry: SessionEntry }[], inc: number, goalTop: number,
+): Decision & { lowConfidence: boolean } {
+  const base = workingWeight(history[0].entry.sets)
+  const { ceiling, lowConfidence } = learnCeiling(history, inc, goalTop)
+  const run = sameWeightRun(history, inc)
+  const r0 = run[0] ?? null
+  const r1 = run[1] ?? null
+  const enough = run.length >= PROGRESSION_WINDOW
+  const deloadWeight = (): number => {
+    const w = roundToIncrement(base * (1 - DELOAD_PCT), inc)
+    return Math.max(inc, Math.min(w, base - inc)) // 항상 진짜 ≥1증분 하락
+  }
+
+  // (A) DECLINE — reps가 흔들림 이상으로 후퇴(중앙값 기반이라 마지막 한 세트엔 안 흔들림).
+  if (enough && r0 != null && r1 != null && r0 < r1 - REP_TOL) {
+    const gap = Math.abs(elapsedDays(history[1].date, Date.parse(history[0].date)))
+    const reason = gap > CEILING_RECENT_DAYS ? 'returned' : 'decline'
+    return { kind: 'deload', weight: deloadWeight(), ceiling, lastReps: r0, reason, lowConfidence }
+  }
+  // (B) STUCK-LOW — 정체인데 목표상한보다 한참 낮음 = 너무 무거움.
+  if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 <= goalTop - STUCK_GAP) {
+    return { kind: 'deload', weight: deloadWeight(), ceiling, lastReps: r0, reason: 'stuck', lowConfidence }
+  }
+  // (C) BUMP — 천장 부근에서 정체(증량 게이트도 ±1회 슬랙, 대칭).
+  if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 >= ceiling - REP_TOL) {
+    const weight = roundToIncrement(base + inc, inc)
+    const repsReset = Math.max(goalTop - 2, Math.floor(ceiling * 0.6))
+    return { kind: 'bump', weight, repsReset, ceiling, lastReps: r0, lowConfidence }
+  }
+  // (D) BUILD — 아직 천장 전, 또는 같은무게 기록 부족.
+  return { kind: 'build', ceiling, lastReps: r0, lowConfidence }
 }
