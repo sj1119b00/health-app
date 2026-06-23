@@ -292,7 +292,7 @@ export default function Settings() {
           <div className="menu-group">
             <button className="menurow" onClick={() => void hardRefresh()}><span className="mr-label">↻ 완전 새로고침</span></button>
             <button className="menurow" onClick={() => navigate('/guide')}>
-              <span className="mr-label">🧪 사용법 체험</span>
+              <span className="mr-label">📖 사용 설명서</span>
               <span className="mr-chev">›</span>
             </button>
           </div>
