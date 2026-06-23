@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle } from '../types'
-import { incrementForMuscle, FREE_ROUTINE_ID, setVolume } from '../types'
+import { incrementFor, FREE_ROUTINE_ID, setVolume } from '../types'
 import {
   listExercises, listRoutines, getRoutine, listAllSessions,
   addSession, addExercise, getSettings, saveRoutine,
@@ -283,7 +283,7 @@ export default function Workout() {
   async function createAndAdd(draft: { name: string; muscle: Muscle; equipment: Equipment }) {
     const ex: Exercise = {
       name: draft.name, muscle: draft.muscle, equipment: draft.equipment,
-      incrementKg: draft.equipment === 'bodyweight' ? 0 : incrementForMuscle(draft.muscle),
+      incrementKg: incrementFor(draft.muscle, false, draft.equipment),
     }
     ex.id = await addExercise(ex)
     setCatalog(await listExercises())

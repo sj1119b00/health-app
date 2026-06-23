@@ -15,10 +15,11 @@ describe('DEFAULT_EXERCISES catalog', () => {
     }
   })
 
-  it('하체 무게 운동의 증가폭은 5, 그 외는 2.5', () => {
+  it('증가폭: 고립 1.25, 하체 컴파운드 5, 그 외 컴파운드 2.5', () => {
     for (const e of DEFAULT_EXERCISES) {
       if (e.equipment === 'bodyweight') continue
-      expect(e.incrementKg).toBe(e.muscle === '하체' ? 5 : 2.5)
+      const expected = e.isolation ? 1.25 : e.muscle === '하체' ? 5 : 2.5
+      expect(e.incrementKg).toBe(expected)
     }
   })
 

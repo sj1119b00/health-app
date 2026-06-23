@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, SetTarget, Equipment, Muscle } from '../types'
-import { EQUIPMENT_LABELS, incrementForMuscle } from '../types'
+import { EQUIPMENT_LABELS, incrementForMuscle, incrementFor } from '../types'
 import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings, latestBodyMetric,
 } from '../repo'
@@ -287,7 +287,7 @@ export default function RoutineEdit() {
       name: draft.name,
       muscle: draft.muscle,
       equipment: draft.equipment,
-      incrementKg: draft.equipment === 'bodyweight' ? 0 : incrementForMuscle(draft.muscle),
+      incrementKg: incrementFor(draft.muscle, false, draft.equipment),
     })
     setCatalog(await listExercises())
     addExerciseRow(newId)

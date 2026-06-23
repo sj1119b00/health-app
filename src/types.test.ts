@@ -1,5 +1,24 @@
 import { describe, it, expect } from 'vitest'
-import { setVolume, type SetRecord } from './types'
+import { setVolume, incrementFor, DEFAULT_SETTINGS, type SetRecord } from './types'
+
+describe('Settings 선택 필드', () => {
+  it('DEFAULT_SETTINGS는 새 선택필드를 강제하지 않는다(기존 동작 유지)', () => {
+    expect(DEFAULT_SETTINGS.suggestWeight).toBeUndefined()
+    expect(DEFAULT_SETTINGS.bodyLogEnabled).toBeUndefined()
+    expect(DEFAULT_SETTINGS.bodyLogFields).toBeUndefined()
+  })
+})
+
+describe('incrementFor', () => {
+  it('고립/대근육/머신/맨몸 구분', () => {
+    expect(incrementFor('하체', false, 'freeweight')).toBe(5)
+    expect(incrementFor('가슴', false, 'freeweight')).toBe(2.5)
+    expect(incrementFor('어깨', false, 'freeweight')).toBe(2.5)
+    expect(incrementFor('이두', true, 'freeweight')).toBe(1.25)
+    expect(incrementFor('하체', true, 'machine')).toBe(1.25) // 고립 우선
+    expect(incrementFor('가슴', false, 'bodyweight')).toBe(0)
+  })
+})
 
 describe('setVolume', () => {
   it('일반 세트는 무게×횟수', () => {
