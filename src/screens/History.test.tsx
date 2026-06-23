@@ -104,7 +104,8 @@ describe('History 기록 수정', () => {
     renderHistory()
     await screen.findByText('자유 운동', { selector: '.title-lg' })
     fireEvent.click(screen.getByLabelText('이 기록 수정'))
-    fireEvent.change(await screen.findByLabelText('운동 메모 1'), { target: { value: '폼 안정적' } })
+    fireEvent.click(await screen.findByText('＋ 메모')) // ExerciseMemo 펼치기
+    fireEvent.change(await screen.findByLabelText('운동 메모'), { target: { value: '폼 안정적' } })
     fireEvent.click(screen.getByText('저장'))
     await waitFor(async () => {
       expect((await db.sessions.toArray())[0].entries[0].note).toBe('폼 안정적')
