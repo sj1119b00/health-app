@@ -1,8 +1,9 @@
 import type { Exercise, Routine, Session, SessionEntry, SetRecord, Settings } from '../types'
 import { resolveOneRm } from './oneRepMax'
 import { prescribe, roundToIncrement } from './prescription'
-import { representativeWeight, shouldRaise } from './progression'
+import { workingWeight, decideProgression } from './progression'
 import { elapsedDays, detrainFactor } from './detraining'
+import { PRESCRIPTION } from './suggestionConstants'
 
 export interface Suggestion {
   exerciseId: number
@@ -18,13 +19,14 @@ export interface Suggestion {
 }
 
 /** 해당 운동이 (수행 세트 1개 이상으로) 등장하는 세션을 최신순으로. */
-function exerciseSessions(exerciseId: number, all: Session[]): { date: string; entry: SessionEntry }[] {
-  const out: { date: string; entry: SessionEntry }[] = []
+function exerciseSessions(exerciseId: number, all: Session[]): { date: string; id?: number; entry: SessionEntry }[] {
+  const out: { date: string; id?: number; entry: SessionEntry }[] = []
   for (const s of all) {
     const entry = s.entries.find((e) => e.exerciseId === exerciseId)
-    if (entry && entry.sets.some((x) => x.status !== 'skipped')) out.push({ date: s.date, entry })
+    if (entry && entry.sets.some((x) => x.status !== 'skipped')) out.push({ date: s.date, id: s.id, entry })
   }
-  return out.sort((a, b) => b.date.localeCompare(a.date))
+  // 같은 날짜(또는 날짜만 있는 옛 기록)의 동점은 삽입 id 내림차순으로 결정적 정렬.
+  return out.sort((a, b) => b.date.localeCompare(a.date) || (b.id ?? 0) - (a.id ?? 0))
 }
 
 function oneRmSuffix(exercise: Exercise, sessions: Session[], settings: Settings): string {
@@ -56,13 +58,13 @@ export function suggestNextTargets(
     // 2) 기록 있음 → 점진증량 + 디트레이닝
     if (history.length > 0) {
       const newest = history[0]
-      const performed = newest.entry.sets.filter((s) => s.status !== 'skipped')
-      const base = representativeWeight(newest.entry.sets)
+      const base = workingWeight(newest.entry.sets)
       const lastSets = newest.entry.sets
       const lastTargetWeight = newest.entry.targetWeight
       const days = elapsedDays(newest.date, nowMs)
       const factor = detrainFactor(days)
 
+      // 장기 휴식: 디트레이닝 감량이 먼저(아래 점진 판정의 "오래된 기록" 가드도 겸한다).
       if (factor < 1) {
         const w = Math.max(ex.incrementKg, roundToIncrement(base * factor, ex.incrementKg))
         return {
@@ -71,22 +73,34 @@ export function suggestNextTargets(
         }
       }
 
-      const raise = shouldRaise(history.map((h) => h.entry))
-      if (raise) {
-        // performed는 exerciseSessions 가드로 비지 않지만, 빈 배열 -Infinity 방지로 base 폴백
-        const top = performed.length > 0 ? Math.max(...performed.map((s) => s.weight)) : base
-        const w = roundToIncrement(top + ex.incrementKg, ex.incrementKg)
+      // 기록 기반 자가학습 더블 프로그레션 (세션 저장 목표값 의존 X — 자유운동에선 가짜라서).
+      const goalTop = PRESCRIPTION[settings.goal].reps
+      const d = decideProgression(history, ex.incrementKg, goalTop)
+      if (d.kind === 'deload') {
+        const reason = d.reason === 'returned'
+          ? `오랜만에 복귀했네요 → 가볍게 ${d.weight}kg부터 다시 쌓아가요.`
+          : d.reason === 'stuck'
+            ? `이 무게가 아직 버거워 보여요(${d.lastReps}회) → ${d.weight}kg로 살짝 낮춰 반복수부터 쌓아요.`
+            : `이 무게에서 반복수가 줄고 있어요 → 약 10% 낮춰(${d.weight}kg) 폼을 다지고 다시 올려요.`
         return {
-          ...blank, suggestedWeight: w, raised: true, basis: 'progression', lastSets, lastTargetWeight,
-          reason: `지난 2회 모두 목표를 채웠어요 → ${ex.incrementKg}kg 올렸어요.${oneRmSuffix(ex, allSessions, settings)}`,
+          ...blank, suggestedWeight: d.weight, lowered: true, basis: 'progression',
+          lowConfidence: d.lowConfidence, lastSets, lastTargetWeight, reason,
         }
       }
-      const lowered = base < lastTargetWeight
+      if (d.kind === 'bump') {
+        return {
+          ...blank, suggestedWeight: d.weight, raised: true, targetReps: d.repsReset, basis: 'progression',
+          lowConfidence: d.lowConfidence, lastSets, lastTargetWeight,
+          reason: `${base}kg에서 ${d.lastReps}회로 정체됐어요(당신의 증량 기준 ${d.ceiling}회) → ${ex.incrementKg}kg 올려요. 모든 세트가 이 횟수를 넘으면 또 올려드릴게요.${oneRmSuffix(ex, allSessions, settings)}`,
+        }
+      }
+      // build/hold — 천장 전이거나 같은무게 기록 부족: 반복수부터 쌓기.
       return {
-        ...blank, suggestedWeight: base, lowered, basis: 'progression', lastSets, lastTargetWeight,
-        reason: lowered
-          ? '지난번 무게를 낮춰서 했어요 → 그 무게로 두었어요.'
-          : '아직 2회 연속으로는 다 못 채워서 같은 무게로 둘게요.',
+        ...blank, suggestedWeight: base, basis: 'progression', targetReps: d.ceiling,
+        lowConfidence: d.lowConfidence, lastSets, lastTargetWeight,
+        reason: d.lastReps == null
+          ? `이 무게 기록이 더 쌓이면 정확해져요 — 우선 반복수를 늘려봐요(목표 ${d.ceiling}회).`
+          : `아직 증량 기준(${d.ceiling}회)엔 못 미쳤어요 → 무게는 그대로, 반복수를 더 늘려봐요.`,
       }
     }
 
