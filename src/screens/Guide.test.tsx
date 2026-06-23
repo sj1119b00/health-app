@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises } from '../repo'
@@ -79,5 +79,15 @@ describe('사용 설명서 목차/펼침', () => {
     fireEvent.click(screen.getByText('🧪 1분 데모로 직접 해보기'))
     expect(await screen.findByText('세션화면')).toBeInTheDocument()
     expect(isTourSeen('app-guide')).toBe(true)
+  })
+
+  it('초기 설정 카드에서 무게 추천을 끄면 저장된다', async () => {
+    renderGuide()
+    expect(await screen.findByText('초기 설정')).toBeInTheDocument()
+    fireEvent.click(await screen.findByText('🏋️ 무게 추천 받기'))
+    await waitFor(async () => {
+      const s = await db.settings.get(1)
+      expect(s?.suggestWeight).toBe(false)
+    })
   })
 })

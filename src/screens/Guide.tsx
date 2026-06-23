@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { markTourSeen } from '../lib/tour'
 import { startDemo } from '../lib/demo'
+import { getSettings, saveSettings } from '../repo'
+import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
+import type { Settings } from '../types'
 
 /** 첫 실행 때 한 번 자동으로 뜨고, 이후엔 설정 → 사용법 체험에서 다시 보는 안내. */
 export const GUIDE_TOUR_ID = 'app-guide'
@@ -68,6 +71,17 @@ export default function Guide() {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const allOpen = open.size === ALL_KEYS.length
 
+  // 첫 실행 초기 설정(무게 추천·체성분). 토글 즉시 저장.
+  const [settings, setSettings] = useState<Settings | null>(null)
+  useEffect(() => { void getSettings().then(setSettings) }, [])
+  function patchSettings(patch: Partial<Settings>) {
+    setSettings((prev) => {
+      const next = { ...(prev as Settings), ...patch }
+      void saveSettings(next)
+      return next
+    })
+  }
+
   function toggle(key: string) {
     setOpen((prev) => {
       const next = new Set(prev)
@@ -101,6 +115,18 @@ export default function Guide() {
       <p className="small-muted" style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
         보고 싶은 화면만 눌러서 보거나, 아래 버튼으로 처음부터 모두 펼쳐 읽어도 돼요.
       </p>
+
+      {settings && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div className="title-lg" style={{ fontSize: 15, marginBottom: 8 }}>초기 설정</div>
+          <div className="menu-group" style={{ marginBottom: 0 }}>
+            <RecommendBodyLogToggles settings={settings} onPatch={patchSettings} />
+          </div>
+          <p className="small-muted" style={{ margin: '8px 2px 0', lineHeight: 1.6 }}>
+            나중에 설정 → 개인 설정에서 언제든 바꿀 수 있어요.
+          </p>
+        </div>
+      )}
 
       <button className="tint block" onClick={toggleAll} style={{ borderRadius: 11, marginBottom: 18 }}>
         {allOpen ? '모두 접기' : '처음부터 모두 보기'}
