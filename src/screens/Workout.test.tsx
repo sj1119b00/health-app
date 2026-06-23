@@ -361,6 +361,15 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(screen.queryByText('오늘 체성분 기록')).not.toBeInTheDocument()
   })
 
+  it('세트를 완료하면 휴식 타이머가 상단(sticky)에 뜬다', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    const card = screen.getByText('휴식 중 · 다음 세트까지')
+    // sticky 래퍼로 감싸여 스크롤해도 보인다
+    expect((card.closest('div[style*="sticky"]'))).not.toBeNull()
+  })
+
   it('무게 추천 OFF면 루틴 시작 시 제안 모달이 안 뜬다', async () => {
     const exs = await listExercises()
     const bench = exs.find((e) => e.name === '벤치프레스')!

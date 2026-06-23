@@ -780,8 +780,11 @@ export default function Workout() {
       <OverlayPermissionBanner />
 
       {timer.running && (
-        <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
-          onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
+        // 휴식 타이머: 운동 목록을 스크롤해도 항상 보이도록 상단 고정. 배경+하단여백으로 가림.
+        <div style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--bg)', paddingBottom: 14 }}>
+          <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
+            onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
+        </div>
       )}
 
       {work.map((e, ei) => {
