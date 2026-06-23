@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle } from '../types'
+import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle, BodyField } from '../types'
 import { incrementFor, FREE_ROUTINE_ID, setVolume } from '../types'
 import {
   listExercises, listRoutines, getRoutine, listAllSessions,
-  addSession, addExercise, getSettings, saveRoutine,
+  addSession, addExercise, getSettings, saveSettings, saveRoutine, addBodyMetric,
 } from '../repo'
 import { finalizeSets } from '../logic/finalize'
 import { formatElapsed } from '../lib/duration'
@@ -26,6 +26,7 @@ import RestTimerBar from '../components/RestTimerBar'
 import OverlayPermissionBanner from '../components/OverlayPermissionBanner'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
 import StartSuggestModal from '../components/StartSuggestModal'
+import BodyCompPrompt, { type BodyCompInput } from '../components/BodyCompPrompt'
 import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkEntry, type SetDraft } from '../lib/activeWorkout'
 
 // 자유 운동: 루틴 없이 시작해서 그때그때 운동을 담아 기록한다. 루틴을 통째로 가져올 수도 있다.
@@ -105,6 +106,11 @@ export default function Workout() {
   // 운동 종료로 기록을 저장하면 완료 화면을 띄운다(바로 이동하지 않음).
   const [finished, setFinished] = useState<FinishedSummary | null>(null)
 
+  // 체성분 입력(설정 시): 운동 시작 순간 1회. bodyPromptShown으로 중복/이어하기 재노출 방지.
+  const [bodyLog, setBodyLog] = useState<{ enabled: boolean; fields: BodyField[] }>({ enabled: false, fields: ['weight', 'muscle', 'fat'] })
+  const [bodyPrompt, setBodyPrompt] = useState(false)
+  const bodyPromptShown = useRef(false)
+
   // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
   const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
   // 더보기(⋯) 메뉴 열림 상태: 세트별("ei:si")·운동별(ei)
@@ -165,6 +171,7 @@ export default function Workout() {
       ])
       setCatalog(exs); setRoutines(rts); setDefaultRest(st.defaultRestSeconds)
       setAllSessions(sessions); setGoalSettings(st)
+      setBodyLog({ enabled: st.bodyLogEnabled === true, fields: st.bodyLogFields ?? ['weight', 'muscle', 'fat'] })
 
       // 운동별 최근 수행 무게·횟수 맵 (날짜 오름차순으로 훑어 최신이 남도록)
       const perf: Record<number, { weight: number; reps: number }> = {}
@@ -201,9 +208,27 @@ export default function Workout() {
   // 첫 운동이 담기는 순간 운동 시작 시각을 기록(이미 있으면 유지). 비면 초기화.
   useEffect(() => {
     if (!ready) return
-    if (work.length > 0 && startedAt == null) setStartedAt(Date.now())
-    else if (work.length === 0 && routineId === FREE_ROUTINE_ID && startedAt != null) setStartedAt(null)
-  }, [ready, work.length, startedAt, routineId])
+    if (work.length > 0 && startedAt == null) {
+      setStartedAt(Date.now())
+      // 새로 시작하는 운동이면 체성분 입력(설정 시)을 1회 띄운다. 시작·타이머는 막지 않는다.
+      if (bodyLog.enabled && !bodyPromptShown.current) { bodyPromptShown.current = true; setBodyPrompt(true) }
+    } else if (work.length === 0 && routineId === FREE_ROUTINE_ID && startedAt != null) setStartedAt(null)
+  }, [ready, work.length, startedAt, routineId, bodyLog.enabled])
+
+  // 체성분 시트 저장: 입력 항목만 BodyMetric으로, 최신 몸무게·골격근량은 1RM 추정용 신체정보에도 반영.
+  async function saveBody(m: BodyCompInput) {
+    setBodyPrompt(false)
+    if (Object.keys(m).length === 0) return
+    await addBodyMetric({ date: new Date().toISOString(), ...m })
+    if (m.weightKg != null || m.skeletalMuscleKg != null) {
+      const s = await getSettings()
+      await saveSettings({
+        ...s,
+        ...(m.weightKg != null ? { bodyWeightKg: m.weightKg } : {}),
+        ...(m.skeletalMuscleKg != null ? { skeletalMuscleKg: m.skeletalMuscleKg } : {}),
+      })
+    }
+  }
 
   // 진행 상태 저장 (세트 체크 등 work 변경 시마다 즉시 저장 → 나가도 유지)
   useEffect(() => {
@@ -727,6 +752,9 @@ export default function Workout() {
   // ── 진행 화면: 세트 기록 + 휴식 타이머(프레임 5·6) ───────
   return (
     <div>
+      {bodyPrompt && (
+        <BodyCompPrompt fields={bodyLog.fields} onSave={(m) => void saveBody(m)} onSkip={() => setBodyPrompt(false)} />
+      )}
       <div className="topbar" style={{ marginBottom: 14 }}>
         <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
         <div style={{ flex: 1, minWidth: 0 }}>

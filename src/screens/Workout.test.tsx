@@ -344,6 +344,23 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(saved.work[0].drafts[0].weight).toBe(55)
   })
 
+  it('체성분 입력 ON이면 운동 시작 시 시트가 뜨고 저장하면 BodyMetric이 쌓인다', async () => {
+    const st = await getSettings()
+    await saveSettings({ ...st, bodyLogEnabled: true, bodyLogFields: ['weight'] })
+    renderWorkout()
+    await addExercise() // 운동 담김 → 시작 → 시트
+    fireEvent.change(await screen.findByLabelText('몸무게'), { target: { value: '70' } })
+    fireEvent.click(screen.getByText('저장'))
+    await waitFor(async () => { expect(await db.bodyMetrics.count()).toBe(1) })
+    expect((await db.bodyMetrics.toArray())[0].weightKg).toBe(70)
+  })
+
+  it('체성분 입력 OFF(기본)면 시작해도 시트가 안 뜬다', async () => {
+    renderWorkout()
+    await addExercise()
+    expect(screen.queryByText('오늘 체성분 기록')).not.toBeInTheDocument()
+  })
+
   it('무게 추천 OFF면 루틴 시작 시 제안 모달이 안 뜬다', async () => {
     const exs = await listExercises()
     const bench = exs.find((e) => e.name === '벤치프레스')!
