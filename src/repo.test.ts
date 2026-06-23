@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from './db'
 import {
-  ensureSettings, getSettings, addExercise, listExercises, ensureDefaultExercises,
+  ensureSettings, getSettings, saveSettings, addExercise, listExercises, ensureDefaultExercises,
   saveRoutine, getRoutine, getLatestSession, addSession, exportAll, importAll,
   importRoutines, listRoutines, importAllSafely, undoLastImport,
   addBodyMetric, listBodyMetrics, deleteBodyMetric, latestBodyMetric,
 } from './repo'
-import type { BackupData } from './logic/backup'
+import { parseBackup, type BackupData } from './logic/backup'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
 
 beforeEach(async () => {
@@ -76,6 +76,31 @@ describe('repo', () => {
     expect(await db.exercises.count()).toBe(2)
     await importAll(backup)
     expect(await db.exercises.count()).toBe(1)
+  })
+
+  it('export → import: 새 설정 필드·체성분도 그대로 보존된다(붙여넣기 왕복)', async () => {
+    await ensureSettings()
+    const s = await getSettings()
+    await saveSettings({ ...s, suggestWeight: false, bodyLogEnabled: true, bodyLogFields: ['weight', 'fat'] })
+    await addBodyMetric({ date: '2026-06-20T00:00:00Z', weightKg: 70, bodyFatPct: 15 })
+
+    // 복사하기 → 붙여넣기 흐름(JSON 직렬화 → 파싱 → 전체 교체)
+    const json = JSON.stringify(await exportAll())
+
+    // 다른 폰(값 초기화) 흉내
+    await saveSettings({ ...(await getSettings()), suggestWeight: true, bodyLogEnabled: false, bodyLogFields: undefined })
+    await db.bodyMetrics.clear()
+
+    await importAll(parseBackup(json))
+
+    const restored = await getSettings()
+    expect(restored.suggestWeight).toBe(false)
+    expect(restored.bodyLogEnabled).toBe(true)
+    expect(restored.bodyLogFields).toEqual(['weight', 'fat'])
+    const metrics = await listBodyMetrics()
+    expect(metrics).toHaveLength(1)
+    expect(metrics[0].weightKg).toBe(70)
+    expect(metrics[0].bodyFatPct).toBe(15)
   })
 
   it('export/import: 진행 중인 운동(health:freeWorkout)도 함께 옮긴다', async () => {
