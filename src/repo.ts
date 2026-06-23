@@ -1,6 +1,6 @@
 import { db } from './db'
 import {
-  DEFAULT_SETTINGS, incrementForMuscle,
+  DEFAULT_SETTINGS, incrementFor,
   type Exercise, type Routine, type RoutineExercise, type Session, type Settings, type BodyMetric,
 } from './types'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
@@ -205,7 +205,7 @@ export async function importRoutines(routines: ImportRoutine[]): Promise<number[
           name: ie.name,
           muscle: ie.muscle,
           equipment: ie.equipment,
-          incrementKg: ie.equipment === 'bodyweight' ? 0 : incrementForMuscle(ie.muscle),
+          incrementKg: incrementFor(ie.muscle, false, ie.equipment),
         })
         byName.set(key, exerciseId)
       }

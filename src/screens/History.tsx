@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { FREE_ROUTINE_ID, setVolume, type Session, type SessionEntry, type SetRecord } from '../types'
+import { FREE_ROUTINE_ID, setVolume, type Session, type SessionEntry } from '../types'
 import { listAllSessions, listRoutines, listExercises, deleteSession, updateSession } from '../repo'
 import { monthCells, dateKey, sessionDateKey } from '../logic/calendar'
 import { formatElapsed } from '../lib/duration'
-import NumberField from '../components/NumberField'
+import CompletedSetRow from '../components/CompletedSetRow'
+import ExerciseMemo from '../components/ExerciseMemo'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
 const HISTORY_TOUR: CoachStep[] = [
@@ -71,6 +72,7 @@ export default function History() {
   const routineName = (id: number) =>
     id === FREE_ROUTINE_ID ? '자유 운동' : routines.find((r) => r.id === id)?.name ?? '(삭제된 루틴)'
   const exName = (id: number) => exercises.find((e) => e.id === id)?.name ?? '(운동)'
+  const isWeighted = (id: number) => exercises.find((e) => e.id === id)?.equipment !== 'bodyweight'
 
   function moveMonth(d: -1 | 1) {
     const next = new Date(effYm.y, effYm.m + d, 1)
@@ -147,9 +149,9 @@ export default function History() {
         </div>
       )}
       {daySessions.map((s) => editingId === s.id ? (
-        <SessionEditor key={s.id} session={s} exName={exName}
-          onSave={(changes) => { if (s.id != null) void updateSession(s.id, changes); setEditingId(null) }}
-          onCancel={() => setEditingId(null)} />
+        <SessionEditor key={s.id} session={s} exName={exName} isWeighted={isWeighted}
+          onChange={(changes) => { if (s.id != null) void updateSession(s.id, changes) }}
+          onDone={() => setEditingId(null)} />
       ) : (
         <div className="card" key={s.id} data-tour="day-detail">
           <div className="between" style={{ marginBottom: 11 }}>
@@ -224,80 +226,62 @@ export default function History() {
   )
 }
 
-// 종료 후 기록 수정: 세트별 무게·횟수(드롭세트는 묶음별)와 메모를 고친다.
+// 종료 후 기록 수정: 운동 화면과 같은 컴포넌트(CompletedSetRow·ExerciseMemo)로 세트·메모를 고친다.
+// 운동 화면과 동일하게 입력 즉시 자동저장(저장 버튼 없음 → 고치고 나가도 유실 X). 일반 세트는 인라인 수정,
+// 드롭·건너뜀 세트는 표시만.
 function SessionEditor(props: {
   session: Session
   exName: (id: number) => string
-  onSave: (changes: { entries: SessionEntry[]; note: string }) => void
-  onCancel: () => void
+  isWeighted: (id: number) => boolean
+  onChange: (changes: { entries: SessionEntry[]; note: string }) => void
+  onDone: () => void
 }) {
-  const { session, exName, onSave, onCancel } = props
+  const { session, exName, isWeighted, onChange, onDone } = props
   const [entries, setEntries] = useState<SessionEntry[]>(() => JSON.parse(JSON.stringify(session.entries)) as SessionEntry[])
   const [note, setNote] = useState(session.note ?? '')
 
-  function patchSet(ei: number, si: number, patch: (s: SetRecord) => SetRecord) {
-    setEntries((es) => es.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.map((s, j) => (j !== si ? s : patch(s))) })))
-  }
-  const setWeight = (ei: number, si: number, weight: number) => patchSet(ei, si, (s) => ({ ...s, weight }))
-  const setReps = (ei: number, si: number, reps: number) => patchSet(ei, si, (s) => ({ ...s, reps }))
-  const setDrop = (ei: number, si: number, di: number, weight: number, reps: number) =>
-    patchSet(ei, si, (s) => {
-      if (!s.drops) return s
-      const drops = s.drops.map((d, k) => (k !== di ? d : { weight, reps }))
-      return { ...s, drops, weight: drops[0].weight, reps: drops[0].reps }
-    })
-  const setEntryNoteEdit = (ei: number, note: string) =>
-    setEntries((es) => es.map((e, i) => (i !== ei ? e : { ...e, note })))
+  // 변경 즉시 자동저장(운동화면과 동일 모델). 첫 렌더(미변경)는 건너뛴다.
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    onChange({ entries, note: note.trim() })
+    // onChange는 id로 updateSession하는 안정 함수. entries·note 변경 때만 저장.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, note])
+
+  const editSet = (ei: number, si: number, weight: number, reps: number) =>
+    setEntries((es) => es.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.map((s, j) => (j !== si ? s : { ...s, weight, reps })) })))
+  const setEntryNote = (ei: number, v: string) =>
+    setEntries((es) => es.map((e, i) => (i !== ei ? e : { ...e, note: v })))
 
   return (
-    <div className="card">
+    <div className="card" style={{ border: '2px solid var(--accent)' }}>
       <div className="between" style={{ marginBottom: 12 }}>
-        <span className="title-lg" style={{ fontSize: 15 }}>기록 수정</span>
+        <span className="title-lg" style={{ fontSize: 15 }}>기록 수정 <span className="small-muted" style={{ fontWeight: 600 }}>· 자동 저장돼요</span></span>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-        {entries.map((e, ei) => (
-          <div key={ei}>
-            <div style={{ color: 'var(--slate-600)', fontWeight: 600, fontSize: 12, marginBottom: 6 }}>{exName(e.exerciseId)}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {e.sets.map((x, si) => (
-                <div key={si}>
-                  {x.status === 'skipped' ? (
-                    <span className="small-muted">{si + 1}세트 · 건너뜀</span>
-                  ) : x.drops && x.drops.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span className="small-muted">{si + 1}세트 · 드롭세트</span>
-                      {x.drops.map((d, di) => (
-                        <div key={di} className="row" style={{ gap: 6 }}>
-                          <span className="small-muted" style={{ width: 22 }}>{di + 1}</span>
-                          <NumberField decimal value={d.weight} onChange={(n) => setDrop(ei, si, di, n, d.reps)} ariaLabel={`${si + 1}세트 드롭${di + 1} 무게`} />
-                          <span>×</span>
-                          <NumberField value={d.reps} onChange={(n) => setDrop(ei, si, di, d.weight, n)} ariaLabel={`${si + 1}세트 드롭${di + 1} 횟수`} />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="row" style={{ gap: 6 }}>
-                      <span className="small-muted" style={{ width: 40 }}>{si + 1}세트</span>
-                      <NumberField decimal value={x.weight} onChange={(n) => setWeight(ei, si, n)} ariaLabel={`${si + 1}세트 무게`} />
-                      <span>×</span>
-                      <NumberField value={x.reps} onChange={(n) => setReps(ei, si, n)} ariaLabel={`${si + 1}세트 횟수`} />
-                    </div>
-                  )}
-                </div>
-              ))}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {entries.map((e, ei) => {
+          const weighted = isWeighted(e.exerciseId)
+          return (
+            <div key={ei}>
+              <div className="title-lg" style={{ fontSize: 14, marginBottom: 8 }}>{exName(e.exerciseId)}</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
+                {e.sets.map((s, si) => (
+                  <CompletedSetRow key={si} index={si} set={s} weighted={weighted}
+                    onEdit={(w, r) => editSet(ei, si, w, r)} />
+                ))}
+              </div>
+              <ExerciseMemo value={e.note ?? ''} onChange={(v) => setEntryNote(ei, v)} />
             </div>
-            <input value={e.note ?? ''} onChange={(ev) => setEntryNoteEdit(ei, ev.target.value)}
-              placeholder="운동 메모 (선택)" aria-label={`운동 메모 ${ei + 1}`}
-              style={{ width: '100%', marginTop: 6, fontSize: 13, padding: '7px 10px', borderRadius: 9, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
-          </div>
-        ))}
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="전체 메모 (선택)" aria-label="기록 메모"
-          style={{ width: '100%', minHeight: 48, fontSize: 14, padding: 10, borderRadius: 10, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
+          )
+        })}
+        <div>
+          <div className="small-muted" style={{ fontWeight: 600, marginBottom: 6 }}>오늘 전체 메모</div>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="오늘 운동 전체 메모 (선택)" aria-label="기록 메모"
+            style={{ width: '100%', minHeight: 56, fontSize: 14, padding: 11, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
+        </div>
       </div>
-      <div className="row" style={{ gap: 8, marginTop: 13 }}>
-        <button className="dark" style={{ flex: 1 }} onClick={() => onSave({ entries, note: note.trim() })}>저장</button>
-        <button className="ghost" style={{ flex: 1 }} onClick={onCancel}>취소</button>
-      </div>
+      <button className="dark block" style={{ marginTop: 14 }} onClick={onDone}>완료</button>
     </div>
   )
 }

@@ -27,6 +27,17 @@ export function incrementForMuscle(muscle: Muscle): number {
   return muscle === '하체' ? 5 : 2.5
 }
 
+/**
+ * 새 운동의 기본 증량폭 seed(kg). 고립<상체컴파운드<하체컴파운드.
+ * 운동별 incrementKg가 최종 소스 — 이 값은 처음 만들 때의 기본값일 뿐이다.
+ * (ACSM 2-10%: 소근육·고립은 낮게, 대근육 컴파운드는 높게)
+ */
+export function incrementFor(muscle: Muscle, isolation: boolean, equipment: Equipment): number {
+  if (equipment === 'bodyweight') return 0
+  if (isolation) return 1.25
+  return muscle === '하체' ? 5 : 2.5
+}
+
 export interface Exercise {
   id?: number
   name: string
@@ -113,6 +124,9 @@ export interface BodyMetric {
   bodyFatPct?: number
 }
 
+/** 운동 시작 시 입력받는 체성분 항목 키. */
+export type BodyField = 'weight' | 'muscle' | 'fat'
+
 export interface Settings {
   id?: number // singleton, always 1
   defaultRestSeconds: number
@@ -122,6 +136,12 @@ export interface Settings {
   bodyWeightKg?: number
   skeletalMuscleKg?: number
   ageYears?: number
+  /** 무게 추천 받기. 미정의/true=받음, false=시작 제안 끔(지난번 무게 미리채움·참고표시는 유지). */
+  suggestWeight?: boolean
+  /** 운동 시작 시 체성분 입력 받기. 미정의/false=안 받음. */
+  bodyLogEnabled?: boolean
+  /** 입력 받을 체성분 항목. 미정의면 셋 다. */
+  bodyLogFields?: BodyField[]
 }
 
 export const DEFAULT_SETTINGS: Settings = {

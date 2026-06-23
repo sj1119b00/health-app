@@ -44,13 +44,39 @@ describe('suggestNextTargets', () => {
     expect(s[0].suggestedWeight).toBeGreaterThan(0)
   })
 
-  it('최근 2회 연속 성공 → 증량(raised)', () => {
+  it('목표 횟수만 채우고 천장(12) 전이면 유지하며 반복수 쌓기(build)', () => {
+    // 60×10×2 (목표 10, 콜드스타트 천장 12) → 아직 증량 안 함, 무게 유지
     const sessions = [sess('2026-06-08', full()), sess('2026-06-12', full())]
+    const s = suggestNextTargets(routine, sessions, byId, settings, NOW)
+    expect(s[0]).toMatchObject({ suggestedWeight: 60, raised: false, basis: 'progression' })
+    expect(s[0].reason).toContain('반복수')
+  })
+
+  it('천장(12) 도달 정체 → 증량(raised, +2.5)', () => {
+    const top = () => [set('done', 60, 12), set('done', 60, 12), set('done', 60, 12)]
+    const sessions = [sess('2026-06-08', top()), sess('2026-06-12', top())]
     const s = suggestNextTargets(routine, sessions, byId, settings, NOW)
     expect(s[0]).toMatchObject({ suggestedWeight: 62.5, raised: true, basis: 'progression' })
   })
 
-  it('1회뿐이면 유지(raised=false)', () => {
+  it('반복수 하락 → 디로드(decline, lowered)', () => {
+    const sessions = [sess('2026-06-08', full()), sess('2026-06-12', [set('done', 60, 6), set('done', 60, 6), set('done', 60, 6)])]
+    const s = suggestNextTargets(routine, sessions, byId, settings, NOW)
+    expect(s[0]).toMatchObject({ lowered: true, basis: 'progression' })
+    expect(s[0].suggestedWeight).toBeLessThan(60)
+    expect(s[0].reason).toContain('줄고')
+  })
+
+  it('저반복 정체(너무 무거움) → 디로드(stuck, lowered)', () => {
+    const r: Routine = { ...routine, exercises: [{ exerciseId: 3, targetWeight: 100, targetReps: 10, targetSets: 3, restSeconds: 90 }] }
+    const heavy = (date: string) => ({ id: 1, routineId: 10, date, note: '', entries: [{ exerciseId: 3, targetWeight: 100, targetReps: 10, targetSets: 3, sets: [set('done', 100, 4), set('done', 100, 4), set('done', 100, 4)] }] } as Session)
+    const s = suggestNextTargets(r, [heavy('2026-06-08'), heavy('2026-06-12')], byId, settings, NOW)
+    expect(s[0]).toMatchObject({ lowered: true, basis: 'progression' })
+    expect(s[0].suggestedWeight).toBeLessThan(100)
+    expect(s[0].reason).toContain('버거워')
+  })
+
+  it('1회뿐이면 유지(build, raised=false)', () => {
     const s = suggestNextTargets(routine, [sess('2026-06-12', full())], byId, settings, NOW)
     expect(s[0]).toMatchObject({ suggestedWeight: 60, raised: false, basis: 'progression' })
   })

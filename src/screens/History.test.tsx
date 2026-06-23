@@ -93,10 +93,11 @@ describe('History 기록 수정', () => {
     await screen.findByText('자유 운동', { selector: '.title-lg' })
     fireEvent.click(screen.getByLabelText('이 기록 수정'))
     fireEvent.change(await screen.findByLabelText('1세트 무게'), { target: { value: '65' } })
-    fireEvent.click(screen.getByText('저장'))
+    // 자동저장: 완료를 누르지 않아도 DB에 반영된다
     await waitFor(async () => {
       expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(65)
     })
+    fireEvent.click(screen.getByText('완료'))
   })
 
   it('✎ → 운동별 메모를 고쳐 저장하면 entry.note가 갱신된다', async () => {
@@ -104,8 +105,9 @@ describe('History 기록 수정', () => {
     renderHistory()
     await screen.findByText('자유 운동', { selector: '.title-lg' })
     fireEvent.click(screen.getByLabelText('이 기록 수정'))
-    fireEvent.change(await screen.findByLabelText('운동 메모 1'), { target: { value: '폼 안정적' } })
-    fireEvent.click(screen.getByText('저장'))
+    fireEvent.click(await screen.findByText('＋ 메모')) // ExerciseMemo 펼치기
+    fireEvent.change(await screen.findByLabelText('운동 메모'), { target: { value: '폼 안정적' } })
+    // 자동저장
     await waitFor(async () => {
       expect((await db.sessions.toArray())[0].entries[0].note).toBe('폼 안정적')
     })

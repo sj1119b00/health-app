@@ -42,6 +42,30 @@ describe('Settings 섹션 메뉴', () => {
   })
 })
 
+describe('Settings 무게추천·체성분 토글', () => {
+  it('무게 추천 받기를 끄면 suggestWeight=false로 저장된다', async () => {
+    renderSettings('/settings/personal')
+    const btn = await screen.findByText('🏋️ 무게·횟수 추천 받기')
+    expect(screen.getByText('켜짐')).toBeInTheDocument() // 기본 켜짐
+    fireEvent.click(btn)
+    await waitFor(async () => {
+      const s = await db.settings.get(1)
+      expect(s?.suggestWeight).toBe(false)
+    })
+  })
+
+  it('체성분 입력을 켜면 항목 칩이 보이고 bodyLogEnabled가 저장된다', async () => {
+    renderSettings('/settings/personal')
+    fireEvent.click(await screen.findByText('📊 운동 시작 시 체성분 입력'))
+    expect(await screen.findByText('몸무게')).toBeInTheDocument()
+    expect(screen.getByText('체지방')).toBeInTheDocument()
+    await waitFor(async () => {
+      const s = await db.settings.get(1)
+      expect(s?.bodyLogEnabled).toBe(true)
+    })
+  })
+})
+
 describe('Settings 데이터 옮기기 - 복사하기', () => {
   it('복사하기를 누르면 클립보드에 백업 JSON이 쓰이고 마지막 백업 표시가 갱신된다', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)

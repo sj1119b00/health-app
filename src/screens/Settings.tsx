@@ -7,6 +7,7 @@ import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { hardRefresh } from '../lib/refresh'
 import Stepper from '../components/Stepper'
+import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
 import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel } from '../lib/backupStatus'
 
@@ -42,6 +43,13 @@ export default function Settings() {
     const next = { ...s, goal: g }
     setS(next)
     await saveSettings(next)
+  }
+
+  // 토글류는 바뀐 필드만 받아 s에 병합·저장한다(다른 설정 덮어쓰기 방지).
+  function patchSettings(patch: Partial<SettingsT>) {
+    const next = { ...s, ...patch }
+    setS(next)
+    void saveSettings(next)
   }
 
   async function doExport() {
@@ -204,6 +212,8 @@ export default function Settings() {
                 ariaLabel="기본 휴식 시간"
               />
             </div>
+
+            <RecommendBodyLogToggles settings={s} onPatch={patchSettings} />
           </div>
         </>
       )}

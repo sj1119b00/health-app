@@ -1,5 +1,5 @@
 import type { Exercise, Equipment, Muscle } from '../types'
-import { incrementForMuscle } from '../types'
+import { incrementFor } from '../types'
 
 // [이름, 부위, 장비, 고립운동 여부(compound=false / isolation=true)]
 type Seed = [name: string, muscle: Muscle, equipment: Equipment, isolation: boolean]
@@ -137,5 +137,5 @@ export const DEFAULT_EXERCISES: Omit<Exercise, 'id'>[] = SEEDS.map(([name, muscl
   muscle,
   equipment,
   isolation,
-  incrementKg: equipment === 'bodyweight' ? 0 : incrementForMuscle(muscle),
+  incrementKg: incrementFor(muscle, isolation, equipment),
 }))

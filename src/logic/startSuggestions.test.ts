@@ -16,7 +16,8 @@ const routine: Routine = {
   ],
 }
 const set = (s: SetRecord['status'], w: number, r: number): SetRecord => ({ status: s, weight: w, reps: r })
-const full = (w: number) => [set('done', w, 10), set('done', w, 10), set('done', w, 10)]
+// 콜드스타트 천장(목표 10 + 2 = 12)까지 채운 세션 → 정체 시 증량 트리거.
+const full = (w: number) => [set('done', w, 12), set('done', w, 12), set('done', w, 12)]
 function sess(date: string, exId: number, w: number): Session {
   return { id: 1, routineId: 10, date, note: '', entries: [{ exerciseId: exId, targetWeight: w, targetReps: 10, targetSets: 3, sets: full(w) }] }
 }
@@ -28,13 +29,13 @@ describe('buildStartSuggestions', () => {
     expect(rows).toEqual([])
   })
 
-  it('2회 연속 성공한 운동만 행으로(raised), base=직전 수행', () => {
+  it('천장 정체한 운동만 행으로(raised), base=직전 수행', () => {
     const sessions = [sess('2026-06-08', 1, 60), sess('2026-06-12', 1, 60)]
-    const lastPerf = { 1: { weight: 60, reps: 10 } }
+    const lastPerf = { 1: { weight: 60, reps: 12 } }
     const rows = buildStartSuggestions(routine, sessions, byId, settings, NOW, lastPerf)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ exerciseId: 1, name: '벤치프레스', baseWeight: 60, suggestedWeight: 62.5, raised: true })
-    expect(rows[0].reason).toContain('올렸')
+    expect(rows[0].reason).toContain('올려')
   })
 
   it('base는 lastPerf 없으면 루틴 저장값 폴백', () => {

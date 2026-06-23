@@ -12,7 +12,7 @@ export default function RestTimerBar({ secondsLeft, total, onAddTime, onSkip }: 
   const mmss = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
   return (
     <div style={{
-      background: '#111a2e', borderRadius: 24, padding: '20px 18px', marginBottom: 14,
+      background: '#111a2e', borderRadius: 24, padding: '20px 18px',
       boxShadow: '0 18px 40px -22px rgba(15,23,42,.55)',
     }}>
       <div style={{ textAlign: 'center', color: '#fff', fontSize: 16, fontWeight: 800, marginBottom: 4 }}>

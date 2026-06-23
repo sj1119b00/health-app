@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
-import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession } from '../repo'
+import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession, getSettings, saveSettings } from '../repo'
 import Workout from './Workout'
 
 beforeEach(async () => {
@@ -342,6 +342,59 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '55' } })
     const saved = JSON.parse(localStorage.getItem('health:freeWorkout')!)
     expect(saved.work[0].drafts[0].weight).toBe(55)
+  })
+
+  it('체성분 입력 ON이면 운동 시작 시 시트가 뜨고 저장하면 BodyMetric이 쌓인다', async () => {
+    const st = await getSettings()
+    await saveSettings({ ...st, bodyLogEnabled: true, bodyLogFields: ['weight'] })
+    renderWorkout()
+    await addExercise() // 운동 담김 → 시작 → 시트
+    fireEvent.change(await screen.findByLabelText('몸무게'), { target: { value: '70' } })
+    fireEvent.click(screen.getByText('저장'))
+    await waitFor(async () => { expect(await db.bodyMetrics.count()).toBe(1) })
+    expect((await db.bodyMetrics.toArray())[0].weightKg).toBe(70)
+  })
+
+  it('체성분 입력 OFF(기본)면 시작해도 시트가 안 뜬다', async () => {
+    renderWorkout()
+    await addExercise()
+    expect(screen.queryByText('오늘 체성분 기록')).not.toBeInTheDocument()
+  })
+
+  it('세트를 완료하면 휴식 타이머가 상단(sticky)에 뜬다', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    const card = screen.getByText('휴식 중 · 다음 세트까지')
+    // sticky 래퍼로 감싸여 스크롤해도 보인다
+    expect((card.closest('div[style*="sticky"]'))).not.toBeNull()
+  })
+
+  it('무게 추천 OFF면 루틴 시작 시 제안 모달이 안 뜬다', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await saveRoutine({
+      name: '가슴 루틴', order: 0,
+      exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }],
+    })
+    // 천장(12회) 도달한 최근 2세션 → 평소라면 증량 제안 모달이 뜬다
+    const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
+    const ceil = [
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+    ]
+    for (const d of [day(5), day(2)]) {
+      await addSession({ routineId: 0, date: d, note: '', entries: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, sets: ceil }] })
+    }
+    const s = await getSettings()
+    await saveSettings({ ...s, suggestWeight: false })
+
+    renderWorkout()
+    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    // 제안 모달 없이 바로 운동 화면
+    expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(screen.queryByText('오늘은 무게를 조정해볼까요?')).not.toBeInTheDocument()
   })
 
   it('자동저장: 입력값은 나갔다 와도(재마운트) 유지된다', async () => {
