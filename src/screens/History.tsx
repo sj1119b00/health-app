@@ -48,7 +48,6 @@ export default function History() {
   const [selected, setSelected] = useState<string | null>(params.get('date'))
   const [ym, setYm] = useState<{ y: number; m: number } | null>(null)
   const [sheetId, setSheetId] = useState<number | null>(null)
-  const [editingId, setEditingId] = useState<number | null>(null)
 
   const demoId = getDemoRoutineId()
   const real = useMemo(() => sessions.filter((s) => s.routineId !== demoId), [sessions, demoId])
@@ -91,7 +90,7 @@ export default function History() {
     if (selected == null) setSelected(effSelected)
     if (ym == null) setYm(effYm)
     await deleteSession(s.id)
-    setSheetId(null); setEditingId(null)
+    setSheetId(null)
   }
 
   const sheetSession = sheetId != null ? real.find((s) => s.id === sheetId) ?? null : null
@@ -149,13 +148,11 @@ export default function History() {
 
       {sheetSession && (
         <HistoryDetailSheet
+          key={sheetSession.id}
           session={sheetSession} exercises={exercises} routines={routines}
-          editing={editingId === sheetSession.id}
-          onEnterEdit={() => setEditingId(sheetSession.id ?? null)}
-          onExitEdit={() => setEditingId(null)}
-          onSaveEdit={(changes) => { if (sheetSession.id != null) void updateSession(sheetSession.id, changes) }}
+          onUpdate={(changes) => { if (sheetSession.id != null) void updateSession(sheetSession.id, changes) }}
           onDelete={() => void removeSession(sheetSession)}
-          onClose={() => { setSheetId(null); setEditingId(null) }}
+          onClose={() => setSheetId(null)}
         />
       )}
 

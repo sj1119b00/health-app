@@ -83,28 +83,26 @@ describe('History 운동별 메모', () => {
     })
     renderHistory()
     fireEvent.click(await screen.findByText('상세 보기'))
-    expect(await screen.findByText('어깨 컨디션 좋음')).toBeInTheDocument()
+    expect(await screen.findByText(/어깨 컨디션 좋음/)).toBeInTheDocument()
   })
 })
 
 describe('History 기록 수정(상세 시트)', () => {
-  it('상세 보기 → ✎ → 무게 수정 후 자동저장(#11)', async () => {
+  it('상세 보기 → 세트 탭 → 무게 수정 자동저장(#11)', async () => {
     await seedOneSession()
     renderHistory()
     fireEvent.click(await screen.findByText('상세 보기'))
-    fireEvent.click(await screen.findByLabelText('이 기록 수정'))
+    fireEvent.click(await screen.findByLabelText('1세트 수정'))
     fireEvent.change(await screen.findByLabelText('1세트 무게'), { target: { value: '65' } })
     await waitFor(async () => {
       expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(65)
     })
-    fireEvent.click(screen.getByText('완료'))
   })
 
-  it('✎ → 운동별 메모를 고쳐 저장하면 entry.note가 갱신된다', async () => {
+  it('상세 보기 → 운동 메모를 추가하면 entry.note가 갱신된다', async () => {
     await seedOneSession()
     renderHistory()
     fireEvent.click(await screen.findByText('상세 보기'))
-    fireEvent.click(await screen.findByLabelText('이 기록 수정'))
     fireEvent.click(await screen.findByText('＋ 메모')) // ExerciseMemo 펼치기
     fireEvent.change(await screen.findByLabelText('운동 메모'), { target: { value: '폼 안정적' } })
     await waitFor(async () => {
