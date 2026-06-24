@@ -444,14 +444,12 @@ button.cal-cell {
 .setcheck { width: 34px; height: 34px; min-height: 0; min-width: 0; padding: 0; border-radius: 10px; flex: 0 0 auto; background: var(--accent); border: none; color: #fff; font-size: 15px; font-weight: 700; box-shadow: none; }
 .setskip { min-height: 0; padding: 4px 7px; font-size: 11px; font-weight: 600; color: var(--slate-400); background: none; border: none; box-shadow: none; flex: 0 0 auto; }
 
-/* ── 모션: 화면 전환 ─────────────────────────────────────── */
-/* 탭 이동=페이드+확대 · 드릴인=오른쪽 슬라이드 · 뒤로=왼쪽 슬라이드(iOS 푸시 느낌) */
+/* ── 모션: 화면 전환(앞으로 가는 이동만) ──────────────────── */
+/* 탭/홈 복귀=페이드+확대 · 드릴인=오른쪽 슬라이드. 뒤로가기는 네이티브 전환에 맡겨 애니 없음. */
 @keyframes fadeScale { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 @keyframes slideInR  { from { opacity: .4; transform: translateX(38px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes slideInL  { from { opacity: .4; transform: translateX(-38px); } to { opacity: 1; transform: translateX(0); } }
 .screen-anim.anim-fade  { animation: fadeScale var(--dur-base) var(--ease-out); }
 .screen-anim.anim-pushR { animation: slideInR var(--dur-base) var(--ease-out); }
-.screen-anim.anim-pushL { animation: slideInL var(--dur-base) var(--ease-out); }
 
 /* ── 모션: 차트 그리기(기록 화면 진입·탭 전환 때마다 재생) ──── */
 /* 선그래프: pathLength=1 기준으로 dashoffset 1→0 으로 그려진다 */
@@ -469,7 +467,7 @@ button.cal-cell {
 
 /* ── 모션 줄이기 설정 존중(애니메이션 끄되 최종 상태는 보이게) ── */
 @media (prefers-reduced-motion: reduce) {
-  .screen-anim.anim-fade, .screen-anim.anim-pushR, .screen-anim.anim-pushL { animation: none; }
+  .screen-anim.anim-fade, .screen-anim.anim-pushR { animation: none; }
   button:active:not(:disabled) { transform: none; }
   .chart-line { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
   .chart-dot { opacity: 1; animation: none; }

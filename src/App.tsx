@@ -34,10 +34,11 @@ function AnimatedRoutes() {
   // 깜빡임이 없으며 StrictMode 이중 호출에도 직전 경로 비교로 첫 진입 애니메이션을 막는다.
   useLayoutEffect(() => {
     const el = frameRef.current
-    if (el && prevPath.current !== null && prevPath.current !== location.pathname) {
-      const cls = navType === 'POP'
-        ? 'anim-pushL'
-        : ROOT_PATHS.has(location.pathname) ? 'anim-fade' : 'anim-pushR'
+    // 뒤로(POP)는 iOS 가장자리 스와이프 등 네이티브 뒤로가기가 이미 전환을 해주므로
+    // 커스텀 애니메이션을 얹지 않는다(얹으면 페이지 로드 뒤 늦게 한 번 더 재생돼 어긋난 느낌).
+    // 앞으로 가는 이동만 애니메이션: 탭/홈 복귀=페이드, 드릴인=오른쪽 슬라이드.
+    if (el && prevPath.current !== null && prevPath.current !== location.pathname && navType !== 'POP') {
+      const cls = ROOT_PATHS.has(location.pathname) ? 'anim-fade' : 'anim-pushR'
       el.classList.add(cls)
     }
     prevPath.current = location.pathname
