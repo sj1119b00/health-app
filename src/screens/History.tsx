@@ -208,7 +208,7 @@ function DateTab(props: {
             const dotColor = sel ? 'rgba(255,255,255,.9)' : has ? ACCENT : 'transparent'
             return (
               <button key={c.dateKey} type="button" onClick={() => onSelect(c.dateKey)}
-                style={{ aspectRatio: '1', borderRadius: 11, background: bg, border: `1.5px solid ${bd}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, boxShadow: 'none' }}>
+                style={{ minWidth: 0, aspectRatio: '1', borderRadius: 11, background: bg, border: `1.5px solid ${bd}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, boxShadow: 'none' }}>
                 <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 13, color: numColor }}>{c.day}</span>
                 <span style={{ width: 5, height: 5, borderRadius: '50%', background: dotColor, marginTop: 4 }} />
               </button>
