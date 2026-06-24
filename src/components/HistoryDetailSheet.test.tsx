@@ -1,0 +1,49 @@
+import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import HistoryDetailSheet from './HistoryDetailSheet'
+import type { Session, Exercise } from '../types'
+
+const ex: Exercise[] = [{ id: 1, name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 }]
+const s: Session = {
+  id: 5, routineId: 0, date: '2026-06-16T09:00', note: '좋았음', durationSec: 2730,
+  entries: [{ exerciseId: 1, targetWeight: 60, targetReps: 10, targetSets: 3, sets: [
+    { status: 'done', weight: 60, reps: 10 },
+    { status: 'skipped', weight: 0, reps: 0 },
+  ] }],
+}
+
+function setup(over: Partial<React.ComponentProps<typeof HistoryDetailSheet>> = {}) {
+  const props = {
+    session: s, exercises: ex, routines: [], editing: false,
+    onEnterEdit: vi.fn(), onExitEdit: vi.fn(), onSaveEdit: vi.fn(), onDelete: vi.fn(), onClose: vi.fn(),
+    ...over,
+  }
+  render(<HistoryDetailSheet {...props} />)
+  return props
+}
+
+describe('HistoryDetailSheet', () => {
+  it('보기 모드: 운동·건너뜀·총무게 표시', () => {
+    setup()
+    expect(screen.getAllByText('벤치프레스').length).toBeGreaterThan(0)
+    expect(screen.getByText('건너뜀')).toBeInTheDocument()
+    expect(screen.getByText('45:30')).toBeInTheDocument()
+    expect(screen.getByText('600kg')).toBeInTheDocument() // 총무게 60*10
+    expect(screen.getByText('오늘의 메모')).toBeInTheDocument()
+  })
+  it('삭제 버튼이 콜백 호출', () => {
+    const { onDelete } = setup()
+    fireEvent.click(screen.getByLabelText('이 기록 삭제'))
+    expect(onDelete).toHaveBeenCalled()
+  })
+  it('수정 버튼이 콜백 호출', () => {
+    const { onEnterEdit } = setup()
+    fireEvent.click(screen.getByLabelText('이 기록 수정'))
+    expect(onEnterEdit).toHaveBeenCalled()
+  })
+  it('편집 모드면 수정 버튼 숨김 + 에디터 표시', () => {
+    setup({ editing: true })
+    expect(screen.queryByLabelText('이 기록 수정')).toBeNull()
+    expect(screen.getByText(/자동 저장돼요/)).toBeInTheDocument()
+  })
+})

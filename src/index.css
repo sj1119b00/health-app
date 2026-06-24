@@ -244,6 +244,9 @@ input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .sheet-handle { width: 40px; height: 5px; border-radius: 99px; background: var(--border); margin: 0 auto 14px; flex: 0 0 auto; }
+/* 기록 상세 시트 스크롤 영역(스크롤바 숨김) */
+.noscrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.noscrollbar::-webkit-scrollbar { width: 0; height: 0; }
 
 /* 기존 중앙 모달도 호환 유지 */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .5); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
