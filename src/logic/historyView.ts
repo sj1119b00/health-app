@@ -78,7 +78,12 @@ export function sessionSummary(session: Session): SessionSummary {
 export function periodCutoff(period: Period, now: Date): Date | null {
   const months = period === '1개월' ? 1 : period === '3개월' ? 3 : period === '6개월' ? 6 : 0
   if (months === 0) return null
-  return new Date(now.getFullYear(), now.getMonth() - months, now.getDate())
+  // 대상 월에 now의 일자가 없으면(예: 5/31의 한 달 전=4/31) JS Date가 다음 달로 넘치므로
+  // 그 달 마지막 날로 클램프한다.
+  const c = new Date(now.getFullYear(), now.getMonth() - months, 1)
+  const lastDay = new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate()
+  c.setDate(Math.min(now.getDate(), lastDay))
+  return c
 }
 
 export function filterByPeriod(sessions: Session[], period: Period, now: Date): Session[] {
@@ -121,16 +126,24 @@ export function buildExerciseGroups(sessions: Session[], exercises: Exercise[]):
   for (const [exerciseId, recs] of map) {
     const name = exercises.find((e) => e.id === exerciseId)?.name ?? '운동'
     const tops = recs.map((r) => topSet(r.sets))
+    // 맨몸 운동(무게 0)은 무게로 증감을 낼 수 없으니 횟수 기준으로 증감·최고를 표시한다.
+    const allBw = tops.every((t) => t.weight <= 0)
     const maxW = Math.max(0, ...tops.map((t) => t.weight))
-    const firstW = tops[0].weight
-    const lastW = tops[tops.length - 1].weight
-    const diff = Math.round((lastW - firstW) * 10) / 10
+    const maxR = Math.max(0, ...tops.map((t) => t.reps))
     let delta = '첫 기록'
     let deltaKind: DeltaKind = 'first'
     if (recs.length > 1) {
-      if (diff > 0) { delta = `▲ +${diff}kg`; deltaKind = 'up' }
-      else if (diff < 0) { delta = `▼ ${diff}kg`; deltaKind = 'down' }
-      else { delta = '유지'; deltaKind = 'flat' }
+      if (allBw) {
+        const dr = tops[tops.length - 1].reps - tops[0].reps
+        if (dr > 0) { delta = `▲ +${dr}회`; deltaKind = 'up' }
+        else if (dr < 0) { delta = `▼ ${dr}회`; deltaKind = 'down' }
+        else { delta = '유지'; deltaKind = 'flat' }
+      } else {
+        const diff = Math.round((tops[tops.length - 1].weight - tops[0].weight) * 10) / 10
+        if (diff > 0) { delta = `▲ +${diff}kg`; deltaKind = 'up' }
+        else if (diff < 0) { delta = `▼ ${diff}kg`; deltaKind = 'down' }
+        else { delta = '유지'; deltaKind = 'flat' }
+      }
     }
     const points: ExTrendPoint[] = recs.map((r, i) => ({
       weight: tops[i].weight,
@@ -153,7 +166,7 @@ export function buildExerciseGroups(sessions: Session[], exercises: Exercise[]):
     })
     groups.push({
       exerciseId, name, count: recs.length,
-      best: maxW > 0 ? `${maxW}kg` : '맨몸',
+      best: allBw ? `${maxR}회` : `${maxW}kg`,
       delta, deltaKind, points, sessions: sessionRows,
       lastKey: sessionDateKey(recs[recs.length - 1].date),
     })

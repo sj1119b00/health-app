@@ -46,4 +46,16 @@ describe('HistoryDetailSheet', () => {
     expect(screen.queryByLabelText('이 기록 수정')).toBeNull()
     expect(screen.getByText(/자동 저장돼요/)).toBeInTheDocument()
   })
+  it('드롭세트는 무게·횟수 체인을 보여준다', () => {
+    const ds: Session = {
+      id: 6, routineId: 0, date: '2026-06-16T09:00', note: '',
+      entries: [{ exerciseId: 1, targetWeight: 120, targetReps: 5, targetSets: 2, sets: [
+        { status: 'done', weight: 120, reps: 5 },
+        { status: 'done', weight: 100, reps: 2, drops: [{ weight: 100, reps: 2 }, { weight: 80, reps: 2 }] },
+      ] }],
+    }
+    setup({ session: ds })
+    expect(screen.getByText('100·2→80·2')).toBeInTheDocument()
+    expect(screen.getByText('드롭')).toBeInTheDocument()
+  })
 })

@@ -69,6 +69,10 @@ describe('period', () => {
     expect(filterByPeriod(ss, '1개월', now).map((s) => s.id)).toEqual([1])
     expect(filterByPeriod(ss, '전체', now).map((s) => s.id)).toEqual([1, 2])
   })
+  it('월말 기준일 오버플로를 막아 그 달 마지막 날로 클램프', () => {
+    expect(periodCutoff('1개월', new Date(2026, 4, 31))).toEqual(new Date(2026, 3, 30)) // 5/31 → 4/30
+    expect(periodCutoff('1개월', new Date(2026, 2, 31))).toEqual(new Date(2026, 1, 28)) // 3/31 → 2/28
+  })
 })
 
 describe('topWeightOf', () => {
@@ -104,6 +108,15 @@ describe('buildExerciseGroups', () => {
   it('1회면 첫 기록', () => {
     const g = buildExerciseGroups([mk(1, '2026-06-05T09:00', [{ status: 'done', weight: 57.5, reps: 10 }])], exs)
     expect(g[0].deltaKind).toBe('first')
+  })
+  it('맨몸 운동은 횟수 기준 증감·최고로 표시', () => {
+    const bw: Exercise[] = [{ id: 9, name: '딥스', equipment: 'bodyweight', muscle: '가슴', incrementKg: 0 }]
+    const b = (id: number, date: string, reps: number): Session =>
+      ({ id, routineId: 0, date, note: '', entries: [{ exerciseId: 9, targetWeight: 0, targetReps: reps, targetSets: 1, sets: [{ status: 'done', weight: 0, reps }] }] })
+    const g = buildExerciseGroups([b(2, '2026-06-16T09:00', 20), b(1, '2026-06-05T09:00', 12)], bw)
+    expect(g[0].best).toBe('20회')
+    expect(g[0].deltaKind).toBe('up')
+    expect(g[0].delta).toBe('▲ +8회')
   })
 })
 

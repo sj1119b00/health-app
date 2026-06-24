@@ -18,9 +18,13 @@ function chipsFor(sets: SetRecord[]): Chip[] {
     const isBest = !bestMarked && x.weight > 0 && x.weight === tw
     if (isBest) bestMarked = true
     const isDrop = !!(x.drops && x.drops.length > 1)
+    if (isDrop) {
+      // 드롭세트: 단계별 무게·횟수 체인을 모두 보여준다 (100·2→80·2)
+      const chain = x.drops!.map((d) => `${d.weight > 0 ? d.weight : '맨몸'}·${d.reps}`).join('→')
+      return { kind: isBest ? 'best' : 'normal', setNo: isBest ? '★ 최고' : '드롭', w: chain, r: '' }
+    }
     const w = x.weight > 0 ? `${x.weight}kg` : '맨몸'
-    const r = isDrop ? `${x.drops!.map((d) => d.reps).join('→')}회` : `${x.reps}회`
-    return { kind: isBest ? 'best' : 'normal', setNo: isBest ? '★ 최고' : isDrop ? '드롭' : `SET ${i + 1}`, w, r }
+    return { kind: isBest ? 'best' : 'normal', setNo: isBest ? '★ 최고' : `SET ${i + 1}`, w, r: `${x.reps}회` }
   })
 }
 
