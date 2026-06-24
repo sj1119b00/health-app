@@ -1,52 +1,61 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useMemo, useState, type CSSProperties } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { FREE_ROUTINE_ID, setVolume, type Session, type SessionEntry } from '../types'
+import type { Session, Routine, Exercise } from '../types'
 import { listAllSessions, listRoutines, listExercises, deleteSession, updateSession } from '../repo'
-import { monthCells, dateKey, sessionDateKey } from '../logic/calendar'
+import { monthCells, dateKey, sessionDateKey, type CalendarCell } from '../logic/calendar'
+import { getDemoRoutineId } from '../lib/demo'
+import {
+  PERIODS, type Period,
+  sessionTitle, sessionSummary, monthDayLabel, dowKr,
+  filterByPeriod, buildExerciseGroups, buildPartGroups, lineChartGeometry, periodCutoff,
+  type ExGroup, type PartGroup,
+} from '../logic/historyView'
 import { formatElapsed } from '../lib/duration'
-import CompletedSetRow from '../components/CompletedSetRow'
-import ExerciseMemo from '../components/ExerciseMemo'
+import HistoryDetailSheet from '../components/HistoryDetailSheet'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
 const HISTORY_TOUR: CoachStep[] = [
-  {
-    title: '운동 기록 📅',
-    body: '운동을 마칠 때마다 자동으로 여기에 쌓여요.',
-  },
-  {
-    target: 'calendar',
-    title: '달력',
-    body: '운동한 날에는 그날 한 루틴 이름이 표시돼요. 날짜를 누르면 그날의 기록이 아래에 나와요.',
-  },
-  {
-    target: 'month-nav',
-    title: '다른 달 보기',
-    body: '화살표로 지난달 기록도 볼 수 있어요.',
-  },
-  {
-    target: 'day-detail',
-    title: '상세 기록',
-    body: '그날 한 운동의 무게·횟수를 세트별로 볼 수 있어요. 초록색이 완료한 세트예요.',
-  },
+  { title: '운동 기록 📅', body: '운동을 마칠 때마다 자동으로 여기에 쌓여요.' },
+  { target: 'tabs', title: '세 가지로 보기', body: '날짜별·운동별·부위별로 골라 볼 수 있어요.' },
+  { target: 'calendar', title: '달력', body: '점이 있는 날이 운동한 날이에요. 날짜를 누르면 아래에 그날 기록이 나와요.' },
+  { target: 'detail-btn', title: '상세 보기', body: '상세 보기를 누르면 세트별 무게·횟수까지 볼 수 있어요.' },
 ]
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토']
+type Tab = 'date' | 'ex' | 'part'
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'date', label: '날짜별' }, { key: 'ex', label: '운동별' }, { key: 'part', label: '부위별' },
+]
+
+function BurstIcon({ stroke, size = 21 }: { stroke: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6.5 6.5l11 11M21 21l-1-1M3 3l1 1M18 22l4-4M2 6l4-4M3 7l4 4M17 13l4 4" />
+    </svg>
+  )
+}
 
 export default function History() {
   const sessions = useLiveQuery(listAllSessions, [], [])
   const routines = useLiveQuery(listRoutines, [], [])
   const exercises = useLiveQuery(listExercises, [], [])
-
   const [params] = useSearchParams()
+
+  const [tab, setTab] = useState<Tab>('date')
+  const [period, setPeriod] = useState<Period>('전체')
   // 홈에서 "그 날짜로" 들어오면(?date=YYYY-MM-DD) 그 날을 바로 선택해서 연다.
   const [selected, setSelected] = useState<string | null>(params.get('date'))
   const [ym, setYm] = useState<{ y: number; m: number } | null>(null)
+  const [sheetId, setSheetId] = useState<number | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
+
+  const demoId = getDemoRoutineId()
+  const real = useMemo(() => sessions.filter((s) => s.routineId !== demoId), [sessions, demoId])
 
   const byDay = useMemo(() => {
     const m = new Map<string, Session[]>()
-    for (const s of sessions) {
+    for (const s of real) {
       const k = sessionDateKey(s.date)
       const arr = m.get(k)
       if (arr) arr.push(s)
@@ -54,234 +63,326 @@ export default function History() {
     }
     for (const arr of m.values()) arr.sort((a, b) => a.date.localeCompare(b.date))
     return m
-  }, [sessions])
+  }, [real])
 
   // 기본 선택: 가장 최근 기록한 날(없으면 오늘)
   const latestKey = useMemo(() => {
-    if (sessions.length === 0) return null
-    const latest = sessions.reduce((a, b) => (a.date > b.date ? a : b))
+    if (real.length === 0) return null
+    const latest = real.reduce((a, b) => (a.date > b.date ? a : b))
     return sessionDateKey(latest.date)
-  }, [sessions])
+  }, [real])
   const effSelected = selected ?? latestKey ?? dateKey(new Date())
   const effYm = ym ?? { y: +effSelected.slice(0, 4), m: +effSelected.slice(5, 7) - 1 }
-
   const cells = monthCells(effYm.y, effYm.m)
-  const todayKey = dateKey(new Date())
   const daySessions = byDay.get(effSelected) ?? []
 
-  const routineName = (id: number) =>
-    id === FREE_ROUTINE_ID ? '자유 운동' : routines.find((r) => r.id === id)?.name ?? '(삭제된 루틴)'
-  const exName = (id: number) => exercises.find((e) => e.id === id)?.name ?? '(운동)'
-  const isWeighted = (id: number) => exercises.find((e) => e.id === id)?.equipment !== 'bodyweight'
+  const exGroups = useMemo(() => buildExerciseGroups(filterByPeriod(real, period, new Date()), exercises), [real, period, exercises])
+  const partGroups = useMemo(() => buildPartGroups(filterByPeriod(real, period, new Date()), exercises), [real, period, exercises])
 
   function moveMonth(d: -1 | 1) {
     const next = new Date(effYm.y, effYm.m + d, 1)
     setYm({ y: next.getFullYear(), m: next.getMonth() })
   }
 
-  const selDow = DOW[new Date(+effSelected.slice(0, 4), +effSelected.slice(5, 7) - 1, +effSelected.slice(8, 10)).getDay()]
-
-  const sessionTime = (iso: string) => {
-    const d = new Date(iso)
-    const h = d.getHours()
-    const ampm = h < 12 ? '오전' : '오후'
-    const h12 = h % 12 === 0 ? 12 : h % 12
-    return `${ampm} ${h12}:${String(d.getMinutes()).padStart(2, '0')}`
-  }
-
-  // 그날 세션의 총 세트·총 볼륨(건너뛴 세트 제외, 드롭세트는 합산)
-  const sessionStats = (s: Session) => {
-    let sets = 0
-    let volume = 0
-    for (const e of s.entries) {
-      for (const x of e.sets) {
-        if (x.status === 'skipped') continue
-        sets += 1
-        volume += setVolume(x)
-      }
-    }
-    return { sets, volume }
-  }
-
   async function removeSession(s: Session) {
     if (s.id == null) return
     if (!confirm('이 기록을 삭제할까요? 되돌릴 수 없어요.')) return
-    // 자동 선택(가장 최근 날) 상태에서 삭제하면 화면이 다른 날/달로 튀므로, 보고 있던 날짜·달을 고정
+    // 자동 선택(가장 최근 날) 상태에서 삭제하면 화면이 튀므로 보고 있던 날짜·달을 고정
     if (selected == null) setSelected(effSelected)
     if (ym == null) setYm(effYm)
     await deleteSession(s.id)
+    setSheetId(null); setEditingId(null)
   }
+
+  const sheetSession = sheetId != null ? real.find((s) => s.id === sheetId) ?? null : null
+  const now = new Date()
+  const rangeLabel = period === '전체' ? '전체 기간' : `${fmtDot(periodCutoff(period, now)!)} – ${fmtDot(now)}`
 
   return (
     <div>
       <h1>기록</h1>
 
-      <div className="cal-head" data-tour="month-nav">
-        <button className="ghost" aria-label="이전 달" onClick={() => moveMonth(-1)}>{'◀︎'}</button>
-        <span className="cal-title">{effYm.y}년 {effYm.m + 1}월</span>
-        <button className="ghost" aria-label="다음 달" onClick={() => moveMonth(1)}>{'▶︎'}</button>
-      </div>
-      <div className="cal-dow-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, marginBottom: 5 }}>
-        {DOW.map((d) => <div key={d} className="cal-dow">{d}</div>)}
-      </div>
-      <div className="cal-grid" data-tour="calendar" style={{ marginBottom: 18 }}>
-        {cells.map((c, i) => {
-          if (!c) return <div key={`pad${i}`} />
-          const ds = byDay.get(c.dateKey) ?? []
-          const cls = `cal-cell${c.dateKey === effSelected ? ' on' : ''}${c.dateKey === todayKey ? ' today' : ''}`
+      {/* 탭바 */}
+      <div data-tour="tabs" style={{ display: 'flex', gap: 4, background: '#E8EDF3', borderRadius: 15, padding: 4, marginBottom: 16 }}>
+        {TABS.map((t) => {
+          const on = tab === t.key
           return (
-            <button key={c.dateKey} className={cls} onClick={() => setSelected(c.dateKey)}>
-              <span className="d">{c.day}</span>
-              {ds.slice(0, 1).map((s, j) => <span key={j} className="cal-tag">{routineName(s.routineId)}</span>)}
-              {ds.length > 1 && <span className="cal-tag">+{ds.length - 1}</span>}
-            </button>
+            <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={on}
+              style={{
+                flex: 1, textAlign: 'center', padding: '10px 4px', borderRadius: 11, border: 'none', cursor: 'pointer',
+                background: on ? '#fff' : 'transparent', boxShadow: on ? '0 2px 8px -2px rgba(20,30,60,.25)' : 'none',
+                fontWeight: 700, fontSize: 13, color: on ? 'var(--ink)' : '#94A3B8',
+              }}>{t.label}</button>
           )
         })}
       </div>
 
-      <h2>{+effSelected.slice(5, 7)}월 {+effSelected.slice(8, 10)}일 · {selDow}요일</h2>
-      {daySessions.length === 0 && (
-        <div
-          className="card"
-          style={{ background: 'var(--bg)', border: '1px dashed var(--border)', boxShadow: 'none', padding: 26, textAlign: 'center', color: 'var(--slate-400)', fontWeight: 500, fontSize: 13 }}
-        >
-          이날은 운동 기록이 없어요.
+      {/* 기간 선택기(운동별·부위별) */}
+      {(tab === 'ex' || tab === 'part') && (
+        <div style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 16, padding: '11px 12px 12px', marginBottom: 14, boxShadow: '0 10px 22px -22px rgba(20,30,60,.4)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
+            <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--ink)' }}>기간</span>
+            <span style={{ fontFamily: 'var(--font-num)', fontWeight: 600, fontSize: 11, color: '#94A3B8' }}>{rangeLabel}</span>
+          </div>
+          <div style={{ display: 'flex', gap: 5 }}>
+            {PERIODS.map((p) => {
+              const on = period === p
+              return (
+                <button key={p} type="button" onClick={() => setPeriod(p)}
+                  style={{ flex: 1, textAlign: 'center', padding: '8px 4px', borderRadius: 10, border: 'none', cursor: 'pointer',
+                    background: on ? 'var(--accent)' : '#F1F5F9', fontWeight: 700, fontSize: 11.5, color: on ? '#fff' : '#64748B' }}>{p}</button>
+              )
+            })}
+          </div>
         </div>
       )}
-      {daySessions.map((s) => editingId === s.id ? (
-        <SessionEditor key={s.id} session={s} exName={exName} isWeighted={isWeighted}
-          onChange={(changes) => { if (s.id != null) void updateSession(s.id, changes) }}
-          onDone={() => setEditingId(null)} />
-      ) : (
-        <div className="card" key={s.id} data-tour="day-detail">
-          <div className="between" style={{ marginBottom: 11 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <span className="title-lg" style={{ fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{routineName(s.routineId)}</span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', borderRadius: 7, padding: '3px 8px', flexShrink: 0 }}>{s.entries.length}개 운동</span>
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-              <span className="small-muted">{sessionTime(s.date)}</span>
-              <button
-                type="button"
-                className="ghost"
-                aria-label="이 기록 수정"
-                onClick={() => setEditingId(s.id ?? null)}
-                style={{ color: 'var(--slate-400)', fontSize: 14, lineHeight: 1, padding: '2px 6px' }}
-              >✎</button>
-              <button
-                type="button"
-                className="ghost"
-                aria-label="이 기록 삭제"
-                onClick={() => void removeSession(s)}
-                style={{ color: 'var(--slate-400)', fontSize: 15, lineHeight: 1, padding: '2px 6px' }}
-              >🗑</button>
-            </span>
-          </div>
-          {(() => {
-            const st = sessionStats(s)
-            return (
-              <div className="small-muted" style={{ marginBottom: 11, fontSize: 12, fontWeight: 600 }}>
-                {st.sets}세트{st.volume > 0 ? ` · 총 ${st.volume.toLocaleString()}kg` : ''}
-                {s.durationSec != null && <> · <span style={{ color: 'var(--accent)', fontWeight: 700 }}>⏱ {formatElapsed(s.durationSec)}</span></>}
-              </div>
-            )
-          })()}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-            {s.entries.map((e, i) => (
-              <div key={i}>
-                <div className="between" style={{ marginBottom: 5 }}>
-                  <div style={{ color: 'var(--slate-600)', fontWeight: 600, fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {exName(e.exerciseId)} · 목표 {e.targetWeight > 0 ? `${e.targetWeight}kg·` : ''}{e.targetReps}회×{e.targetSets}
-                  </div>
-                  <Link to={`/trend/${e.exerciseId}`} style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', flexShrink: 0, marginLeft: 8 }}>추이 ›</Link>
-                </div>
-                <div className="rec-sets" style={{ marginTop: 0 }}>
-                  {e.sets.map((x, j) => (
-                    <span key={j} className={`rec-set${x.status === 'skipped' ? ' skip' : ''}`}>
-                      {x.status === 'skipped'
-                        ? '건너뜀'
-                        : x.drops && x.drops.length > 0
-                          ? x.drops.map((d) => `${d.weight}·${d.reps}`).join('→')
-                          : `${x.weight > 0 ? `${x.weight}·` : ''}${x.reps}`}
-                    </span>
-                  ))}
-                </div>
-                {e.note && (
-                  <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700, color: '#b45309' }}>📝 {e.note}</div>
-                )}
-              </div>
-            ))}
-          </div>
-          {s.note && (
-            <p style={{ margin: '12px 0 0', padding: '9px 11px', background: 'var(--surface-50)', borderRadius: 10, fontSize: 13, fontWeight: 500, color: 'var(--slate-600)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-              📝 {s.note}
-            </p>
-          )}
-        </div>
-      ))}
 
-      {/* 기록이 없으면 마지막 단계(상세 기록)를 보여줄 수 없으니 첫 기록 후에 안내 */}
-      {sessions.length > 0 && <CoachMarks tourId="history" steps={HISTORY_TOUR} />}
+      {tab === 'date' && (
+        <DateTab
+          cells={cells} effYm={effYm} effSelected={effSelected} byDay={byDay} daySessions={daySessions}
+          routines={routines} exercises={exercises}
+          onMove={moveMonth} onSelect={(k) => setSelected(k)} onOpen={(id) => setSheetId(id)}
+        />
+      )}
+      {tab === 'ex' && <ExerciseTab groups={exGroups} />}
+      {tab === 'part' && <PartTab groups={partGroups} />}
+
+      {sheetSession && (
+        <HistoryDetailSheet
+          session={sheetSession} exercises={exercises} routines={routines}
+          editing={editingId === sheetSession.id}
+          onEnterEdit={() => setEditingId(sheetSession.id ?? null)}
+          onExitEdit={() => setEditingId(null)}
+          onSaveEdit={(changes) => { if (sheetSession.id != null) void updateSession(sheetSession.id, changes) }}
+          onDelete={() => void removeSession(sheetSession)}
+          onClose={() => { setSheetId(null); setEditingId(null) }}
+        />
+      )}
+
+      {/* 기록이 없으면 마지막 단계(상세 보기)를 보여줄 수 없으니 첫 기록 후에 안내 */}
+      {real.length > 0 && <CoachMarks tourId="history" steps={HISTORY_TOUR} />}
     </div>
   )
 }
 
-// 종료 후 기록 수정: 운동 화면과 같은 컴포넌트(CompletedSetRow·ExerciseMemo)로 세트·메모를 고친다.
-// 운동 화면과 동일하게 입력 즉시 자동저장(저장 버튼 없음 → 고치고 나가도 유실 X). 일반 세트는 인라인 수정,
-// 드롭·건너뜀 세트는 표시만.
-function SessionEditor(props: {
-  session: Session
-  exName: (id: number) => string
-  isWeighted: (id: number) => boolean
-  onChange: (changes: { entries: SessionEntry[]; note: string }) => void
-  onDone: () => void
+function fmtDot(d: Date): string {
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
+}
+
+const CARD: CSSProperties = { background: '#fff', border: '1px solid #EAEFF5', borderRadius: 20, overflow: 'hidden', boxShadow: '0 12px 26px -24px rgba(20,30,60,.4)' }
+
+// ───────────────────────── 날짜별 ─────────────────────────
+function DateTab(props: {
+  cells: (CalendarCell | null)[]
+  effYm: { y: number; m: number }
+  effSelected: string
+  byDay: Map<string, Session[]>
+  daySessions: Session[]
+  routines: Routine[]
+  exercises: Exercise[]
+  onMove: (d: -1 | 1) => void
+  onSelect: (k: string) => void
+  onOpen: (id: number) => void
 }) {
-  const { session, exName, isWeighted, onChange, onDone } = props
-  const [entries, setEntries] = useState<SessionEntry[]>(() => JSON.parse(JSON.stringify(session.entries)) as SessionEntry[])
-  const [note, setNote] = useState(session.note ?? '')
-
-  // 변경 즉시 자동저장(운동화면과 동일 모델). 첫 렌더(미변경)는 건너뛴다.
-  const first = useRef(true)
-  useEffect(() => {
-    if (first.current) { first.current = false; return }
-    onChange({ entries, note: note.trim() })
-    // onChange는 id로 updateSession하는 안정 함수. entries·note 변경 때만 저장.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, note])
-
-  const editSet = (ei: number, si: number, weight: number, reps: number) =>
-    setEntries((es) => es.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.map((s, j) => (j !== si ? s : { ...s, weight, reps })) })))
-  const setEntryNote = (ei: number, v: string) =>
-    setEntries((es) => es.map((e, i) => (i !== ei ? e : { ...e, note: v })))
-
+  const { cells, effYm, effSelected, byDay, daySessions, routines, exercises, onMove, onSelect, onOpen } = props
+  const ACCENT = 'var(--accent)', SOFT = 'var(--accent-tint)'
   return (
-    <div className="card" style={{ border: '2px solid var(--accent)' }}>
-      <div className="between" style={{ marginBottom: 12 }}>
-        <span className="title-lg" style={{ fontSize: 15 }}>기록 수정 <span className="small-muted" style={{ fontWeight: 600 }}>· 자동 저장돼요</span></span>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {entries.map((e, ei) => {
-          const weighted = isWeighted(e.exerciseId)
-          return (
-            <div key={ei}>
-              <div className="title-lg" style={{ fontSize: 14, marginBottom: 8 }}>{exName(e.exerciseId)}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
-                {e.sets.map((s, si) => (
-                  <CompletedSetRow key={si} index={si} set={s} weighted={weighted}
-                    onEdit={(w, r) => editSet(ei, si, w, r)} />
-                ))}
-              </div>
-              <ExerciseMemo value={e.note ?? ''} onChange={(v) => setEntryNote(ei, v)} />
-            </div>
-          )
-        })}
-        <div>
-          <div className="small-muted" style={{ fontWeight: 600, marginBottom: 6 }}>오늘 전체 메모</div>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="오늘 운동 전체 메모 (선택)" aria-label="기록 메모"
-            style={{ width: '100%', minHeight: 56, fontSize: 14, padding: 11, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
+    <>
+      <div data-tour="calendar" style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 22, padding: '15px 14px 16px', boxShadow: '0 14px 28px -24px rgba(20,30,60,.4)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 13 }}>
+          <button type="button" aria-label="이전 달" onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '2px 8px', fontSize: 16, fontWeight: 700, color: '#CBD5E1', cursor: 'pointer', boxShadow: 'none' }}>◀</button>
+          <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--ink)' }}>{effYm.y}년 {effYm.m + 1}월</div>
+          <button type="button" aria-label="다음 달" onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '2px 8px', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none' }}>▶</button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5, marginBottom: 6 }}>
+          {DOW.map((d) => <div key={d} style={{ textAlign: 'center', fontWeight: 600, fontSize: 10.5, color: '#94A3B8' }}>{d}</div>)}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5 }}>
+          {cells.map((c, i) => {
+            if (!c) return <div key={`pad${i}`} />
+            const has = (byDay.get(c.dateKey)?.length ?? 0) > 0
+            const sel = c.dateKey === effSelected
+            const bg = sel ? ACCENT : has ? SOFT : '#fff'
+            const bd = sel ? 'transparent' : has ? 'transparent' : '#EDF0F4'
+            const numColor = sel ? '#fff' : has ? ACCENT : '#94A3B8'
+            const dotColor = sel ? 'rgba(255,255,255,.9)' : has ? ACCENT : 'transparent'
+            return (
+              <button key={c.dateKey} type="button" onClick={() => onSelect(c.dateKey)}
+                style={{ aspectRatio: '1', borderRadius: 11, background: bg, border: `1.5px solid ${bd}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, boxShadow: 'none' }}>
+                <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 13, color: numColor }}>{c.day}</span>
+                <span style={{ width: 5, height: 5, borderRadius: '50%', background: dotColor, marginTop: 4 }} />
+              </button>
+            )
+          })}
         </div>
       </div>
-      <button className="dark block" style={{ marginTop: 14 }} onClick={onDone}>완료</button>
+
+      {daySessions.length === 0 ? (
+        <div style={{ marginTop: 14, background: '#fff', border: '1px dashed #E2E8F0', borderRadius: 20, padding: 30, textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, fontSize: 13, color: '#64748B' }}>{monthDayLabel(effSelected)}</div>
+          <div style={{ fontWeight: 500, fontSize: 12.5, color: '#94A3B8', marginTop: 5 }}>이날은 운동 기록이 없어요.</div>
+        </div>
+      ) : (
+        daySessions.map((s, idx) => {
+          const sm = sessionSummary(s)
+          const dk = sessionDateKey(s.date)
+          return (
+            <div key={s.id} style={{ marginTop: 14, background: '#fff', border: '1px solid #EAEFF5', borderRadius: 22, overflow: 'hidden', boxShadow: '0 14px 28px -24px rgba(20,30,60,.4)' }}>
+              <div style={{ background: 'var(--accent-tint)', padding: '15px 16px 14px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--accent)' }}>{monthDayLabel(dk)} · {dowKr(dk)}요일</div>
+                    <div style={{ fontWeight: 800, fontSize: 23, color: 'var(--ink)', letterSpacing: '-.02em', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sessionTitle(s, routines, exercises)}</div>
+                  </div>
+                  <div style={{ width: 44, height: 44, borderRadius: 13, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="#fff" size={23} /></div>
+                </div>
+                <div style={{ display: 'flex', gap: 7, marginTop: 14 }}>
+                  <CardStat value={s.durationSec != null ? formatElapsed(s.durationSec) : '-'} label="시간" />
+                  <CardStat value={String(sm.sets)} label="세트" />
+                  <CardStat value={`${sm.volume.toLocaleString()}kg`} label="총무게" accent wide />
+                </div>
+              </div>
+              <div style={{ padding: '12px 14px 14px' }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 13 }}>
+                  {s.entries.map((e, j) => (
+                    <span key={j} style={{ fontWeight: 700, fontSize: 11, color: '#475569', background: '#F1F5F9', borderRadius: 8, padding: '5px 10px' }}>{exercises.find((x) => x.id === e.exerciseId)?.name ?? '운동'}</span>
+                  ))}
+                </div>
+                <button type="button" data-tour={idx === 0 ? 'detail-btn' : undefined} onClick={() => s.id != null && onOpen(s.id)}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, background: 'var(--accent)', borderRadius: 14, padding: 14, border: 'none', cursor: 'pointer', boxShadow: 'none' }}>
+                  <span style={{ fontWeight: 800, fontSize: 14, color: '#fff' }}>상세 보기</span>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </button>
+              </div>
+            </div>
+          )
+        })
+      )}
+    </>
+  )
+}
+
+function CardStat({ value, label, accent, wide }: { value: string; label: string; accent?: boolean; wide?: boolean }) {
+  return (
+    <div style={{ flex: wide ? 1.3 : 1, background: '#fff', borderRadius: 13, padding: '11px 5px', textAlign: 'center' }}>
+      <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 16, color: accent ? 'var(--accent)' : 'var(--ink)', lineHeight: 1 }}>{value}</div>
+      <div style={{ fontWeight: 600, fontSize: 9.5, color: '#94A3B8', marginTop: 4 }}>{label}</div>
+    </div>
+  )
+}
+
+// ───────────────────────── 운동별 ─────────────────────────
+function ExerciseTab({ groups }: { groups: ExGroup[] }) {
+  if (groups.length === 0) return <EmptyTab emoji="📈" text="아직 이 기간엔 운동 기록이 없어요." />
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {groups.map((g) => {
+        const geo = lineChartGeometry(g.points)
+        const deltaColor = g.deltaKind === 'up' ? 'var(--green-600)' : g.deltaKind === 'down' ? '#DC2626' : '#94A3B8'
+        return (
+          <div key={g.exerciseId} style={CARD}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</div>
+                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{g.count}회 기록</div>
+              </div>
+              <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
+                <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{g.best}</div>
+                <div style={{ fontWeight: 700, fontSize: 9, color: deltaColor, marginTop: 3 }}>{g.delta}</div>
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid #F1F5F9', padding: '12px 14px 8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--accent)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: 'var(--accent)' }} />무게(kg)</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--amber)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: '#F59E0B' }} />횟수(회)</span>
+              </div>
+              <svg viewBox="0 0 300 168" width="100%" style={{ display: 'block', overflow: 'visible' }}>
+                <line x1="18" y1="60" x2="282" y2="60" stroke="#F1F5F9" strokeWidth="1" />
+                <line x1="18" y1="138" x2="282" y2="138" stroke="#F1F5F9" strokeWidth="1" />
+                <polyline points={geo.wLine} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline points={geo.rLine} fill="none" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                {geo.pts.map((p, i) => (
+                  <g key={i}>
+                    <text x={p.x} y={p.wyLabel} textAnchor="middle" fill="var(--accent)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.wLabel}</text>
+                    <circle cx={p.x} cy={p.wy} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
+                    <circle cx={p.x} cy={p.ry} r="3.6" fill="#fff" stroke="#F59E0B" strokeWidth="2.2" />
+                    <text x={p.x} y={p.ryLabel} textAnchor="middle" fill="var(--amber)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.rLabel}</text>
+                    <text x={p.x} y="162" textAnchor="middle" fill="#94A3B8" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
+                  </g>
+                ))}
+              </svg>
+            </div>
+
+            <div style={{ borderTop: '1px solid #F1F5F9' }}>
+              {g.sessions.map((s, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '11px 15px', borderBottom: '1px solid #F4F7FA' }}>
+                  <div style={{ width: 52, flex: '0 0 auto' }}>
+                    <div style={{ fontWeight: 800, fontSize: 12, color: '#475569', lineHeight: 1.1 }}>{s.dateShort}</div>
+                    <div style={{ fontWeight: 600, fontSize: 9, color: '#B6C0CE', marginTop: 2 }}>{s.dow}</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flex: 1 }}>
+                    {s.chips.map((ch, j) => (
+                      <div key={j} style={{ borderRadius: 9, padding: '5px 9px', background: ch.top ? 'var(--accent-tint)' : '#F4F7FA', display: 'flex', alignItems: 'baseline', gap: 3 }}>
+                        <span style={{ fontWeight: 800, fontSize: 12.5, color: ch.top ? 'var(--accent)' : 'var(--ink)' }}>{ch.w}</span>
+                        <span style={{ fontWeight: 600, fontSize: 9.5, color: ch.top ? '#7CA8E8' : '#94A3B8' }}>{ch.r}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ───────────────────────── 부위별 ─────────────────────────
+function PartTab({ groups }: { groups: PartGroup[] }) {
+  if (groups.length === 0) return <EmptyTab emoji="💪" text="아직 이 기간엔 운동 기록이 없어요." />
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {groups.map((g) => (
+        <div key={g.muscle} style={CARD}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 15px 12px' }}>
+            <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="var(--accent)" size={21} /></div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{g.muscle}</div>
+              <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{g.count}회 · 누적 {g.total.toLocaleString()}kg</div>
+            </div>
+          </div>
+          <div style={{ borderTop: '1px solid #F1F5F9', padding: '13px 15px 11px' }}>
+            <div style={{ fontWeight: 700, fontSize: 9.5, color: '#94A3B8', letterSpacing: '.02em', marginBottom: 11 }}>날짜별 총무게(kg)</div>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 96 }}>
+              {g.sessions.map((s, i) => (
+                <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                  <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 10, color: 'var(--accent)', marginBottom: 5, whiteSpace: 'nowrap' }}>{s.volume.toLocaleString()}</span>
+                  <div style={{ width: '100%', maxWidth: 34, height: `${s.barPct}%`, background: 'linear-gradient(180deg,#60A5FA,#2563EB)', borderRadius: '7px 7px 0 0', minHeight: 6 }} />
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8, borderTop: '1px solid #F4F7FA', paddingTop: 8 }}>
+              {g.sessions.map((s, i) => (
+                <div key={i} style={{ flex: 1, textAlign: 'center' }}>
+                  <div style={{ fontFamily: 'var(--font-num)', fontWeight: 700, fontSize: 9.5, color: '#475569' }}>{s.dateMini}</div>
+                  <div style={{ fontWeight: 600, fontSize: 8.5, color: '#A6AEBC', marginTop: 2 }}>{s.sets}세트·{s.reps}회</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function EmptyTab({ emoji, text }: { emoji: string; text: string }) {
+  return (
+    <div className="card" style={{ textAlign: 'center', padding: '28px 18px' }}>
+      <div style={{ fontSize: 26, marginBottom: 8 }}>{emoji}</div>
+      <p className="small-muted" style={{ margin: 0, lineHeight: 1.6 }}>{text}</p>
     </div>
   )
 }
