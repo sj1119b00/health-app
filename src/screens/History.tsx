@@ -270,10 +270,20 @@ function CardStat({ value, label, accent, wide }: { value: string; label: string
 
 // ───────────────────────── 운동별 ─────────────────────────
 function ExerciseTab({ groups }: { groups: ExGroup[] }) {
+  const [q, setQ] = useState('')
   if (groups.length === 0) return <EmptyTab emoji="📈" text="아직 이 기간엔 운동 기록이 없어요." />
+  const query = q.trim().toLowerCase()
+  const shown = query ? groups.filter((g) => g.name.toLowerCase().includes(query)) : groups
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {groups.map((g) => {
+      <div style={{ position: 'relative' }}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="운동 검색" aria-label="운동 검색"
+          style={{ width: '100%', boxSizing: 'border-box', padding: '11px 34px 11px 38px', borderRadius: 12, border: '1px solid var(--border)', background: '#fff', fontSize: 14, fontFamily: 'inherit' }} />
+        {q && <button type="button" aria-label="검색 지우기" onClick={() => setQ('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94A3B8', fontSize: 15, padding: 6, boxShadow: 'none', cursor: 'pointer' }}>✕</button>}
+      </div>
+      {shown.length === 0 && <EmptyTab emoji="🔍" text="검색 결과가 없어요." />}
+      {shown.map((g) => {
         const geo = lineChartGeometry(g.points)
         const deltaColor = g.deltaKind === 'up' ? 'var(--green-600)' : g.deltaKind === 'down' ? '#DC2626' : '#94A3B8'
         return (

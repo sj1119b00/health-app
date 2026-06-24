@@ -126,3 +126,24 @@ describe('History 탭 전환', () => {
     expect(await screen.findByText('가슴')).toBeInTheDocument()
   })
 })
+
+describe('History 운동별 검색', () => {
+  it('운동 이름으로 카드가 필터된다', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    const squat = exs.find((e) => e.name === '백스쿼트') ?? exs.find((e) => e.muscle === '하체')!
+    const add = (exId: number, w: number, reps: number) => addSession({
+      routineId: FREE_ROUTINE_ID, date: new Date().toISOString(), note: '',
+      entries: [{ exerciseId: exId, targetWeight: w, targetReps: reps, targetSets: 1, sets: [{ status: 'done', weight: w, reps }] }],
+    })
+    await add(bench.id!, 60, 10)
+    await add(squat.id!, 90, 8)
+    renderHistory()
+    fireEvent.click(screen.getByRole('button', { name: '운동별' }))
+    expect(await screen.findByText('벤치프레스')).toBeInTheDocument()
+    expect(await screen.findByText(squat.name)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '벤치' } })
+    expect(screen.getByText('벤치프레스')).toBeInTheDocument()
+    expect(screen.queryByText(squat.name)).toBeNull()
+  })
+})
