@@ -1,0 +1,234 @@
+import { FREE_ROUTINE_ID, setVolume, type Session, type Exercise, type Routine, type SetRecord, type Muscle } from '../types'
+import { sessionDateKey } from './calendar'
+
+// 기록 화면(날짜별/운동별/부위별) 표시용 순수 계산. 모두 기기 로컬 시간대 기준.
+
+export type Period = '1개월' | '3개월' | '6개월' | '전체'
+export const PERIODS: Period[] = ['1개월', '3개월', '6개월', '전체']
+
+export interface SessionSummary { sets: number; volume: number }
+
+export interface ExChip { w: string; r: string; top: boolean; skipped: boolean }
+export interface ExSessionRow { dateShort: string; dow: string; chips: ExChip[] }
+export interface ExTrendPoint { weight: number; reps: number; bw: boolean; dateLabel: string }
+export type DeltaKind = 'up' | 'down' | 'flat' | 'first'
+export interface ExGroup {
+  exerciseId: number
+  name: string
+  count: number
+  best: string
+  delta: string
+  deltaKind: DeltaKind
+  points: ExTrendPoint[]
+  sessions: ExSessionRow[]
+}
+
+export interface PartSessionRow {
+  dateShort: string
+  dow: string
+  dateMini: string
+  volume: number
+  sets: number
+  reps: number
+  barPct: number
+}
+export interface PartGroup { muscle: Muscle; count: number; total: number; sessions: PartSessionRow[] }
+
+export interface ChartPoint {
+  x: number; wy: number; ry: number; wyLabel: number; ryLabel: number
+  wLabel: string; rLabel: string; dateLabel: string
+}
+export interface ChartGeometry { wLine: string; rLine: string; pts: ChartPoint[] }
+
+const DOW = ['일', '월', '화', '수', '목', '금', '토']
+
+/** 'YYYY-MM-DD' → 로컬 Date(자정) */
+function parseKey(k: string): Date {
+  return new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10))
+}
+export function dowKr(dateKey: string): string { return DOW[parseKey(dateKey).getDay()] }
+export function monthDayLabel(dateKey: string): string { return `${+dateKey.slice(5, 7)}월 ${+dateKey.slice(8, 10)}일` }
+export function shortMonthDay(dateKey: string): string { return `${+dateKey.slice(5, 7)}/${+dateKey.slice(8, 10)}` }
+
+/** 요약 카드 제목: 루틴 있으면 루틴명, 없으면(자유운동·삭제된 루틴) "첫 운동 외 N건". */
+export function sessionTitle(session: Session, routines: Routine[], exercises: Exercise[]): string {
+  if (session.routineId !== FREE_ROUTINE_ID) {
+    const r = routines.find((x) => x.id === session.routineId)
+    if (r) return r.name
+  }
+  const first = session.entries[0]
+  if (!first) return '운동 기록'
+  const name = exercises.find((e) => e.id === first.exerciseId)?.name ?? '운동'
+  const more = session.entries.length - 1
+  return more > 0 ? `${name} 외 ${more}건` : name
+}
+
+/** 그날 세션의 총 세트·총 볼륨(건너뛴 세트 제외, 드롭세트는 합산). */
+export function sessionSummary(session: Session): SessionSummary {
+  let sets = 0
+  let volume = 0
+  for (const e of session.entries) for (const x of e.sets) {
+    if (x.status === 'skipped') continue
+    sets += 1
+    volume += setVolume(x)
+  }
+  return { sets, volume }
+}
+
+export function periodCutoff(period: Period, now: Date): Date | null {
+  const months = period === '1개월' ? 1 : period === '3개월' ? 3 : period === '6개월' ? 6 : 0
+  if (months === 0) return null
+  return new Date(now.getFullYear(), now.getMonth() - months, now.getDate())
+}
+
+export function filterByPeriod(sessions: Session[], period: Period, now: Date): Session[] {
+  const cut = periodCutoff(period, now)
+  if (!cut) return sessions
+  return sessions.filter((s) => new Date(s.date) >= cut)
+}
+
+/** 건너뜀 제외, 0 초과 최고 무게(없으면 0=맨몸/미기록). */
+export function topWeightOf(sets: SetRecord[]): number {
+  let top = 0
+  for (const x of sets) {
+    if (x.status === 'skipped') continue
+    if (x.weight > top) top = x.weight
+  }
+  return top
+}
+
+/** 한 세션·한 운동의 탑세트(최고 무게, 동률이면 더 많은 횟수). */
+function topSet(sets: SetRecord[]): { weight: number; reps: number } {
+  let weight = 0
+  let reps = 0
+  for (const x of sets) {
+    if (x.status === 'skipped') continue
+    if (x.weight > weight || (x.weight === weight && x.reps > reps)) { weight = x.weight; reps = x.reps }
+  }
+  return { weight, reps }
+}
+
+/** 운동별 카드 데이터. sessions는 데모/기간 필터를 끝낸 목록(정렬 무관). */
+export function buildExerciseGroups(sessions: Session[], exercises: Exercise[]): ExGroup[] {
+  const asc = [...sessions].sort((a, b) => a.date.localeCompare(b.date))
+  const map = new Map<number, { date: string; sets: SetRecord[] }[]>()
+  for (const s of asc) for (const e of s.entries) {
+    const arr = map.get(e.exerciseId) ?? []
+    arr.push({ date: s.date, sets: e.sets })
+    map.set(e.exerciseId, arr)
+  }
+  const groups: (ExGroup & { lastKey: string })[] = []
+  for (const [exerciseId, recs] of map) {
+    const name = exercises.find((e) => e.id === exerciseId)?.name ?? '운동'
+    const tops = recs.map((r) => topSet(r.sets))
+    const maxW = Math.max(0, ...tops.map((t) => t.weight))
+    const firstW = tops[0].weight
+    const lastW = tops[tops.length - 1].weight
+    const diff = Math.round((lastW - firstW) * 10) / 10
+    let delta = '첫 기록'
+    let deltaKind: DeltaKind = 'first'
+    if (recs.length > 1) {
+      if (diff > 0) { delta = `▲ +${diff}kg`; deltaKind = 'up' }
+      else if (diff < 0) { delta = `▼ ${diff}kg`; deltaKind = 'down' }
+      else { delta = '유지'; deltaKind = 'flat' }
+    }
+    const points: ExTrendPoint[] = recs.map((r, i) => ({
+      weight: tops[i].weight,
+      reps: tops[i].reps,
+      bw: tops[i].weight <= 0,
+      dateLabel: shortMonthDay(sessionDateKey(r.date)),
+    }))
+    const sessionRows: ExSessionRow[] = [...recs].reverse().map((r) => {
+      const tw = topWeightOf(r.sets)
+      return {
+        dateShort: monthDayLabel(sessionDateKey(r.date)),
+        dow: dowKr(sessionDateKey(r.date)),
+        chips: r.sets.filter((x) => x.status !== 'skipped').map((x) => ({
+          w: x.weight > 0 ? `${x.weight}kg` : '맨몸',
+          r: `${x.reps}회`,
+          top: x.weight > 0 && x.weight === tw,
+          skipped: false,
+        })),
+      }
+    })
+    groups.push({
+      exerciseId, name, count: recs.length,
+      best: maxW > 0 ? `${maxW}kg` : '맨몸',
+      delta, deltaKind, points, sessions: sessionRows,
+      lastKey: sessionDateKey(recs[recs.length - 1].date),
+    })
+  }
+  groups.sort((a, b) => b.lastKey.localeCompare(a.lastKey))
+  return groups.map(({ lastKey: _lastKey, ...g }) => g)
+}
+
+/** 이중 라인차트(무게·횟수) SVG 좌표. 디자인 좌표계(W=300, 무게 28~60, 횟수 104~136). */
+export function lineChartGeometry(points: ExTrendPoint[]): ChartGeometry {
+  const n = points.length
+  if (n === 0) return { wLine: '', rLine: '', pts: [] }
+  const W = 300, padL = 18, padR = 18
+  const span = W - padL - padR
+  const ws = points.map((p) => p.weight)
+  const rs = points.map((p) => p.reps)
+  const wMin = Math.min(...ws), wMax = Math.max(...ws)
+  const rMin = Math.min(...rs), rMax = Math.max(...rs)
+  const mapY = (v: number, mn: number, mx: number, top: number, bot: number) =>
+    mx === mn ? Math.round((top + bot) / 2) : Math.round(bot - ((v - mn) / (mx - mn)) * (bot - top))
+  const pts: ChartPoint[] = points.map((p, i) => {
+    const x = n > 1 ? Math.round(padL + (i * span) / (n - 1)) : Math.round(W / 2)
+    const wy = mapY(p.weight, wMin, wMax, 28, 60)
+    const ry = mapY(p.reps, rMin, rMax, 104, 136)
+    return { x, wy, ry, wyLabel: wy - 9, ryLabel: ry + 16, wLabel: p.bw ? '맨몸' : `${p.weight}`, rLabel: `${p.reps}`, dateLabel: p.dateLabel }
+  })
+  return {
+    wLine: pts.map((p) => `${p.x},${p.wy}`).join(' '),
+    rLine: pts.map((p) => `${p.x},${p.ry}`).join(' '),
+    pts,
+  }
+}
+
+/** 부위별 카드 데이터. sessions는 데모/기간 필터를 끝낸 목록(정렬 무관). */
+export function buildPartGroups(sessions: Session[], exercises: Exercise[]): PartGroup[] {
+  const muscleOf = new Map<number, Muscle>()
+  for (const e of exercises) if (e.id != null) muscleOf.set(e.id, e.muscle)
+  const asc = [...sessions].sort((a, b) => a.date.localeCompare(b.date))
+  const map = new Map<Muscle, Map<string, { volume: number; sets: number; reps: number }>>()
+  for (const s of asc) {
+    const dk = sessionDateKey(s.date)
+    for (const e of s.entries) {
+      const m = muscleOf.get(e.exerciseId)
+      if (!m) continue
+      const byDate = map.get(m) ?? new Map<string, { volume: number; sets: number; reps: number }>()
+      map.set(m, byDate)
+      const cur = byDate.get(dk) ?? { volume: 0, sets: 0, reps: 0 }
+      for (const x of e.sets) {
+        if (x.status === 'skipped') continue
+        cur.sets += 1
+        cur.reps += x.reps
+        cur.volume += setVolume(x)
+      }
+      byDate.set(dk, cur)
+    }
+  }
+  const groups: (PartGroup & { lastKey: string })[] = []
+  for (const [muscle, byDate] of map) {
+    const dks = [...byDate.keys()].sort()
+    const maxVol = Math.max(1, ...dks.map((d) => byDate.get(d)!.volume))
+    const sessionRows: PartSessionRow[] = dks.map((d) => {
+      const v = byDate.get(d)!
+      return {
+        dateShort: monthDayLabel(d), dow: dowKr(d), dateMini: shortMonthDay(d),
+        volume: v.volume, sets: v.sets, reps: v.reps,
+        barPct: Math.max(8, Math.round((100 * v.volume) / maxVol)),
+      }
+    })
+    groups.push({
+      muscle, count: dks.length,
+      total: dks.reduce((a, d) => a + byDate.get(d)!.volume, 0),
+      sessions: sessionRows,
+      lastKey: dks[dks.length - 1],
+    })
+  }
+  groups.sort((a, b) => b.lastKey.localeCompare(a.lastKey))
+  return groups.map(({ lastKey: _lastKey, ...g }) => g)
+}
