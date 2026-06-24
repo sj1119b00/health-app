@@ -239,7 +239,7 @@ function DateTab(props: {
                 <div style={{ display: 'flex', gap: 7, marginTop: 14 }}>
                   <CardStat value={s.durationSec != null ? formatElapsed(s.durationSec) : '-'} label="시간" />
                   <CardStat value={String(sm.sets)} label="세트" />
-                  <CardStat value={`${sm.volume.toLocaleString()}kg`} label="총무게" accent wide />
+                  <CardStat value={`${Math.round(sm.volume).toLocaleString()}kg`} label="총무게" accent wide />
                 </div>
               </div>
               <div style={{ padding: '12px 14px 14px' }}>
@@ -350,7 +350,7 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
             <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="var(--accent)" size={21} /></div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{g.muscle}</div>
-              <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{g.count}회 · 누적 {g.total.toLocaleString()}kg</div>
+              <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{g.count}회 · 누적 {Math.round(g.total).toLocaleString()}kg</div>
             </div>
           </div>
           <div style={{ borderTop: '1px solid #F1F5F9', padding: '13px 15px 11px' }}>
@@ -358,7 +358,7 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 96 }}>
               {g.sessions.map((s, i) => (
                 <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-                  <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 10, color: 'var(--accent)', marginBottom: 5, whiteSpace: 'nowrap' }}>{s.volume.toLocaleString()}</span>
+                  <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 10, color: 'var(--accent)', marginBottom: 5, whiteSpace: 'nowrap' }}>{Math.round(s.volume).toLocaleString()}</span>
                   <div style={{ width: '100%', maxWidth: 34, height: `${s.barPct}%`, background: 'linear-gradient(180deg,#60A5FA,#2563EB)', borderRadius: '7px 7px 0 0', minHeight: 6 }} />
                 </div>
               ))}

@@ -110,7 +110,7 @@ export default function HistoryDetailSheet(props: {
               <div style={{ display: 'flex', gap: 7, marginBottom: 13 }}>
                 <StatBox value={time} label="시간" />
                 <StatBox value={String(summary.sets)} label="세트" />
-                <StatBox value={`${summary.volume.toLocaleString()}kg`} label="총무게" accent wide />
+                <StatBox value={`${Math.round(summary.volume).toLocaleString()}kg`} label="총무게" accent wide />
               </div>
 
               {session.note && (
