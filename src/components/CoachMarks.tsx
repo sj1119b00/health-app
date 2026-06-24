@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { isTourSeen, markTourSeen } from '../lib/tour'
 
 export interface CoachStep {
@@ -68,12 +69,19 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
       el.scrollIntoView?.({ block: 'center' })
       measure()
     })
+    // 화면 전환 애니메이션(slide/fade)이 끝나면 변형이 풀리므로 대상 위치를 다시 잰다.
+    // 전환 중에 잰 값이 어긋난 채 고정되는 것을 막는다.
+    const onAnimEnd = (e: AnimationEvent) => {
+      if (e.animationName === 'slideInR' || e.animationName === 'slideInL' || e.animationName === 'fadeScale') measure()
+    }
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
+    window.addEventListener('animationend', onAnimEnd)
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
+      window.removeEventListener('animationend', onAnimEnd)
     }
   }, [visible, idx, steps, finish])
 
@@ -105,7 +113,8 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
     : undefined
   const tipClass = spot ? (below ? 'below' : above ? 'above' : 'pinned') : 'center'
 
-  return (
+  // document.body로 포털 → 화면 전환 중 변형된 조상의 영향 없이 항상 뷰포트 기준으로 고정된다.
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="사용 안내">
       <div className={`coach-dim${spot ? '' : ' shade'}`} onClick={next} />
       {spot && <div className="coach-spot" style={spot} />}
@@ -119,6 +128,7 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
           <button className="primary" ref={nextBtnRef} onClick={next}>{isLast ? '완료' : '다음'}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

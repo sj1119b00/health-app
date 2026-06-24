@@ -307,14 +307,14 @@ function ExerciseTab({ groups }: { groups: ExGroup[] }) {
               <svg viewBox="0 0 300 168" width="100%" style={{ display: 'block', overflow: 'visible' }}>
                 <line x1="18" y1="60" x2="282" y2="60" stroke="#F1F5F9" strokeWidth="1" />
                 <line x1="18" y1="138" x2="282" y2="138" stroke="#F1F5F9" strokeWidth="1" />
-                <polyline points={geo.wLine} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                <polyline points={geo.rLine} fill="none" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline className="chart-line" pathLength={1} points={geo.wLine} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline className="chart-line" pathLength={1} points={geo.rLine} fill="none" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
                 {geo.pts.map((p, i) => (
                   <g key={i}>
-                    <text x={p.x} y={p.wyLabel} textAnchor="middle" fill="var(--accent)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.wLabel}</text>
-                    <circle cx={p.x} cy={p.wy} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
-                    <circle cx={p.x} cy={p.ry} r="3.6" fill="#fff" stroke="#F59E0B" strokeWidth="2.2" />
-                    <text x={p.x} y={p.ryLabel} textAnchor="middle" fill="var(--amber)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.rLabel}</text>
+                    <text className="chart-label" style={{ animationDelay: `${0.5 + i * 0.06}s` }} x={p.x} y={p.wyLabel} textAnchor="middle" fill="var(--accent)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.wLabel}</text>
+                    <circle className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.06}s` }} cx={p.x} cy={p.wy} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
+                    <circle className="chart-dot" style={{ animationDelay: `${0.55 + i * 0.06}s` }} cx={p.x} cy={p.ry} r="3.6" fill="#fff" stroke="#F59E0B" strokeWidth="2.2" />
+                    <text className="chart-label" style={{ animationDelay: `${0.55 + i * 0.06}s` }} x={p.x} y={p.ryLabel} textAnchor="middle" fill="var(--amber)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.rLabel}</text>
                     <text x={p.x} y="162" textAnchor="middle" fill="#94A3B8" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
                   </g>
                 ))}
@@ -366,7 +366,7 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
               {g.sessions.map((s, i) => (
                 <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                   <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 10, color: 'var(--accent)', marginBottom: 5, whiteSpace: 'nowrap' }}>{Math.round(s.volume).toLocaleString()}</span>
-                  <div style={{ width: '100%', maxWidth: 34, height: `${s.barPct}%`, background: 'linear-gradient(180deg,#60A5FA,#2563EB)', borderRadius: '7px 7px 0 0', minHeight: 6 }} />
+                  <div className="chart-bar" style={{ width: '100%', maxWidth: 34, height: `${s.barPct}%`, background: 'linear-gradient(180deg,#60A5FA,#2563EB)', borderRadius: '7px 7px 0 0', minHeight: 6, animationDelay: `${i * 0.07}s` }} />
                 </div>
               ))}
             </div>

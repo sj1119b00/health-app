@@ -1,4 +1,5 @@
-import { Routes, Route } from 'react-router-dom'
+import { useLayoutEffect, useRef } from 'react'
+import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import { TabBar } from './components/TabBar'
 import Home from './screens/Home'
 import RoutineEdit from './screens/RoutineEdit'
@@ -15,29 +16,63 @@ import ImportRoutine from './screens/ImportRoutine'
 import Guide from './screens/Guide'
 import Stats from './screens/Stats'
 import Trend from './screens/Trend'
+
+// 하단 탭이 가리키는 최상위 경로(여기로 이동하면 탭 전환=페이드, 그 외=드릴인=슬라이드)
+const ROOT_PATHS = new Set(['/', '/routines', '/history', '/settings'])
+
+// 경로 전환에 방향성 애니메이션을 입힌다.
+// 탭 이동=페이드+확대, 상세 진입=오른쪽 슬라이드, 뒤로가기(POP)=왼쪽 슬라이드.
+// 방향은 react-router의 useNavigationType(PUSH/POP/REPLACE)으로 감지하며 외부 의존성은 없다.
+function AnimatedRoutes() {
+  const location = useLocation()
+  const navType = useNavigationType()
+  const frameRef = useRef<HTMLDivElement>(null)
+  const prevPath = useRef<string | null>(null)
+
+  // 경로가 실제로 바뀔 때만 방향성 클래스를 입힌다(첫 진입·동일 경로 재렌더는 제외).
+  // ref는 렌더가 아니라 레이아웃 이펙트에서만 읽어 안전하고, 페인트 직전에 클래스를 더해
+  // 깜빡임이 없으며 StrictMode 이중 호출에도 직전 경로 비교로 첫 진입 애니메이션을 막는다.
+  useLayoutEffect(() => {
+    const el = frameRef.current
+    if (el && prevPath.current !== null && prevPath.current !== location.pathname) {
+      const cls = navType === 'POP'
+        ? 'anim-pushL'
+        : ROOT_PATHS.has(location.pathname) ? 'anim-fade' : 'anim-pushR'
+      el.classList.add(cls)
+    }
+    prevPath.current = location.pathname
+  }, [location.pathname, navType])
+
+  return (
+    <div className="screen-anim" ref={frameRef} key={location.pathname}>
+      <Routes location={location}>
+        <Route path="/" element={<Home />} />
+        <Route path="/routines" element={<Routines />} />
+        <Route path="/routine/new" element={<RoutineEdit />} />
+        <Route path="/routine/:id" element={<RoutineEdit />} />
+        <Route path="/recommended" element={<Recommended />} />
+        <Route path="/workout" element={<Workout />} />
+        <Route path="/session/:routineId" element={<Session />} />
+        <Route path="/history" element={<History />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/:section" element={<Settings />} />
+        <Route path="/stats" element={<Stats />} />
+        <Route path="/trend/:exerciseId" element={<Trend />} />
+        <Route path="/one-rm" element={<OneRmManage />} />
+        <Route path="/body" element={<BodyInfo />} />
+        <Route path="/body-log" element={<BodyLog />} />
+        <Route path="/import" element={<ImportRoutine />} />
+        <Route path="/guide" element={<Guide />} />
+      </Routes>
+    </div>
+  )
+}
+
 export default function App() {
   return (
     <>
       <div className="app">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/routines" element={<Routines />} />
-          <Route path="/routine/new" element={<RoutineEdit />} />
-          <Route path="/routine/:id" element={<RoutineEdit />} />
-          <Route path="/recommended" element={<Recommended />} />
-          <Route path="/workout" element={<Workout />} />
-          <Route path="/session/:routineId" element={<Session />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/settings/:section" element={<Settings />} />
-          <Route path="/stats" element={<Stats />} />
-          <Route path="/trend/:exerciseId" element={<Trend />} />
-          <Route path="/one-rm" element={<OneRmManage />} />
-          <Route path="/body" element={<BodyInfo />} />
-          <Route path="/body-log" element={<BodyLog />} />
-          <Route path="/import" element={<ImportRoutine />} />
-          <Route path="/guide" element={<Guide />} />
-        </Routes>
+        <AnimatedRoutes />
       </div>
       {/* 하단 탭바: 모든 화면에 항상 고정 */}
       <TabBar />
