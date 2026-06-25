@@ -767,6 +767,12 @@ export default function Workout() {
       )}
       {/* 상단 고정 헤더: 타이머·제목·종료 (+ 휴식 중엔 휴식 타이머). 운동 목록만 스크롤된다. */}
       <div style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--bg)' }}>
+        <div role="progressbar" aria-label="전체 진행률"
+          aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0}
+          style={{ height: 4, background: 'var(--surface-50)', overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: totalSets > 0 ? `${(doneSets / totalSets) * 100}%` : '0%', background: 'var(--green)', transition: 'width .3s ease' }} />
+        </div>
         <div className="topbar" style={{ margin: '0 0 4px' }}>
           <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -790,9 +796,6 @@ export default function Workout() {
             <span className="num-font" style={{ fontWeight: 800, fontSize: 15 }}>{doneSets}</span>
             <span className="faint" style={{ fontSize: 12, fontWeight: 600 }}> / {totalSets} 세트</span>
           </span>
-        </div>
-        <div className="progressbar">
-          <span style={{ width: totalSets > 0 ? `${(doneSets / totalSets) * 100}%` : '0%' }} />
         </div>
       </div>
 
