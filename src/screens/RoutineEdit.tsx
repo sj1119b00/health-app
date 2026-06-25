@@ -457,7 +457,7 @@ export default function RoutineEdit() {
                   )}
               </div>
 
-              {/* 세부 설정 (접힘): 종목 변경 · 휴식 · 세트별로 다르게 */}
+              {/* 세부 설정 (접힘): 휴식 · 세트별로 다르게 */}
               <button type="button" className="ghost"
                 style={{ minHeight: 0, padding: '7px 2px 2px', marginTop: 4, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
                 onClick={() => setExpanded(detailOpen ? null : idx)} aria-expanded={detailOpen}>
