@@ -524,6 +524,22 @@ export default function Workout() {
     })
   }
 
+  // 완료 세트의 체크를 누르면 미완료로 되돌린다(휴식은 건드리지 않음). 기록값으로 draft 시드.
+  function uncompleteSet(ei: number, si: number) {
+    setWork((w) => {
+      const next = w.slice()
+      const e = next[ei]
+      const rec = e.sets[si]
+      if (!rec) return w
+      const sets = e.sets.slice()
+      sets[si] = null
+      const drafts = (e.drafts ?? sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps }))).slice()
+      drafts[si] = { weight: rec.weight, reps: rec.reps, ...(rec.drops ? { drops: rec.drops } : {}) }
+      next[ei] = { ...e, sets, drafts }
+      return next
+    })
+  }
+
   function addSet(ei: number) {
     setWork((w) => {
       const next = w.slice()
@@ -884,7 +900,9 @@ export default function Workout() {
                 {e.sets.map((set, si) => {
                   if (set != null) {
                     return <CompletedSetRow key={si} index={si} set={set} weighted={weighted}
-                      onEdit={(w, r) => editCompletedSet(ei, si, w, r)} />
+                      onEdit={(w, r) => editCompletedSet(ei, si, w, r)}
+                      onUndo={() => uncompleteSet(ei, si)}
+                      onDelete={e.sets.length > 1 ? () => removeSet(ei, si) : undefined} />
                   }
                   // 아직 안 한 세트 중 '다음'이 아닌 것은 계획 미리보기로(전체 세트 한눈에).
                   if (si !== nextIdx) {

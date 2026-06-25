@@ -421,4 +421,25 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1/3 완료
     expect(bar()).toHaveAttribute('aria-valuenow', '33') // round(1/3*100)
   })
+
+  it('완료한 세트의 체크를 누르면 되돌려져 그 값으로 다시 입력할 수 있다', async () => {
+    renderWorkout()
+    await addExercise() // 벤치 3세트
+    fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '50' } })
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트(50) 완료 → 2세트로 이동
+    expect(screen.getByText('2세트 · 다음')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('완료 취소')) // 1세트 체크 탭 → 되돌리기
+    expect(screen.getByText('1세트 · 다음')).toBeInTheDocument()
+    expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('50') // 기록값 시드
+  })
+
+  it('완료한 세트를 ⋯ 메뉴에서 삭제할 수 있다', async () => {
+    renderWorkout()
+    await addExercise() // 3세트
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료 → 완료행 생김
+    fireEvent.click(screen.getByLabelText('1세트 더보기'))
+    fireEvent.click(screen.getByText('세트 삭제'))
+    expect(screen.queryByLabelText('완료 취소')).not.toBeInTheDocument() // 완료행 사라짐
+    expect(screen.getByText('0/2')).toBeInTheDocument() // 3→2세트, 완료 0
+  })
 })
