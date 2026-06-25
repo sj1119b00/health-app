@@ -485,4 +485,42 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await screen.findByText('벤치프레스', { selector: '.title-lg' })
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe(suggested)
   })
+
+  it('추천을 거절하면 팝업 없이 거절 연속만 오른다(3 미만)', async () => {
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작'))
+    await waitFor(async () => expect((await getSettings()).recDeclineStreak).toBe(1))
+    expect(screen.queryByText(/무게 추천을 끌까요/)).not.toBeInTheDocument()
+  })
+
+  it('3번째 거절이면 끄기 팝업이 뜨고, 계속 받으면 영구히 안 뜬다', async () => {
+    const s0 = await getSettings(); await saveSettings({ ...s0, recDeclineStreak: 2 })
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작')) // 3번째 거절
+    expect(await screen.findByText(/무게 추천을 끌까요/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('아니요, 계속 받을게요'))
+    await waitFor(async () => {
+      const cur = await getSettings()
+      expect(cur.recNeverAskDisable).toBe(true)
+      expect(cur.suggestWeight).not.toBe(false) // 추천은 유지
+      expect(cur.recDeclineStreak).toBe(0)
+    })
+  })
+
+  it('끄기 팝업에서 꺼주세요를 누르면 무게 추천이 꺼진다', async () => {
+    const s0 = await getSettings(); await saveSettings({ ...s0, recDeclineStreak: 2 })
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작'))
+    fireEvent.click(await screen.findByText('네, 꺼주세요'))
+    await waitFor(async () => expect((await getSettings()).suggestWeight).toBe(false))
+  })
+
+  it('추천을 적용하면 거절 연속이 0으로 리셋되고 팝업이 안 뜬다', async () => {
+    const s0 = await getSettings(); await saveSettings({ ...s0, recDeclineStreak: 2 })
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByLabelText('벤치프레스 적용'))
+    fireEvent.click(screen.getByText('선택 적용하고 시작'))
+    await waitFor(async () => expect((await getSettings()).recDeclineStreak).toBe(0))
+    expect(screen.queryByText(/무게 추천을 끌까요/)).not.toBeInTheDocument()
+  })
 })
