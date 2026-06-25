@@ -442,4 +442,47 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(screen.queryByLabelText('완료 취소')).not.toBeInTheDocument() // 완료행 사라짐
     expect(screen.getByText('0/2')).toBeInTheDocument() // 3→2세트, 완료 0
   })
+
+  async function startCeilingRoutine() {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await saveRoutine({
+      name: '가슴 루틴', order: 0,
+      exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }],
+    })
+    const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
+    const ceil = [
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+    ]
+    for (const d of [day(5), day(2)]) {
+      await addSession({ routineId: 0, date: d, note: '', entries: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, sets: ceil }] })
+    }
+    renderWorkout()
+    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    await screen.findByText('오늘은 무게를 조정해볼까요?')
+  }
+
+  it('추천 모달은 기본 전부 해제 — 체크 없이는 적용 버튼이 비활성', async () => {
+    await startCeilingRoutine()
+    expect(screen.getByText('선택 적용하고 시작')).toBeDisabled()
+  })
+
+  it('체크 안 하고 추천 없이 시작하면 원래 무게(60)로 시작한다', async () => {
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작'))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('60')
+  })
+
+  it('운동을 체크해 적용하면 제안 무게로 시작한다', async () => {
+    await startCeilingRoutine()
+    const suggested = (screen.getByLabelText('벤치프레스 제안 무게') as HTMLInputElement).value
+    expect(Number(suggested)).toBeGreaterThan(60)
+    fireEvent.click(screen.getByLabelText('벤치프레스 적용')) // 체크
+    fireEvent.click(screen.getByText('선택 적용하고 시작'))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe(suggested)
+  })
 })
