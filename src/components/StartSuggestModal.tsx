@@ -52,7 +52,7 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
                   <button type="button" role="checkbox" aria-checked={isSel} aria-label={`${r.name} 적용`}
                     onClick={() => toggle(r.exerciseId)}
                     style={{
-                      width: 22, height: 22, flex: '0 0 auto', borderRadius: 6, padding: 0, cursor: 'pointer',
+                      width: 22, height: 22, flex: '0 0 auto', minHeight: 0, borderRadius: '50%', padding: 0, cursor: 'pointer',
                       border: `1.5px solid ${isSel ? pill.border : 'var(--border)'}`,
                       background: isSel ? pill.border : '#fff', color: '#fff', fontWeight: 800, fontSize: 13, lineHeight: 1,
                     }}>{isSel ? '✓' : ''}</button>

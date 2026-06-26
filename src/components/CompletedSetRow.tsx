@@ -28,7 +28,7 @@ const dotsBtn: CSSProperties = {
   marginLeft: 'auto', border: 'none', background: 'transparent', cursor: 'pointer',
   color: 'var(--muted)', fontWeight: 800, padding: '2px 8px', lineHeight: 1, minHeight: 0, boxShadow: 'none',
 }
-const undoStyle: CSSProperties = { border: 'none', padding: 0, cursor: 'pointer', font: 'inherit' }
+const undoStyle: CSSProperties = { border: 'none', padding: 0, minHeight: 0, cursor: 'pointer', font: 'inherit' }
 
 /** 완료된 세트 한 줄. 일반은 인라인 수정, 드롭은 체인 표시, 건너뜀은 라벨. 체크 탭=되돌리기, ⋯=삭제. */
 export default function CompletedSetRow({ index, set, weighted, onEdit, onUndo, onDelete }: Props) {
