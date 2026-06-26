@@ -46,10 +46,9 @@ function openDetail(cardIdx = 0) {
   fireEvent.click(screen.getAllByText(/세부 설정/)[cardIdx])
 }
 
-/** cardIdx 카드의 세부 설정을 펼치고 "종목 변경"으로 이름 교체한다 */
+/** cardIdx 카드의 이름을 눌러(종목 변경) 픽커를 열고 이름으로 교체한다 */
 async function swapByName(name: string, cardIdx = 0) {
-  if (screen.queryAllByText(/종목 변경/).length === 0) openDetail(cardIdx) // 이미 펼쳐졌으면 다시 토글하지 않음
-  fireEvent.click(screen.getAllByText(/종목 변경/)[0])
+  fireEvent.click(screen.getAllByText(/종목 변경/)[cardIdx])
   fireEvent.click(await screen.findByText(name, { selector: '.picker-name' }))
 }
 
@@ -100,8 +99,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     await addByName('벤치프레스')
     await addByName('인클라인 벤치프레스')
-    openDetail(0) // 첫 카드 세부 설정 펼치기(기본 접힘)
-    fireEvent.click(screen.getAllByText(/종목 변경/)[0]) // 첫 카드 변경 열기
+    fireEvent.click(screen.getAllByText(/종목 변경/)[0]) // 첫 카드 이름 탭 → 변경 픽커
     expect(inPicker('벤치프레스')).toBeInTheDocument() // 자기 자신
     expect(inPicker('인클라인 벤치프레스')).not.toBeInTheDocument() // 다른 카드에 담김
   })
@@ -186,5 +184,19 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     const re = (await db.routines.toArray())[0].exercises[0]
     expect(re.setTargets![0].drops).toEqual([{ weight: 100, reps: 3 }, { weight: 80, reps: 3 }])
     expect(re.setTargets![0].weight).toBe(100) // 대표값은 첫 드롭과 동기화
+  })
+
+  it('세부 설정을 펼치지 않아도 카드에서 바로 종목 변경이 보인다', async () => {
+    renderNew()
+    await addByName('벤치프레스')
+    expect(screen.getByText(/종목 변경/)).toBeInTheDocument()
+  })
+
+  it('세부 설정에는 종목 변경이 없다(휴식·세트별만, 중복 없음)', async () => {
+    renderNew()
+    await addByName('벤치프레스')
+    openDetail(0)
+    expect(screen.getByText('세트별로 다르게')).toBeInTheDocument()
+    expect(screen.getAllByText(/종목 변경/)).toHaveLength(1) // 카드 상단 1개뿐
   })
 })

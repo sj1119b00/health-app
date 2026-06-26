@@ -410,4 +410,117 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(weights[0]).toBe('55')
     expect(reps[0]).toBe('7')
   })
+
+  it('전체 진행바가 상단 고정 영역에 있고 완료에 따라 찬다', async () => {
+    renderWorkout()
+    await addExercise() // 벤치프레스 3세트
+    const bar = () => screen.getByRole('progressbar', { name: '전체 진행률' })
+    // 고정(sticky) 래퍼 안에 있다
+    expect(bar().closest('div[style*="sticky"]')).not.toBeNull()
+    expect(bar()).toHaveAttribute('aria-valuenow', '0')
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1/3 완료
+    expect(bar()).toHaveAttribute('aria-valuenow', '33') // round(1/3*100)
+  })
+
+  it('완료한 세트의 체크를 누르면 되돌려져 그 값으로 다시 입력할 수 있다', async () => {
+    renderWorkout()
+    await addExercise() // 벤치 3세트
+    fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '50' } })
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트(50) 완료 → 2세트로 이동
+    expect(screen.getByText('2세트 · 다음')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('완료 취소')) // 1세트 체크 탭 → 되돌리기
+    expect(screen.getByText('1세트 · 다음')).toBeInTheDocument()
+    expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('50') // 기록값 시드
+  })
+
+  it('완료한 세트를 ⋯ 메뉴에서 삭제할 수 있다', async () => {
+    renderWorkout()
+    await addExercise() // 3세트
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료 → 완료행 생김
+    fireEvent.click(screen.getByLabelText('1세트 더보기'))
+    fireEvent.click(screen.getByText('세트 삭제'))
+    expect(screen.queryByLabelText('완료 취소')).not.toBeInTheDocument() // 완료행 사라짐
+    expect(screen.getByText('0/2')).toBeInTheDocument() // 3→2세트, 완료 0
+  })
+
+  async function startCeilingRoutine() {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    await saveRoutine({
+      name: '가슴 루틴', order: 0,
+      exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }],
+    })
+    const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
+    const ceil = [
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+      { status: 'done' as const, weight: 60, reps: 12 },
+    ]
+    for (const d of [day(5), day(2)]) {
+      await addSession({ routineId: 0, date: d, note: '', entries: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, sets: ceil }] })
+    }
+    renderWorkout()
+    fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    await screen.findByText('오늘은 무게를 조정해볼까요?')
+  }
+
+  it('추천 모달은 기본 전부 해제 — 체크 없이는 적용 버튼이 비활성', async () => {
+    await startCeilingRoutine()
+    expect(screen.getByText('선택 적용하고 시작')).toBeDisabled()
+  })
+
+  it('체크 안 하고 추천 없이 시작하면 원래 무게(60)로 시작한다', async () => {
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작'))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('60')
+  })
+
+  it('운동을 체크해 적용하면 제안 무게로 시작한다', async () => {
+    await startCeilingRoutine()
+    const suggested = (screen.getByLabelText('벤치프레스 제안 무게') as HTMLInputElement).value
+    expect(Number(suggested)).toBeGreaterThan(60)
+    fireEvent.click(screen.getByLabelText('벤치프레스 적용')) // 체크
+    fireEvent.click(screen.getByText('선택 적용하고 시작'))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe(suggested)
+  })
+
+  it('추천을 거절하면 팝업 없이 거절 연속만 오른다(3 미만)', async () => {
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작'))
+    await waitFor(async () => expect((await getSettings()).recDeclineStreak).toBe(1))
+    expect(screen.queryByText(/무게 추천을 끌까요/)).not.toBeInTheDocument()
+  })
+
+  it('3번째 거절이면 끄기 팝업이 뜨고, 계속 받으면 영구히 안 뜬다', async () => {
+    const s0 = await getSettings(); await saveSettings({ ...s0, recDeclineStreak: 2 })
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작')) // 3번째 거절
+    expect(await screen.findByText(/무게 추천을 끌까요/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('아니요, 계속 받을게요'))
+    await waitFor(async () => {
+      const cur = await getSettings()
+      expect(cur.recNeverAskDisable).toBe(true)
+      expect(cur.suggestWeight).not.toBe(false) // 추천은 유지
+      expect(cur.recDeclineStreak).toBe(0)
+    })
+  })
+
+  it('끄기 팝업에서 꺼주세요를 누르면 무게 추천이 꺼진다', async () => {
+    const s0 = await getSettings(); await saveSettings({ ...s0, recDeclineStreak: 2 })
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByText('추천 없이 시작'))
+    fireEvent.click(await screen.findByText('네, 꺼주세요'))
+    await waitFor(async () => expect((await getSettings()).suggestWeight).toBe(false))
+  })
+
+  it('추천을 적용하면 거절 연속이 0으로 리셋되고 팝업이 안 뜬다', async () => {
+    const s0 = await getSettings(); await saveSettings({ ...s0, recDeclineStreak: 2 })
+    await startCeilingRoutine()
+    fireEvent.click(screen.getByLabelText('벤치프레스 적용'))
+    fireEvent.click(screen.getByText('선택 적용하고 시작'))
+    await waitFor(async () => expect((await getSettings()).recDeclineStreak).toBe(0))
+    expect(screen.queryByText(/무게 추천을 끌까요/)).not.toBeInTheDocument()
+  })
 })

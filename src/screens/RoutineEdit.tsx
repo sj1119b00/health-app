@@ -349,10 +349,18 @@ export default function RoutineEdit() {
           <div key={idx}>
             <div className="card">
               <div className="between" style={{ alignItems: 'flex-start', marginBottom: 12 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div className="title-lg">{ex?.name ?? '(삭제된 운동)'}</div>
-                  {ex && <div className="small-muted">{EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle}</div>}
-                </div>
+                {ex ? (
+                  <button type="button" className="exname" style={{ minWidth: 0, textAlign: 'left' }}
+                    onClick={() => setPickerFor(pickerFor === idx ? null : idx)} aria-label={`${ex.name} 종목 변경`}>
+                    <span className="title-lg" style={{ display: 'block' }}>{ex.name}</span>
+                    <span className="small-muted" style={{ display: 'block' }}>{EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle}</span>
+                    <span style={{ display: 'block', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>종목 변경 {pickerFor === idx ? '▴' : '▾'}</span>
+                  </button>
+                ) : (
+                  <div style={{ minWidth: 0 }}>
+                    <div className="title-lg">(삭제된 운동)</div>
+                  </div>
+                )}
                 <div className="row" style={{ gap: 5, flex: '0 0 auto' }}>
                   <button style={reorderBtn(idx === 0)} onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
                   <button style={reorderBtn(last)} onClick={() => move(idx, 1)} disabled={last} aria-label="아래로">↓</button>
@@ -449,7 +457,7 @@ export default function RoutineEdit() {
                   )}
               </div>
 
-              {/* 세부 설정 (접힘): 종목 변경 · 휴식 · 세트별로 다르게 */}
+              {/* 세부 설정 (접힘): 휴식 · 세트별로 다르게 */}
               <button type="button" className="ghost"
                 style={{ minHeight: 0, padding: '7px 2px 2px', marginTop: 4, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
                 onClick={() => setExpanded(detailOpen ? null : idx)} aria-expanded={detailOpen}>
@@ -457,13 +465,6 @@ export default function RoutineEdit() {
               </button>
               {detailOpen && (
                 <div style={{ marginTop: 6 }}>
-                  {ex && (
-                    <button type="button" className="ghost"
-                      style={{ minHeight: 0, padding: '2px 4px', color: 'var(--accent)', fontSize: 12, fontWeight: 700, marginBottom: 10, display: 'block' }}
-                      onClick={() => setPickerFor(pickerFor === idx ? null : idx)}>
-                      종목 변경 {pickerFor === idx ? '▴' : '▾'}
-                    </button>
-                  )}
                   <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
                     <div className="field" style={{ gap: 4 }}><span>휴식(초)</span>
                       <Stepper value={re.restSeconds} step={5} ariaLabel="휴식 시간"

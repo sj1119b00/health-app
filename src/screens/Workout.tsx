@@ -26,6 +26,7 @@ import FinishCard from '../components/FinishCard'
 import RestTimerBar from '../components/RestTimerBar'
 import OverlayPermissionBanner from '../components/OverlayPermissionBanner'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
+import { onRecAccept, onRecDecline } from '../logic/recDecline'
 import StartSuggestModal from '../components/StartSuggestModal'
 import BodyCompPrompt, { type BodyCompInput } from '../components/BodyCompPrompt'
 import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkEntry, type SetDraft } from '../lib/activeWorkout'
@@ -111,6 +112,9 @@ export default function Workout() {
   const [bodyLog, setBodyLog] = useState<{ enabled: boolean; fields: BodyField[] }>({ enabled: false, fields: ['weight', 'muscle', 'fat'] })
   const [bodyPrompt, setBodyPrompt] = useState(false)
   const bodyPromptShown = useRef(false)
+
+  // 추천 끄기 제안 팝업(거절 한도 도달 시). 운동 시작 후 위에 뜬다.
+  const [askDisableRec, setAskDisableRec] = useState(false)
 
   // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
   const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
@@ -374,7 +378,13 @@ export default function Workout() {
     setMode('workout')
   }
 
-  // 모달 "이대로 시작": 수정 포함 제안 무게 반영
+  // 무게 추천 설정 저장(로컬 state + IndexedDB). goalSettings 없으면 무시.
+  function persistSettings(next: Settings) {
+    setGoalSettings(next)
+    void saveSettings(next)
+  }
+
+  // 모달 "선택 적용하고 시작": 선택한 운동 무게 반영 + 거절 연속 리셋(수락)
   function applyPending(weightById: Record<number, number>) {
     if (!pending) return
     const entries = pending.built.entries.map((e) => {
@@ -386,6 +396,19 @@ export default function Workout() {
     })
     commitStart({ ...pending.built, entries })
     setPending(null)
+    if (goalSettings) persistSettings(onRecAccept(goalSettings))
+  }
+
+  // 모달 "추천 없이 시작": 원래 무게로 시작 + 거절 연속 증가(한도면 끄기 팝업)
+  function keepOriginal() {
+    if (!pending) return
+    commitStart(pending.built)
+    setPending(null)
+    if (goalSettings) {
+      const { next, ask } = onRecDecline(goalSettings)
+      persistSettings(next)
+      if (ask) setAskDisableRec(true)
+    }
   }
 
   async function importRoutine(rid: number) {
@@ -527,6 +550,22 @@ export default function Workout() {
     })
   }
 
+  // 완료 세트의 체크를 누르면 미완료로 되돌린다(휴식은 건드리지 않음). 기록값으로 draft 시드.
+  function uncompleteSet(ei: number, si: number) {
+    setWork((w) => {
+      const next = w.slice()
+      const e = next[ei]
+      const rec = e.sets[si]
+      if (!rec) return w
+      const sets = e.sets.slice()
+      sets[si] = null
+      const drafts = (e.drafts ?? sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps }))).slice()
+      drafts[si] = { weight: rec.weight, reps: rec.reps, ...(rec.drops ? { drops: rec.drops } : {}) }
+      next[ei] = { ...e, sets, drafts }
+      return next
+    })
+  }
+
   function addSet(ei: number) {
     setWork((w) => {
       const next = w.slice()
@@ -655,7 +694,7 @@ export default function Workout() {
       <StartSuggestModal
         rows={pending.rows}
         onAccept={applyPending}
-        onKeep={() => { commitStart(pending.built); setPending(null) }}
+        onKeep={keepOriginal}
       />
     )
   }
@@ -768,8 +807,32 @@ export default function Workout() {
       {bodyPrompt && (
         <BodyCompPrompt fields={bodyLog.fields} onSave={(m) => void saveBody(m)} onSkip={() => setBodyPrompt(false)} />
       )}
+      {askDisableRec && goalSettings && (
+        <div className="sheet-backdrop">
+          <div className="sheet">
+            <div className="sheet-handle" />
+            <div className="title-lg" style={{ marginBottom: 6 }}>무게 추천을 끌까요?</div>
+            <p className="muted" style={{ margin: '0 0 18px', fontSize: '.84rem', lineHeight: 1.55 }}>
+              최근에 추천을 거의 안 쓰셨어요. 끄면 시작할 때 더 이상 안 물어봐요. 나중에 설정에서 다시 켤 수 있어요.
+            </p>
+            <button className="primary block" onClick={() => { persistSettings({ ...goalSettings, suggestWeight: false }); setAskDisableRec(false) }}>
+              네, 꺼주세요
+            </button>
+            <button className="ghost block" style={{ marginTop: 2, color: 'var(--muted)', fontWeight: 700 }}
+              onClick={() => { persistSettings({ ...goalSettings, recNeverAskDisable: true }); setAskDisableRec(false) }}>
+              아니요, 계속 받을게요
+            </button>
+          </div>
+        </div>
+      )}
       {/* 상단 고정 헤더: 타이머·제목·종료 (+ 휴식 중엔 휴식 타이머). 운동 목록만 스크롤된다. */}
       <div style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--bg)' }}>
+        <div role="progressbar" aria-label="전체 진행률"
+          aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0}
+          style={{ height: 4, background: 'var(--surface-50)', overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: totalSets > 0 ? `${(doneSets / totalSets) * 100}%` : '0%', background: 'var(--green)', transition: 'width .3s ease' }} />
+        </div>
         <div className="topbar" style={{ margin: '0 0 4px' }}>
           <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -793,9 +856,6 @@ export default function Workout() {
             <span className="num-font" style={{ fontWeight: 800, fontSize: 15 }}>{doneSets}</span>
             <span className="faint" style={{ fontSize: 12, fontWeight: 600 }}> / {totalSets} 세트</span>
           </span>
-        </div>
-        <div className="progressbar">
-          <span style={{ width: totalSets > 0 ? `${(doneSets / totalSets) * 100}%` : '0%' }} />
         </div>
       </div>
 
@@ -884,7 +944,9 @@ export default function Workout() {
                 {e.sets.map((set, si) => {
                   if (set != null) {
                     return <CompletedSetRow key={si} index={si} set={set} weighted={weighted}
-                      onEdit={(w, r) => editCompletedSet(ei, si, w, r)} />
+                      onEdit={(w, r) => editCompletedSet(ei, si, w, r)}
+                      onUndo={() => uncompleteSet(ei, si)}
+                      onDelete={e.sets.length > 1 ? () => removeSet(ei, si) : undefined} />
                   }
                   // 아직 안 한 세트 중 '다음'이 아닌 것은 계획 미리보기로(전체 세트 한눈에).
                   if (si !== nextIdx) {

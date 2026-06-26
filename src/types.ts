@@ -142,6 +142,10 @@ export interface Settings {
   bodyLogEnabled?: boolean
   /** 입력 받을 체성분 항목. 미정의면 셋 다. */
   bodyLogFields?: BodyField[]
+  /** 무게 추천을 안 쓴(원래 무게로 시작) 연속 횟수. 적용하면 0으로 리셋. */
+  recDeclineStreak?: number
+  /** 끄기 제안 팝업을 영구히 안 띄움(팝업에서 '계속 받을게요' 선택 시 true). 끄려면 설정에서. */
+  recNeverAskDisable?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
