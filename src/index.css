@@ -223,6 +223,10 @@ input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 /* 라벨 달린 3열 스테퍼(루틴 편집 무게·횟수·세트)는 좁은 화면에서 칸 폭에 맞춰 줄어든다 */
 .field .stepper { display: flex; width: 100%; }
 .field .stepper input { flex: 1; min-width: 0; }
+/* 운동 중 포커스 바: 지금 할 한 세트를 크게(− 큰값 +) */
+.stepper.big { display: flex; width: 100%; background: transparent; padding: 0; gap: 6px; justify-content: space-between; }
+.stepper.big button { width: 42px; height: 42px; border-radius: 11px; background: var(--accent-tint); border: none; color: var(--accent); font-size: 22px; }
+.stepper.big input { flex: 1; min-width: 0; font-size: 25px; }
 /* 넓은 스테퍼(1RM의 "미입력" 등 긴 안내 문구가 안 잘리도록) */
 .stepper.wide input { width: 60px; }
 

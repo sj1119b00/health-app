@@ -29,9 +29,17 @@ const asCard = (name: string) => screen.queryByText(name, { selector: '.title-lg
 
 /** 빈 화면 '루틴 없이 시작' 카드 또는 진행중 '＋ 운동 추가'로 검색 픽커를 연다 */
 async function openAddPicker() {
-  // 진행 중이면 '＋ 운동 추가', 빈 화면이면 '루틴 없이 시작' 카드의 제목을 눌러 픽커를 연다.
+  // 진행 중이면 '전환·추가' 시트를 열어 '＋ 운동 추가'를, 빈 화면이면 '루틴 없이 시작' 카드를 누른다.
   const add = screen.queryByText('＋ 운동 추가')
-  fireEvent.click(add ?? await screen.findByText('루틴 없이 시작', { selector: '.title-lg' }))
+  if (add) { fireEvent.click(add); return }
+  const switcher = screen.queryByText(/전환·추가/)
+  if (switcher) {
+    fireEvent.click(switcher)
+    fireEvent.click(await screen.findByText('＋ 운동 추가'))
+    return
+  }
+  // 빈 화면(로딩 후 등장)을 기다렸다가 '루틴 없이 시작'을 누른다.
+  fireEvent.click(await screen.findByText('루틴 없이 시작', { selector: '.title-lg' }))
 }
 /** 검색 픽커에서 이름으로 골라 담는다 */
 async function addByName(name: string) {
@@ -40,9 +48,9 @@ async function addByName(name: string) {
 }
 async function addExercise() { await addByName('벤치프레스') }
 
-/** cardIdx 카드의 "종목 변경"을 열고 이름으로 교체한다 */
+/** cardIdx 카드의 "교체 ⇄"를 눌러 픽커를 열고 이름으로 교체한다 */
 async function swapByName(name: string, cardIdx = 0) {
-  fireEvent.click(screen.getAllByText(/종목 변경/)[cardIdx])
+  fireEvent.click(screen.getAllByText(/교체/)[cardIdx])
   fireEvent.click(await screen.findByText(name, { selector: '.picker-name' }))
 }
 
@@ -81,10 +89,10 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
   it('세트를 기록하면 그 카드의 종목 변경과 픽커가 닫히고 더 못 바꾼다', async () => {
     renderWorkout()
     await addExercise()
-    fireEvent.click(screen.getByText(/종목 변경/)) // 변경 픽커 열기
+    fireEvent.click(screen.getByText(/교체/)) // 변경 픽커 열기
     expect(screen.getByText('운동 바꾸기')).toBeInTheDocument()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    expect(screen.queryByText(/종목 변경/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/교체/)).not.toBeInTheDocument()
     expect(screen.queryByText('운동 바꾸기')).not.toBeInTheDocument()
   })
 
@@ -236,10 +244,10 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(reps[reps.length - 1]).toBe('5')
   })
 
-  it('활성 세트 박스에 다음 세트 안내와 완료 버튼이 보인다', async () => {
+  it('포커스 바에 지금 할 세트 라벨과 완료 버튼이 보인다', async () => {
     renderWorkout()
     await addExercise()
-    expect(screen.getByText('1세트 · 다음')).toBeInTheDocument()
+    expect(screen.getByText('1세트')).toBeInTheDocument()
     expect(screen.getByText('눌러서 완료 ✓')).toBeInTheDocument()
   })
 
@@ -304,7 +312,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
-    fireEvent.change(screen.getByLabelText('전체 메모'), { target: { value: '어깨 살짝 뻐근' } })
+    fireEvent.click(screen.getByText(/전환·추가/)) // 전체 메모는 전환·추가 시트 안에 있다
+    fireEvent.change(await screen.findByLabelText('전체 메모'), { target: { value: '어깨 살짝 뻐근' } })
     fireEvent.click(screen.getByText('운동 종료'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].note).toBe('어깨 살짝 뻐근')
@@ -427,9 +436,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await addExercise() // 벤치 3세트
     fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '50' } })
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트(50) 완료 → 2세트로 이동
-    expect(screen.getByText('2세트 · 다음')).toBeInTheDocument()
+    expect(screen.getByText('2세트')).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('완료 취소')) // 1세트 체크 탭 → 되돌리기
-    expect(screen.getByText('1세트 · 다음')).toBeInTheDocument()
+    expect(screen.getByText('1세트')).toBeInTheDocument()
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('50') // 기록값 시드
   })
 
@@ -440,7 +449,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByLabelText('1세트 더보기'))
     fireEvent.click(screen.getByText('세트 삭제'))
     expect(screen.queryByLabelText('완료 취소')).not.toBeInTheDocument() // 완료행 사라짐
-    expect(screen.getByText('0/2')).toBeInTheDocument() // 3→2세트, 완료 0
+    // 완료 세트가 사라져 전체 진행은 0%로 돌아간다
+    expect(screen.getByRole('progressbar', { name: '전체 진행률' })).toHaveAttribute('aria-valuenow', '0')
   })
 
   async function startCeilingRoutine() {
