@@ -179,7 +179,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     const { unmount } = renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('나중에 이어하기'))
+    fireEvent.click(screen.getByLabelText('뒤로')) // 좌상단 ‹로 나가도 진행상태 유지
     expect(localStorage.getItem('health:freeWorkout')).not.toBeNull()
     unmount(); cleanup()
     renderWorkout()
@@ -374,7 +374,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
-    const card = screen.getByText('휴식 중 · 다음 세트까지')
+    const card = screen.getByText('휴식 중')
     // 고정 pane 안의 상단 영역이라 가운데 스크롤과 무관하게 항상 보인다
     expect(card.closest('div[style*="fixed"]')).not.toBeNull()
     expect(card.closest('div[style*="overflow-y: auto"]')).toBeNull()

@@ -826,8 +826,7 @@ export default function Workout() {
 
   return (
     <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0,
-      bottom: 'calc(var(--tabbar-h) + env(safe-area-inset-bottom))',
+      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
       maxWidth: 480, margin: '0 auto',
       display: 'flex', flexDirection: 'column', minHeight: 0,
       background: 'var(--bg)', zIndex: 5,
@@ -884,15 +883,13 @@ export default function Workout() {
         </div>
 
         {timer.running && (
-          <div style={{ padding: '10px 16px 0' }}>
-            <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
-              onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
-          </div>
+          <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
+            onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
         )}
 
         {/* ── 포커스 바: 지금 할 한 세트만 크게 ── */}
         {fNextIdx >= 0 ? (
-          <div style={{ background: '#fff', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '12px 16px 15px', marginTop: timer.running ? 8 : 6 }}>
+          <div style={{ background: '#fff', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '12px 16px 15px' }}>
             <div className="between" style={{ marginBottom: 9 }}>
               <span className="small-muted" style={{ fontWeight: 700 }}>운동 {focusIdx + 1} / {work.length}</span>
               <span className="small-muted">{fLastRef}</span>
@@ -950,7 +947,7 @@ export default function Workout() {
               style={{ width: '100%', minHeight: 56, borderRadius: 14, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 17, fontWeight: 800, boxShadow: 'var(--shadow-blue)' }}>눌러서 완료 ✓</button>
           </div>
         ) : (
-          <div style={{ background: 'var(--green-bg)', borderTop: '1px solid var(--green-border)', borderBottom: '1px solid var(--green-border)', padding: 16, textAlign: 'center', marginTop: timer.running ? 8 : 6 }}>
+          <div style={{ background: 'var(--green-bg)', borderTop: '1px solid var(--green-border)', borderBottom: '1px solid var(--green-border)', padding: 16, textAlign: 'center' }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--green-600)' }}>{fName} 완료 ✓</div>
             <div className="small-muted" style={{ marginTop: 3 }}>아래 ‘오늘 운동’에서 다른 운동을 골라요</div>
           </div>
@@ -1004,15 +1001,11 @@ export default function Workout() {
         </div>
       </div>
 
-      {/* 고정 하단: 오늘 운동 전환·추가 (항상 같은 자리에 고정) */}
-      <div style={{ flex: '0 0 auto', background: '#fff', borderTop: '1px solid var(--border)', padding: '10px 16px calc(10px + env(safe-area-inset-bottom))' }}>
-        <button type="button" onClick={() => setBSheet(true)}
-          style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface-50)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', textAlign: 'left', boxShadow: 'none' }}>
-          <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--slate-700)' }}>오늘 운동 {work.length}개 · 전환·추가</span>
-          <span aria-hidden style={{ color: 'var(--slate-400)', fontWeight: 800 }}>▾</span>
-        </button>
-        <button className="ghost block" style={{ marginTop: 2, minHeight: 36 }} onClick={leave}>나중에 이어하기</button>
-      </div>
+      {/* 고정 하단: 오늘 운동 전환·추가 한 줄(디자인 B). 나가기는 좌상단 ‹로. */}
+      <button type="button" onClick={() => setBSheet(true)}
+        style={{ flex: '0 0 auto', width: '100%', background: '#fff', border: 'none', borderTop: '1px solid var(--border)', borderRadius: 0, padding: '13px 16px calc(13px + env(safe-area-inset-bottom))', textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', boxShadow: 'none' }}>
+        오늘 운동 {work.length}개 · 전환·추가 ▾
+      </button>
 
       {/* 운동 추가/바꾸기 픽커(오버레이) */}
       {pickerOpen && (

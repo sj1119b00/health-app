@@ -6,34 +6,29 @@ interface Props {
   onSkip: () => void
 }
 
-/** 운동 중 큰 원형 휴식 타이머 카드(최종 시안 .timercard): 어두운 네이비 + conic 링 + +30초 / 건너뛰기. */
+/** 운동 중 컴팩트 휴식 타이머 바(디자인 B): 어두운 가로 바 + 64px conic 링 + +30초 / 건너뛰기. */
 export default function RestTimerBar({ secondsLeft, total, onAddTime, onSkip }: Props) {
   const frac = total > 0 ? Math.min(1, secondsLeft / total) : 0
   const mmss = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
   return (
-    <div style={{
-      background: '#111a2e', borderRadius: 20, padding: '14px 16px',
-      boxShadow: '0 18px 40px -22px rgba(15,23,42,.55)',
-    }}>
-      <div style={{ textAlign: 'center', color: '#fff', fontSize: 14, fontWeight: 800, marginBottom: 3 }}>
-        휴식 중 · 다음 세트까지
-      </div>
+    <div style={{ background: '#0f172a', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 15 }}>
       <div aria-hidden style={{
-        width: 122, height: 122, borderRadius: '50%', margin: '6px auto 12px',
-        display: 'grid', placeItems: 'center',
-        background: `conic-gradient(var(--accent) ${frac * 360}deg, #2c3a55 0)`,
+        position: 'relative', width: 64, height: 64, flex: '0 0 auto', borderRadius: '50%',
+        background: `conic-gradient(#f59e0b ${frac * 360}deg, #2b3647 0)`,
       }}>
         <div style={{
-          width: 98, height: 98, borderRadius: '50%', background: '#111a2e',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <span style={{ fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', fontSize: 32, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{mmss}</span>
-          <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginTop: 3 }}>남음</span>
-        </div>
+          position: 'absolute', inset: 5, borderRadius: '50%', background: '#0f172a',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', fontSize: 19, fontWeight: 800, color: '#fff',
+        }}>{mmss}</div>
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button onClick={onAddTime} style={{ flex: 1, minHeight: 44, borderRadius: 13, border: 'none', fontWeight: 800, fontSize: 14, background: '#2c3a55', color: '#fff', boxShadow: 'none' }}>+30초</button>
-        <button onClick={onSkip} style={{ flex: 1, minHeight: 44, borderRadius: 13, border: 'none', fontWeight: 800, fontSize: 14, background: '#fff', color: 'var(--ink)', boxShadow: 'none' }}>건너뛰기</button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: '#fff' }}>휴식 중</div>
+        <div style={{ fontSize: 11.5, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>끝나면 다음 세트로 바로 이어가요</div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '0 0 auto' }}>
+        <button onClick={onAddTime} style={{ fontSize: 12, fontWeight: 700, color: '#fff', background: '#334155', borderRadius: 9, padding: '8px 14px', border: 'none', minHeight: 0, boxShadow: 'none' }}>+30초</button>
+        <button onClick={onSkip} style={{ fontSize: 12, fontWeight: 700, color: '#0f172a', background: '#fff', borderRadius: 9, padding: '8px 14px', border: 'none', minHeight: 0, boxShadow: 'none' }}>건너뛰기</button>
       </div>
     </div>
   )
