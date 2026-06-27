@@ -944,7 +944,7 @@ export default function Workout() {
               </div>
             ) : null}
             <button data-tour="set-check" aria-label="이 세트 완료" onClick={() => completeSet(focusIdx, fNextIdx)}
-              style={{ width: '100%', minHeight: 56, borderRadius: 14, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 17, fontWeight: 800, boxShadow: 'var(--shadow-blue)' }}>눌러서 완료 ✓</button>
+              style={{ width: '100%', minHeight: 30, padding: '6px 0', borderRadius: 11, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 15, fontWeight: 800, boxShadow: 'var(--shadow-blue)' }}>눌러서 완료 ✓</button>
           </div>
         ) : (
           <div style={{ background: 'var(--green-bg)', borderTop: '1px solid var(--green-border)', borderBottom: '1px solid var(--green-border)', padding: 16, textAlign: 'center' }}>
