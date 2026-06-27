@@ -821,9 +821,17 @@ export default function Workout() {
   const setMenuDraft = setMenuParts ? draftAt(work[setMenuParts[0]], setMenuParts[1]) : null
   const setMenuIsDrop = !!setMenuDraft?.drops && setMenuDraft.drops.length > 0
   const setMenuWeighted = setMenuParts ? exById[work[setMenuParts[0]].exerciseId]?.equipment !== 'bodyweight' : false
+  // 운동 추가('add')·교체(포커스 운동, 세트 없을 때)는 오버레이 픽커로 띄운다.
+  const pickerOpen = pickerFor === 'add' || (pickerFor === focusIdx && fNoSets)
 
   return (
-    <div>
+    <div style={{
+      position: 'fixed', top: 0, left: 0, right: 0,
+      bottom: 'calc(var(--tabbar-h) + env(safe-area-inset-bottom))',
+      maxWidth: 480, margin: '0 auto',
+      display: 'flex', flexDirection: 'column', minHeight: 0,
+      background: 'var(--bg)', zIndex: 5,
+    }}>
       {bodyPrompt && (
         <BodyCompPrompt fields={bodyLog.fields} onSave={(m) => void saveBody(m)} onSkip={() => setBodyPrompt(false)} />
       )}
@@ -846,10 +854,10 @@ export default function Workout() {
         </div>
       )}
 
-      {/* 상단 고정: 헤더 + 진행바 + 휴식 타이머 + 포커스 바(지금 할 한 세트). 아래 기록·관리만 스크롤. */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--bg)' }}>
+      {/* 고정 상단: 헤더 + 진행바 + 휴식 타이머 + 포커스 바(지금 할 한 세트). 가운데 기록·관리만 스크롤. */}
+      <div style={{ flex: '0 0 auto', background: 'var(--bg)' }}>
         <div style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
-          <div className="topbar" style={{ margin: '0 0 6px', paddingTop: 8 }}>
+          <div className="topbar" style={{ margin: '0 0 6px', padding: '8px 16px 0' }}>
             <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="row" style={{ gap: 6, minWidth: 0 }}>
@@ -876,7 +884,7 @@ export default function Workout() {
         </div>
 
         {timer.running && (
-          <div style={{ paddingTop: 10 }}>
+          <div style={{ padding: '10px 16px 0' }}>
             <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
               onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
           </div>
@@ -949,11 +957,11 @@ export default function Workout() {
         )}
       </div>
 
-      <OverlayPermissionBanner />
-
-      {/* ── 이 운동 기록 · 관리 ── */}
-      <p className="section-title" style={{ marginTop: 14 }}>이 운동 기록 · 관리</p>
-      <div className="card" style={{ border: '1.5px solid var(--border)' }}>
+      {/* 스크롤 가운데: 이 운동 기록 · 관리 (이 영역만 스크롤된다) */}
+      <div className="noscrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 14px' }}>
+        <OverlayPermissionBanner />
+        <p className="section-title" style={{ marginTop: 0 }}>이 운동 기록 · 관리</p>
+        <div className="card" style={{ border: '1.5px solid var(--border)' }}>
         <div className="between" style={{ marginBottom: 4 }}>
           {fNoSets ? (
             <button type="button" className="exname" style={{ minWidth: 0 }} onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>
@@ -993,25 +1001,28 @@ export default function Workout() {
             color: 'var(--faint)', fontSize: 12, fontWeight: 600,
           }}>＋ 세트 추가</button>
         </div>
+        </div>
       </div>
-      {pickerFor === focusIdx && fNoSets && (
-        <ExercisePicker title="운동 바꾸기" catalog={catalog} excludeIds={pickerExclude}
-          onPick={onPickExercise} onClose={() => setPickerFor(null)} />
-      )}
 
-      {/* ── 하단: 오늘 운동 전환·추가 ── */}
-      {pickerFor === 'add' ? (
-        <ExercisePicker catalog={catalog} excludeIds={pickerExclude}
-          onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={createAndAdd} />
-      ) : (
-        <button type="button" className="card block between" onClick={() => setBSheet(true)}
-          style={{ marginTop: 12, textAlign: 'left', padding: '14px 16px' }}>
+      {/* 고정 하단: 오늘 운동 전환·추가 (항상 같은 자리에 고정) */}
+      <div style={{ flex: '0 0 auto', background: '#fff', borderTop: '1px solid var(--border)', padding: '10px 16px calc(10px + env(safe-area-inset-bottom))' }}>
+        <button type="button" onClick={() => setBSheet(true)}
+          style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface-50)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', textAlign: 'left', boxShadow: 'none' }}>
           <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--slate-700)' }}>오늘 운동 {work.length}개 · 전환·추가</span>
           <span aria-hidden style={{ color: 'var(--slate-400)', fontWeight: 800 }}>▾</span>
         </button>
-      )}
+        <button className="ghost block" style={{ marginTop: 2, minHeight: 36 }} onClick={leave}>나중에 이어하기</button>
+      </div>
 
-      <button className="ghost block" style={{ marginTop: 8 }} onClick={leave}>나중에 이어하기</button>
+      {/* 운동 추가/바꾸기 픽커(오버레이) */}
+      {pickerOpen && (
+        <div className="sheet-backdrop" onClick={() => setPickerFor(null)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, margin: '0 auto', maxHeight: '88vh', overflowY: 'auto', padding: '0 12px calc(12px + env(safe-area-inset-bottom))' }}>
+            <ExercisePicker title={pickerFor === 'add' ? '운동 고르기' : '운동 바꾸기'} catalog={catalog} excludeIds={pickerExclude}
+              onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={pickerFor === 'add' ? createAndAdd : undefined} />
+          </div>
+        </div>
+      )}
 
       {/* 운동 전환 시트 */}
       {bSheet && (

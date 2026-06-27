@@ -375,8 +375,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await addExercise()
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
     const card = screen.getByText('휴식 중 · 다음 세트까지')
-    // sticky 래퍼로 감싸여 스크롤해도 보인다
-    expect((card.closest('div[style*="sticky"]'))).not.toBeNull()
+    // 고정 pane 안의 상단 영역이라 가운데 스크롤과 무관하게 항상 보인다
+    expect(card.closest('div[style*="fixed"]')).not.toBeNull()
+    expect(card.closest('div[style*="overflow-y: auto"]')).toBeNull()
   })
 
   it('무게 추천 OFF면 루틴 시작 시 제안 모달이 안 뜬다', async () => {
@@ -424,8 +425,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 벤치프레스 3세트
     const bar = () => screen.getByRole('progressbar', { name: '전체 진행률' })
-    // 고정(sticky) 래퍼 안에 있다
-    expect(bar().closest('div[style*="sticky"]')).not.toBeNull()
+    // 고정 pane(스크롤 안 되는 상단) 안에 있다
+    expect(bar().closest('div[style*="fixed"]')).not.toBeNull()
+    expect(bar().closest('div[style*="overflow-y: auto"]')).toBeNull()
     expect(bar()).toHaveAttribute('aria-valuenow', '0')
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1/3 완료
     expect(bar()).toHaveAttribute('aria-valuenow', '33') // round(1/3*100)
