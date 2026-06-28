@@ -227,6 +227,11 @@ input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 .stepper.big { display: flex; width: 100%; background: transparent; padding: 0; gap: 6px; justify-content: space-between; }
 .stepper.big button { width: 42px; height: 42px; border-radius: 11px; background: var(--accent-tint); border: none; color: var(--accent); font-size: 22px; }
 .stepper.big input { flex: 1; min-width: 0; font-size: 25px; }
+/* 합친 카드(운동 중) 안은 폭이 좁아 큰 버튼이 입력칸을 눌러 두 자리 숫자가 잘린다.
+   카드 안에서는 버튼·글자를 살짝 줄여 "20·100"도 온전히 보이게 한다. */
+.stepper.big.fit { gap: 4px; }
+.stepper.big.fit button { width: 34px; height: 40px; font-size: 20px; }
+.stepper.big.fit input { font-size: 21px; }
 /* 넓은 스테퍼(1RM의 "미입력" 등 긴 안내 문구가 안 잘리도록) */
 .stepper.wide input { width: 60px; }
 

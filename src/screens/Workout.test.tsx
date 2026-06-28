@@ -29,15 +29,9 @@ const asCard = (name: string) => screen.queryByText(name, { selector: '.title-lg
 
 /** 빈 화면 '루틴 없이 시작' 카드 또는 진행중 '＋ 운동 추가'로 검색 픽커를 연다 */
 async function openAddPicker() {
-  // 진행 중이면 '전환·추가' 시트를 열어 '＋ 운동 추가'를, 빈 화면이면 '루틴 없이 시작' 카드를 누른다.
-  const add = screen.queryByText('＋ 운동 추가')
-  if (add) { fireEvent.click(add); return }
-  const switcher = screen.queryByText(/전환·추가/)
-  if (switcher) {
-    fireEvent.click(switcher)
-    fireEvent.click(await screen.findByText('＋ 운동 추가'))
-    return
-  }
+  // 진행 중이면 상단 '＋' 운동 추가 탭을, 빈 화면이면 '루틴 없이 시작' 카드를 누른다.
+  const addTab = screen.queryByLabelText('운동 추가')
+  if (addTab) { fireEvent.click(addTab); return }
   // 빈 화면(로딩 후 등장)을 기다렸다가 '루틴 없이 시작'을 누른다.
   fireEvent.click(await screen.findByText('루틴 없이 시작', { selector: '.title-lg' }))
 }
@@ -244,26 +238,28 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(reps[reps.length - 1]).toBe('5')
   })
 
-  it('포커스 바에 지금 할 세트 라벨과 완료 버튼이 보인다', async () => {
+  it('선택한 세트가 "이번 세트"로 펼쳐지고 완료 버튼이 보인다', async () => {
     renderWorkout()
     await addExercise()
-    expect(screen.getByText('1세트')).toBeInTheDocument()
+    expect(screen.getByText('이번 세트')).toBeInTheDocument()
     expect(screen.getByText('눌러서 완료 ✓')).toBeInTheDocument()
   })
 
-  it('완료한 세트의 무게를 그 자리에서 수정할 수 있다(되돌리기 대신)', async () => {
+  it('완료한 세트를 ⋯ 수정하기로 그 자리에서 무게를 고칠 수 있다', async () => {
     renderWorkout()
     await addExercise() // 벤치프레스 3세트
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료
-    // 완료행(1세트)의 무게를 90으로 수정
-    fireEvent.change(screen.getByLabelText('1세트 무게'), { target: { value: '90' } })
+    // 완료행 ⋯(세트 메뉴 목록 중 완료행=index 1) → 수정하기 → 무게 90
+    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[1])
+    fireEvent.click(screen.getByText('수정하기 (무게·횟수)'))
+    fireEvent.change(screen.getByLabelText('수정 무게'), { target: { value: '90' } })
+    fireEvent.click(screen.getByText('수정 완료'))
     // 나머지 두 세트 완료 후 종료
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
     fireEvent.click(screen.getByText('운동 종료'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(90)
-    expect(screen.queryByText('되돌리기')).not.toBeInTheDocument()
   })
 
   it('체크 안 한 세트는 저장에서 빠진다(완료한 것만 기록)', async () => {
@@ -312,7 +308,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
-    fireEvent.click(screen.getByText(/전환·추가/)) // 전체 메모는 전환·추가 시트 안에 있다
+    fireEvent.click(screen.getByLabelText('전체 메모 메뉴')) // 전체 메모는 헤더 ⋯ 메뉴 안에 있다
     fireEvent.change(await screen.findByLabelText('전체 메모'), { target: { value: '어깨 살짝 뻐근' } })
     fireEvent.click(screen.getByText('운동 종료'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
@@ -433,14 +429,12 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(bar()).toHaveAttribute('aria-valuenow', '33') // round(1/3*100)
   })
 
-  it('완료한 세트의 체크를 누르면 되돌려져 그 값으로 다시 입력할 수 있다', async () => {
+  it('완료한 세트의 ↩를 누르면 되돌려져 그 값으로 다시 입력할 수 있다', async () => {
     renderWorkout()
     await addExercise() // 벤치 3세트
-    fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '50' } })
-    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트(50) 완료 → 2세트로 이동
-    expect(screen.getByText('2세트')).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('완료 취소')) // 1세트 체크 탭 → 되돌리기
-    expect(screen.getByText('1세트')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('무게'), { target: { value: '50' } })
+    fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트(50) 완료
+    fireEvent.click(screen.getByLabelText('완료 취소')) // ↩ 되돌리기 → 그 세트 다시 선택
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('50') // 기록값 시드
   })
 
@@ -448,7 +442,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 3세트
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료 → 완료행 생김
-    fireEvent.click(screen.getByLabelText('1세트 더보기'))
+    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[1]) // 완료행(목록 중 index 1) ⋯
     fireEvent.click(screen.getByText('세트 삭제'))
     expect(screen.queryByLabelText('완료 취소')).not.toBeInTheDocument() // 완료행 사라짐
     // 완료 세트가 사라져 전체 진행은 0%로 돌아간다
