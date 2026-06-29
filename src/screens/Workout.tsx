@@ -76,27 +76,30 @@ function normalizeWork(work: WorkEntry[]): WorkEntry[] {
   })
 }
 
-// FLIP: 컨테이너 안의 [data-flip] 요소가 재배치되면 이전 위치에서 새 위치로 1s 슬라이드.
-// 선택한 세트가 맨 위로, 고른 운동 탭이 맨 앞으로 부드럽게 이동하는 데 쓴다.
+// FLIP: 컨테이너 안의 [data-flip] 요소가 재배치되면 이전 위치에서 새 위치로 슬라이드.
+// 위치는 '컨테이너 기준 상대 좌표'로 잰다. 뷰포트 기준으로 재면 가운데 스크롤 영역이
+// 렌더 사이에 스크롤될 때 그 차이가 델타에 섞여 목록이 화면 전체로 크게 튄다(버그).
 function useFlip(ref: RefObject<HTMLElement | null>) {
-  const prev = useRef<Map<string, DOMRect>>(new Map())
+  const prev = useRef<Map<string, { top: number; left: number }>>(new Map())
   useLayoutEffect(() => {
     const c = ref.current
     if (!c) return
-    const next = new Map<string, DOMRect>()
+    const base = c.getBoundingClientRect()
+    const next = new Map<string, { top: number; left: number }>()
     c.querySelectorAll<HTMLElement>('[data-flip]').forEach((el) => {
       const key = el.dataset.flip ?? ''
       const rect = el.getBoundingClientRect()
-      next.set(key, rect)
+      const pos = { top: rect.top - base.top, left: rect.left - base.left }
+      next.set(key, pos)
       const p = prev.current.get(key)
       if (p) {
-        const dx = p.left - rect.left
-        const dy = p.top - rect.top
+        const dx = p.left - pos.left
+        const dy = p.top - pos.top
         if (dx || dy) {
           el.style.transition = 'none'
           el.style.transform = `translate(${dx}px,${dy}px)`
           requestAnimationFrame(() => {
-            el.style.transition = 'transform 1s cubic-bezier(.25,.9,.25,1)'
+            el.style.transition = 'transform .55s cubic-bezier(.25,.9,.25,1)'
             el.style.transform = ''
           })
         }

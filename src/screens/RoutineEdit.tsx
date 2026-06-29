@@ -457,9 +457,18 @@ export default function RoutineEdit() {
                   )}
               </div>
 
-              {/* 세부 설정 (접힘): 휴식 · 세트별로 다르게 */}
+              {/* 세트별 다르게(드롭세트 포함) 토글 — 드롭세트는 '세트별' 모드에서만 설정 가능 */}
               <button type="button" className="ghost"
-                style={{ minHeight: 0, padding: '7px 2px 2px', marginTop: 4, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
+                style={{ minHeight: 0, padding: '8px 2px 2px', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
+                onClick={() => toggleSetTargets(idx, !re.setTargets)}>
+                {re.setTargets
+                  ? '세트 공통으로 되돌리기'
+                  : bodyweight ? '세트마다 다르게 (세트별 횟수)' : '세트마다 다르게 (드롭세트·세트별 무게)'}
+              </button>
+
+              {/* 세부 설정 (접힘): 휴식 */}
+              <button type="button" className="ghost"
+                style={{ minHeight: 0, padding: '7px 2px 2px', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
                 onClick={() => setExpanded(detailOpen ? null : idx)} aria-expanded={detailOpen}>
                 세부 설정 {detailOpen ? '▴' : '▾'}
               </button>
@@ -471,11 +480,6 @@ export default function RoutineEdit() {
                         onChange={(n) => updateExercise(idx, { restSeconds: n })} />
                     </div>
                   </div>
-                  <button type="button" className="ghost"
-                    style={{ minHeight: 0, padding: '8px 4px 2px', color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
-                    onClick={() => toggleSetTargets(idx, !re.setTargets)}>
-                    {re.setTargets ? '세트 공통으로' : '세트별로 다르게'}
-                  </button>
                 </div>
               )}
 

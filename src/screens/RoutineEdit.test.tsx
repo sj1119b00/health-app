@@ -151,8 +151,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     fireEvent.change(screen.getByPlaceholderText('예: 가슴'), { target: { value: '가슴' } })
     await addByName('벤치프레스')
-    openDetail(0) // 세부 설정에서 세트별 토글 접근
-    fireEvent.click(screen.getByText('세트별로 다르게')) // 토글 ON (기본 3세트)
+    fireEvent.click(screen.getByText('세트마다 다르게 (드롭세트·세트별 무게)')) // 토글 ON (기본 3세트)
     expect(screen.getAllByLabelText(/세트 무게$/)).toHaveLength(3)
     fireEvent.change(screen.getByLabelText('1세트 무게'), { target: { value: '40' } })
     fireEvent.change(screen.getByLabelText('1세트 횟수'), { target: { value: '15' } })
@@ -172,8 +171,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     renderNew()
     fireEvent.change(screen.getByPlaceholderText('예: 가슴'), { target: { value: '가슴' } })
     await addByName('벤치프레스')
-    openDetail(0) // 세부 설정에서 세트별 토글 접근
-    fireEvent.click(screen.getByText('세트별로 다르게')) // 토글 ON (기본 3세트)
+    fireEvent.click(screen.getByText('세트마다 다르게 (드롭세트·세트별 무게)')) // 토글 ON (기본 3세트)
     fireEvent.click(screen.getByLabelText('1세트 드롭세트')) // 1세트를 드롭세트로
     fireEvent.change(screen.getByLabelText('1세트 드롭 1 무게'), { target: { value: '100' } })
     fireEvent.change(screen.getByLabelText('1세트 드롭 1 횟수'), { target: { value: '3' } })
@@ -192,11 +190,12 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     expect(screen.getByText(/종목 변경/)).toBeInTheDocument()
   })
 
-  it('세부 설정에는 종목 변경이 없다(휴식·세트별만, 중복 없음)', async () => {
+  it('세트별 토글은 세부 설정 밖에 항상 보이고, 종목 변경은 카드 상단 1개뿐', async () => {
     renderNew()
     await addByName('벤치프레스')
+    // 세트별(드롭세트) 토글은 세부 설정을 펼치지 않아도 바로 보인다
+    expect(screen.getByText('세트마다 다르게 (드롭세트·세트별 무게)')).toBeInTheDocument()
     openDetail(0)
-    expect(screen.getByText('세트별로 다르게')).toBeInTheDocument()
     expect(screen.getAllByText(/종목 변경/)).toHaveLength(1) // 카드 상단 1개뿐
   })
 })
