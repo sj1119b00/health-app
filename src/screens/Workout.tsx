@@ -99,7 +99,7 @@ function useFlip(ref: RefObject<HTMLElement | null>) {
           el.style.transition = 'none'
           el.style.transform = `translate(${dx}px,${dy}px)`
           requestAnimationFrame(() => {
-            el.style.transition = 'transform .55s cubic-bezier(.25,.9,.25,1)'
+            el.style.transition = 'transform .7s cubic-bezier(.25,.9,.25,1)'
             el.style.transform = ''
           })
         }
