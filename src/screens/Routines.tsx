@@ -33,6 +33,12 @@ export default function Routines() {
         </Link>
       </div>
 
+      {/* 다른 앱 루틴을 사진으로 가져오기 */}
+      <button className="block" style={{ marginBottom: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#fff', border: '1px solid var(--border)', color: 'var(--slate-600)', fontWeight: 700 }}
+        onClick={() => navigate('/import')}>
+        <span style={{ fontSize: 17 }}>📷</span> 다른 앱 루틴 사진으로 가져오기
+      </button>
+
       {myRoutines.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '28px 18px' }}>
           <div style={{ fontSize: 26, marginBottom: 8 }}>📋</div>

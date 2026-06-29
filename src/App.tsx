@@ -13,6 +13,7 @@ import OneRmManage from './screens/OneRmManage'
 import BodyInfo from './screens/BodyInfo'
 import BodyLog from './screens/BodyLog'
 import ImportRoutine from './screens/ImportRoutine'
+import ImportRoutineGuide from './screens/ImportRoutineGuide'
 import Guide from './screens/Guide'
 import Stats from './screens/Stats'
 import Trend from './screens/Trend'
@@ -63,6 +64,7 @@ function AnimatedRoutes() {
         <Route path="/body" element={<BodyInfo />} />
         <Route path="/body-log" element={<BodyLog />} />
         <Route path="/import" element={<ImportRoutine />} />
+        <Route path="/import/guide" element={<ImportRoutineGuide />} />
         <Route path="/guide" element={<Guide />} />
       </Routes>
     </div>

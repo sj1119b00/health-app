@@ -37,12 +37,15 @@ export default function ImportRoutine() {
   return (
     <div>
       <div className="topbar">
-        <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/settings')}>‹</button>
-        <h1 className="title-lg">AI로 루틴 가져오기</h1>
+        <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/routines')}>‹</button>
+        <h1 className="title-lg">다른 앱 루틴 가져오기</h1>
       </div>
-      <p className="small-muted" style={{ margin: '0 0 16px', lineHeight: 1.6 }}>
-        ① 프롬프트를 복사해 쓰던 AI에 붙여넣고 원하는 루틴을 말하세요. ② AI가 준 JSON을 아래에 붙여넣거나 파일로 올리면 루틴이 자동 추가돼요.
+      <p className="small-muted" style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
+        다른 운동앱 루틴을 <b>사진으로 찍어</b> AI(챗GPT·Claude·Gemini)에게 주면, AI가 정리해 줘요.
+        그 결과를 아래에 붙여넣으면 루틴이 자동으로 만들어져요.
       </p>
+      <button className="block" style={{ marginBottom: 14, background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', color: 'var(--accent-press)', fontWeight: 700 }}
+        onClick={() => navigate('/import/guide')}>📖 처음이라면? 사진으로 가져오는 법 보기</button>
       <button className="block" onClick={() => void copyPrompt()}>① AI 프롬프트 복사</button>
       <details style={{ marginTop: 8 }}>
         <summary className="small-muted">프롬프트 보기</summary>
