@@ -249,8 +249,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 벤치프레스 3세트
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료
-    // 완료행 ⋯(세트 메뉴 목록 중 완료행=index 1) → 수정하기 → 무게 90
-    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[1])
+    // 재배치 없음 — 완료행은 제자리(맨 위, 세트 메뉴 index 0). ⋯ → 수정하기 → 무게 90
+    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[0])
     fireEvent.click(screen.getByText('수정하기 (무게·횟수)'))
     fireEvent.change(screen.getByLabelText('수정 무게'), { target: { value: '90' } })
     fireEvent.click(screen.getByText('수정 완료'))
@@ -442,7 +442,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 3세트
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료 → 완료행 생김
-    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[1]) // 완료행(목록 중 index 1) ⋯
+    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[0]) // 완료행(제자리=맨 위, index 0) ⋯
     fireEvent.click(screen.getByText('세트 삭제'))
     expect(screen.queryByLabelText('완료 취소')).not.toBeInTheDocument() // 완료행 사라짐
     // 완료 세트가 사라져 전체 진행은 0%로 돌아간다

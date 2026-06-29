@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle, BodyField } from '../types'
 import { incrementFor, FREE_ROUTINE_ID, setVolume } from '../types'
@@ -76,39 +76,6 @@ function normalizeWork(work: WorkEntry[]): WorkEntry[] {
   })
 }
 
-// FLIP: 컨테이너 안의 [data-flip] 요소가 재배치되면 이전 위치에서 새 위치로 슬라이드.
-// 위치는 '컨테이너 기준 상대 좌표'로 잰다. 뷰포트 기준으로 재면 가운데 스크롤 영역이
-// 렌더 사이에 스크롤될 때 그 차이가 델타에 섞여 목록이 화면 전체로 크게 튄다(버그).
-function useFlip(ref: RefObject<HTMLElement | null>) {
-  const prev = useRef<Map<string, { top: number; left: number }>>(new Map())
-  useLayoutEffect(() => {
-    const c = ref.current
-    if (!c) return
-    const base = c.getBoundingClientRect()
-    const next = new Map<string, { top: number; left: number }>()
-    c.querySelectorAll<HTMLElement>('[data-flip]').forEach((el) => {
-      const key = el.dataset.flip ?? ''
-      const rect = el.getBoundingClientRect()
-      const pos = { top: rect.top - base.top, left: rect.left - base.left }
-      next.set(key, pos)
-      const p = prev.current.get(key)
-      if (p) {
-        const dx = p.left - pos.left
-        const dy = p.top - pos.top
-        if (dx || dy) {
-          el.style.transition = 'none'
-          el.style.transform = `translate(${dx}px,${dy}px)`
-          requestAnimationFrame(() => {
-            el.style.transition = 'transform .7s cubic-bezier(.25,.9,.25,1)'
-            el.style.transform = ''
-          })
-        }
-      }
-    })
-    prev.current = next
-  })
-}
-
 // 세트 한 줄에 보일 "무게×횟수"(드롭이면 체인) 텍스트.
 function setValueText(weighted: boolean, d: { weight: number; reps: number; drops?: { weight: number; reps: number }[] }): string {
   if (d.drops && d.drops.length > 0) {
@@ -150,11 +117,8 @@ export default function Workout() {
   const [editIdx, setEditIdx] = useState<number | null>(null)
   // 첫 진입 때 1회만 '첫 미완료 운동'으로 포커스를 맞추기 위한 가드.
   const focusInit = useRef(false)
-  // 운동 탭 줄·세트 목록의 재배치 슬라이드(FLIP)용 컨테이너 참조.
+  // 운동 탭 가로 스크롤을 전환 시 처음으로 되돌리기 위한 참조.
   const tabsRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  useFlip(tabsRef)
-  useFlip(listRef)
   // 운동별 '마지막에 수정한 세트'의 무게·횟수. 세트 추가 시 새 세트 기본값으로 쓴다.
   const lastEdited = useRef<Record<number, { weight: number; reps: number }>>({})
 
@@ -611,7 +575,7 @@ export default function Workout() {
   }
 
   // 완료 세트의 ↩를 누르면 미완료로 되돌린다(휴식은 건드리지 않음). 기록값으로 draft 시드.
-  // 되돌린 세트는 '지금 하는 세트'가 되어 선택(맨 위로 이동)된다.
+  // 되돌린 세트는 '지금 하는 세트'가 되어 제자리에서 선택(펼침)된다.
   function uncompleteSet(ei: number, si: number) {
     setWork((w) => {
       const next = w.slice()
@@ -629,7 +593,7 @@ export default function Workout() {
     setSelIdx(si)
   }
 
-  // 대기 세트를 탭하면 그 세트를 선택(입력)으로 — 맨 위로 올라온다.
+  // 대기 세트를 탭하면 그 세트를 선택(입력)으로 — 제자리에서 펼쳐진다.
   function selectSet(si: number) {
     setEditIdx(null)
     setSelIdx(si)
@@ -884,9 +848,9 @@ export default function Workout() {
   // 선택(입력 중) 세트: 명시 선택이 있으면 그것, 없으면 첫 미완료 세트(자동).
   const autoSel = focusEx.sets.findIndex((s) => s == null)
   const effSel = (selIdx != null && focusEx.sets[selIdx] == null) ? selIdx : (autoSel >= 0 ? autoSel : null)
-  // 세트 표시 순서: 선택 세트를 맨 위로, 나머지는 원래 순서(완료 포함).
-  const setIdxs = focusEx.sets.map((_, i) => i)
-  const setOrder = effSel != null ? [effSel, ...setIdxs.filter((i) => i !== effSel)] : setIdxs
+  // 세트는 항상 원래 순서로 둔다(재배치 없음). 선택 세트는 '제자리에서' 펼쳐진다.
+  // 맨 위로 올리던 동작은 다른 행까지 움직여 산만하다는 피드백으로 제거.
+  const setOrder = focusEx.sets.map((_, i) => i)
 
   // ⋯ 시트 대상(세트)
   const setMenuParts = setMenu ? setMenu.split(':').map(Number) : null
@@ -914,7 +878,6 @@ export default function Workout() {
   function renderSetRow(si: number) {
     const set = focusEx.sets[si]
     const d = draftAt(focusEx, si)
-    const flipKey = `s${focusIdx}-${si}`
     const isSel = set == null && effSel === si
     const isEdit = set != null && editIdx === si
     const menuBtn = (
@@ -924,7 +887,7 @@ export default function Workout() {
     // 완료 기록 제자리 수정(무게·횟수만, 점선 + 검은 버튼). 올라가지 않는다.
     if (isEdit && set != null) {
       return (
-        <div key={si} data-flip={flipKey} style={{ background: '#fff', border: '1.5px dashed var(--slate-400)', borderRadius: 15, padding: '12px 13px 13px' }}>
+        <div key={si} style={{ background: '#fff', border: '1.5px dashed var(--slate-400)', borderRadius: 15, padding: '12px 13px 13px' }}>
           <div className="row" style={{ gap: 8, marginBottom: 10 }}>
             <span aria-hidden style={statDone}>✓</span>
             <span style={{ flex: 1, fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>기록 수정 · 무게·횟수</span>
@@ -959,7 +922,7 @@ export default function Workout() {
           : `${fWeighted ? `${last.weight}kg·` : ''}${last.reps}회`}`
         : '첫 도전'
       return (
-        <div key={si} data-flip={flipKey} style={{ background: 'var(--accent-tint)', border: '1.5px solid var(--accent-soft)', borderRadius: 15, padding: '12px 13px 13px' }}>
+        <div key={si} style={{ background: 'var(--accent-tint)', border: '1.5px solid var(--accent-soft)', borderRadius: 15, padding: '12px 13px 13px' }}>
           <div className="between" style={{ marginBottom: 11 }}>
             <span className="row" style={{ gap: 8, minWidth: 0 }}>
               <span aria-hidden style={statSel}>▶</span>
@@ -1013,7 +976,7 @@ export default function Workout() {
     if (set != null) {
       const text = setValueText(fWeighted, { weight: set.weight, reps: set.reps, drops: set.drops })
       return (
-        <div key={si} data-flip={flipKey} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--green-bg)', border: '1px solid var(--green-border)' }}>
+        <div key={si} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--green-bg)', border: '1px solid var(--green-border)' }}>
           <span aria-hidden style={statDone}>✓</span>
           {set.drops && set.drops.length > 0 && <span className="badge" style={{ background: 'var(--accent-tint)', color: 'var(--accent)', flex: '0 0 auto' }}>드롭</span>}
           <span style={{ ...valCell, fontWeight: 800, color: 'var(--green-600)' }}>{text}</span>
@@ -1026,7 +989,7 @@ export default function Workout() {
     // 대기 — 탭하면 선택되어 맨 위로.
     const idleDrop = !!d.drops && d.drops.length > 0
     return (
-      <div key={si} data-flip={flipKey} role="button" tabIndex={0}
+      <div key={si} role="button" tabIndex={0}
         onClick={() => selectSet(si)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSet(si) } }}
         style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--surface-50)', border: '1px solid var(--border)', cursor: 'pointer' }}>
@@ -1112,7 +1075,7 @@ export default function Workout() {
             const nameColor = on ? 'var(--accent-press)' : full ? 'var(--green-600)' : 'var(--slate-600)'
             const subColor = on ? 'var(--accent)' : full ? 'var(--green-600)' : 'var(--slate-400)'
             return (
-              <button key={i} data-flip={`t${i}`} type="button" onClick={() => switchTab(i)}
+              <button key={i} type="button" onClick={() => switchTab(i)}
                 style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 74, maxWidth: 150, background: tabBg, border: `1.5px solid ${tabBorder}`, borderRadius: 12, padding: '8px 11px', textAlign: 'left', willChange: 'transform' }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: nameColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 120 }}>{ex?.name ?? '운동'}</span>
                 <span style={{ fontSize: 10.5, fontWeight: 700, color: subColor }}>{full ? '완료 ✓' : `${dc} / ${e.sets.length}`}</span>
@@ -1132,7 +1095,7 @@ export default function Workout() {
       {/* 스크롤 가운데: 이 운동 기록 · 관리 (이 영역만 스크롤된다) */}
       <div className="noscrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 14px' }}>
         <OverlayPermissionBanner />
-        <p className="section-title" style={{ marginTop: 0 }}>이 운동 · 할 세트를 탭하면 위로 올라와요</p>
+        <p className="section-title" style={{ marginTop: 0 }}>이 운동 · 할 세트를 탭하면 입력칸이 열려요</p>
         <div className="card" style={{ border: '1.5px solid var(--border)' }}>
         <div className="between" style={{ marginBottom: 4 }}>
           {fNoSets ? (
@@ -1155,7 +1118,7 @@ export default function Workout() {
 
         <ExerciseMemo value={focusEx.note ?? ''} onChange={(v) => setEntryNote(focusIdx, v)} />
 
-        <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {setOrder.map((si) => renderSetRow(si))}
         </div>
         <button type="button" onClick={() => addSet(focusIdx)} style={{
