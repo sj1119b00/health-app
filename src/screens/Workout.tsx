@@ -843,14 +843,17 @@ export default function Workout() {
   const fSubLine = (focusEx.setTargets ? '세트별 목표' : !fWeighted ? '맨몸' : isRoutine ? `목표 ${focusEx.targetWeight}kg` : '자유 기록')
     + ` · ${fTotal}세트 · ${fDoneCount}/${fTotal} 완료`
 
-  // 탭 순서: 고른 운동을 맨 앞으로, 나머지는 원래 순서.
-  const tabOrder = [focusIdx, ...work.map((_, i) => i).filter((i) => i !== focusIdx)]
+  // 탭 순서: 고른 운동을 맨 앞, 그다음 아직 안 끝난 운동, 완료한 운동은 맨 오른쪽으로 모은다.
+  const tabDone = (e: WorkEntry) => e.sets.length > 0 && e.sets.every((s) => s != null)
+  const restTabs = work.map((_, i) => i).filter((i) => i !== focusIdx)
+  const tabOrder = [focusIdx, ...restTabs.filter((i) => !tabDone(work[i])), ...restTabs.filter((i) => tabDone(work[i]))]
   // 선택(입력 중) 세트: 명시 선택이 있으면 그것, 없으면 첫 미완료 세트(자동).
   const autoSel = focusEx.sets.findIndex((s) => s == null)
   const effSel = (selIdx != null && focusEx.sets[selIdx] == null) ? selIdx : (autoSel >= 0 ? autoSel : null)
-  // 세트는 항상 원래 순서로 둔다(재배치 없음). 선택 세트는 '제자리에서' 펼쳐진다.
-  // 맨 위로 올리던 동작은 다른 행까지 움직여 산만하다는 피드백으로 제거.
-  const setOrder = focusEx.sets.map((_, i) => i)
+  // 완료한 세트는 맨 아래로 모은다(체크하면 내려감). 미완료가 위로 올라와 다음 할 세트가 잘 보인다.
+  // 선택 세트는 미완료 그룹 안 제자리에서 펼쳐진다 — 활성 행 자체가 점프하진 않는다.
+  const setIdxs = focusEx.sets.map((_, i) => i)
+  const setOrder = [...setIdxs.filter((i) => focusEx.sets[i] == null), ...setIdxs.filter((i) => focusEx.sets[i] != null)]
 
   // ⋯ 시트 대상(세트)
   const setMenuParts = setMenu ? setMenu.split(':').map(Number) : null
@@ -1034,7 +1037,7 @@ export default function Workout() {
 
       {/* 고정 상단: 헤더 + 진행바 + 휴식 타이머 + 포커스 바(지금 할 한 세트). 가운데 기록·관리만 스크롤. */}
       <div style={{ flex: '0 0 auto', background: 'var(--bg)' }}>
-        <div style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
+        <div style={{ background: '#fff', borderBottom: '1px solid var(--border)', paddingTop: 'env(safe-area-inset-top)' }}>
           <div className="topbar" style={{ margin: '0 0 6px', padding: '8px 16px 0' }}>
             <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
             <div style={{ flex: 1, minWidth: 0 }}>
