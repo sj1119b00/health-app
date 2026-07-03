@@ -12,10 +12,12 @@ interface Props {
   title?: string
   /** 있으면 검색 결과가 없을 때 "직접 추가"로 새 운동을 만들 수 있다. */
   onCreate?: (draft: { name: string; muscle: Muscle; equipment: Equipment }) => void
+  /** 오버레이(바텀시트)로 띄울 때 true. 부모 높이를 꽉 채우고 결과만 내부 스크롤 → 검색어 입력 중 카드가 위아래로 튀지 않는다. */
+  fill?: boolean
 }
 
 /** 검색바 + 부위 칩으로 운동을 찾아 고르는 카드. 없으면 그 자리에서 직접 추가까지. 추가·종목 변경 공용. */
-export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기', onCreate }: Props) {
+export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기', onCreate, fill = false }: Props) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | null>(null)
   const [equip, setEquip] = useState<Equipment | null>(null)
@@ -49,9 +51,15 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
     onCreate?.({ name, muscle: newMuscle, equipment: newEquip })
   }
 
+  // 오버레이일 때: 카드가 부모(고정 높이 시트)를 채우고 결과 영역만 늘어난다.
+  // 검색 결과 수에 따라 카드 높이가 변하지 않으므로 검색바가 제자리에 고정된다.
+  const cardStyle = fill
+    ? ({ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden', marginBottom: 0 } as const)
+    : undefined
+
   if (creating) {
     return (
-      <div className="card">
+      <div className="card" style={cardStyle}>
         <div className="between" style={{ marginBottom: 13 }}>
           <span className="title-lg">직접 추가</span>
           <button className="hchip muted-chip" onClick={() => setCreating(false)}>뒤로</button>
@@ -80,7 +88,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
   }
 
   return (
-    <div className="card">
+    <div className="card" style={cardStyle}>
       <div className="between" style={{ marginBottom: 13 }}>
         <span className="title-lg">{title}</span>
         <button className="hchip muted-chip" onClick={onClose}>닫기</button>
@@ -108,8 +116,9 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
             aria-pressed={equip === eq} onClick={() => setEquip(equip === eq ? null : eq)}>{EQUIPMENT_LABELS[eq]}</button>
         ))}
       </div>
+      <div style={fill ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}>
       {results.length > 0 ? (
-        <ul className="picker-list">
+        <ul className="picker-list" style={fill ? { flex: 1, maxHeight: 'none' } : undefined}>
           {results.map((e) => (
             <li key={e.id}>
               <button type="button" className="picker-item" onClick={() => onPick(e)}
@@ -135,6 +144,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
               : '검색하거나 부위로 골라보세요.'}
         </p>
       )}
+      </div>
       {onCreate && (
         <button
           className="block tint"
