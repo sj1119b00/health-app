@@ -133,6 +133,9 @@ export default function Home() {
         )
       })()}
 
+      {/* 그릿 지수(홈 최상단·상시 노출) — 데모 제외 세션에서 파생 계산 */}
+      <GritCard sessions={sessions.filter((s) => !demoRoutineIds.has(s.routineId))} now={now} onOpen={() => navigate('/grit')} />
+
       {/* 큰 시작 액션 (맨 위) */}
       <button className="bigstart" data-tour="start-workout" onClick={() => startGuarded('/workout')} style={{ marginBottom: 14 }}>
         <span className="play">
@@ -143,9 +146,6 @@ export default function Home() {
           <span className="bs-sub" style={{ display: 'block' }}>루틴을 고르거나 그때그때 기록해요</span>
         </span>
       </button>
-
-      {/* 그릿 지수(상시 노출) — 데모 제외 세션에서 파생 계산 */}
-      <GritCard sessions={sessions.filter((s) => !demoRoutineIds.has(s.routineId))} now={now} onOpen={() => navigate('/grit')} />
 
       {/* 이번 주 요약(밝은 카드) */}
       <div className="card" style={{ marginBottom: 14 }}>
