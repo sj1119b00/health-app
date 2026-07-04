@@ -17,6 +17,7 @@ import ImportRoutineGuide from './screens/ImportRoutineGuide'
 import Guide from './screens/Guide'
 import Stats from './screens/Stats'
 import Trend from './screens/Trend'
+import Grit from './screens/Grit'
 
 // 하단 탭이 가리키는 최상위 경로(여기로 이동하면 탭 전환=페이드, 그 외=드릴인=슬라이드)
 const ROOT_PATHS = new Set(['/', '/routines', '/history', '/settings'])
@@ -59,6 +60,7 @@ function AnimatedRoutes() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/:section" element={<Settings />} />
         <Route path="/stats" element={<Stats />} />
+        <Route path="/grit" element={<Grit />} />
         <Route path="/trend/:exerciseId" element={<Trend />} />
         <Route path="/one-rm" element={<OneRmManage />} />
         <Route path="/body" element={<BodyInfo />} />
