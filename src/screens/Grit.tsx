@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllSessions } from '../repo'
 import type { Session } from '../types'
-import { gritSeries, gritToday, gritTier, gritStateLine } from '../logic/grit'
+import { gritSeries, gritToday, gritTier, gritStateLine, GRIT_GAIN } from '../logic/grit'
 
 type Range = 'week' | 'month' | 'all'
 const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, all: 3650 }
@@ -101,6 +101,17 @@ export default function Grit() {
         ) : (
           <p className="small-muted" style={{ margin: '6px 0' }}>운동을 기록하면 여기에 그릿 변화가 그려져요.</p>
         )}
+      </div>
+
+      {/* 그릿 지수란? (간단 설명 — 상승치 +6만, 감소 수치는 비노출) */}
+      <div className="card" style={{ marginTop: 12 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)', marginBottom: 8 }}>그릿 지수란?</div>
+        <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>꾸준히 운동한 나의 근성을 숫자로 보여줘요.</p>
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
+          <li>운동을 완료하면 <b style={{ color: 'var(--ink)' }}>+{GRIT_GAIN}</b> 올라가요 (하루 첫 운동)</li>
+          <li>운동을 안 하면 조금씩 내려가요</li>
+          <li><b style={{ color: 'var(--ink)' }}>3일째부터는 운동을 안 하면 그릿이 떨어져요</b> — 오늘 운동으로 지켜요!</li>
+        </ul>
       </div>
     </div>
   )
