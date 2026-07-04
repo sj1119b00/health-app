@@ -484,3 +484,53 @@ button.cal-cell {
   .chart-label { opacity: 1; animation: none; }
 }
 
+
+/* 홈 그릿 카드: 오름 국면 불타는 표시 (설계: docs/superpowers/specs/2026-07-04-grit-home-fire-design.md) */
+.grit-flame {
+  display: inline-block;
+  width: 14px;
+  height: 18px;
+  position: relative;
+  margin-right: 3px;
+  vertical-align: -2px;
+  flex: 0 0 auto;
+}
+.grit-flame::before,
+.grit-flame::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+}
+.grit-flame::before {
+  width: 12px;
+  height: 16px;
+  background: radial-gradient(circle at 50% 75%, #fde047, #f97316 55%, #ea580c);
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.7);
+  animation: grit-flame-flicker 0.5s ease-in-out infinite alternate;
+}
+.grit-flame::after {
+  width: 6px;
+  height: 9px;
+  background: radial-gradient(circle at 50% 80%, #fff7cc, #fbbf24);
+  animation: grit-flame-flicker 0.42s ease-in-out infinite alternate-reverse;
+}
+@keyframes grit-flame-flicker {
+  from { transform: translateX(-50%) scaleY(0.92) rotate(-3deg); }
+  to   { transform: translateX(-52%) scaleY(1.08) rotate(3deg); }
+}
+.grit-score-hot {
+  text-shadow: 0 0 10px rgba(234, 88, 12, 0.45);
+  animation: grit-score-glow 1.8s ease-in-out infinite;
+}
+@keyframes grit-score-glow {
+  0%, 100% { text-shadow: 0 0 8px rgba(234, 88, 12, 0.35); }
+  50%      { text-shadow: 0 0 16px rgba(234, 88, 12, 0.6), 0 0 26px rgba(255, 90, 0, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grit-flame::before,
+  .grit-flame::after,
+  .grit-score-hot { animation: none; }
+}

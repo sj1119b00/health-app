@@ -20,4 +20,20 @@ describe('GritCard', () => {
     render(<GritCard sessions={[wk(0)]} now={NOW} onOpen={() => {}} />)
     expect(screen.getByText('6')).toBeTruthy()
   })
+  it('오늘 운동했으면 불꽃을 보여준다', () => {
+    render(<GritCard sessions={[wk(0)]} now={NOW} onOpen={() => {}} />)
+    expect(screen.queryByTestId('grit-flame')).toBeTruthy()
+  })
+  it('유예 구간(2일 이내)도 불꽃을 유지한다', () => {
+    render(<GritCard sessions={[wk(2)]} now={NOW} onOpen={() => {}} />)
+    expect(screen.queryByTestId('grit-flame')).toBeTruthy()
+  })
+  it('감소 구간(3일~)이면 불꽃을 없앤다', () => {
+    render(<GritCard sessions={[wk(4)]} now={NOW} onOpen={() => {}} />)
+    expect(screen.queryByTestId('grit-flame')).toBeNull()
+  })
+  it('이력이 없으면 불꽃이 없다', () => {
+    render(<GritCard sessions={[]} now={NOW} onOpen={() => {}} />)
+    expect(screen.queryByTestId('grit-flame')).toBeNull()
+  })
 })

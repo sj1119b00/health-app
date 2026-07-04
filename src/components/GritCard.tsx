@@ -1,5 +1,5 @@
 import type { Session } from '../types'
-import { gritToday, gritTier, gritStateLine, gritSeries } from '../logic/grit'
+import { gritToday, gritTier, gritStateLine, gritSeries, daysSinceLastWorkout, GRIT_GRACE_DAYS } from '../logic/grit'
 
 interface Props { sessions: Session[]; now: Date; onOpen: () => void }
 
@@ -9,6 +9,10 @@ export default function GritCard({ sessions, now, onOpen }: Props) {
   const { name } = gritTier(score)
   const line = gritStateLine(sessions, now)
   const series = gritSeries(sessions, now)
+
+  // 오름/유지 국면(오늘 운동 또는 유예 1~2일)이면 불타는 연출. 감소(3일~)·무이력이면 끔.
+  const d = daysSinceLastWorkout(sessions, now)
+  const rising = d !== null && d <= GRIT_GRACE_DAYS
 
   // 미니 스파크라인(최근 42점). 값이 2개 미만이면 선 대신 여백.
   const pts = series.slice(-42)
@@ -28,7 +32,8 @@ export default function GritCard({ sessions, now, onOpen }: Props) {
       style={{ textAlign: 'left', marginBottom: 14, padding: '14px 16px', alignItems: 'center' }}>
       <span style={{ minWidth: 0 }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <span className="num-font" style={{ fontSize: 30, fontWeight: 900, color: 'var(--ink)', lineHeight: 1 }}>{score.toLocaleString()}</span>
+          {rising && <span className="grit-flame" data-testid="grit-flame" aria-hidden />}
+          <span className={'num-font' + (rising ? ' grit-score-hot' : '')} style={{ fontSize: 30, fontWeight: 900, color: rising ? '#ea580c' : 'var(--ink)', lineHeight: 1 }}>{score.toLocaleString()}</span>
           <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)' }}>GRIT · {name}</span>
         </span>
         <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 5 }}>{line}</span>
