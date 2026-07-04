@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { gritTier, GRIT_TIERS } from './grit'
+import { gritTier, GRIT_TIERS, gritSeries, gritToday } from './grit'
+import type { Session } from '../types'
+
+const TODAY = new Date(2026, 6, 4, 12, 0, 0) // 2026-07-04 정오(로컬)
+function isoDaysAgo(n: number): string {
+  const d = new Date(TODAY); d.setDate(TODAY.getDate() - n); return d.toISOString()
+}
+// origin='workout'인 최소 세션(그릿은 무게·횟수 무관이라 entries 내용은 상관없음)
+function wk(daysAgo: number): Session {
+  return { routineId: 1, date: isoDaysAgo(daysAgo), note: '', entries: [], origin: 'workout' }
+}
 
 describe('gritTier', () => {
   it('0점은 시동, 다음 칭호는 꾸준(50)', () => {
@@ -20,5 +30,57 @@ describe('gritTier', () => {
     for (let i = 1; i < GRIT_TIERS.length; i++) {
       expect(GRIT_TIERS[i].min).toBeGreaterThan(GRIT_TIERS[i - 1].min)
     }
+  })
+})
+
+describe('gritToday', () => {
+  it('운동 이력이 없으면 0', () => {
+    expect(gritToday([], TODAY)).toBe(0)
+  })
+  it('origin 없는(옛/import) 세션은 적립 안 함 → 0', () => {
+    const old: Session = { routineId: 1, date: isoDaysAgo(1), note: '', entries: [] }
+    expect(gritToday([old], TODAY)).toBe(0)
+  })
+  it('오늘 운동 한 번 = +6', () => {
+    expect(gritToday([wk(0)], TODAY)).toBe(6)
+  })
+  it('같은 날 두 번 운동해도 하루 +6 한 번', () => {
+    expect(gritToday([wk(0), wk(0)], TODAY)).toBe(6)
+  })
+  it('2일 유예: 이틀 전 운동, 오늘까지 감소 없음 (6 유지)', () => {
+    // d-2 운동 → d-1(유예1), d0(유예2) 감소 없음
+    expect(gritToday([wk(2)], TODAY)).toBe(6)
+  })
+  it('3일째부터 −2: 3일 전 운동이면 오늘 4', () => {
+    // d-3 +6 → d-2 유예 → d-1 유예 → d0 = 3번째 쉰 날 −2 → 4
+    expect(gritToday([wk(3)], TODAY)).toBe(4)
+  })
+  it('최소 0에서 멈춘다(음수 없음)', () => {
+    // 한 번(+6) 후 아주 오래 쉼 → 0 바닥
+    expect(gritToday([wk(60)], TODAY)).toBe(0)
+  })
+  it('3주 초과 구간은 −4로 가속', () => {
+    // d-1에 운동(+? 누적) 대신, 큰 누적을 만든 뒤 장기 휴식을 검증
+    const many = Array.from({ length: 10 }, (_, i) => wk(30 + i)) // d-39..d-30 매일 → +60 누적
+    // 이후 d-29..d0(30일) 휴식. 3주(21일)까지는 −2, 그 뒤 −4.
+    // 유예2 + (21-2)=19일 −2 = −38, 남은 (30-21)=9일 −4 = −36 → 60-38-36 < 0 → 0
+    expect(gritToday(many, TODAY)).toBe(0)
+  })
+})
+
+describe('gritSeries', () => {
+  it('첫 운동일부터 오늘까지 하루 한 점', () => {
+    const s = gritSeries([wk(3)], TODAY)
+    expect(s).toHaveLength(4) // d-3, d-2, d-1, d0
+    expect(s[0].score).toBe(6)   // 운동한 날
+    expect(s[s.length - 1].score).toBe(4) // 오늘
+  })
+  it('이력 없으면 빈 배열', () => {
+    expect(gritSeries([], TODAY)).toEqual([])
+  })
+  it('여러 번 운동하면 계단식으로 오른다', () => {
+    const s = gritSeries([wk(2), wk(0)], TODAY)
+    // d-2 +6 → d-1 유예(6) → d0 운동 +6 = 12
+    expect(s[s.length - 1].score).toBe(12)
   })
 })
