@@ -10,6 +10,7 @@ import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type Activ
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { isTourSeen } from '../lib/tour'
 import { GUIDE_TOUR_ID } from './Guide'
+import GritCard from '../components/GritCard'
 
 // 홈 화면 안내는 종합 사용 설명서(Guide, /guide)로 일원화했다. 별도 홈 코치마크는 없다.
 
@@ -142,6 +143,9 @@ export default function Home() {
           <span className="bs-sub" style={{ display: 'block' }}>루틴을 고르거나 그때그때 기록해요</span>
         </span>
       </button>
+
+      {/* 그릿 지수(상시 노출) — 데모 제외 세션에서 파생 계산 */}
+      <GritCard sessions={sessions.filter((s) => !demoRoutineIds.has(s.routineId))} now={now} onOpen={() => navigate('/grit')} />
 
       {/* 이번 주 요약(밝은 카드) */}
       <div className="card" style={{ marginBottom: 14 }}>

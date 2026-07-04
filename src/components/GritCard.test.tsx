@@ -1,0 +1,23 @@
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import GritCard from './GritCard'
+import type { Session } from '../types'
+
+const NOW = new Date(2026, 6, 4, 12, 0, 0)
+function wk(daysAgo: number): Session {
+  const d = new Date(NOW); d.setDate(NOW.getDate() - daysAgo)
+  return { routineId: 1, date: d.toISOString(), note: '', entries: [], origin: 'workout' }
+}
+
+describe('GritCard', () => {
+  it('이력이 없어도 항상 렌더된다(0 GRIT · 시동)', () => {
+    render(<GritCard sessions={[]} now={NOW} onOpen={() => {}} />)
+    // "GRIT · 시동"이 한 span에 담긴다.
+    expect(screen.getByText(/GRIT/)).toBeTruthy()
+    expect(screen.getByText(/시동/)).toBeTruthy()
+  })
+  it('현재 그릿 점수를 보여준다', () => {
+    render(<GritCard sessions={[wk(0)]} now={NOW} onOpen={() => {}} />)
+    expect(screen.getByText('6')).toBeTruthy()
+  })
+})
