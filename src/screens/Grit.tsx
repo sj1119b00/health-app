@@ -3,10 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllSessions } from '../repo'
 import type { Session } from '../types'
-import {
-  gritSeries, gritToday, gritTier, gritStateLine,
-  GRIT_GAIN, GRIT_DECAY, GRIT_DECAY_LATE, GRIT_GRACE_DAYS, GRIT_LATE_AFTER_DAYS,
-} from '../logic/grit'
+import { gritSeries, gritToday, gritTier, gritStateLine } from '../logic/grit'
 
 type Range = 'week' | 'month' | 'all'
 const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, all: 3650 }
@@ -104,20 +101,6 @@ export default function Grit() {
         ) : (
           <p className="small-muted" style={{ margin: '6px 0' }}>운동을 기록하면 여기에 그릿 변화가 그려져요.</p>
         )}
-      </div>
-
-      {/* 규칙 카드 */}
-      <div className="card" style={{ marginTop: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)', marginBottom: 10 }}>규칙</div>
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
-          <li>운동을 완료하면 <b style={{ color: 'var(--ink)' }}>+{GRIT_GAIN}</b> (하루 첫 운동만, 무게·횟수 무관)</li>
-          <li>{GRIT_GRACE_DAYS}일 휴식까지는 그대로 (회복도 운동의 일부)</li>
-          <li>3일째부터 하루 <b style={{ color: 'var(--ink)' }}>−{GRIT_DECAY}</b></li>
-          <li>{GRIT_LATE_AFTER_DAYS}일이 넘으면 하루 <b style={{ color: 'var(--ink)' }}>−{GRIT_DECAY_LATE}</b> (근력이 실제로 줄기 시작해요)</li>
-        </ul>
-        <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--surface-50)', fontSize: 12, color: 'var(--muted)' }}>
-          🔒 그릿은 운동 기록에서만 계산돼요. 지난 날짜에 기록을 더하거나 무게를 고쳐도 오르지 않아요 — 숫자 그대로가 당신의 꾸준함이에요.
-        </div>
       </div>
     </div>
   )
