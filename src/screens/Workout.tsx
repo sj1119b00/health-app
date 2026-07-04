@@ -229,22 +229,22 @@ export default function Workout() {
 
       // 홈에서 특정 루틴의 "시작"을 눌러 들어온 경우 그 루틴을 바로 담는다.
       const rid = searchParams.get('routine')
-      if (rid) { await startRoutine(Number(rid), sessions, mapById(exs), st, perf) }
+      // startRoutine은 아래에 선언된 안정적인 함수 선언(hoisting)이라 재할당 우려가 없다.
+      // eslint-disable-next-line react-hooks/immutability
+      if (rid) { await startRoutine(Number(rid), sessions, mapById(exs), st, perf, Date.now()) }
       setReady(true)
     })()
     // 마운트 시 1회만. timer.resume은 안정적.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 첫 운동이 담기는 순간 운동 시작 시각을 기록(이미 있으면 유지). 비면 초기화.
-  useEffect(() => {
-    if (!ready) return
-    if (work.length > 0 && startedAt == null) {
-      setStartedAt(Date.now())
-      // 새로 시작하는 운동이면 체성분 입력(설정 시)을 1회 띄운다. 시작·타이머는 막지 않는다.
-      if (bodyLog.enabled && !bodyPromptShown.current) { bodyPromptShown.current = true; setBodyPrompt(true) }
-    } else if (work.length === 0 && routineId === FREE_ROUTINE_ID && startedAt != null) setStartedAt(null)
-  }, [ready, work.length, startedAt, routineId, bodyLog.enabled])
+  // work가 처음 채워지는 순간 시작 시각을 기록(이미 있으면 유지)하고, 체성분 입력(설정 시)을
+  // 1회 띄운다. 운동을 담는 지점에서 호출한다(effect 안에서 setState하면 연쇄 렌더가 발생).
+  // bodyEnabled는 마운트 중 startRoutine처럼 bodyLog state가 아직 반영 전인 경우 설정값을 직접 넘긴다.
+  function markStarted(bodyEnabled = bodyLog.enabled) {
+    setStartedAt((prev) => prev ?? Date.now())
+    if (bodyEnabled && !bodyPromptShown.current) { bodyPromptShown.current = true; setBodyPrompt(true) }
+  }
 
   // 체성분 시트 저장: 입력 항목만 BodyMetric으로, 최신 몸무게·골격근량은 1RM 추정용 신체정보에도 반영.
   async function saveBody(m: BodyCompInput) {
@@ -337,6 +337,7 @@ export default function Workout() {
   /** 최근 운동 칩에서 바로 담기 */
   function quickAdd(ex: Exercise) {
     unlockAudio(); requestNotifyPermission()
+    markStarted()
     setWork((w) => [...w, entryFor(ex)])
   }
 
@@ -347,6 +348,7 @@ export default function Workout() {
     } else {
       unlockAudio(); requestNotifyPermission()
       focusNewExercise()
+      markStarted()
       setWork((w) => [...w, entryFor(ex)])
     }
     setPickerFor(null)
@@ -362,6 +364,7 @@ export default function Workout() {
     setCatalog(await listExercises())
     unlockAudio(); requestNotifyPermission()
     focusNewExercise()
+    markStarted()
     setWork((w) => [...w, entryFor(ex)])
     setPickerFor(null)
   }
@@ -404,19 +407,22 @@ export default function Workout() {
     exMap: Record<number, Exercise>,
     settings: Settings,
     perf: Record<number, { weight: number; reps: number }>,
+    now: number,
   ) {
     unlockAudio(); requestNotifyPermission()
     const r = await getRoutine(rid)
     if (!r?.id) return
     const built = { id: r.id, name: r.name, entries: buildEntriesFrom(r, perf) }
     // 무게 추천 끔(suggestWeight===false)이면 시작 제안 모달을 띄우지 않는다(지난번 무게로 미리채움·참고표시는 유지).
-    const rows = settings.suggestWeight === false ? [] : buildStartSuggestions(r, sessions, exMap, settings, Date.now(), perf)
+    // now(현재 시각)는 호출부(effect·핸들러)에서 넘긴다 — 렌더 중 Date.now() 호출을 피한다.
+    const rows = settings.suggestWeight === false ? [] : buildStartSuggestions(r, sessions, exMap, settings, now, perf)
     if (rows.length > 0) { setPending({ built, rows }); return }
-    commitStart(built)
+    commitStart(built, settings.bodyLogEnabled === true)
   }
 
-  function commitStart(built: { id: number; name: string; entries: WorkEntry[] }) {
+  function commitStart(built: { id: number; name: string; entries: WorkEntry[] }, bodyEnabled = bodyLog.enabled) {
     setRoutineId(built.id); setRoutineName(built.name); setWork(built.entries)
+    if (built.entries.length > 0) markStarted(bodyEnabled)
   }
 
   // 무게 추천 설정 저장(로컬 state + IndexedDB). goalSettings 없으면 무시.
@@ -452,9 +458,9 @@ export default function Workout() {
     }
   }
 
-  async function importRoutine(rid: number) {
+  async function importRoutine(rid: number, now: number) {
     if (!goalSettings) return
-    await startRoutine(rid, allSessions, exById, goalSettings, lastPerf)
+    await startRoutine(rid, allSessions, exById, goalSettings, lastPerf, now)
   }
 
   // 입력칸을 바꾸면 즉시 work에 저장(자동저장). 마지막 수정값도 기억해 세트 추가 기본값으로 쓴다.
@@ -655,6 +661,8 @@ export default function Workout() {
     setExMenu(null)
     const remaining = work.filter((_, i) => i !== ei)
     setWork(remaining)
+    // 자유 운동에서 마지막 운동까지 빼면 시작 시각도 초기화(경과시간·저장이 이어지지 않게).
+    if (remaining.length === 0 && routineId === FREE_ROUTINE_ID) setStartedAt(null)
     // 포커스를 남은 운동으로 다시 맞추고 선택 세트도 그 운동의 첫 미완료로.
     const newCur = Math.max(0, Math.min(ei <= curIdx ? curIdx - 1 : curIdx, remaining.length - 1))
     const fx = remaining[newCur]
@@ -783,7 +791,7 @@ export default function Workout() {
               {routines.map((r) => {
                 const sets = r.exercises.reduce((a, re) => a + re.targetSets, 0)
                 return (
-                  <button className="card between block" key={r.id} style={{ textAlign: 'left', marginBottom: 0, padding: '14px 16px' }} onClick={() => void importRoutine(r.id!)}>
+                  <button className="card between block" key={r.id} style={{ textAlign: 'left', marginBottom: 0, padding: '14px 16px' }} onClick={() => void importRoutine(r.id!, Date.now())}>
                     <span className="row" style={{ gap: 13, minWidth: 0 }}>
                       <span style={{ width: 6, height: 40, borderRadius: 99, background: 'var(--accent)', flex: '0 0 auto' }} />
                       <span style={{ minWidth: 0 }}>
