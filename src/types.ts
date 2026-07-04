@@ -105,6 +105,9 @@ export interface SessionEntry {
 /** 루틴 없이 자유롭게 기록한 운동 세션의 routineId. (루틴 id는 1부터 시작하므로 0은 안전한 빈 값) */
 export const FREE_ROUTINE_ID = 0
 
+/** 세션 생성 출처. 'workout' = 이 앱에서 "운동 시작"으로 만들어 완료한 세션(그릿 적립 대상). 없으면 과거·import·백필 세션으로 그릿 미적립. */
+export type SessionOrigin = 'workout'
+
 export interface Session {
   id?: number
   routineId: number // FREE_ROUTINE_ID(0)이면 루틴 없이 자유 기록한 운동
@@ -113,6 +116,8 @@ export interface Session {
   note: string
   /** 총 운동 시간(초). 운동 시작~종료. 옛 기록엔 없어 선택. */
   durationSec?: number
+  /** 그릿 적립 대상 여부. "운동 시작→완료"로 생긴 세션만 'workout'. 옛/import 세션엔 없어 미적립. */
+  origin?: SessionOrigin
 }
 
 /** 체성분 추이 기록(생각날 때 수동 입력). 저장 시점마다 한 줄씩 쌓여 변화를 본다. */
