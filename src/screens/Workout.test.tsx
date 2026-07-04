@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession, getSettings, saveSettings } from '../repo'
@@ -249,8 +249,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 벤치프레스 3세트
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료
-    // 재배치 없음 — 완료행은 제자리(맨 위, 세트 메뉴 index 0). ⋯ → 수정하기 → 무게 90
-    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[0])
+    // 완료 세트는 하단으로 정렬되므로(8e81c30), 완료행(↩ 있는 행)의 ⋯ 를 연다. ⋯ → 수정하기 → 무게 90
+    const doneRow = screen.getByLabelText('완료 취소').closest('div')!
+    fireEvent.click(within(doneRow).getByLabelText('세트 메뉴'))
     fireEvent.click(screen.getByText('수정하기 (무게·횟수)'))
     fireEvent.change(screen.getByLabelText('수정 무게'), { target: { value: '90' } })
     fireEvent.click(screen.getByText('수정 완료'))
@@ -442,7 +443,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 3세트
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트 완료 → 완료행 생김
-    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[0]) // 완료행(제자리=맨 위, index 0) ⋯
+    // 완료 세트는 하단으로 정렬되므로(8e81c30), 완료행(↩ 있는 행)의 ⋯ 를 연다
+    const doneRow = screen.getByLabelText('완료 취소').closest('div')!
+    fireEvent.click(within(doneRow).getByLabelText('세트 메뉴'))
     fireEvent.click(screen.getByText('세트 삭제'))
     expect(screen.queryByLabelText('완료 취소')).not.toBeInTheDocument() // 완료행 사라짐
     // 완료 세트가 사라져 전체 진행은 0%로 돌아간다
