@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gritTier, GRIT_TIERS, gritSeries, gritToday } from './grit'
+import { gritTier, GRIT_TIERS, gritSeries, gritToday, daysSinceLastWorkout, gritStateLine, gritGainToday } from './grit'
 import type { Session } from '../types'
 
 const TODAY = new Date(2026, 6, 4, 12, 0, 0) // 2026-07-04 정오(로컬)
@@ -82,5 +82,47 @@ describe('gritSeries', () => {
     const s = gritSeries([wk(2), wk(0)], TODAY)
     // d-2 +6 → d-1 유예(6) → d0 운동 +6 = 12
     expect(s[s.length - 1].score).toBe(12)
+  })
+})
+
+describe('daysSinceLastWorkout', () => {
+  it('이력 없으면 null', () => {
+    expect(daysSinceLastWorkout([], TODAY)).toBeNull()
+  })
+  it('오늘 운동했으면 0', () => {
+    expect(daysSinceLastWorkout([wk(0)], TODAY)).toBe(0)
+  })
+  it('3일 전이 마지막이면 3', () => {
+    expect(daysSinceLastWorkout([wk(5), wk(3)], TODAY)).toBe(3)
+  })
+})
+
+describe('gritStateLine', () => {
+  it('오늘 운동했으면 유지 안내', () => {
+    expect(gritStateLine([wk(0)], TODAY)).toContain('오늘 운동 완료')
+  })
+  it('이력 없으면 시작 유도', () => {
+    expect(gritStateLine([], TODAY)).toContain('운동하면')
+  })
+  it('유예 구간(2일 이내)은 감소 없음 안내', () => {
+    expect(gritStateLine([wk(1)], TODAY)).toContain('아직')
+  })
+  it('감소 구간(3일~)은 내려가는 중 안내', () => {
+    expect(gritStateLine([wk(4)], TODAY)).toContain('내려가')
+  })
+  it('3주 초과는 빨라졌다는 안내', () => {
+    expect(gritStateLine([wk(25)], TODAY)).toContain('빨라')
+  })
+})
+
+describe('gritGainToday', () => {
+  it('오늘 유일한 운동이면 +6', () => {
+    expect(gritGainToday([wk(0)], TODAY)).toBe(6)
+  })
+  it('오늘 이미 운동했었으면(둘째) 0', () => {
+    expect(gritGainToday([wk(0), wk(0)], TODAY)).toBe(0)
+  })
+  it('오늘 운동이 없으면 0', () => {
+    expect(gritGainToday([wk(1)], TODAY)).toBe(0)
   })
 })

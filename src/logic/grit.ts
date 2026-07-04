@@ -84,3 +84,37 @@ export function gritToday(sessions: Session[], today: Date): number {
   const s = gritSeries(sessions, today)
   return s.length ? s[s.length - 1].score : 0
 }
+
+/** 마지막 workout 세션 이후 경과일(오늘=0). 이력 없으면 null. */
+export function daysSinceLastWorkout(sessions: Session[], today: Date): number | null {
+  let last: string | null = null
+  for (const s of sessions) {
+    if (s.origin !== 'workout') continue
+    const k = dateKey(new Date(s.date))
+    if (!last || k > last) last = k
+  }
+  if (!last) return null
+  const a = dayFromKey(last).getTime()
+  const b = dayFromKey(dateKey(today)).getTime()
+  return Math.max(0, Math.round((b - a) / 86_400_000))
+}
+
+/** 홈/상세 상태 문구. 감소는 은은하게 안내(비난 없음). */
+export function gritStateLine(sessions: Session[], today: Date): string {
+  const d = daysSinceLastWorkout(sessions, today)
+  if (d === null) return '오늘 운동하면 +6이 쌓여요'
+  if (d === 0) return '오늘 운동 완료! 내일도 +6'
+  if (d <= GRIT_GRACE_DAYS) return `휴식 ${d}일째 — 아직 그대로예요 · 오늘 운동하면 +6`
+  if (d <= GRIT_LATE_AFTER_DAYS) return `휴식 ${d}일째 — 그릿이 천천히 내려가고 있어요`
+  return `휴식 ${d}일째 — 감소가 빨라졌어요`
+}
+
+/** 오늘 운동으로 방금 적립된 값. 세션 추가 후 호출: 오늘 workout 세션이 정확히 1개면 6, 그 외 0. */
+export function gritGainToday(sessions: Session[], today: Date): number {
+  const tk = dateKey(today)
+  let n = 0
+  for (const s of sessions) {
+    if (s.origin === 'workout' && dateKey(new Date(s.date)) === tk) n++
+  }
+  return n === 1 ? GRIT_GAIN : 0
+}
