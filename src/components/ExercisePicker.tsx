@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Exercise, Muscle, Equipment } from '../types'
 import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS } from '../types'
 import { EXERCISE_INFO } from '../data/exerciseInfo'
+import { matchesQuery } from '../logic/chosung'
 
 interface Props {
   catalog: Exercise[]
@@ -34,7 +35,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
       !excludeIds.has(e.id!)
       && (muscle === null || e.muscle === muscle)
       && (equip === null || e.equipment === equip)
-      && (q === '' || e.name.includes(q)),
+      && matchesQuery(e.name, q),
     )
   }, [catalog, excludeIds, query, muscle, equip])
 
@@ -95,7 +96,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
       </div>
       <input
         aria-label="운동 검색"
-        placeholder="운동 이름 검색 (예: 벤치, 컬)"
+        placeholder="운동 이름 검색 (예: 벤치, ㅂㅊ)"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         style={{ width: '100%', marginBottom: 2 }}

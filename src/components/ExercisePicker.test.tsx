@@ -43,6 +43,26 @@ describe('ExercisePicker', () => {
     expect(name('바벨 컬')).not.toBeInTheDocument()
   })
 
+  it('초성 낱자(ㅂ)로 그 초성이 든 운동을 찾고, 탭하면 바로 담긴다', () => {
+    const { onPick } = setup()
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: 'ㅂ' } })
+    expect(name('벤치프레스')).toBeInTheDocument()
+    expect(name('인클라인 벤치프레스')).toBeInTheDocument() // 중간 글자도
+    expect(name('바벨 컬')).toBeInTheDocument()
+    expect(name('백스쿼트')).toBeInTheDocument()
+    fireEvent.click(name('바벨 컬')!)
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 3, name: '바벨 컬' }))
+  })
+
+  it('초성 여러 개(ㅂㅊ)로 좁힌다', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: 'ㅂㅊ' } })
+    expect(name('벤치프레스')).toBeInTheDocument()
+    expect(name('인클라인 벤치프레스')).toBeInTheDocument()
+    expect(name('바벨 컬')).not.toBeInTheDocument()
+    expect(name('백스쿼트')).not.toBeInTheDocument()
+  })
+
   it('부위 칩으로 거른다', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: '이두' }))
