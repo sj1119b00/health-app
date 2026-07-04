@@ -7,12 +7,15 @@ interface Props {
   totalVolume: number
   /** 총 운동 시간(초). 있으면 "⏱ N분"을 함께 표시. */
   durationSec?: number
+  gritGain?: number
+  gritScore?: number
   onHome: () => void
   onHistory: () => void
 }
 
 /** 운동 완료 화면(디자인 프레임 8): ⏱ 시간 · 완료 세트 · 총 볼륨 요약 후 홈/기록으로. */
-export default function FinishCard({ title, doneSets, totalVolume, durationSec, onHome, onHistory }: Props) {
+export default function FinishCard({ title, doneSets, totalVolume, durationSec, gritGain, gritScore, onHome, onHistory }: Props) {
+  void gritGain; void gritScore
   return (
     <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '40px 12px' }}>
       <div style={{ width: 96, height: 96, borderRadius: '50%', background: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 18px 36px -14px rgba(34,197,94,.45)' }}>

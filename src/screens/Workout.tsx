@@ -7,6 +7,7 @@ import {
   addSession, addExercise, getSettings, saveSettings, saveRoutine, addBodyMetric,
 } from '../repo'
 import { finalizeSets } from '../logic/finalize'
+import { gritToday, gritGainToday } from '../logic/grit'
 import { formatElapsed } from '../lib/duration'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
@@ -84,7 +85,13 @@ function setValueText(weighted: boolean, d: { weight: number; reps: number; drop
   return weighted ? `${d.weight}kg × ${d.reps}회` : `맨몸 × ${d.reps}회`
 }
 
-interface FinishedSummary { title: string; doneSets: number; totalVolume: number; durationSec?: number }
+interface FinishedSummary {
+  title: string; doneSets: number; totalVolume: number; durationSec?: number
+  /** 이번 완료로 오른 그릿(0이면 오늘 이미 적립됨 → 연출 생략). */
+  gritGain?: number
+  /** 완료 직후 현재 그릿 총점. */
+  gritScore?: number
+}
 
 export default function Workout() {
   const navigate = useNavigate()
@@ -704,7 +711,7 @@ export default function Workout() {
       sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
     }
     const durationSec = startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined
-    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: note.trim(), durationSec })
+    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: note.trim(), durationSec, origin: 'workout' })
     clearActiveWorkout()
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
     let doneSets = 0
@@ -716,7 +723,12 @@ export default function Workout() {
         totalVolume += setVolume(s)
       }
     }
-    setFinished({ title: routineName || '운동', doneSets, totalVolume, durationSec })
+    // 그릿은 저장된 기록에서 파생 계산한다(수동 값 없음). 방금 저장한 세션 포함해 재계산.
+    const now = new Date()
+    const allAfter = await listAllSessions()
+    const gritGain = gritGainToday(allAfter, now)
+    const gritScore = gritToday(allAfter, now)
+    setFinished({ title: routineName || '운동', doneSets, totalVolume, durationSec, gritGain, gritScore })
   }
 
   // 뒤로/나가기는 진행상태를 지우지 않는다. 홈으로만 이동(나중에 이어하기).
@@ -733,6 +745,8 @@ export default function Workout() {
         doneSets={finished.doneSets}
         totalVolume={finished.totalVolume}
         durationSec={finished.durationSec}
+        gritGain={finished.gritGain}
+        gritScore={finished.gritScore}
         onHome={() => navigate('/')}
         onHistory={() => navigate('/history')}
       />
