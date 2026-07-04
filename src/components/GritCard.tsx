@@ -3,7 +3,7 @@ import { gritToday, gritTier, gritStateLine, gritSeries, daysSinceLastWorkout, G
 
 interface Props { sessions: Session[]; now: Date; onOpen: () => void }
 
-/** 홈 상시 그릿 카드. 은은한 톤 — 숫자·칭호·상태문구·미니 스파크라인. 탭하면 상세로. */
+/** 홈 최상단 그릿 히어로. 카드 박스 없이 배경에 얹힌 큰 숫자 + 칭호·설명 + 하단 옅은 추이. 탭하면 상세로. */
 export default function GritCard({ sessions, now, onOpen }: Props) {
   const score = gritToday(sessions, now)
   const { name } = gritTier(score)
@@ -13,36 +13,41 @@ export default function GritCard({ sessions, now, onOpen }: Props) {
   // 오름/유지 국면(오늘 운동 또는 유예 1~2일)이면 불타는 연출. 감소(3일~)·무이력이면 끔.
   const d = daysSinceLastWorkout(sessions, now)
   const rising = d !== null && d <= GRIT_GRACE_DAYS
+  const trendColor = rising ? '#ea580c' : '#94a3b8'
 
-  // 미니 스파크라인(최근 42점). 값이 2개 미만이면 선 대신 여백.
+  // 하단 배경 추이(최근 42점) area+line. 값 2개 미만이면 생략.
   const pts = series.slice(-42)
-  const spark = (() => {
-    if (pts.length < 2) return ''
+  const trend = (() => {
+    if (pts.length < 2) return null
     const max = Math.max(1, ...pts.map((p) => p.score))
-    const W = 120, H = 30
-    return pts.map((p, i) => {
-      const x = (W * i) / (pts.length - 1)
-      const y = H - (H - 3) * (p.score / max)
-      return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`
-    }).join(' ')
+    const W = 400, H = 44
+    const x = (i: number) => (W * i) / (pts.length - 1)
+    const y = (v: number) => H - 4 - (H - 8) * (v / max)
+    const l = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(' ')
+    return { line: l, area: `${l} L${W},${H} L0,${H} Z` }
   })()
 
   return (
-    <button className="card between block" onClick={onOpen}
-      style={{ textAlign: 'left', marginBottom: 14, padding: '14px 16px', alignItems: 'center' }}>
-      <span style={{ minWidth: 0 }}>
-        <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          {rising && <span className="grit-flame" data-testid="grit-flame" aria-hidden />}
-          <span className={'num-font' + (rising ? ' grit-score-hot' : '')} style={{ fontSize: 30, fontWeight: 900, color: rising ? '#ea580c' : 'var(--ink)', lineHeight: 1 }}>{score.toLocaleString()}</span>
-          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)' }}>GRIT · {name}</span>
-        </span>
-        <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 5 }}>{line}</span>
-      </span>
-      {spark && (
-        <svg width="120" height="30" style={{ flex: '0 0 auto' }} aria-hidden>
-          <path d={spark} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    <button className="grit-hero" onClick={onOpen}>
+      {trend && (
+        <svg className="grit-trend" data-testid="grit-trend" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id="gritTrendGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={trendColor} stopOpacity="0.16" />
+              <stop offset="1" stopColor={trendColor} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={trend.area} fill="url(#gritTrendGrad)" />
+          <path d={trend.line} fill="none" stroke={trendColor} strokeWidth="2" strokeOpacity="0.45" strokeLinejoin="round" strokeLinecap="round" />
         </svg>
       )}
+      <span className="grit-hero-top">
+        <span className="grit-tierline" style={{ color: rising ? '#c2410c' : 'var(--accent)' }}>
+          {rising && <span className="grit-flame" data-testid="grit-flame" aria-hidden />}GRIT · {name}
+        </span>
+        <span className="grit-desc">{line}</span>
+      </span>
+      <span className={'grit-num num-font' + (rising ? ' grit-score-hot' : '')} style={{ color: rising ? '#ea580c' : 'var(--ink)' }}>{score.toLocaleString()}</span>
     </button>
   )
 }

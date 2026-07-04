@@ -36,4 +36,12 @@ describe('GritCard', () => {
     render(<GritCard sessions={[]} now={NOW} onOpen={() => {}} />)
     expect(screen.queryByTestId('grit-flame')).toBeNull()
   })
+  it('이력이 2일 이상이면 추이를 그린다', () => {
+    render(<GritCard sessions={[wk(3), wk(0)]} now={NOW} onOpen={() => {}} />)
+    expect(screen.queryByTestId('grit-trend')).toBeTruthy()
+  })
+  it('이력이 없으면 추이가 없다', () => {
+    render(<GritCard sessions={[]} now={NOW} onOpen={() => {}} />)
+    expect(screen.queryByTestId('grit-trend')).toBeNull()
+  })
 })
