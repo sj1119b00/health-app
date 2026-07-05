@@ -10,7 +10,7 @@ export default function GritCard({ sessions, now, onOpen }: Props) {
   const line = gritStateLine(sessions, now)
   const series = gritSeries(sessions, now)
 
-  // 오름/유지 국면(오늘 운동 또는 유예 1~2일)이면 불타는 연출. 감소(3일~)·무이력이면 끔.
+  // 오름/유지 국면(오늘 운동 또는 유예 1~3일)이면 불타는 연출. 감소(4일~)·무이력이면 끔.
   const d = daysSinceLastWorkout(sessions, now)
   const rising = d !== null && d <= GRIT_GRACE_DAYS
   const trendColor = rising ? '#ea580c' : '#94a3b8'

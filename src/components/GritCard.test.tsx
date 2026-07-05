@@ -24,11 +24,11 @@ describe('GritCard', () => {
     render(<GritCard sessions={[wk(0)]} now={NOW} onOpen={() => {}} />)
     expect(screen.queryByTestId('grit-flame')).toBeTruthy()
   })
-  it('유예 구간(2일 이내)도 불꽃을 유지한다', () => {
-    render(<GritCard sessions={[wk(2)]} now={NOW} onOpen={() => {}} />)
+  it('유예 마지막 날(3일째)까지 불꽃을 유지한다', () => {
+    render(<GritCard sessions={[wk(3)]} now={NOW} onOpen={() => {}} />)
     expect(screen.queryByTestId('grit-flame')).toBeTruthy()
   })
-  it('감소 구간(3일~)이면 불꽃을 없앤다', () => {
+  it('감소 구간(4일~)이면 불꽃을 없앤다', () => {
     render(<GritCard sessions={[wk(4)]} now={NOW} onOpen={() => {}} />)
     expect(screen.queryByTestId('grit-flame')).toBeNull()
   })

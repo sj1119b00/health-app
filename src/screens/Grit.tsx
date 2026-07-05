@@ -110,7 +110,7 @@ export default function Grit() {
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
           <li>운동을 완료하면 <b style={{ color: 'var(--ink)' }}>+{GRIT_GAIN}</b> 올라가요 (하루 첫 운동)</li>
           <li>운동을 안 하면 조금씩 내려가요</li>
-          <li><b style={{ color: 'var(--ink)' }}>3일째부터는 운동을 안 하면 그릿이 떨어져요</b> — 오늘 운동으로 지켜요!</li>
+          <li><b style={{ color: 'var(--ink)' }}>3일 넘게 쉬면 그릿이 떨어져요</b> — 오늘 운동으로 지켜요!</li>
         </ul>
       </div>
     </div>

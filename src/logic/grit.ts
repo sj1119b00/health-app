@@ -3,8 +3,8 @@ import { dateKey } from './calendar'
 
 // 그릿 지수 규칙 상수 (설계: docs/superpowers/specs/2026-07-04-grit-index-design.md)
 export const GRIT_GAIN = 6            // 하루 첫 유효 운동 +6
-export const GRIT_GRACE_DAYS = 2      // 마지막 운동 후 2일까지 감소 없음
-export const GRIT_DECAY = 4           // 3일째부터 하루 −4
+export const GRIT_GRACE_DAYS = 3      // 마지막 운동 후 3일까지 감소 없음
+export const GRIT_DECAY = 4           // 4일째부터 하루 −4
 export const GRIT_DECAY_LATE = 8      // 21일 초과부터 하루 −8
 export const GRIT_LATE_AFTER_DAYS = 21
 
@@ -44,7 +44,7 @@ function dayFromKey(key: string): Date {
  * - origin==='workout' 세션만 적립 대상(옛/import/백필 미적립).
  * - 하루 첫 운동만 +6(하루 1회). 무게·횟수 무관.
  * - 운동 안 한 날: 마지막 운동 후 연속 휴식일 restRun 기준으로 감소.
- *   restRun ≤ 2 → 0, 3~21 → −4, 22+ → −8. 최소 0.
+ *   restRun ≤ 3 → 0, 4~21 → −4, 22+ → −8. 최소 0.
  */
 export function gritSeries(sessions: Session[], today: Date): GritPoint[] {
   const worked = new Set<string>()
@@ -104,7 +104,9 @@ export function gritStateLine(sessions: Session[], today: Date): string {
   const d = daysSinceLastWorkout(sessions, today)
   if (d === null) return '오늘 운동하면 +6이 쌓여요'
   if (d === 0) return '오늘 운동 완료! 내일도 +6'
-  if (d <= GRIT_GRACE_DAYS) return `휴식 ${d}일째 — 아직 그대로예요 · 오늘 운동하면 +6`
+  if (d < GRIT_GRACE_DAYS) return `휴식 ${d}일째 — 아직 그대로예요 · 오늘 운동하면 +6`
+  // 유예 마지막 날: 오늘 쉬면 내일부터 감소. 강하게 오늘 운동을 유도.
+  if (d === GRIT_GRACE_DAYS) return '오늘 운동 안 하면 그릿이 떨어져요 · 오늘 꼭 운동하세요'
   if (d <= GRIT_LATE_AFTER_DAYS) return `휴식 ${d}일째 — 그릿이 천천히 내려가고 있어요`
   return `휴식 ${d}일째 — 감소가 빨라졌어요`
 }

@@ -47,13 +47,13 @@ describe('gritToday', () => {
   it('같은 날 두 번 운동해도 하루 +6 한 번', () => {
     expect(gritToday([wk(0), wk(0)], TODAY)).toBe(6)
   })
-  it('2일 유예: 이틀 전 운동, 오늘까지 감소 없음 (6 유지)', () => {
-    // d-2 운동 → d-1(유예1), d0(유예2) 감소 없음
-    expect(gritToday([wk(2)], TODAY)).toBe(6)
+  it('3일 유예: 사흘 전 운동, 오늘까지 감소 없음 (6 유지)', () => {
+    // d-3 운동 → d-2(유예1), d-1(유예2), d0(유예3) 감소 없음
+    expect(gritToday([wk(3)], TODAY)).toBe(6)
   })
-  it('3일째부터 −4: 3일 전 운동이면 오늘 2', () => {
-    // d-3 +6 → d-2 유예 → d-1 유예 → d0 = 3번째 쉰 날 −4 → 2
-    expect(gritToday([wk(3)], TODAY)).toBe(2)
+  it('4일째부터 −4: 4일 전 운동이면 오늘 2', () => {
+    // d-4 +6 → d-3,d-2,d-1 유예(3일) → d0 = 4번째 쉰 날 −4 → 2
+    expect(gritToday([wk(4)], TODAY)).toBe(2)
   })
   it('최소 0에서 멈춘다(음수 없음)', () => {
     // 한 번(+6) 후 아주 오래 쉼 → 0 바닥
@@ -63,17 +63,17 @@ describe('gritToday', () => {
     // d-1에 운동(+? 누적) 대신, 큰 누적을 만든 뒤 장기 휴식을 검증
     const many = Array.from({ length: 10 }, (_, i) => wk(30 + i)) // d-39..d-30 매일 → +60 누적
     // 이후 d-29..d0(30일) 휴식. 3주(21일)까지는 −4, 그 뒤 −8.
-    // 유예2 + (21-2)=19일 −4 = −76 → 이미 60 밑돌아 0 바닥, 이후로도 0
+    // 유예3 + (21-3)=18일 −4 = −72 → 이미 60 밑돌아 0 바닥, 이후로도 0
     expect(gritToday(many, TODAY)).toBe(0)
   })
 })
 
 describe('gritSeries', () => {
   it('첫 운동일부터 오늘까지 하루 한 점', () => {
-    const s = gritSeries([wk(3)], TODAY)
-    expect(s).toHaveLength(4) // d-3, d-2, d-1, d0
+    const s = gritSeries([wk(4)], TODAY)
+    expect(s).toHaveLength(5) // d-4, d-3, d-2, d-1, d0
     expect(s[0].score).toBe(6)   // 운동한 날
-    expect(s[s.length - 1].score).toBe(2) // 오늘 (3번째 쉰 날 −4)
+    expect(s[s.length - 1].score).toBe(2) // 오늘 (4번째 쉰 날 −4)
   })
   it('이력 없으면 빈 배열', () => {
     expect(gritSeries([], TODAY)).toEqual([])
@@ -104,10 +104,13 @@ describe('gritStateLine', () => {
   it('이력 없으면 시작 유도', () => {
     expect(gritStateLine([], TODAY)).toContain('운동하면')
   })
-  it('유예 구간(2일 이내)은 감소 없음 안내', () => {
+  it('유예 초반(1~2일)은 감소 없음 안내', () => {
     expect(gritStateLine([wk(1)], TODAY)).toContain('아직')
   })
-  it('감소 구간(3일~)은 내려가는 중 안내', () => {
+  it('유예 마지막 날(3일째)은 오늘 운동 경고를 띄운다', () => {
+    expect(gritStateLine([wk(3)], TODAY)).toContain('오늘 꼭 운동하세요')
+  })
+  it('감소 구간(4일~)은 내려가는 중 안내', () => {
     expect(gritStateLine([wk(4)], TODAY)).toContain('내려가')
   })
   it('3주 초과는 빨라졌다는 안내', () => {
