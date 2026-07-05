@@ -4,8 +4,8 @@ import { dateKey } from './calendar'
 // 그릿 지수 규칙 상수 (설계: docs/superpowers/specs/2026-07-04-grit-index-design.md)
 export const GRIT_GAIN = 6            // 하루 첫 유효 운동 +6
 export const GRIT_GRACE_DAYS = 2      // 마지막 운동 후 2일까지 감소 없음
-export const GRIT_DECAY = 2           // 3일째부터 하루 −2
-export const GRIT_DECAY_LATE = 4      // 21일 초과부터 하루 −4
+export const GRIT_DECAY = 4           // 3일째부터 하루 −4
+export const GRIT_DECAY_LATE = 8      // 21일 초과부터 하루 −8
 export const GRIT_LATE_AFTER_DAYS = 21
 
 export interface GritTier { name: string; min: number }
@@ -44,7 +44,7 @@ function dayFromKey(key: string): Date {
  * - origin==='workout' 세션만 적립 대상(옛/import/백필 미적립).
  * - 하루 첫 운동만 +6(하루 1회). 무게·횟수 무관.
  * - 운동 안 한 날: 마지막 운동 후 연속 휴식일 restRun 기준으로 감소.
- *   restRun ≤ 2 → 0, 3~21 → −2, 22+ → −4. 최소 0.
+ *   restRun ≤ 2 → 0, 3~21 → −4, 22+ → −8. 최소 0.
  */
 export function gritSeries(sessions: Session[], today: Date): GritPoint[] {
   const worked = new Set<string>()

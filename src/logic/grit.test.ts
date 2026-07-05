@@ -51,19 +51,19 @@ describe('gritToday', () => {
     // d-2 운동 → d-1(유예1), d0(유예2) 감소 없음
     expect(gritToday([wk(2)], TODAY)).toBe(6)
   })
-  it('3일째부터 −2: 3일 전 운동이면 오늘 4', () => {
-    // d-3 +6 → d-2 유예 → d-1 유예 → d0 = 3번째 쉰 날 −2 → 4
-    expect(gritToday([wk(3)], TODAY)).toBe(4)
+  it('3일째부터 −4: 3일 전 운동이면 오늘 2', () => {
+    // d-3 +6 → d-2 유예 → d-1 유예 → d0 = 3번째 쉰 날 −4 → 2
+    expect(gritToday([wk(3)], TODAY)).toBe(2)
   })
   it('최소 0에서 멈춘다(음수 없음)', () => {
     // 한 번(+6) 후 아주 오래 쉼 → 0 바닥
     expect(gritToday([wk(60)], TODAY)).toBe(0)
   })
-  it('3주 초과 구간은 −4로 가속', () => {
+  it('3주 초과 구간은 −8로 가속', () => {
     // d-1에 운동(+? 누적) 대신, 큰 누적을 만든 뒤 장기 휴식을 검증
     const many = Array.from({ length: 10 }, (_, i) => wk(30 + i)) // d-39..d-30 매일 → +60 누적
-    // 이후 d-29..d0(30일) 휴식. 3주(21일)까지는 −2, 그 뒤 −4.
-    // 유예2 + (21-2)=19일 −2 = −38, 남은 (30-21)=9일 −4 = −36 → 60-38-36 < 0 → 0
+    // 이후 d-29..d0(30일) 휴식. 3주(21일)까지는 −4, 그 뒤 −8.
+    // 유예2 + (21-2)=19일 −4 = −76 → 이미 60 밑돌아 0 바닥, 이후로도 0
     expect(gritToday(many, TODAY)).toBe(0)
   })
 })
@@ -73,7 +73,7 @@ describe('gritSeries', () => {
     const s = gritSeries([wk(3)], TODAY)
     expect(s).toHaveLength(4) // d-3, d-2, d-1, d0
     expect(s[0].score).toBe(6)   // 운동한 날
-    expect(s[s.length - 1].score).toBe(4) // 오늘
+    expect(s[s.length - 1].score).toBe(2) // 오늘 (3번째 쉰 날 −4)
   })
   it('이력 없으면 빈 배열', () => {
     expect(gritSeries([], TODAY)).toEqual([])
