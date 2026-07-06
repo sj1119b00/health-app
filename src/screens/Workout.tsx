@@ -785,7 +785,9 @@ export default function Workout() {
           <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
           <h1 style={{ margin: 0 }}>운동 시작</h1>
         </div>
-        <p className="muted" style={{ fontSize: 13, margin: '0 0 18px' }}>어떤 루틴으로 할까요?</p>
+        <p className="muted" style={{ fontSize: 13, margin: '0 0 18px' }}>
+          {routines.length > 0 ? '어떤 루틴으로 할까요?' : '루틴 없이 시작하거나, 먼저 루틴을 만들 수 있어요.'}
+        </p>
 
         {routines.length > 0 && (
           <>
@@ -843,6 +845,11 @@ export default function Workout() {
             <span className="small-muted" style={{ display: 'block', marginTop: 6, fontWeight: 500 }}>
               운동을 하나씩 담아 기록하고, 끝내면 오늘 날짜 루틴으로 자동 저장돼요.
             </span>
+          </button>
+        )}
+        {routines.length === 0 && pickerFor !== 'add' && (
+          <button className="ghost block" style={{ marginTop: 12, color: 'var(--accent)', fontWeight: 700 }} onClick={() => navigate('/routine/new')}>
+            ＋ 루틴 먼저 만들기
           </button>
         )}
       </div>
