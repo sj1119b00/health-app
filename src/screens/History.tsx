@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { Session, Routine, Exercise } from '../types'
 import {
   listAllSessions, listRoutines, listExercises, deleteSession, updateSession,
-  listBodyMetrics, addBodyMetric, deleteBodyMetric, getSettings, saveSettings,
+  listBodyMetrics, addBodyMetricSynced, deleteBodyMetric,
 } from '../repo'
 import { monthCells, dateKey, sessionDateKey, type CalendarCell } from '../logic/calendar'
 import { getDemoRoutineId } from '../lib/demo'
@@ -163,8 +163,9 @@ export default function History() {
         />
       )}
 
-      {/* 기록이 없으면 마지막 단계(상세 보기)를 보여줄 수 없으니 첫 기록 후에 안내 */}
-      {real.length > 0 && <CoachMarks tourId="history" steps={HISTORY_TOUR} />}
+      {/* 기록이 없으면 마지막 단계(상세 보기)를 보여줄 수 없으니 첫 기록 후, 날짜별 탭에서만 안내
+          (?tab=body 직행 시 달력·상세 스텝이 대상 없이 스킵된 채 투어가 소진되는 것 방지) */}
+      {tab === 'date' && real.length > 0 && <CoachMarks tourId="history" steps={HISTORY_TOUR} />}
     </div>
   )
 }
@@ -409,17 +410,11 @@ function BodyTab() {
 
   async function record() {
     if (weight <= 0 && smm <= 0 && fat <= 0) { alert('몸무게·골격근량·체지방 중 하나는 입력해 주세요'); return }
-    await addBodyMetric({
-      date: new Date().toISOString(),
+    await addBodyMetricSynced({
       ...(weight > 0 ? { weightKg: weight } : {}),
       ...(smm > 0 ? { skeletalMuscleKg: smm } : {}),
       ...(fat > 0 ? { bodyFatPct: fat } : {}),
     })
-    // 최신 몸무게·골격근량을 신체정보(추정용)에도 반영 → 자동 무게 추천이 최신 상태를 쓴다.
-    if (weight > 0 || smm > 0) {
-      const s = await getSettings()
-      await saveSettings({ ...s, ...(weight > 0 ? { bodyWeightKg: weight } : {}), ...(smm > 0 ? { skeletalMuscleKg: smm } : {}) })
-    }
     setWeight(0); setSmm(0); setFat(0)
   }
 

@@ -1179,7 +1179,7 @@ export default function Workout() {
             />
             {isFree && (
               <p className="small-muted" style={{ marginTop: 10 }}>
-                종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 설정 → 루틴 관리에서 바꿀 수 있어요.
+                종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 루틴 탭에서 바꿀 수 있어요.
               </p>
             )}
             <button className="dark block" style={{ marginTop: 12 }} onClick={() => setNoteSheet(false)}>닫기</button>

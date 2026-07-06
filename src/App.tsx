@@ -65,6 +65,8 @@ function AnimatedRoutes() {
         <Route path="/import" element={<ImportRoutine />} />
         <Route path="/import/guide" element={<ImportRoutineGuide />} />
         <Route path="/guide" element={<Guide />} />
+        {/* 삭제된 옛 라우트(/one-rm·/body-log)나 깨진 URL로 복원돼도 빈 화면 대신 홈으로 */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
   )

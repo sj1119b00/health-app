@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveSettings } from '../repo'
@@ -144,6 +144,27 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     fireEvent.click(screen.getByText('🤖 신체정보로 무게 자동 채우기'))
     await waitFor(() => {
       expect(Number((screen.getByLabelText('무게(kg)') as HTMLInputElement).value)).toBeGreaterThan(0)
+    })
+  })
+
+  it('자동 무게 추천: 체성분이 30일 넘었으면 제자리 시트로 받고, 저장 후 새 몸무게로 이어서 채운다', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, sex: 'male', bodyWeightKg: 80 })
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString() // 40일 전 기록
+    await db.bodyMetrics.add({ date: old, weightKg: 80 })
+    window.confirm = () => true
+    renderNew()
+    await addByName('벤치프레스')
+    fireEvent.click(screen.getByText('🤖 신체정보로 무게 자동 채우기'))
+    // 화면 이탈 없이 체성분 시트가 뜬다(편집 내용 유지)
+    expect(await screen.findByText('오늘 체성분 기록')).toBeInTheDocument()
+    expect(asCard('벤치프레스')).toBeInTheDocument()
+    const sheet = within(document.querySelector('.sheet') as HTMLElement)
+    fireEvent.change(sheet.getByLabelText('몸무게'), { target: { value: '82' } })
+    fireEvent.click(sheet.getByText('저장'))
+    await waitFor(async () => {
+      expect(await db.bodyMetrics.count()).toBe(2) // 새 기록 추가
+      expect((await db.settings.get(1))?.bodyWeightKg).toBe(82) // 신체정보 미러링
+      expect(Number((screen.getByLabelText('무게(kg)') as HTMLInputElement).value)).toBeGreaterThan(0) // 이어서 자동 채움
     })
   })
 

@@ -4,11 +4,13 @@ import type { Exercise, Routine, RoutineExercise, SetTarget, Equipment, Muscle }
 import { EQUIPMENT_LABELS, incrementForMuscle, incrementFor } from '../types'
 import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings, latestBodyMetric,
+  addBodyMetricSynced,
 } from '../repo'
 import { estimateOneRmFromBody } from '../logic/bodyEstimate'
 import { prescribe } from '../logic/prescription'
 import Stepper from '../components/Stepper'
 import ExercisePicker from '../components/ExercisePicker'
+import BodyCompPrompt from '../components/BodyCompPrompt'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 
 /** 카드 우측 순서 이동 화살표(연한 회색 라운드 사각, 끝이면 흐리게) */
@@ -52,6 +54,8 @@ export default function RoutineEdit() {
   // 펼친 운동 카드 인덱스(기본 접힘). 저장 상태 표시용 스냅샷.
   const [expanded, setExpanded] = useState<number | null>(null)
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(emptyRoutine()))
+  // 체성분이 오래됐을 때 화면 이탈 없이 제자리에서 새로 적는 시트(편집 중 내용 유실 방지)
+  const [bodyPrompt, setBodyPrompt] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -234,7 +238,7 @@ export default function RoutineEdit() {
     const latest = await latestBodyMetric()
     if (latest) {
       const days = Math.floor((Date.now() - new Date(latest.date).getTime()) / 86_400_000)
-      if (days > 30 && confirm(`마지막 체성분 기록이 ${days}일 전이에요. 지금 몸무게를 새로 기록할까요?`)) { navigate('/history?tab=body'); return }
+      if (days > 30 && confirm(`마지막 체성분 기록이 ${days}일 전이에요. 지금 몸무게를 새로 기록할까요?`)) { setBodyPrompt(true); return }
     }
     const proposals = routine.exercises
       .map((re, idx) => {
@@ -542,6 +546,15 @@ export default function RoutineEdit() {
             이 루틴 삭제
           </button>
         </div>
+      )}
+
+      {/* 오래된 체성분 갱신: 제자리 시트로 받아 편집 내용을 유지하고, 저장 후 새 값으로 자동 채우기를 이어간다 */}
+      {bodyPrompt && (
+        <BodyCompPrompt
+          fields={['weight', 'muscle', 'fat']}
+          onSave={(m) => { setBodyPrompt(false); void addBodyMetricSynced(m).then(() => autoWeight()) }}
+          onSkip={() => setBodyPrompt(false)}
+        />
       )}
 
       <CoachMarks tourId="routine-edit" steps={ROUTINE_TOUR} />

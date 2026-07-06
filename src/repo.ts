@@ -151,6 +151,19 @@ export async function addBodyMetric(m: Omit<BodyMetric, 'id'>): Promise<number> 
   return db.bodyMetrics.add(m as BodyMetric)
 }
 
+/** 지금 시각으로 기록 + 최신 몸무게·골격근량을 신체정보(Settings)에 미러링(자동 무게 추천이 최신 상태를 쓰게). */
+export async function addBodyMetricSynced(m: Omit<BodyMetric, 'id' | 'date'>): Promise<void> {
+  await addBodyMetric({ date: new Date().toISOString(), ...m })
+  if (m.weightKg != null || m.skeletalMuscleKg != null) {
+    const s = await getSettings()
+    await saveSettings({
+      ...s,
+      ...(m.weightKg != null ? { bodyWeightKg: m.weightKg } : {}),
+      ...(m.skeletalMuscleKg != null ? { skeletalMuscleKg: m.skeletalMuscleKg } : {}),
+    })
+  }
+}
+
 /** 최신순(날짜 내림차순) 전체. */
 export async function listBodyMetrics(): Promise<BodyMetric[]> {
   return db.bodyMetrics.orderBy('date').reverse().toArray()

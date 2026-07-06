@@ -5,7 +5,7 @@ import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
 
 type Msg = { kind: 'ok' | 'err'; text: string; recover?: boolean }
 
-// AI로 루틴 가져오기: 프롬프트 복사 → 챗봇 → JSON 붙여넣기/파일. 설정 → 메뉴 행에서 들어온다.
+// AI로 루틴 가져오기: 프롬프트 복사 → 챗봇 → JSON 붙여넣기/파일. 루틴 탭에서 들어온다.
 export default function ImportRoutine() {
   const navigate = useNavigate()
   const [routineJson, setRoutineJson] = useState('')
