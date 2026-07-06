@@ -234,7 +234,7 @@ export default function RoutineEdit() {
     const latest = await latestBodyMetric()
     if (latest) {
       const days = Math.floor((Date.now() - new Date(latest.date).getTime()) / 86_400_000)
-      if (days > 30 && confirm(`마지막 체성분 기록이 ${days}일 전이에요. 지금 몸무게를 새로 기록할까요?`)) { navigate('/body-log'); return }
+      if (days > 30 && confirm(`마지막 체성분 기록이 ${days}일 전이에요. 지금 몸무게를 새로 기록할까요?`)) { navigate('/history?tab=body'); return }
     }
     const proposals = routine.exercises
       .map((re, idx) => {

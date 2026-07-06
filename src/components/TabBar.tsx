@@ -49,7 +49,7 @@ const TABS: { to: string; label: string; Icon: () => ReactElement }[] = [
 function activeTab(p: string): string {
   if (p.startsWith('/routine') || p === '/recommended') return '/routines'
   if (p.startsWith('/history') || p.startsWith('/stats') || p.startsWith('/trend')) return '/history'
-  if (p.startsWith('/settings') || p === '/body' || p === '/body-log' || p === '/import') return '/settings'
+  if (p.startsWith('/settings') || p === '/body' || p === '/import') return '/settings'
   return '/' // 홈·운동·세션·가이드 등
 }
 

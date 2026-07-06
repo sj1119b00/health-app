@@ -2,30 +2,35 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Session, Routine, Exercise } from '../types'
-import { listAllSessions, listRoutines, listExercises, deleteSession, updateSession } from '../repo'
+import {
+  listAllSessions, listRoutines, listExercises, deleteSession, updateSession,
+  listBodyMetrics, addBodyMetric, deleteBodyMetric, getSettings, saveSettings,
+} from '../repo'
 import { monthCells, dateKey, sessionDateKey, type CalendarCell } from '../logic/calendar'
 import { getDemoRoutineId } from '../lib/demo'
 import {
   PERIODS, type Period,
   sessionTitle, sessionSummary, monthDayLabel, dowKr,
   filterByPeriod, buildExerciseGroups, buildPartGroups, lineChartGeometry, periodCutoff,
+  buildBodySeries, bodyChartGeometry, type BodyMetricField,
   type ExGroup, type PartGroup,
 } from '../logic/historyView'
 import { formatElapsed } from '../lib/duration'
 import HistoryDetailSheet from '../components/HistoryDetailSheet'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
+import NumberField from '../components/NumberField'
 
 const HISTORY_TOUR: CoachStep[] = [
   { title: '운동 기록 📅', body: '운동을 마칠 때마다 자동으로 여기에 쌓여요.' },
-  { target: 'tabs', title: '세 가지로 보기', body: '날짜별·운동별·부위별로 골라 볼 수 있어요.' },
+  { target: 'tabs', title: '골라 보기', body: '날짜별·운동별·부위별에 신체(체성분)까지 골라 볼 수 있어요.' },
   { target: 'calendar', title: '달력', body: '점이 있는 날이 운동한 날이에요. 날짜를 누르면 아래에 그날 기록이 나와요.' },
   { target: 'detail-btn', title: '상세 보기', body: '상세 보기를 누르면 세트별 무게·횟수까지 볼 수 있어요.' },
 ]
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토']
-type Tab = 'date' | 'ex' | 'part'
+type Tab = 'date' | 'ex' | 'part' | 'body'
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'date', label: '날짜별' }, { key: 'ex', label: '운동별' }, { key: 'part', label: '부위별' },
+  { key: 'date', label: '날짜별' }, { key: 'ex', label: '운동별' }, { key: 'part', label: '부위별' }, { key: 'body', label: '신체' },
 ]
 
 function BurstIcon({ stroke, size = 21 }: { stroke: string; size?: number }) {
@@ -42,7 +47,8 @@ export default function History() {
   const exercises = useLiveQuery(listExercises, [], [])
   const [params] = useSearchParams()
 
-  const [tab, setTab] = useState<Tab>('date')
+  // 설정·루틴 편집 등 외부에서 신체 탭으로 바로 들어올 수 있게(?tab=body)
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'body' ? 'body' : 'date')
   const [period, setPeriod] = useState<Period>('전체')
   // 홈에서 "그 날짜로" 들어오면(?date=YYYY-MM-DD) 그 날을 바로 선택해서 연다.
   const [selected, setSelected] = useState<string | null>(params.get('date'))
@@ -145,6 +151,7 @@ export default function History() {
       )}
       {tab === 'ex' && <ExerciseTab groups={exGroups} />}
       {tab === 'part' && <PartTab groups={partGroups} />}
+      {tab === 'body' && <BodyTab />}
 
       {sheetSession && (
         <HistoryDetailSheet
@@ -381,6 +388,145 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+// ───────────────────────── 신체(체성분) ─────────────────────────
+const BODY_FIELDS: { field: BodyMetricField; label: string; unit: string }[] = [
+  { field: 'weightKg', label: '몸무게', unit: 'kg' },
+  { field: 'skeletalMuscleKg', label: '골격근량', unit: 'kg' },
+  { field: 'bodyFatPct', label: '체지방', unit: '%' },
+]
+const round1 = (n: number) => Math.round(n * 10) / 10
+
+function BodyTab() {
+  const metrics = useLiveQuery(listBodyMetrics, [], [])
+  const [field, setField] = useState<BodyMetricField>('weightKg')
+  const [weight, setWeight] = useState(0)
+  const [smm, setSmm] = useState(0)
+  const [fat, setFat] = useState(0)
+
+  async function record() {
+    if (weight <= 0 && smm <= 0 && fat <= 0) { alert('몸무게·골격근량·체지방 중 하나는 입력해 주세요'); return }
+    await addBodyMetric({
+      date: new Date().toISOString(),
+      ...(weight > 0 ? { weightKg: weight } : {}),
+      ...(smm > 0 ? { skeletalMuscleKg: smm } : {}),
+      ...(fat > 0 ? { bodyFatPct: fat } : {}),
+    })
+    // 최신 몸무게·골격근량을 신체정보(추정용)에도 반영 → 자동 무게 추천이 최신 상태를 쓴다.
+    if (weight > 0 || smm > 0) {
+      const s = await getSettings()
+      await saveSettings({ ...s, ...(weight > 0 ? { bodyWeightKg: weight } : {}), ...(smm > 0 ? { skeletalMuscleKg: smm } : {}) })
+    }
+    setWeight(0); setSmm(0); setFat(0)
+  }
+
+  async function remove(id?: number) {
+    if (id == null) return
+    if (!confirm('이 기록을 삭제할까요?')) return
+    await deleteBodyMetric(id)
+  }
+
+  const fmtDate = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}` }
+  const sel = BODY_FIELDS.find((f) => f.field === field)!
+  const series = buildBodySeries(metrics, field)
+  const geo = bodyChartGeometry(series)
+  const latest = series.length > 0 ? series[series.length - 1].value : null
+  const delta = series.length > 1 ? round1(series[series.length - 1].value - series[0].value) : null
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* 입력: 생각날 때 수동 기록(매일 강요 X). 저장마다 한 줄씩 쌓여 변화를 본다. */}
+      <div className="card" style={{ marginBottom: 0 }}>
+        <div className="row">
+          <label className="field">몸무게(kg)
+            <NumberField decimal value={weight} onChange={setWeight} ariaLabel="몸무게" />
+          </label>
+          <label className="field">골격근량(kg)
+            <NumberField decimal value={smm} onChange={setSmm} ariaLabel="골격근량" />
+          </label>
+        </div>
+        <div className="spacer" />
+        <label className="field">체지방(%)
+          <NumberField decimal value={fat} onChange={setFat} ariaLabel="체지방" />
+        </label>
+        <div className="spacer" />
+        <button className="dark block" onClick={() => void record()}>기록</button>
+        <p className="small-muted" style={{ margin: '10px 2px 0', lineHeight: 1.5 }}>
+          생각날 때 적어두면 돼요. 매일 안 해도 괜찮아요 — 적은 만큼 변화가 쌓여요.
+        </p>
+      </div>
+
+      {metrics.length === 0 ? (
+        <EmptyTab emoji="📏" text="아직 체성분 기록이 없어요. 위에서 첫 기록을 남겨보세요." />
+      ) : (
+        <>
+          {/* 추이 차트 */}
+          <div style={CARD}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{sel.label} 추이</div>
+                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>최근 {series.length}회</div>
+              </div>
+              {latest != null && (
+                <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
+                  <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{latest}{sel.unit}</div>
+                  {delta != null && (
+                    <div style={{ fontWeight: 700, fontSize: 9, color: '#94A3B8', marginTop: 3 }}>
+                      기간 {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta}{sel.unit}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 5, padding: '0 15px 12px' }}>
+              {BODY_FIELDS.map((f) => (
+                <button key={f.field} type="button" className={`chip${field === f.field ? ' on' : ''}`}
+                  aria-pressed={field === f.field} onClick={() => setField(f.field)}>{f.label}</button>
+              ))}
+            </div>
+            <div style={{ borderTop: '1px solid #F1F5F9', padding: '12px 14px 8px' }}>
+              {series.length === 0 ? (
+                <p className="small-muted" style={{ margin: '6px 2px 10px' }}>{sel.label} 기록이 아직 없어요.</p>
+              ) : (
+                <svg viewBox="0 0 300 150" width="100%" style={{ display: 'block', overflow: 'visible' }}>
+                  <line x1="18" y1="44" x2="282" y2="44" stroke="#F1F5F9" strokeWidth="1" />
+                  <line x1="18" y1="104" x2="282" y2="104" stroke="#F1F5F9" strokeWidth="1" />
+                  <polyline className="chart-line" pathLength={1} points={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  {geo.pts.map((p, i) => (
+                    <g key={i}>
+                      <text className="chart-label" style={{ animationDelay: `${0.5 + i * 0.06}s` }} x={p.x} y={p.yLabel} textAnchor="middle" fill="var(--accent)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.label}</text>
+                      <circle className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.06}s` }} cx={p.x} cy={p.y} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
+                      <text x={p.x} y="144" textAnchor="middle" fill="#94A3B8" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
+                    </g>
+                  ))}
+                </svg>
+              )}
+            </div>
+          </div>
+
+          {/* 기록 목록(최신순) */}
+          {metrics.map((m, i) => {
+            const prev = metrics[i + 1] // 목록은 최신순 → 다음 항목이 더 과거
+            const dw = m.weightKg != null && prev?.weightKg != null ? round1(m.weightKg - prev.weightKg) : null
+            return (
+              <div className="card between" key={m.id} style={{ marginBottom: 0 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--slate-700)' }}>{fmtDate(m.date)}</div>
+                  <div className="small-muted" style={{ marginTop: 3 }}>
+                    {m.weightKg != null && <span>몸무게 {m.weightKg}kg{dw != null && dw !== 0 ? ` (${dw > 0 ? '+' : ''}${dw})` : ''} </span>}
+                    {m.skeletalMuscleKg != null && <span>· 골격근 {m.skeletalMuscleKg}kg </span>}
+                    {m.bodyFatPct != null && <span>· 체지방 {m.bodyFatPct}%</span>}
+                  </div>
+                </div>
+                <button className="ghost" aria-label="기록 삭제" onClick={() => void remove(m.id)} style={{ color: 'var(--slate-400)', fontSize: 15 }}>🗑</button>
+              </div>
+            )
+          })}
+        </>
+      )}
     </div>
   )
 }

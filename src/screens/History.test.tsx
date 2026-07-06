@@ -127,6 +127,40 @@ describe('History 탭 전환', () => {
   })
 })
 
+describe('History 신체(체성분) 탭', () => {
+  it('기록하면 목록에 보이고 최신 몸무게가 신체정보(설정)에도 반영된다', async () => {
+    renderHistory()
+    fireEvent.click(screen.getByRole('button', { name: '신체' }))
+    expect(await screen.findByText(/아직 체성분 기록이 없어요/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('몸무게'), { target: { value: '71.5' } })
+    fireEvent.click(screen.getByRole('button', { name: '기록' }))
+    await waitFor(async () => expect(await db.bodyMetrics.count()).toBe(1))
+    expect(await screen.findByText(/몸무게 71.5kg/)).toBeInTheDocument()
+    await waitFor(async () => {
+      const s = await db.settings.get(1)
+      expect(s?.bodyWeightKg).toBe(71.5)
+    })
+  })
+
+  it('🗑 확인하면 체성분 기록이 삭제된다', async () => {
+    await db.bodyMetrics.add({ date: new Date().toISOString(), weightKg: 70 })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderHistory()
+    fireEvent.click(screen.getByRole('button', { name: '신체' }))
+    fireEvent.click(await screen.findByLabelText('기록 삭제'))
+    await waitFor(async () => expect(await db.bodyMetrics.count()).toBe(0))
+  })
+
+  it('?tab=body로 진입하면 신체 탭이 바로 열린다', async () => {
+    render(
+      <MemoryRouter initialEntries={['/history?tab=body']}>
+        <Routes><Route path="/history" element={<History />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/아직 체성분 기록이 없어요/)).toBeInTheDocument()
+  })
+})
+
 describe('History 운동별 검색', () => {
   it('운동 이름으로 카드가 필터된다', async () => {
     const exs = await listExercises()

@@ -1,7 +1,7 @@
-import { FREE_ROUTINE_ID, setVolume, type Session, type Exercise, type Routine, type SetRecord, type Muscle } from '../types'
+import { FREE_ROUTINE_ID, setVolume, type Session, type Exercise, type Routine, type SetRecord, type Muscle, type BodyMetric } from '../types'
 import { sessionDateKey } from './calendar'
 
-// 기록 화면(날짜별/운동별/부위별) 표시용 순수 계산. 모두 기기 로컬 시간대 기준.
+// 기록 화면(날짜별/운동별/부위별/신체) 표시용 순수 계산. 모두 기기 로컬 시간대 기준.
 
 export type Period = '1개월' | '3개월' | '6개월' | '전체'
 export const PERIODS: Period[] = ['1개월', '3개월', '6개월', '전체']
@@ -198,6 +198,40 @@ export function lineChartGeometry(points: ExTrendPoint[]): ChartGeometry {
     rLine: pts.map((p) => `${p.x},${p.ry}`).join(' '),
     pts,
   }
+}
+
+// ── 신체(체성분) 탭 ──────────────────────────────────────
+export type BodyMetricField = 'weightKg' | 'skeletalMuscleKg' | 'bodyFatPct'
+
+/** 최신순 체성분 기록에서 한 지표의 시계열(과거→최신, 최근 limit개)만 뽑는다. */
+export function buildBodySeries(metrics: BodyMetric[], field: BodyMetricField, limit = 8): { dateKey: string; value: number }[] {
+  const rows: { dateKey: string; value: number }[] = []
+  for (const m of metrics) {
+    const v = m[field]
+    if (v == null) continue
+    rows.push({ dateKey: sessionDateKey(m.date), value: v })
+    if (rows.length === limit) break
+  }
+  return rows.reverse()
+}
+
+export interface BodyChartPoint { x: number; y: number; yLabel: number; label: string; dateLabel: string }
+export interface BodyChartGeometry { line: string; pts: BodyChartPoint[] }
+
+/** 체성분 단일 지표 라인차트 SVG 좌표. 디자인 좌표계(W=300, 값 y 30~118, 날짜줄은 화면에서 y≈144). */
+export function bodyChartGeometry(points: { dateKey: string; value: number }[]): BodyChartGeometry {
+  const n = points.length
+  if (n === 0) return { line: '', pts: [] }
+  const W = 300, padL = 18, padR = 18, top = 30, bot = 118
+  const span = W - padL - padR
+  const vs = points.map((p) => p.value)
+  const mn = Math.min(...vs), mx = Math.max(...vs)
+  const pts: BodyChartPoint[] = points.map((p, i) => {
+    const x = n > 1 ? Math.round(padL + (i * span) / (n - 1)) : Math.round(W / 2)
+    const y = mx === mn ? Math.round((top + bot) / 2) : Math.round(bot - ((p.value - mn) / (mx - mn)) * (bot - top))
+    return { x, y, yLabel: y - 9, label: `${Math.round(p.value * 10) / 10}`, dateLabel: shortMonthDay(p.dateKey) }
+  })
+  return { line: pts.map((p) => `${p.x},${p.y}`).join(' '), pts }
 }
 
 /** 부위별 카드 데이터. sessions는 데모/기간 필터를 끝낸 목록(정렬 무관). */

@@ -10,7 +10,6 @@ import Settings from './screens/Settings'
 import Recommended from './screens/Recommended'
 import Routines from './screens/Routines'
 import BodyInfo from './screens/BodyInfo'
-import BodyLog from './screens/BodyLog'
 import ImportRoutine from './screens/ImportRoutine'
 import ImportRoutineGuide from './screens/ImportRoutineGuide'
 import Guide from './screens/Guide'
@@ -62,7 +61,6 @@ function AnimatedRoutes() {
         <Route path="/grit" element={<Grit />} />
         <Route path="/trend/:exerciseId" element={<Trend />} />
         <Route path="/body" element={<BodyInfo />} />
-        <Route path="/body-log" element={<BodyLog />} />
         <Route path="/import" element={<ImportRoutine />} />
         <Route path="/import/guide" element={<ImportRoutineGuide />} />
         <Route path="/guide" element={<Guide />} />

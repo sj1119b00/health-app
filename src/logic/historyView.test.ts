@@ -3,9 +3,9 @@ import {
   dowKr, monthDayLabel, shortMonthDay, sessionTitle, sessionSummary,
   periodCutoff, filterByPeriod,
   topWeightOf, buildExerciseGroups, lineChartGeometry,
-  buildPartGroups,
+  buildPartGroups, buildBodySeries, bodyChartGeometry,
 } from './historyView'
-import { FREE_ROUTINE_ID, type Session, type Routine, type Exercise, type SetRecord } from '../types'
+import { FREE_ROUTINE_ID, type Session, type Routine, type Exercise, type SetRecord, type BodyMetric } from '../types'
 
 const ex: Exercise[] = [
   { id: 1, name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 },
@@ -130,6 +130,46 @@ describe('lineChartGeometry', () => {
   it('맨몸 라벨', () => {
     const geo = lineChartGeometry([{ weight: 0, reps: 15, bw: true, dateLabel: '6/5' }])
     expect(geo.pts[0].wLabel).toBe('맨몸')
+  })
+})
+
+describe('buildBodySeries', () => {
+  const metrics: BodyMetric[] = [ // 최신순(listBodyMetrics와 동일)
+    { id: 3, date: '2026-07-03T09:00:00', weightKg: 71, bodyFatPct: 18 },
+    { id: 2, date: '2026-07-01T09:00:00', skeletalMuscleKg: 33 },
+    { id: 1, date: '2026-06-20T09:00:00', weightKg: 70.5 },
+  ]
+  it('지표가 있는 기록만 과거→최신으로', () => {
+    expect(buildBodySeries(metrics, 'weightKg')).toEqual([
+      { dateKey: '2026-06-20', value: 70.5 },
+      { dateKey: '2026-07-03', value: 71 },
+    ])
+  })
+  it('limit은 최근 N개 기준', () => {
+    expect(buildBodySeries(metrics, 'weightKg', 1)).toEqual([{ dateKey: '2026-07-03', value: 71 }])
+  })
+  it('그 지표 기록이 없으면 빈 배열', () => {
+    expect(buildBodySeries([metrics[1]], 'bodyFatPct')).toEqual([])
+  })
+})
+
+describe('bodyChartGeometry', () => {
+  it('빈 입력', () => { expect(bodyChartGeometry([])).toEqual({ line: '', pts: [] }) })
+  it('1점은 가운데(x=150, y=세로 중앙)', () => {
+    const geo = bodyChartGeometry([{ dateKey: '2026-06-20', value: 70.5 }])
+    expect(geo.pts[0].x).toBe(150)
+    expect(geo.pts[0].y).toBe(74)
+    expect(geo.pts[0].label).toBe('70.5')
+    expect(geo.pts[0].dateLabel).toBe('6/20')
+  })
+  it('min은 아래(118)·max는 위(30)로 매핑', () => {
+    const geo = bodyChartGeometry([
+      { dateKey: '2026-06-20', value: 70 },
+      { dateKey: '2026-07-03', value: 72 },
+    ])
+    expect(geo.pts[0]).toMatchObject({ x: 18, y: 118 })
+    expect(geo.pts[1]).toMatchObject({ x: 282, y: 30 })
+    expect(geo.line).toBe('18,118 282,30')
   })
 })
 
