@@ -11,7 +11,7 @@ interface Props {
   unit?: string
   /** 값이 0(미설정)일 때 가운데에 흐리게 보일 안내 문구 (예: "미입력") */
   placeholder?: string
-  /** 폭을 넓혀야 할 때 .stepper에 더할 클래스 (예: "wide") */
+  /** .stepper에 더할 클래스 (예: "big") */
   className?: string
   ariaLabel?: string
 }

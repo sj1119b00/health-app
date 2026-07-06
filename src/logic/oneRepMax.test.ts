@@ -20,11 +20,6 @@ describe('epleyOneRm', () => {
 })
 
 describe('resolveOneRm', () => {
-  it('수동 1RM이 있으면 그 값 우선(source=manual)', () => {
-    const r = resolveOneRm(ex({ manualOneRm: 120 }), [sess('2026-06-01', [set('done', 70, 8)])], settings())
-    expect(r).toMatchObject({ value: 120, source: 'manual', lowConfidence: false })
-  })
-
   it('기록의 ≤10회 세트에서 Epley 최댓값 추정', () => {
     const r = resolveOneRm(ex(), [sess('2026-06-01', [set('done', 60, 10), set('done', 70, 5)])], settings())
     // max(60*(1+.333), 70*(1+.1665)) = max(79.98, 81.66) = 81.66
@@ -54,12 +49,12 @@ describe('resolveOneRm', () => {
     expect(r!.source).toBe('epley')
   })
 
-  it('기록·수동 모두 없고 신체정보도 없으면 null', () => {
+  it('기록도 신체정보도 없으면 null', () => {
     const r = resolveOneRm(ex(), [], settings())
     expect(r).toBeNull()
   })
 
-  it('기록·수동 없지만 신체정보 있으면 body 추정(lowConfidence)', () => {
+  it('기록 없지만 신체정보 있으면 body 추정(lowConfidence)', () => {
     const r = resolveOneRm(ex(), [], settings({ bodyWeightKg: 80, sex: 'male' }))
     expect(r!.source).toBe('body')
     expect(r!.lowConfidence).toBe(true)

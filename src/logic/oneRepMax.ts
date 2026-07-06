@@ -2,7 +2,7 @@ import type { Exercise, Session, SetRecord, Settings } from '../types'
 import { EPLEY_COEF, ONE_RM_MAX_REPS, DEADLIFT_CORRECTION, ISOLATION_MUSCLES } from './suggestionConstants'
 import { estimateOneRmFromBody } from './bodyEstimate'
 
-export type OneRmSource = 'manual' | 'epley' | 'body'
+export type OneRmSource = 'epley' | 'body'
 export interface OneRmResult { value: number; source: OneRmSource; lowConfidence: boolean }
 
 export function epleyOneRm(weight: number, reps: number): number {
@@ -23,13 +23,9 @@ function performedSets(exercise: Exercise, sessions: Session[]): SetRecord[] {
 }
 
 /**
- * 신호 우선순위: 수동 1RM > 기록(Epley) > 신체정보 추정 > 없음(null).
+ * 신호 우선순위: 기록(Epley) > 신체정보 추정 > 없음(null).
  */
 export function resolveOneRm(exercise: Exercise, exerciseSessions: Session[], settings: Settings): OneRmResult | null {
-  if (exercise.manualOneRm != null && exercise.manualOneRm > 0) {
-    return { value: exercise.manualOneRm, source: 'manual', lowConfidence: false }
-  }
-
   const isolation = ISOLATION_MUSCLES.includes(exercise.muscle)
   const isDeadlift = exercise.name.includes('데드리프트')
   const sets = performedSets(exercise, exerciseSessions)

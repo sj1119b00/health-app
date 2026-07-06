@@ -151,7 +151,7 @@ export default function Settings() {
       <div>
         <h1>설정</h1>
         <div className="menu-group">
-          {menuRow('👤', '개인 설정', '루틴 · 목표 · 1RM · 신체정보 · 체성분', () => navigate('/settings/personal'))}
+          {menuRow('👤', '개인 설정', '루틴 · 목표 · 신체정보 · 체성분', () => navigate('/settings/personal'))}
           {menuRow('💾', '데이터', '내보내기 · 불러오기 · 되돌리기', () => navigate('/settings/data'))}
           {menuRow('⚙️', '앱', '완전 새로고침 · 사용법 체험', () => navigate('/settings/app'))}
         </div>
@@ -198,7 +198,6 @@ export default function Settings() {
               </div>
             )}
 
-            {menuRow('🏋️', '운동별 1RM', '5대 운동 · 더 정확한 무게 제안', () => navigate('/one-rm'))}
             {menuRow('👤', '신체정보', '선택 · 시작 무게 추정용', () => navigate('/body'))}
             {menuRow('📈', '체성분 기록', '몸무게·골격근량·체지방 추이', () => navigate('/body-log'))}
 

@@ -9,7 +9,6 @@ import History from './screens/History'
 import Settings from './screens/Settings'
 import Recommended from './screens/Recommended'
 import Routines from './screens/Routines'
-import OneRmManage from './screens/OneRmManage'
 import BodyInfo from './screens/BodyInfo'
 import BodyLog from './screens/BodyLog'
 import ImportRoutine from './screens/ImportRoutine'
@@ -62,7 +61,6 @@ function AnimatedRoutes() {
         <Route path="/stats" element={<Stats />} />
         <Route path="/grit" element={<Grit />} />
         <Route path="/trend/:exerciseId" element={<Trend />} />
-        <Route path="/one-rm" element={<OneRmManage />} />
         <Route path="/body" element={<BodyInfo />} />
         <Route path="/body-log" element={<BodyLog />} />
         <Route path="/import" element={<ImportRoutine />} />

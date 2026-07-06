@@ -232,9 +232,6 @@ input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 .stepper.big.fit { gap: 4px; }
 .stepper.big.fit button { width: 34px; height: 40px; font-size: 20px; }
 .stepper.big.fit input { font-size: 21px; }
-/* 넓은 스테퍼(1RM의 "미입력" 등 긴 안내 문구가 안 잘리도록) */
-.stepper.wide input { width: 60px; }
-
 /* ── 통계 타일 ─────────────────────────────────────────── */
 .stat-grid { display: flex; gap: 14px; }
 .stat { flex: 1; background: var(--surface-50); border-radius: 16px; padding: 18px; text-align: center; }

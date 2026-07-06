@@ -119,16 +119,13 @@ export function suggestNextTargets(
       }
     }
 
-    // 3) 기록 없음 → 1RM(수동/신체정보)으로 목표별 처방
+    // 3) 기록 없음 → 신체정보 추정 1RM으로 목표별 처방
     const oneRm = resolveOneRm(ex, allSessions, settings)
     if (oneRm) {
       const { weight, reps } = prescribe(settings.goal, oneRm.value, ex.incrementKg)
-      const note = oneRm.source === 'body'
-        ? ' 신체정보 기반 대략적인 출발점이에요(기록이 쌓이면 더 정확해져요).'
-        : oneRm.lowConfidence ? ' ⚠ 추정 정확도가 낮으니 참고만 하세요.' : ''
       return {
         ...blank, suggestedWeight: weight, targetReps: reps, basis: 'prescription', lowConfidence: oneRm.lowConfidence,
-        reason: `추정 1RM ~${Math.round(oneRm.value)}kg · ${pctLabel(settings.goal)}로 계산했어요.${note}`,
+        reason: `추정 1RM ~${Math.round(oneRm.value)}kg · ${pctLabel(settings.goal)}로 계산했어요. 신체정보 기반 대략적인 출발점이에요(기록이 쌓이면 더 정확해져요).`,
       }
     }
 
