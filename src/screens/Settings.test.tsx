@@ -14,37 +14,52 @@ beforeEach(async () => {
   await ensureDefaultExercises()
 })
 
-function renderSettings(initial = '/settings') {
+function renderSettings() {
   return render(
-    <MemoryRouter initialEntries={[initial]}>
+    <MemoryRouter initialEntries={['/settings']}>
       <Routes>
         <Route path="/settings" element={<Settings />} />
-        <Route path="/settings/:section" element={<Settings />} />
       </Routes>
     </MemoryRouter>,
   )
 }
 
-describe('Settings 섹션 메뉴', () => {
-  it('첫 화면은 세 섹션 메뉴를 보여주고, 누르면 그 섹션으로 들어간다', async () => {
+describe('Settings 단일 페이지', () => {
+  it('운동·프로필·데이터·앱이 한 화면에 다 보인다(허브 없음)', async () => {
     renderSettings()
-    expect(await screen.findByText(/개인 설정/)).toBeInTheDocument()
-    expect(screen.getByText(/^💾 데이터$/)).toBeInTheDocument()
-    fireEvent.click(screen.getByText(/^💾 데이터$/))
-    // 데이터 섹션 안의 항목이 보인다
-    expect(await screen.findByText(/데이터 내보내기/)).toBeInTheDocument()
-    expect(await screen.findByText(/데이터 불러오기/)).toBeInTheDocument()
+    expect(await screen.findByText('🎯 훈련 목표')).toBeInTheDocument()
+    expect(screen.getByText('⏱️ 기본 휴식 시간')).toBeInTheDocument()
+    expect(screen.getByText('🏋️ 무게·횟수 추천 받기')).toBeInTheDocument()
+    expect(screen.getByText('👤 신체정보')).toBeInTheDocument()
+    expect(screen.getByText('⬆️ 데이터 내보내기')).toBeInTheDocument()
+    expect(screen.getByText('⬇️ 데이터 불러오기')).toBeInTheDocument()
+    expect(screen.getByText('↻ 완전 새로고침')).toBeInTheDocument()
   })
 
-  it('AI로 루틴 가져오기는 개인 설정(루틴 관리 옆)에 있다', async () => {
-    renderSettings('/settings/personal')
-    expect(await screen.findByText('🤖 AI로 루틴 가져오기')).toBeInTheDocument()
+  it('기능 진입점(루틴 관리·1RM·체성분 기록·사용 설명서)은 더 이상 없다', async () => {
+    renderSettings()
+    await screen.findByText('🎯 훈련 목표')
+    expect(screen.queryByText(/루틴 관리/)).toBeNull()
+    expect(screen.queryByText(/AI로 루틴 가져오기/)).toBeNull()
+    expect(screen.queryByText(/운동별 1RM/)).toBeNull()
+    expect(screen.queryByText(/체성분 기록/)).toBeNull()
+    expect(screen.queryByText(/사용 설명서/)).toBeNull()
+  })
+
+  it('훈련 목표를 바꾸면 즉시 저장된다', async () => {
+    renderSettings()
+    fireEvent.click(await screen.findByText('🎯 훈련 목표')) // 펼치기
+    fireEvent.click(await screen.findByText('근력'))
+    await waitFor(async () => {
+      const s = await db.settings.get(1)
+      expect(s?.goal).toBe('strength')
+    })
   })
 })
 
 describe('Settings 무게추천·체성분 토글', () => {
   it('무게 추천 받기를 끄면 suggestWeight=false로 저장된다', async () => {
-    renderSettings('/settings/personal')
+    renderSettings()
     const btn = await screen.findByText('🏋️ 무게·횟수 추천 받기')
     expect(screen.getByText('켜짐')).toBeInTheDocument() // 기본 켜짐
     fireEvent.click(btn)
@@ -55,7 +70,7 @@ describe('Settings 무게추천·체성분 토글', () => {
   })
 
   it('체성분 입력을 켜면 항목 칩이 보이고 bodyLogEnabled가 저장된다', async () => {
-    renderSettings('/settings/personal')
+    renderSettings()
     fireEvent.click(await screen.findByText('📊 운동 시작 시 체성분 입력'))
     expect(await screen.findByText('몸무게')).toBeInTheDocument()
     expect(screen.getByText('체지방')).toBeInTheDocument()
@@ -72,11 +87,11 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     vi.spyOn(window, 'alert').mockImplementation(() => {})
 
-    renderSettings('/settings/data')
-    fireEvent.click(await screen.findByText(/데이터 내보내기/)) // 패널 펼치기
+    renderSettings()
+    // 마지막 백업 상태는 패널을 펼치지 않아도 행 부제로 보인다
     expect(await screen.findByText(/마지막 백업: 아직 안 함/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByText('복사하기'))
+    fireEvent.click(screen.getByText('⬆️ 데이터 내보내기')) // 패널 펼치기
+    fireEvent.click(await screen.findByText('복사하기'))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     const json = writeText.mock.calls[0][0] as string
@@ -94,8 +109,8 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
       settings: [{ id: 1, defaultRestSeconds: 90, goal: 'hypertrophy' }],
     })
 
-    renderSettings('/settings/data')
-    fireEvent.click(await screen.findByText(/데이터 불러오기/)) // 패널 펼치기
+    renderSettings()
+    fireEvent.click(await screen.findByText('⬇️ 데이터 불러오기')) // 패널 펼치기
     const ta = await screen.findByPlaceholderText(/백업 JSON 붙여넣기/)
     fireEvent.change(ta, { target: { value: backup } })
     fireEvent.click(screen.getByText('붙여넣기로 가져오기'))

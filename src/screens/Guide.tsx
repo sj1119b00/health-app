@@ -6,7 +6,7 @@ import { getSettings, saveSettings } from '../repo'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
 import type { Settings } from '../types'
 
-/** 첫 실행 때 한 번 자동으로 뜨고, 이후엔 설정 → 사용 설명서에서 다시 보는 안내. */
+/** 첫 실행 때 한 번만 자동으로 뜨는 온보딩(재열람 메뉴 없음). 화면별 사용법은 코치마크가 담당. */
 export const GUIDE_TOUR_ID = 'app-guide'
 
 const TOTAL = 4 // 소개 → 3단계 → 저장 → 초기설정

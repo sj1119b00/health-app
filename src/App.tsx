@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
+import { Routes, Route, useLocation, useNavigationType, Navigate } from 'react-router-dom'
 import { TabBar } from './components/TabBar'
 import Home from './screens/Home'
 import RoutineEdit from './screens/RoutineEdit'
@@ -56,7 +56,8 @@ function AnimatedRoutes() {
         <Route path="/session/:routineId" element={<Session />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
-        <Route path="/settings/:section" element={<Settings />} />
+        {/* 설정은 단일 페이지가 됐다 — 복원된 옛 URL(/settings/personal 등)은 설정으로 */}
+        <Route path="/settings/:section" element={<Navigate to="/settings" replace />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/grit" element={<Grit />} />
         <Route path="/trend/:exerciseId" element={<Trend />} />
