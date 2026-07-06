@@ -25,6 +25,8 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
   const [shown, setShown] = useState(0)
   useEffect(() => {
     if (!showGrit) return
+    // reduced-motion 존중 (jsdom엔 matchMedia가 없을 수 있어 가드 — Grit.tsx와 동일 관용구)
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(gritScore!); return }
     const to = gritScore!, from = Math.max(0, to - gritGain!), t0 = performance.now()
     let raf = 0
     const tick = (now: number) => {
