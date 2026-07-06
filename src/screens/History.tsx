@@ -129,15 +129,13 @@ export default function History() {
             <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--ink)' }}>기간</span>
             <span style={{ fontFamily: 'var(--font-num)', fontWeight: 600, fontSize: 11, color: '#94A3B8' }}>{rangeLabel}</span>
           </div>
-          <div style={{ display: 'flex', gap: 5 }}>
-            {PERIODS.map((p) => {
-              const on = period === p
-              return (
-                <button key={p} type="button" onClick={() => setPeriod(p)}
-                  style={{ flex: 1, textAlign: 'center', padding: '8px 4px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                    background: on ? 'var(--accent)' : '#F1F5F9', fontWeight: 700, fontSize: 11.5, color: on ? '#fff' : '#64748B' }}>{p}</button>
-              )
-            })}
+          <div className="seg">
+            {PERIODS.map((p) => (
+              <button key={p} type="button" className={`seg-item${period === p ? ' on' : ''}`} aria-pressed={period === p}
+                onClick={() => setPeriod(p)} style={{ boxShadow: 'none', padding: '9px 4px' }}>
+                <span className="t" style={{ fontSize: 12.5 }}>{p}</span>
+              </button>
+            ))}
           </div>
         </div>
       )}

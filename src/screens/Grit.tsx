@@ -80,10 +80,10 @@ export default function Grit() {
           <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>그릿 변화</span>
           <span style={{ display: 'flex', gap: 6 }}>
             {(['week', 'month', 'all'] as Range[]).map((r) => (
-              <button key={r} onClick={() => setRange(r)}
+              <button key={r} onClick={() => setRange(r)} aria-pressed={range === r}
                 style={{ padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, minHeight: 0, boxShadow: 'none',
                   border: '1px solid ' + (range === r ? 'var(--accent)' : 'var(--border)'),
-                  background: range === r ? 'var(--accent-tint)' : '#fff', color: range === r ? 'var(--accent)' : 'var(--muted)' }}>
+                  background: range === r ? 'var(--accent)' : '#fff', color: range === r ? '#fff' : 'var(--muted)' }}>
                 {r === 'week' ? '주' : r === 'month' ? '월' : '전체'}
               </button>
             ))}
