@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines } from '../repo'
 import { getDemoRoutineId } from '../lib/demo'
@@ -22,18 +22,16 @@ export default function Routines() {
 
       {/* 만들기 · 추천 가져오기 */}
       <div className="row" style={{ gap: 11, marginBottom: 22 }}>
-        <Link to="/routine/new" style={{ flex: 1, display: 'flex' }}>
-          <button className="dark block" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
-            <span style={{ fontSize: 22, lineHeight: 1 }}>＋</span>
-            루틴 만들기
-          </button>
-        </Link>
-        <Link to="/recommended" style={{ flex: 1, display: 'flex' }}>
-          <button className="tint block" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
-            <StarIcon size={20} />
-            추천 가져오기
-          </button>
-        </Link>
+        <button className="primary" onClick={() => navigate('/routine/new')}
+          style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
+          <span style={{ fontSize: 22, lineHeight: 1 }}>＋</span>
+          루틴 만들기
+        </button>
+        <button className="tint" onClick={() => navigate('/recommended')}
+          style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
+          <StarIcon size={20} />
+          추천 가져오기
+        </button>
       </div>
 
       {/* 다른 앱 루틴을 사진으로 가져오기 */}

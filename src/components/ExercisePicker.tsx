@@ -83,7 +83,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
           </label>
         </div>
         <div className="spacer" />
-        <button className="dark block" onClick={submitCreate}>추가하고 담기</button>
+        <button className="primary block" onClick={submitCreate}>추가하고 담기</button>
       </div>
     )
   }
