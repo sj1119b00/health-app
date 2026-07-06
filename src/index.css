@@ -576,24 +576,25 @@ button.cal-cell {
 .grit-trend { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44px; z-index: 1; }
 
 /* 운동 종료 그릿 상승 연출 — 전체 화면 오버레이(body 포털, 코치마크(1000)보다 위) */
+/* 배경은 흰색(가운데만 살짝 따뜻한 기운) — 앱의 라이트 톤과 이어지고 주황 불티가 도드라진다 */
 .grit-celebrate {
   position: fixed; inset: 0; z-index: 1100;
-  background: radial-gradient(120% 90% at 50% 42%, #232c47 0%, #0b101f 72%);
+  background: radial-gradient(120% 90% at 50% 42%, #fff7ed 0%, #ffffff 72%);
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
   animation: fadeScale .3s var(--ease-out);
 }
 .grit-celebrate-embers { position: absolute; inset: 0; width: 100%; height: 100%; }
 .grit-celebrate-body { position: relative; text-align: center; }
-.grit-celebrate-label { font-size: 14px; font-weight: 800; letter-spacing: .32em; color: #fdba74; text-indent: .32em; }
+.grit-celebrate-label { font-size: 14px; font-weight: 800; letter-spacing: .32em; color: #ea580c; text-indent: .32em; }
 .grit-celebrate-num {
   font-size: 78px; font-weight: 900; line-height: 1.04; letter-spacing: -2px;
-  color: #f8fafc; margin-top: 4px;
+  color: var(--ink); margin-top: 4px;
   transition: color .35s, text-shadow .35s;
 }
 .grit-celebrate-num.hot {
-  color: #fb923c;
-  text-shadow: 0 0 22px rgba(255, 120, 30, .6), 0 0 52px rgba(255, 60, 0, .35);
+  color: #ea580c;
+  text-shadow: 0 0 22px rgba(255, 120, 30, .38), 0 0 52px rgba(255, 60, 0, .2);
   animation: gritNumPop .5s var(--ease-spring);
 }
 @keyframes gritNumPop { 0% { transform: scale(1); } 45% { transform: scale(1.09); } 100% { transform: scale(1); } }
@@ -611,13 +612,13 @@ button.cal-cell {
 .grit-celebrate-chip.merged { animation: none; opacity: 0; transform: translateY(-58px) scale(.4); }
 /* 카운트업이 끝난 뒤 여운 문구 */
 .grit-celebrate-after {
-  min-height: 22px; margin-top: 6px; font-size: 14px; font-weight: 800; color: #fdba74;
+  min-height: 22px; margin-top: 6px; font-size: 14px; font-weight: 800; color: #c2410c;
   opacity: 0; transition: opacity .4s;
 }
 .grit-celebrate-after.show { opacity: 1; }
 .grit-celebrate-hint {
   position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom));
-  text-align: center; font-size: 12.5px; font-weight: 700; color: rgba(248, 250, 252, .55);
+  text-align: center; font-size: 12.5px; font-weight: 700; color: var(--muted);
   opacity: 0; transition: opacity .4s;
 }
 .grit-celebrate-hint.show { opacity: 1; }
