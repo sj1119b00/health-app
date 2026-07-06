@@ -151,7 +151,7 @@ export default function Home() {
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="between">
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>이번 주</span>
-          <Link to="/stats" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>추이 보기 ›</Link>
+          <Link to="/stats" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>추이 보기 ›</Link>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 28, margin: '12px 0 16px' }}>
           <div>
@@ -178,7 +178,7 @@ export default function Home() {
         <div style={{ marginBottom: 14 }}>
           <div className="between" style={{ margin: '4px 2px 10px' }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>최근 기록</span>
-            <Link to="/history" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>전체 보기 ›</Link>
+            <Link to="/history" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>전체 보기 ›</Link>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             {recent.map((s) => {

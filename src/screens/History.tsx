@@ -195,9 +195,9 @@ function DateTab(props: {
     <>
       <div data-tour="calendar" style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 22, padding: '15px 14px 16px', boxShadow: '0 14px 28px -24px rgba(20,30,60,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 13 }}>
-          <button type="button" aria-label="이전 달" onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '2px 8px', fontSize: 16, fontWeight: 700, color: '#CBD5E1', cursor: 'pointer', boxShadow: 'none' }}>◀</button>
+          <button type="button" aria-label="이전 달" onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: '#CBD5E1', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>◀</button>
           <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--ink)' }}>{effYm.y}년 {effYm.m + 1}월</div>
-          <button type="button" aria-label="다음 달" onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '2px 8px', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none' }}>▶</button>
+          <button type="button" aria-label="다음 달" onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>▶</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5, marginBottom: 6 }}>
           {DOW.map((d) => <div key={d} style={{ textAlign: 'center', fontWeight: 600, fontSize: 10.5, color: '#94A3B8' }}>{d}</div>)}

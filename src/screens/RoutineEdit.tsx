@@ -490,7 +490,7 @@ export default function RoutineEdit() {
               {/* 삭제 — 항상 */}
               <div style={{ textAlign: 'right', marginTop: 8 }}>
                 <button className="ghost" onClick={() => removeExercise(idx)}
-                  style={{ minHeight: 0, padding: '2px 4px', color: 'var(--amber)', fontSize: 12, fontWeight: 700 }}>
+                  style={{ minHeight: 44, padding: '8px 12px', margin: '-8px -8px -8px 0', color: 'var(--amber)', fontSize: 12, fontWeight: 700 }}>
                   삭제
                 </button>
               </div>

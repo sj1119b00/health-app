@@ -122,12 +122,16 @@ export default function Guide() {
       </div>
 
       {/* 페이지 점 */}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 7, marginBottom: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 0, marginBottom: 8 }}>
         {Array.from({ length: TOTAL }, (_, i) => (
           <button key={i} aria-label={`${i + 1}단계`} onClick={() => setStep(i)} style={{
-            width: i === step ? 22 : 7, height: 7, borderRadius: 99, padding: 0, minHeight: 0,
-            border: 'none', boxShadow: 'none', background: i === step ? 'var(--accent)' : 'var(--border)', transition: 'width .2s',
-          }} />
+            padding: '12px 6px', minHeight: 0, border: 'none', boxShadow: 'none', background: 'transparent',
+          }}>
+            <span style={{
+              display: 'block', width: i === step ? 22 : 7, height: 7, borderRadius: 99,
+              background: i === step ? 'var(--accent)' : 'var(--border)', transition: 'width .2s',
+            }} />
+          </button>
         ))}
       </div>
 
