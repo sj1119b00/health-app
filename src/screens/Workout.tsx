@@ -7,7 +7,7 @@ import {
   addSession, addExercise, getSettings, saveSettings, saveRoutine, addBodyMetric,
 } from '../repo'
 import { finalizeSets } from '../logic/finalize'
-import { gritToday, gritGainToday } from '../logic/grit'
+import { gritToday } from '../logic/grit'
 import { formatElapsed } from '../lib/duration'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
@@ -21,6 +21,7 @@ import Stepper from '../components/Stepper'
 import ExerciseMemo from '../components/ExerciseMemo'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
+import GritCelebration from '../components/GritCelebration'
 import RestTimerBar from '../components/RestTimerBar'
 import OverlayPermissionBanner from '../components/OverlayPermissionBanner'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
@@ -132,6 +133,8 @@ export default function Workout() {
 
   // 운동 종료로 기록을 저장하면 완료 화면을 띄운다(바로 이동하지 않음).
   const [finished, setFinished] = useState<FinishedSummary | null>(null)
+  // 그릿 상승 연출(전체 화면)을 이미 보여줬는지. 그 뒤에 완료 화면으로 진행.
+  const [gritCelebrated, setGritCelebrated] = useState(false)
 
   // 체성분 입력(설정 시): 운동 시작 순간 1회. bodyPromptShown으로 중복/이어하기 재노출 방지.
   const [bodyLog, setBodyLog] = useState<{ enabled: boolean; fields: BodyField[] }>({ enabled: false, fields: ['weight', 'muscle', 'fat'] })
@@ -675,7 +678,15 @@ export default function Workout() {
     setSelIdx(fu >= 0 ? fu : null)
   }
 
+  // 종료 더블탭 가드: 시간 합산 적립에선 2중 저장이 기록뿐 아니라 그릿 구간까지 부풀린다.
+  const finishingRef = useRef(false)
   async function finish() {
+    if (finishingRef.current) return
+    finishingRef.current = true
+    try { await doFinish() } finally { finishingRef.current = false }
+  }
+
+  async function doFinish() {
     const entries: SessionEntry[] = []
     const routineExercises: RoutineExercise[] = []
     // 완료(✓)한 세트만 기록한다. 체크 안 한 세트는 저장하지 않는다(사용자 결정).
@@ -722,7 +733,12 @@ export default function Workout() {
       sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
     }
     const durationSec = startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined
-    await addSession({ routineId: sessionRoutineId, date: new Date().toISOString(), entries, note: note.trim(), durationSec, origin: 'workout' })
+    // 그릿은 저장된 기록에서 파생 계산한다(수동 값 없음). 저장 전후 차이 = 이번 완료로 오른 값.
+    const now = new Date()
+    const gritBefore = gritToday(await listAllSessions(), now)
+    // 세션 날짜도 같은 now로: 자정 직전에 읽기(await) 사이에서 날짜가 넘어가면
+    // 전후 리플레이가 세션 날짜에 못 미쳐 gain이 0으로 잘못 잡히는 창을 없앤다.
+    await addSession({ routineId: sessionRoutineId, date: now.toISOString(), entries, note: note.trim(), durationSec, origin: 'workout' })
     clearActiveWorkout()
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
     let doneSets = 0
@@ -734,11 +750,8 @@ export default function Workout() {
         totalVolume += setVolume(s)
       }
     }
-    // 그릿은 저장된 기록에서 파생 계산한다(수동 값 없음). 방금 저장한 세션 포함해 재계산.
-    const now = new Date()
-    const allAfter = await listAllSessions()
-    const gritGain = gritGainToday(allAfter, now)
-    const gritScore = gritToday(allAfter, now)
+    const gritScore = gritToday(await listAllSessions(), now)
+    const gritGain = gritScore - gritBefore
     setFinished({ title: routineName || '운동', doneSets, totalVolume, durationSec, gritGain, gritScore })
   }
 
@@ -750,6 +763,19 @@ export default function Workout() {
   if (!ready) return <p className="muted">불러오는 중…</p>
 
   if (finished) {
+    // 완료 화면 전에 그릿 상승 연출 먼저(오른 게 있을 때만). 탭하거나 연출이 끝나면 완료 화면으로.
+    // reduced-motion이면 오버레이를 아예 안 거치고 바로 완료 화면(빈 프레임 없이).
+    const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!gritCelebrated && !reduceMotion && finished.gritGain != null && finished.gritGain > 0 && finished.gritScore != null) {
+      return (
+        <GritCelebration
+          from={finished.gritScore - finished.gritGain}
+          to={finished.gritScore}
+          durationSec={finished.durationSec}
+          onDone={() => setGritCelebrated(true)}
+        />
+      )
+    }
     return (
       <FinishCard
         title={finished.title}

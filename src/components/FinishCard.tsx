@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { formatElapsed } from '../lib/duration'
 import { gritTier } from '../logic/grit'
 
@@ -18,25 +17,10 @@ interface Props {
 
 /** 운동 완료 화면(디자인 프레임 8): ⏱ 시간 · 완료 세트 · 총 볼륨 요약 후 홈/기록으로. */
 export default function FinishCard({ title, doneSets, totalVolume, durationSec, gritGain, gritScore, onHome, onHistory }: Props) {
+  // 카운트업 연출은 전용 전체 화면(GritCelebration)이 담당한다. 여기선 결과 요약만 정적으로.
   const showGrit = gritGain != null && gritGain > 0 && gritScore != null
   const tier = showGrit ? gritTier(gritScore!) : null
   const tierUp = showGrit ? gritTier(gritScore! - gritGain!).name !== tier!.name : false
-
-  const [shown, setShown] = useState(0)
-  useEffect(() => {
-    if (!showGrit) return
-    // reduced-motion 존중 (jsdom엔 matchMedia가 없을 수 있어 가드 — Grit.tsx와 동일 관용구)
-    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(gritScore!); return }
-    const to = gritScore!, from = Math.max(0, to - gritGain!), t0 = performance.now()
-    let raf = 0
-    const tick = (now: number) => {
-      const k = Math.min(1, (now - t0) / 600)
-      setShown(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))))
-      if (k < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [showGrit, gritScore, gritGain])
   return (
     <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '40px 12px' }}>
       <div style={{ width: 96, height: 96, borderRadius: '50%', background: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 18px 36px -14px rgba(34,197,94,.45)' }}>
@@ -54,14 +38,15 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
       </div>
 
       {showGrit && (
-        <div style={{ width: '100%', marginTop: 18, padding: '14px 16px', borderRadius: 16, background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', textAlign: 'center' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
+        // 그릿은 엠버 주황 불 정체성(그릿 상세·홈 불꽃·상승 연출과 동일 팔레트) — 파랑 액센트와 구분한다.
+        <div style={{ width: '100%', marginTop: 18, padding: '14px 16px', borderRadius: 16, background: '#fff2e0', border: '1px solid #fed7aa', textAlign: 'center' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#c2410c' }}>
             {tierUp ? `칭호 상승! ${tier!.name} 🎉` : `그릿 ${tier!.name}`}
           </div>
-          <div className="num-font" style={{ fontSize: 30, fontWeight: 900, color: 'var(--accent)', lineHeight: 1.1, marginTop: 4 }}>
-            {shown.toLocaleString()} <span style={{ fontSize: 15 }}>GRIT</span>
+          <div className="num-font" style={{ fontSize: 30, fontWeight: 900, color: '#ea580c', lineHeight: 1.1, marginTop: 4 }}>
+            {gritScore!.toLocaleString()} <span style={{ fontSize: 15 }}>GRIT</span>
           </div>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--green-600)', marginTop: 2 }}>+{gritGain} GRIT</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#c2410c', marginTop: 2 }}>+{gritGain} GRIT</div>
         </div>
       )}
 

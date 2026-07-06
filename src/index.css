@@ -574,3 +574,50 @@ button.cal-cell {
 .grit-desc { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 2px; }
 .grit-num { position: relative; z-index: 2; font-size: 2.4rem; font-weight: 800; line-height: 1.02; letter-spacing: -1px; }
 .grit-trend { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44px; z-index: 1; }
+
+/* 운동 종료 그릿 상승 연출 — 전체 화면 오버레이(body 포털, 코치마크(1000)보다 위) */
+.grit-celebrate {
+  position: fixed; inset: 0; z-index: 1100;
+  background: radial-gradient(120% 90% at 50% 42%, #232c47 0%, #0b101f 72%);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  animation: fadeScale .3s var(--ease-out);
+}
+.grit-celebrate-embers { position: absolute; inset: 0; width: 100%; height: 100%; }
+.grit-celebrate-body { position: relative; text-align: center; }
+.grit-celebrate-label { font-size: 14px; font-weight: 800; letter-spacing: .32em; color: #fdba74; text-indent: .32em; }
+.grit-celebrate-num {
+  font-size: 78px; font-weight: 900; line-height: 1.04; letter-spacing: -2px;
+  color: #f8fafc; margin-top: 4px;
+  transition: color .35s, text-shadow .35s;
+}
+.grit-celebrate-num.hot {
+  color: #fb923c;
+  text-shadow: 0 0 22px rgba(255, 120, 30, .6), 0 0 52px rgba(255, 60, 0, .35);
+  animation: gritNumPop .5s var(--ease-spring);
+}
+@keyframes gritNumPop { 0% { transform: scale(1); } 45% { transform: scale(1.09); } 100% { transform: scale(1); } }
+/* "+N GRIT" 칩: 아래에서 날아 들어와 잠시 머물다 숫자 속으로 빨려 들어간다 */
+.grit-celebrate-chip {
+  display: inline-block; margin-top: 14px; padding: 7px 16px; border-radius: 999px;
+  font-size: 19px; font-weight: 900; color: #fff7ed;
+  background: linear-gradient(180deg, #f97316, #ea580c);
+  box-shadow: 0 10px 26px -8px rgba(249, 115, 22, .65);
+  opacity: 0; transform: translateY(84px);
+  animation: gritChipIn .5s var(--ease-spring) .3s forwards;
+  transition: transform .4s var(--ease-out), opacity .35s;
+}
+@keyframes gritChipIn { from { opacity: 0; transform: translateY(84px) scale(.7); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.grit-celebrate-chip.merged { animation: none; opacity: 0; transform: translateY(-58px) scale(.4); }
+/* 카운트업이 끝난 뒤 여운 문구 */
+.grit-celebrate-after {
+  min-height: 22px; margin-top: 6px; font-size: 14px; font-weight: 800; color: #fdba74;
+  opacity: 0; transition: opacity .4s;
+}
+.grit-celebrate-after.show { opacity: 1; }
+.grit-celebrate-hint {
+  position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom));
+  text-align: center; font-size: 12.5px; font-weight: 700; color: rgba(248, 250, 252, .55);
+  opacity: 0; transition: opacity .4s;
+}
+.grit-celebrate-hint.show { opacity: 1; }

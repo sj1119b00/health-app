@@ -119,8 +119,21 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(routine.exercises).toHaveLength(1)
     const session = (await db.sessions.toArray())[0]
     expect(session.routineId).toBe(routine.id)
-    // 저장 후 바로 홈으로 가지 않고 완료 화면을 보여준다
+    // 저장 후 바로 홈으로 가지 않고 그릿 상승 연출 → (탭) → 완료 화면을 보여준다
+    fireEvent.click(await screen.findByRole('dialog', { name: /그릿.*상승/ }))
     expect(await screen.findByText('잘했어요!')).toBeInTheDocument()
+  })
+
+  it('오늘 이미 적립됐고 더 안 오르면 연출 없이 바로 완료 화면(그릿 블록도 숨김)', async () => {
+    // 오늘 짧은 운동 기록이 이미 있으면(적립 완료) 두 번째 짧은 운동은 gain 0 → 오버레이 생략
+    await addSession({ routineId: 1, date: new Date().toISOString(), note: '', entries: [], origin: 'workout', durationSec: 60 })
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getByText('운동 종료'))
+    expect(await screen.findByText('잘했어요!')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /그릿.*상승/ })).toBeNull()
+    expect(screen.queryByText(/GRIT/)).toBeNull()
   })
 
   it('같은 날 두 번째 자유 운동은 이름에 (2)가 붙는다', async () => {

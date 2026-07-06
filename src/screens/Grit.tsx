@@ -103,13 +103,13 @@ export default function Grit() {
         )}
       </div>
 
-      {/* 그릿 지수란? (간단 설명 — 상승치 +6만, 감소 수치는 비노출) */}
+      {/* 그릿 지수란? (간단 설명 — 상승치만, 감소 수치는 비노출) */}
       <div className="card" style={{ marginTop: 12 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)', marginBottom: 8 }}>그릿 지수란?</div>
         <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>꾸준히 운동한 나의 근성을 숫자로 보여줘요.</p>
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
-          <li>운동을 완료하면 <b style={{ color: 'var(--ink)' }}>+{GRIT_GAIN}</b> 올라가요 (하루 첫 운동)</li>
-          <li>운동을 안 하면 조금씩 내려가요</li>
+          <li>운동을 마치면 하루 한 번, 그날 총 운동 시간에 따라 <b style={{ color: 'var(--ink)' }}>+1~+{GRIT_GAIN}</b> 올라가요</li>
+          <li>운동을 안 하면 조금씩 내려가요 — 쉬다가 복귀한 날은 회복분까지 더해져 더 크게 올라요</li>
           <li><b style={{ color: 'var(--ink)' }}>3일 넘게 쉬면 그릿이 떨어져요</b> — 오늘 운동으로 지켜요!</li>
         </ul>
       </div>

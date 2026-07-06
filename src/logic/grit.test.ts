@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { gritTier, GRIT_TIERS, gritSeries, gritToday, daysSinceLastWorkout, gritStateLine, gritGainToday } from './grit'
+import { gritTier, GRIT_TIERS, gritSeries, gritToday, daysSinceLastWorkout, gritStateLine, gritGainForDuration, GRIT_DURATION_FROM } from './grit'
 import type { Session } from '../types'
 
+// 시간제 적립 시행일(2026-07-06) 전 날짜 — 이 블록들은 옛 규칙(+6 고정)을 검증한다.
 const TODAY = new Date(2026, 6, 4, 12, 0, 0) // 2026-07-04 정오(로컬)
 function isoDaysAgo(n: number): string {
   const d = new Date(TODAY); d.setDate(TODAY.getDate() - n); return d.toISOString()
@@ -9,6 +10,16 @@ function isoDaysAgo(n: number): string {
 // origin='workout'인 최소 세션(그릿은 무게·횟수 무관이라 entries 내용은 상관없음)
 function wk(daysAgo: number): Session {
   return { routineId: 1, date: isoDaysAgo(daysAgo), note: '', entries: [], origin: 'workout' }
+}
+
+// 시행일 이후 검증용: 2026-07-10 기준, 분 단위 운동 시간을 가진 세션
+const T2 = new Date(2026, 6, 10, 12, 0, 0)
+function wkT2(daysAgo: number, min?: number): Session {
+  const d = new Date(T2); d.setDate(T2.getDate() - daysAgo)
+  return {
+    routineId: 1, date: d.toISOString(), note: '', entries: [], origin: 'workout',
+    ...(min != null ? { durationSec: Math.round(min * 60) } : {}),
+  }
 }
 
 describe('gritTier', () => {
@@ -118,14 +129,46 @@ describe('gritStateLine', () => {
   })
 })
 
-describe('gritGainToday', () => {
-  it('오늘 유일한 운동이면 +6', () => {
-    expect(gritGainToday([wk(0)], TODAY)).toBe(6)
+describe('gritGainForDuration (시간제 적립)', () => {
+  it('구간 경계: ≤20분 1 · ≤30분 2 · ≤35분 3 · ≤40분 4 · ≤50분 5 · 초과 6', () => {
+    expect(gritGainForDuration(10 * 60)).toBe(1)
+    expect(gritGainForDuration(20 * 60)).toBe(1)
+    expect(gritGainForDuration(20 * 60 + 30)).toBe(2)
+    expect(gritGainForDuration(30 * 60)).toBe(2)
+    expect(gritGainForDuration(35 * 60)).toBe(3)
+    expect(gritGainForDuration(40 * 60)).toBe(4)
+    expect(gritGainForDuration(50 * 60)).toBe(5)
+    expect(gritGainForDuration(51 * 60)).toBe(6)
+    expect(gritGainForDuration(120 * 60)).toBe(6)
   })
-  it('오늘 이미 운동했었으면(둘째) 0', () => {
-    expect(gritGainToday([wk(0), wk(0)], TODAY)).toBe(0)
+  it('시간 기록이 없어도(0초) 최소 1점', () => {
+    expect(gritGainForDuration(0)).toBe(1)
   })
-  it('오늘 운동이 없으면 0', () => {
-    expect(gritGainToday([wk(1)], TODAY)).toBe(0)
+})
+
+describe('gritSeries 시간제 적립 (시행일부터)', () => {
+  it('시행일 이후는 그날 총 운동 시간으로 적립 (45분 → +5)', () => {
+    expect(gritToday([wkT2(0, 45)], T2)).toBe(5)
+  })
+  it('같은 날 두 번이면 시간 합산으로 하루 한 번 적립 (20분+25분 → +5)', () => {
+    expect(gritToday([wkT2(0, 20), wkT2(0, 25)], T2)).toBe(5)
+  })
+  it('시행일 전 날은 +6 그대로(소급 없음), 이후 날만 시간제', () => {
+    // 07-04 +6(옛 규칙) → 07-05~07 유예 3일 → 07-08 −4 → 2 → 07-09 −4 → 0(바닥) → 07-10 45분 +5 → 5
+    const legacy = wkT2(6) // 2026-07-04 < GRIT_DURATION_FROM
+    expect(legacy.date.slice(0, 10) < GRIT_DURATION_FROM).toBe(true)
+    expect(gritToday([legacy, wkT2(0, 45)], T2)).toBe(5)
+  })
+  it('시행일 이후 시간 미기록 세션은 최소 +1', () => {
+    expect(gritToday([wkT2(0)], T2)).toBe(1)
+  })
+  it('경계 고정: 시행일(07-07) 당일부터 시간제, 전날(07-06)은 +6', () => {
+    // < 비교가 <=로 퇴행하면 시행일 당일이 +6으로 새는 것을 잡는다.
+    const onDay = new Date(2026, 6, 7, 12)
+    const on: Session = { routineId: 1, date: onDay.toISOString(), note: '', entries: [], origin: 'workout', durationSec: 45 * 60 }
+    expect(gritToday([on], onDay)).toBe(5)
+    const beforeDay = new Date(2026, 6, 6, 12)
+    const before: Session = { routineId: 1, date: beforeDay.toISOString(), note: '', entries: [], origin: 'workout', durationSec: 45 * 60 }
+    expect(gritToday([before], beforeDay)).toBe(6)
   })
 })

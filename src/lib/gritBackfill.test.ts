@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { db } from '../db'
 import { addSession, saveRoutine } from '../repo'
 import { DEMO_ROUTINE_NAME } from './demo'
@@ -46,9 +46,17 @@ describe('backfillWorkoutOrigin', () => {
   })
 
   it('백필 후 gritToday가 과거 기록을 반영한다', async () => {
-    await addSession({ routineId: 1, date: new Date().toISOString(), note: '', entries: [] })
-    expect(gritToday(await db.sessions.toArray(), new Date())).toBe(0) // 백필 전엔 0
-    await backfillWorkoutOrigin()
-    expect(gritToday(await db.sessions.toArray(), new Date())).toBe(6) // 백필 후 오늘 기록 +6
+    // 머신 시계에 좌우되지 않게 날짜만 고정(타이머는 진짜로 둬 IndexedDB 프라미스에 영향 없음)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 6, 10, 12))
+    try {
+      await addSession({ routineId: 1, date: new Date().toISOString(), note: '', entries: [] })
+      expect(gritToday(await db.sessions.toArray(), new Date())).toBe(0) // 백필 전엔 0
+      await backfillWorkoutOrigin()
+      // 백필 후 적립된다. 07-10은 시간제 적립일이고 durationSec이 없으므로 최소치 +1.
+      expect(gritToday(await db.sessions.toArray(), new Date())).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
