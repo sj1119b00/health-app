@@ -3,7 +3,9 @@
   /* 잉크/텍스트 */
   --ink: #0f172a;
   --text: #0f172a;
+  --slate-700: #334155;
   --slate-600: #475569;
+  --slate-500: #64748b; /* --muted와 동일값 — 미정의 참조(Home·History·Session·BodyInfo)가 잉크색으로 폴백되던 버그 수정 */
   --muted: #64748b;     /* slate-500 */
   --slate-400: #94a3b8;
   --faint: #cbd5e1;     /* slate-300 (플레이스홀더) */
