@@ -21,7 +21,8 @@ export default function OverlayPermissionBanner() {
     return () => { alive = false; document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
-  if (!Capacitor.isNativePlatform() || granted || dismissed) return null
+  // 오버레이는 안드로이드 전용 기능 → 다른 플랫폼(iOS·웹)에선 배너를 띄우지 않는다.
+  if (Capacitor.getPlatform() !== 'android' || granted || dismissed) return null
 
   return (
     <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, background: 'var(--accent-tint)' }}>

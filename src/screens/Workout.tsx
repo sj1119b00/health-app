@@ -15,6 +15,7 @@ import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
 import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
+import { useRestLiveActivity } from '../lib/restLiveActivityNative'
 import NumberField from '../components/NumberField'
 import Stepper from '../components/Stepper'
 import ExerciseMemo from '../components/ExerciseMemo'
@@ -158,6 +159,8 @@ export default function Workout() {
   useRestEndNotification(timer.endsAt)
   // 휴식 중 카운트다운을 다른 앱 위 플로팅 팝업으로(오버레이 권한 있을 때). 웹/권한없으면 no-op·알림만.
   useRestOverlay(timer.endsAt)
+  // iOS: 같은 endsAt를 다이나믹 아일랜드·잠금화면 Live Activity로. 안드로이드/웹에선 no-op.
+  useRestLiveActivity(timer.endsAt)
 
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
