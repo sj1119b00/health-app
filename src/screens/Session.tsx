@@ -397,7 +397,7 @@ export default function Session() {
         totalVolume={finished.totalVolume}
         durationSec={finished.durationSec}
         onHome={() => navigate('/')}
-        onHistory={() => navigate('/history')}
+        onHistory={routine?.id === getDemoRoutineId() ? undefined : () => navigate('/history')}
       />
     )
   }

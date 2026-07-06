@@ -12,7 +12,8 @@ interface Props {
   gritGain?: number
   gritScore?: number
   onHome: () => void
-  onHistory: () => void
+  /** 없으면 "기록에서 보기" 버튼을 숨긴다(데모 세션은 기록 화면에서 제외되므로 빈 기록으로 보내지 않기 위함). */
+  onHistory?: () => void
 }
 
 /** 운동 완료 화면(디자인 프레임 8): ⏱ 시간 · 완료 세트 · 총 볼륨 요약 후 홈/기록으로. */
@@ -63,7 +64,7 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
       )}
 
       <button className="dark block" style={{ marginTop: 28 }} onClick={onHome}>홈으로</button>
-      <button className="ghost" style={{ marginTop: 12 }} onClick={onHistory}>기록에서 보기</button>
+      {onHistory && <button className="ghost" style={{ marginTop: 12 }} onClick={onHistory}>기록에서 보기</button>}
     </div>
   )
 }
