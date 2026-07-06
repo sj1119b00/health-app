@@ -4,6 +4,7 @@ import { listAllSessions, listExercises, getSettings } from '../repo'
 import { DEFAULT_SETTINGS } from '../types'
 import { computeExerciseTrend } from '../logic/stats'
 import { resolveOneRm } from '../logic/oneRepMax'
+import { TrendUpIcon } from '../components/icons'
 
 // 운동별 추이: 한 운동의 최근 세션별 탑세트 무게 추이 + 추정 1RM.
 export default function Trend() {
@@ -47,7 +48,7 @@ export default function Trend() {
 
       {points.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '28px 18px' }}>
-          <div style={{ fontSize: 26, marginBottom: 8 }}>📈</div>
+          <div style={{ color: 'var(--slate-400)', marginBottom: 8, display: 'flex', justifyContent: 'center' }}><TrendUpIcon size={28} /></div>
           <p className="small-muted" style={{ margin: 0, lineHeight: 1.6 }}>아직 이 운동의 기록이 없어요. 무게를 기록하면 추이가 보여요.</p>
         </div>
       ) : (

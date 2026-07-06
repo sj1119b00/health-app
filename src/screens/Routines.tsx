@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines } from '../repo'
 import { getDemoRoutineId } from '../lib/demo'
+import { StarIcon, CameraIcon, ClipboardIcon } from '../components/icons'
 
 // 루틴 탭: 루틴 목록을 보고 만들거나 추천을 가져오고, 골라서 편집(이름·운동·무게 변경·삭제)한다.
 export default function Routines() {
@@ -27,7 +28,7 @@ export default function Routines() {
         </Link>
         <Link to="/recommended" style={{ flex: 1, display: 'flex' }}>
           <button className="tint block" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 86, fontSize: 15, fontWeight: 800 }}>
-            <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
+            <StarIcon size={20} />
             추천 가져오기
           </button>
         </Link>
@@ -36,12 +37,12 @@ export default function Routines() {
       {/* 다른 앱 루틴을 사진으로 가져오기 */}
       <button className="block" style={{ marginBottom: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#fff', border: '1px solid var(--border)', color: 'var(--slate-600)', fontWeight: 700 }}
         onClick={() => navigate('/import')}>
-        <span style={{ fontSize: 17 }}>📷</span> 다른 앱 루틴 사진으로 가져오기
+        <CameraIcon size={17} /> 다른 앱 루틴 사진으로 가져오기
       </button>
 
       {myRoutines.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '28px 18px' }}>
-          <div style={{ fontSize: 26, marginBottom: 8 }}>📋</div>
+          <div style={{ color: 'var(--slate-400)', marginBottom: 8, display: 'flex', justifyContent: 'center' }}><ClipboardIcon size={28} /></div>
           <p className="small-muted" style={{ margin: 0, lineHeight: 1.6 }}>
             아직 루틴이 없어요. 위에서 루틴을 만들거나, 루틴 없이 운동을 끝내면 그 날짜의 루틴이 자동으로 만들어져요.
           </p>

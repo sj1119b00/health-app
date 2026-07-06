@@ -94,3 +94,63 @@ export function RefreshIcon({ size }: { size?: number }) {
     </Svg>
   )
 }
+
+/** 추천(별) */
+export function StarIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M12 3.6l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z" />
+    </Svg>
+  )
+}
+
+/** 사진(카메라) */
+export function CameraIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M4.5 7.5h3l1.5-2.2h6L16.5 7.5h3A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V9a1.5 1.5 0 0 1 1.5-1.5z" />
+      <circle cx="12" cy="13" r="3.4" />
+    </Svg>
+  )
+}
+
+/** 루틴 목록(클립보드) */
+export function ClipboardIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <rect x="5.5" y="5" width="13" height="16" rx="2.4" />
+      <path d="M9.2 5a2.8 2.8 0 0 1 5.6 0" />
+      <path d="M9 11h6M9 15h6" />
+    </Svg>
+  )
+}
+
+/** 통계(막대 차트) */
+export function ChartBarsIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M4.5 20.5h15" />
+      <path d="M7.5 20V13M12 20V7.5M16.5 20v-9.5" />
+    </Svg>
+  )
+}
+
+/** 연속(불꽃) */
+export function FlameIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M12 3.8c.6 2.8-1.4 4.4-2.7 6C8 11.4 7 13 7 15a5 5 0 0 0 10 0c0-2.6-1.3-4.3-2.5-6-.9-1.3-1.9-2.9-2.5-5.2z" />
+      <path d="M12 20.5a2.8 2.8 0 0 1-2.8-2.8c0-1.5 1.3-2.5 2.8-4 1.5 1.5 2.8 2.5 2.8 4A2.8 2.8 0 0 1 12 20.5z" />
+    </Svg>
+  )
+}
+
+/** 추이(우상향 선) */
+export function TrendUpIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M4 17.5l5-5 3.5 3.5L20 9.5" />
+      <path d="M15.5 9.5H20V14" />
+    </Svg>
+  )
+}
