@@ -8,6 +8,7 @@ import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { hardRefresh } from '../lib/refresh'
 import Stepper from '../components/Stepper'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
+import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon } from '../components/icons'
 import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel } from '../lib/backupStatus'
 
@@ -24,10 +25,8 @@ const panelBox: CSSProperties = {
   borderRadius: 14, padding: 14,
 }
 
-// 단일 페이지를 소제목으로만 구분한다(허브·하위 화면 없음).
-const sectionLabel: CSSProperties = { fontSize: 12, fontWeight: 700, color: 'var(--slate-400)', margin: '18px 4px 8px' }
-
 // 설정 = 진짜 환경설정만. 기능 진입점은 각 소속 화면(루틴 탭·기록 신체 탭)으로 옮겼다.
+// 단일 페이지를 .section-title 소제목으로만 구분한다(허브·하위 화면 없음).
 export default function Settings() {
   const navigate = useNavigate()
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
@@ -129,11 +128,12 @@ export default function Settings() {
       <h1>설정</h1>
 
       {/* ── 운동 ─────────────────────────────────────────── */}
-      <div style={sectionLabel}>운동</div>
+      <div className="section-title">운동</div>
       <div className="menu-group">
         {/* 훈련 목표 (펼침) */}
         <button className="menurow" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen}>
-          <span className="mr-label">🎯 훈련 목표</span>
+          <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><TargetIcon /></span>
+          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>훈련 목표</span>
           <span className="mr-val">{TRAINING_GOAL_LABELS[s.goal].label} {goalOpen ? '▴' : '▾'}</span>
         </button>
         {goalOpen && (
@@ -160,7 +160,8 @@ export default function Settings() {
         )}
 
         <div className="menurow">
-          <span className="mr-label">⏱️ 기본 휴식 시간</span>
+          <span className="mr-icon" style={{ background: 'var(--warn-bg)', color: 'var(--amber)' }}><StopwatchIcon /></span>
+          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>기본 휴식 시간</span>
           <Stepper
             value={s.defaultRestSeconds}
             onChange={(n) => { const next = { ...s, defaultRestSeconds: n }; setS(next); void saveSettings(next) }}
@@ -174,11 +175,12 @@ export default function Settings() {
       </div>
 
       {/* ── 프로필 ───────────────────────────────────────── */}
-      <div style={sectionLabel}>프로필</div>
+      <div className="section-title">프로필</div>
       <div className="menu-group">
         <button className="menurow" onClick={() => navigate('/body')}>
-          <span>
-            <span className="mr-label">👤 신체정보</span>
+          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><PersonIcon /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="mr-label">신체정보</span>
             <span className="mr-sub" style={{ display: 'block' }}>선택 · 시작 무게 추정용</span>
           </span>
           <span className="mr-chev">›</span>
@@ -186,15 +188,16 @@ export default function Settings() {
       </div>
 
       {/* ── 데이터 ───────────────────────────────────────── */}
-      <div style={sectionLabel}>데이터</div>
+      <div className="section-title">데이터</div>
       <p className="small-muted" style={{ margin: '0 2px 10px', lineHeight: 1.6 }}>
         기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.
       </p>
       <div className="menu-group">
         {/* 데이터 내보내기 (펼침) */}
         <button className="menurow" onClick={() => setDataPanel((p) => (p === 'export' ? null : 'export'))} aria-expanded={dataPanel === 'export'}>
-          <span>
-            <span className="mr-label">⬆️ 데이터 내보내기</span>
+          <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ExportIcon /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="mr-label">데이터 내보내기</span>
             <span className="mr-sub" style={{ display: 'block' }}>마지막 백업: {backupAgeLabel(lastBackup)}</span>
           </span>
           <span className="mr-chev">{dataPanel === 'export' ? '▴' : '▾'}</span>
@@ -219,8 +222,9 @@ export default function Settings() {
 
         {/* 데이터 불러오기 (펼침) */}
         <button className="menurow" onClick={() => setDataPanel((p) => (p === 'import' ? null : 'import'))} aria-expanded={dataPanel === 'import'}>
-          <span>
-            <span className="mr-label">⬇️ 데이터 불러오기</span>
+          <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ImportIcon /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="mr-label">데이터 불러오기</span>
             <span className="mr-sub" style={{ display: 'block' }}>백업으로 교체 · 되돌리기 가능</span>
           </span>
           <span className="mr-chev">{dataPanel === 'import' ? '▴' : '▾'}</span>
@@ -251,11 +255,12 @@ export default function Settings() {
       </div>
 
       {/* ── 앱 ───────────────────────────────────────────── */}
-      <div style={sectionLabel}>앱</div>
+      <div className="section-title">앱</div>
       <div className="menu-group">
         <button className="menurow" onClick={() => void hardRefresh()}>
-          <span>
-            <span className="mr-label">↻ 완전 새로고침</span>
+          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><RefreshIcon /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="mr-label">완전 새로고침</span>
             <span className="mr-sub" style={{ display: 'block' }}>업데이트가 바로 안 보일 때 · 운동 기록은 유지돼요</span>
           </span>
         </button>

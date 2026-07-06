@@ -87,7 +87,7 @@ describe('사용 설명서 카루셀 진행', () => {
   it('초기 설정(4단계)에서 무게 추천을 끄면 저장된다', async () => {
     renderGuide()
     next(); next(); next()
-    fireEvent.click(await screen.findByText('🏋️ 무게·횟수 추천 받기'))
+    fireEvent.click(await screen.findByText('무게·횟수 추천 받기'))
     await waitFor(async () => {
       const s = await db.settings.get(1)
       expect(s?.suggestWeight).toBe(false)

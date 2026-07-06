@@ -1,4 +1,5 @@
 import type { BodyField, Settings } from '../types'
+import { DumbbellIcon, ScaleIcon } from './icons'
 
 const FIELD_LABELS: Record<BodyField, string> = { weight: '몸무게', muscle: '골격근량', fat: '체지방' }
 const ALL_FIELDS: BodyField[] = ['weight', 'muscle', 'fat']
@@ -24,19 +25,21 @@ export default function RecommendBodyLogToggles({ settings, onPatch }: Props) {
   return (
     <>
       <button className="menurow" aria-pressed={suggestOn} onClick={() => onPatch({ suggestWeight: !suggestOn })}>
-        <span>
-          <span className="mr-label">🏋️ 무게·횟수 추천 받기</span>
+        <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><DumbbellIcon /></span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="mr-label">무게·횟수 추천 받기</span>
           <span className="mr-sub" style={{ display: 'block' }}>기록을 보고 무게를 올릴지·횟수를 더 쌓을지 먼저 알려줘요</span>
         </span>
-        <span className="mr-val">{suggestOn ? '켜짐' : '꺼짐'}</span>
+        <span className={`switch${suggestOn ? ' on' : ''}`} />
       </button>
 
       <button className="menurow" aria-pressed={bodyOn} onClick={() => onPatch({ bodyLogEnabled: !bodyOn })}>
-        <span>
-          <span className="mr-label">📊 운동 시작 시 체성분 입력</span>
+        <span className="mr-icon" style={{ background: 'var(--green-bg)', color: 'var(--green-600)' }}><ScaleIcon /></span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="mr-label">운동 시작 시 체성분 입력</span>
           <span className="mr-sub" style={{ display: 'block' }}>시작할 때 몸무게·체지방 등을 한 번 물어봐요</span>
         </span>
-        <span className="mr-val">{bodyOn ? '켜짐' : '꺼짐'}</span>
+        <span className={`switch${bodyOn ? ' on' : ''}`} />
       </button>
 
       {bodyOn && (

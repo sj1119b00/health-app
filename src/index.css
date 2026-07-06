@@ -400,7 +400,25 @@ button.cal-cell {
 .menurow .mr-sub { font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; }
 .menurow .mr-chev { font-size: 16px; font-weight: 700; color: var(--faint); flex: 0 0 auto; }
 .menurow .mr-val { font-size: 14px; font-weight: 700; color: var(--slate-600); flex: 0 0 auto; }
+/* 행 앞 아이콘 칩(이모지 대신 FitMate 라인 아이콘) — 색은 인라인 background/color로 */
+.menurow .mr-icon {
+  width: 32px; height: 32px; border-radius: 10px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+}
 .menu-group { display: flex; flex-direction: column; gap: 9px; }
+
+/* 설정 토글 스위치(켜짐/꺼짐 텍스트 대체) */
+.switch {
+  width: 44px; height: 26px; border-radius: 99px; background: var(--faint);
+  position: relative; flex: 0 0 auto; transition: background var(--dur-fast);
+}
+.switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(18px); }
 
 /* ── 에디토리얼: 홈 인사말 ─────────────────────────────── */
 .greet-date { font-size: 13px; font-weight: 600; color: var(--muted); }
