@@ -15,7 +15,9 @@ export default function Routines() {
     <div>
       <h1 style={{ marginBottom: 6 }}>루틴</h1>
       <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: '0 0 16px' }}>
-        루틴을 누르면 이름·운동·무게를 바꾸거나 삭제할 수 있어요.
+        {myRoutines.length > 0
+          ? '루틴을 누르면 이름·운동·무게를 바꾸거나 삭제할 수 있어요.'
+          : '자주 하는 운동 묶음을 루틴으로 만들어두면 바로 시작할 수 있어요.'}
       </p>
 
       {/* 만들기 · 추천 가져오기 */}
