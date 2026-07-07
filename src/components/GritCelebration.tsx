@@ -1,15 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { gritTier, GRIT_DURATION_FROM } from '../logic/grit'
-import { dateKey } from '../logic/calendar'
+import { gritTier } from '../logic/grit'
 
 interface Props {
   /** 완료 전 그릿(화면 정중앙에 먼저 보여줄 기존 점수) */
   from: number
   /** 완료 후 그릿(카운트업 도착값) */
   to: number
-  /** 이번 운동 시간(초). 시간제 적립이 켜진 날 여운 문구에 근거로 보여준다. */
-  durationSec?: number
   /** 연출이 끝나거나 탭/키로 건너뛰면 호출(완료 화면으로 진행) */
   onDone: () => void
 }
@@ -20,7 +17,7 @@ const COUNT_MS = 900      // 카운트업 길이
 const AUTO_DONE = 3400    // 자동으로 완료 화면 진행
 
 /** 운동 종료 직후 전체 화면 그릿 상승 연출: 기존 점수 정중앙 → "+N" 날아듦 → 숫자 카운트업. 탭하면 건너뜀. */
-export default function GritCelebration({ from, to, durationSec, onDone }: Props) {
+export default function GritCelebration({ from, to, onDone }: Props) {
   const gain = to - from
   const tier = gritTier(to)
   const tierUp = gritTier(from).name !== tier.name
@@ -81,14 +78,10 @@ export default function GritCelebration({ from, to, durationSec, onDone }: Props
 
   if (reduced) return null
 
-  // 여운 문구: 칭호가 올랐으면 그걸 최우선으로. 아니면 시간제가 켜진 날엔
-  // "몇 분 운동해서 올랐는지"를 보여줘 새 규칙을 그 순간에 자연스럽게 알린다.
-  const durationRuleActive = dateKey(new Date()) >= GRIT_DURATION_FROM
+  // 여운 문구: 칭호가 올랐으면 그걸 최우선으로. 아니면 연속제 규칙을 그 순간에 알린다.
   const afterLine = tierUp
     ? `칭호 상승! ${tier.name} 🎉`
-    : durationRuleActive && durationSec != null
-      ? `${Math.max(1, Math.round(durationSec / 60))}분 운동 · 운동 시간에 따라 올라요`
-      : `오늘도 단단해졌어요 · ${tier.name}`
+    : `꾸준히 이어갈수록 크게 올라요 · ${tier.name}`
 
   return createPortal(
     // document.body로 포털 → 화면 전환 transform의 영향 없이 항상 뷰포트 전체를 덮는다(코치마크와 동일 이유).

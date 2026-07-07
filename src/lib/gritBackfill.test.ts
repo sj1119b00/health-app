@@ -53,7 +53,7 @@ describe('backfillWorkoutOrigin', () => {
       await addSession({ routineId: 1, date: new Date().toISOString(), note: '', entries: [] })
       expect(gritToday(await db.sessions.toArray(), new Date())).toBe(0) // 백필 전엔 0
       await backfillWorkoutOrigin()
-      // 백필 후 적립된다. 07-10은 시간제 적립일이고 durationSec이 없으므로 최소치 +1.
+      // 백필 후 적립된다. 07-10은 연속제 적립일이고 체인 첫 운동이라 +1.
       expect(gritToday(await db.sessions.toArray(), new Date())).toBe(1)
     } finally {
       vi.useRealTimers()

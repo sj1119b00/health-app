@@ -2,27 +2,18 @@ import type { Session } from '../types'
 import { dateKey } from './calendar'
 
 // 그릿 지수 규칙 상수 (설계: docs/superpowers/specs/2026-07-04-grit-index-design.md)
-export const GRIT_GAIN = 6            // 하루 최대 상승치. 시간제 도입 전 날들은 고정 +6
+export const GRIT_GAIN = 6            // 하루 최대 상승치. 연속제 도입 전 날들은 고정 +6
 export const GRIT_GRACE_DAYS = 3      // 마지막 운동 후 3일까지 감소 없음
 export const GRIT_DECAY = 4           // 4일째부터 하루 −4
 export const GRIT_DECAY_LATE = 8      // 21일 초과부터 하루 −8
 export const GRIT_LATE_AFTER_DAYS = 21
 
-// 시간제 적립 시작일(로컬 dateKey). 이 날부터 하루 총 운동 시간에 따라 +1~+6.
-// 이전 날들은 기존 규칙(+6)을 유지해 이미 쌓인 점수가 소급으로 변하지 않는다.
-// 배포 "다음 날"로 잡는다: 당일로 잡으면 구버전으로 이미 +6 적립·표시된 그날 점수가
-// 업데이트 도착 순간 시간제로 재계산되어 말없이 내려간다(그릿은 저장 기록의 순수 리플레이).
-export const GRIT_DURATION_FROM = '2026-07-07'
-
-// (분 상한, 상승치) 오름차순. 마지막 구간(50분 초과)은 GRIT_GAIN.
-const DURATION_STEPS: [number, number][] = [[20, 1], [30, 2], [35, 3], [40, 4], [50, 5]]
-
-/** 하루 총 운동 시간(초) → 상승치. ≤20분 1 · ≤30분 2 · ≤35분 3 · ≤40분 4 · ≤50분 5 · 초과 6. */
-export function gritGainForDuration(totalSec: number): number {
-  const min = totalSec / 60
-  for (const [cap, gain] of DURATION_STEPS) if (min <= cap) return gain
-  return GRIT_GAIN
-}
+// 연속제 적립 시작일(로컬 dateKey). 이 날부터 운동한 날마다 +1→+2→…→+6(맥스 유지),
+// 쉰 날이 GRIT_RAMP_RESET_REST일 이상이면 다음 운동은 +1부터 다시.
+// 이전 날들은 기존 규칙(+6)을 유지해 이미 쌓인 점수가 소급으로 변하지 않는다
+// (그릿은 저장 기록의 순수 리플레이 — 시행일 전 배포 필수).
+export const GRIT_RAMP_FROM = '2026-07-07'
+export const GRIT_RAMP_RESET_REST = 3 // 이 일수 이상 통째로 쉬면 상승폭이 +1로 리셋
 
 export interface GritTier { name: string; min: number }
 
@@ -58,19 +49,18 @@ function dayFromKey(key: string): Date {
 /**
  * 세션 기록을 하루 단위로 리플레이해 그릿 곡선을 만든다.
  * - origin==='workout' 세션만 적립 대상(옛/import/백필 미적립).
- * - 하루 1회 적립. 무게·횟수 무관.
- *   GRIT_DURATION_FROM 전날까지 +6 고정, 그날부터는 하루 총 운동 시간별 +1~+6.
+ * - 하루 1회 적립. 무게·횟수·시간 무관.
+ *   GRIT_RAMP_FROM 전날까지 +6 고정, 그날부터는 연속제: 운동일 체인 n번째 = +min(n, 6).
+ *   체인은 쉰 날이 3일 이상이면 끊겨 +1부터 다시(1~2일 휴식은 유지). 시행일 전
+ *   운동일도 체인 길이에는 센다(꾸준하던 사람이 시행일에 +1로 강등되지 않게).
  * - 운동 안 한 날: 마지막 운동 후 연속 휴식일 restRun 기준으로 감소.
  *   restRun ≤ 3 → 0, 4~21 → −4, 22+ → −8. 최소 0.
  */
 export function gritSeries(sessions: Session[], today: Date): GritPoint[] {
   const worked = new Set<string>()
-  const secByDay = new Map<string, number>() // 하루 총 운동 시간(초). 시간 미기록 세션은 0으로 침
   for (const s of sessions) {
     if (s.origin !== 'workout') continue
-    const k = dateKey(new Date(s.date))
-    worked.add(k)
-    secByDay.set(k, (secByDay.get(k) ?? 0) + (s.durationSec ?? 0))
+    worked.add(dateKey(new Date(s.date)))
   }
   if (worked.size === 0) return []
 
@@ -82,11 +72,13 @@ export function gritSeries(sessions: Session[], today: Date): GritPoint[] {
   const out: GritPoint[] = []
   let score = 0
   let restRun = 0
+  let chain = 0 // 현재 이어지고 있는 운동일 수(3일 이상 쉬면 0부터)
   const cursor = new Date(start)
   while (cursor <= end) {
     const k = dateKey(cursor)
     if (worked.has(k)) {
-      score += k < GRIT_DURATION_FROM ? GRIT_GAIN : gritGainForDuration(secByDay.get(k) ?? 0)
+      chain = restRun >= GRIT_RAMP_RESET_REST ? 1 : chain + 1
+      score += k < GRIT_RAMP_FROM ? GRIT_GAIN : Math.min(chain, GRIT_GAIN)
       restRun = 0
     } else {
       restRun++
@@ -125,8 +117,8 @@ export function gritStateLine(sessions: Session[], today: Date): string {
   if (d === null) return '오늘 운동하면 그릿이 쌓여요'
   if (d === 0) return '오늘 운동 완료! 내일도 이어가요'
   if (d < GRIT_GRACE_DAYS) return `휴식 ${d}일째 — 아직 그대로예요 · 오늘 운동하면 올라요`
-  // 유예 마지막 날: 오늘 쉬면 내일부터 감소. 강하게 오늘 운동을 유도.
-  if (d === GRIT_GRACE_DAYS) return '오늘 운동 안 하면 그릿이 떨어져요 · 오늘 꼭 운동하세요'
+  // 유예 마지막 날: 오늘 쉬면 내일부터 감소 + 상승폭 리셋. 강하게 오늘 운동을 유도.
+  if (d === GRIT_GRACE_DAYS) return '오늘 안 하면 그릿이 떨어지고 상승폭도 +1부터 다시예요 · 오늘 꼭 운동하세요'
   if (d <= GRIT_LATE_AFTER_DAYS) return `휴식 ${d}일째 — 그릿이 천천히 내려가고 있어요`
   return `휴식 ${d}일째 — 감소가 빨라졌어요`
 }

@@ -125,8 +125,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
   })
 
   it('오늘 이미 적립됐고 더 안 오르면 연출 없이 바로 완료 화면(그릿 블록도 숨김)', async () => {
-    // 오늘 짧은 운동 기록이 이미 있으면(적립 완료) 두 번째 짧은 운동은 gain 0 → 오버레이 생략
-    await addSession({ routineId: 1, date: new Date().toISOString(), note: '', entries: [], origin: 'workout', durationSec: 60 })
+    // 하루 1회 적립: 오늘 이미 운동한 날의 두 번째 운동은 gain 0 → 오버레이 생략
+    await addSession({ routineId: 1, date: new Date().toISOString(), note: '', entries: [], origin: 'workout' })
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])

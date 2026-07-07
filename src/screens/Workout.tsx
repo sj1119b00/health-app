@@ -684,7 +684,7 @@ export default function Workout() {
     setSelIdx(fu >= 0 ? fu : null)
   }
 
-  // 종료 더블탭 가드: 시간 합산 적립에선 2중 저장이 기록뿐 아니라 그릿 구간까지 부풀린다.
+  // 종료 더블탭 가드: 2중 저장이 세션 기록을 중복시킨다(그릿은 하루 단위 중복 제거라 영향 없음).
   const finishingRef = useRef(false)
   async function finish() {
     if (finishingRef.current) return
@@ -777,7 +777,6 @@ export default function Workout() {
         <GritCelebration
           from={finished.gritScore - finished.gritGain}
           to={finished.gritScore}
-          durationSec={finished.durationSec}
           onDone={() => setGritCelebrated(true)}
         />
       )
