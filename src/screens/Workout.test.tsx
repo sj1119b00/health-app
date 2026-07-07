@@ -498,14 +498,18 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('60')
   })
 
-  it('운동을 체크해 적용하면 제안 무게로 시작한다', async () => {
+  it('운동을 체크해 적용하면 제안 무게·목표 횟수로 시작한다(§4.1)', async () => {
     await startCeilingRoutine()
     const suggested = (screen.getByLabelText('벤치프레스 제안 무게') as HTMLInputElement).value
     expect(Number(suggested)).toBeGreaterThan(60)
+    // 무게 옆에 엔진이 정한 목표 횟수도 함께 보인다(증량 후 리셋 = 범위 하한 8)
+    expect(screen.getByText(/목표 8회/)).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('벤치프레스 적용')) // 체크
     fireEvent.click(screen.getByText('선택 적용하고 시작'))
     await screen.findByText('벤치프레스', { selector: '.title-lg' })
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe(suggested)
+    // 목표 횟수도 함께 적용돼 입력칸에 미리 채워진다
+    expect((screen.getByLabelText('횟수') as HTMLInputElement).value).toBe('8')
   })
 
   it('추천을 거절하면 팝업 없이 거절 연속만 오른다(3 미만)', async () => {

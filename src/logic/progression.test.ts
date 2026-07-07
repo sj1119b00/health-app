@@ -147,4 +147,49 @@ describe('decideProgression', () => {
     expect(d.kind).toBe('deload')
     if (d.kind === 'deload') expect(d.reason).toBe('stuck')
   })
+
+  // ── P0-4: 사용자의 일관된 reps 패턴이 목표범위 밖이면 범위를 강제하지 않는다 ──
+  it('P0-4: 근비대 목표인데 늘 5회(5×5 스타일) → stuck 오판 없이 5회 천장으로 bump', () => {
+    // 일관된 5회 ×3세션 → 패턴=5(범위 8~12 밖) → 천장 5로 따라감
+    const h = [sess('2026-06-10', 100, 5), sess('2026-06-07', 100, 5), sess('2026-06-04', 100, 5)]
+    const d = decideProgression(h, 5, HYP)
+    expect(d.kind).toBe('bump') // deload(stuck) 아님
+    if (d.kind === 'bump') { expect(d.weight).toBe(105); expect(d.repsReset).toBe(5) }
+  })
+  it('P0-4: 표본 2세션뿐이면 패턴 미확정 → 기존대로 stuck(콜드스타트 위양성 방지)', () => {
+    const h = [sess('2026-06-10', 100, 5), sess('2026-06-07', 100, 5)]
+    expect(decideProgression(h, 5, HYP).kind).toBe('deload')
+  })
+  it('P0-4: 늘 18회 고반복 → 천장을 범위(≤16)로 끌어내리지 않고 18을 따라감', () => {
+    const h = [sess('2026-06-10', 30, 18), sess('2026-06-07', 30, 18), sess('2026-06-04', 30, 18)]
+    const d = decideProgression(h, 2.5, HYP)
+    expect(d.ceiling).toBe(18) // 기존이면 range.hi+4=16으로 클램프됐다
+    expect(d.kind).toBe('bump') // 자기 천장(18)을 채운 정체 → 증량
+  })
+  it('P0-4: 들쭉날쭉한 reps는 패턴 아님 → 목표범위 클램프 유지', () => {
+    const h = [sess('2026-06-10', 60, 14), sess('2026-06-07', 60, 6), sess('2026-06-04', 60, 11)]
+    const d = decideProgression(h, 2.5, HYP)
+    expect(d.ceiling).toBeLessThanOrEqual(16) // range.hi+4 안쪽
+  })
+
+  // ── P0-2: 증분이 현재 무게 대비 큰 점프(경량·고립)면 늦게 증량 ──
+  it('P0-2: 레터럴 5kg+2.5kg(+50%)는 학습천장(9)이 아니라 범위 상한(12)까지 쌓고 증량', () => {
+    // 과거 증량 직전 9회 → 학습천장 9. 하지만 점프가 커서 12까지 요구.
+    const h = [
+      sess('2026-06-10', 5, 9), sess('2026-06-07', 5, 9), // 9회 정체 — 소증분이면 bump였을 것
+      sess('2026-06-04', 5, 9), sess('2026-06-01', 2.5, 9), // 2.5→5 증량 이력(천장 표본 9)
+    ]
+    const d = decideProgression(h, 2.5, HYP)
+    expect(d.kind).toBe('build') // 아직 12 전 → 증량 보류
+    expect(d.ceiling).toBe(12)
+  })
+  it('P0-2: 같은 이력이라도 무게가 무거우면(점프 비율 작음) 학습천장 그대로 bump', () => {
+    const h = [
+      sess('2026-06-10', 50, 9), sess('2026-06-07', 50, 9),
+      sess('2026-06-04', 50, 9), sess('2026-06-01', 47.5, 9),
+    ]
+    const d = decideProgression(h, 2.5, HYP)
+    expect(d.kind).toBe('bump')
+    if (d.kind === 'bump') expect(d.weight).toBe(52.5)
+  })
 })

@@ -4,8 +4,8 @@ import NumberField from './NumberField'
 
 interface Props {
   rows: StartSuggestionRow[]
-  // 수락: 선택한 운동만 담은 운동ID→무게 맵. 거절: 빈 적용(onKeep)
-  onAccept: (weightById: Record<number, number>) => void
+  // 수락: 선택한 운동만 담은 운동ID→{무게, 목표횟수} 맵. 거절: 빈 적용(onKeep)
+  onAccept: (applyById: Record<number, { weight: number; reps?: number }>) => void
   onKeep: () => void
 }
 
@@ -19,8 +19,10 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
     setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   function applySelected() {
-    const picked: Record<number, number> = {}
-    for (const id of selected) picked[id] = values[id]
+    const picked: Record<number, { weight: number; reps?: number }> = {}
+    for (const id of selected) {
+      picked[id] = { weight: values[id], reps: rows.find((r) => r.exerciseId === id)?.targetReps }
+    }
     onAccept(picked)
   }
 
@@ -75,6 +77,11 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
                     onChange={(n) => setValues((v) => ({ ...v, [r.exerciseId]: n }))} />
                   <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>kg</span>
                 </span>
+                {r.targetReps != null && (
+                  <span style={{ fontWeight: 700, fontSize: '.78rem', color: 'var(--slate-600)', whiteSpace: 'nowrap' }}>
+                    · 목표 {r.targetReps}회
+                  </span>
+                )}
               </div>
               <div style={{ fontWeight: 500, fontSize: '.72rem', color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>{r.reason}</div>
             </div>

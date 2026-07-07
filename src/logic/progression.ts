@@ -2,6 +2,7 @@ import type { SessionEntry, SetRecord } from '../types'
 import {
   PROGRESSION_CONSECUTIVE, PROGRESSION_WINDOW, REP_TOL, STUCK_MARGIN,
   DELOAD_PCT, MAX_BUMP_STEPS, CEILING_RECENT_DAYS, CEIL_MIN, CEIL_MAX, WEIGHT_EPS,
+  BIG_JUMP_FRAC, PATTERN_RECENT_N, PATTERN_MIN_SESSIONS,
 } from './suggestionConstants'
 
 /** 목표별 반복수 범위(더블 프로그레션 하한·상한). */
@@ -86,13 +87,24 @@ export function sessionReps(entry: SessionEntry, inc: number): number | null {
   return Math.round(median(at.map((s) => s.reps)))
 }
 
+/** 최근 세션 reps의 일관된 패턴(중앙값). 표본 부족하거나 들쭉날쭉(중앙값 ±REP_TOL 이탈 2회 이상)이면 null. */
+function consistentReps(repsChrono: number[]): number | null {
+  const recent = repsChrono.slice(-PATTERN_RECENT_N)
+  if (recent.length < PATTERN_MIN_SESSIONS) return null
+  const m = Math.round(median(recent))
+  const near = recent.filter((r) => Math.abs(r - m) <= REP_TOL).length
+  return near >= recent.length - 1 ? m : null
+}
+
 /**
  * 개인 천장 학습: 과거에 "무게를 올린" 시점의 직전(OLD) 무게 reps를 표본으로 모아 중앙값.
  * 증량 이력 없으면 콜드스타트(목표범위 상한 range.hi), lowConfidence. 클램프도 목표범위 기준.
+ * 단(P0-4) 사용자의 일관된 작업 reps가 목표범위 밖이면(늘 5회 5×5·늘 20회+ 고반복) 범위로 강제하지
+ * 않고 그 패턴을 따른다 — 코치가 아니라 기록앱("너를 따라간다"). patternOut이 그 표시.
  */
 export function learnCeiling(
   history: { date: string; entry: SessionEntry }[], inc: number, range: RepRange,
-): { ceiling: number; lowConfidence: boolean } {
+): { ceiling: number; lowConfidence: boolean; patternOut: boolean } {
   const band = sameBand(inc)
   const chrono = [...history].reverse() // oldest → newest
   const pts = chrono
@@ -109,14 +121,17 @@ export function learnCeiling(
     const recent = gap <= CEILING_RECENT_DAYS // 오래된 시기는 지금을 정의 못 함
     if (realBump && sane && recent) samples.push(prev.reps) // OLD 무게의 reps = 천장 표본
   }
+  const pattern = consistentReps(pts.map((p) => p.reps))
+  const patternOut = pattern != null && (pattern < range.lo || pattern > range.hi)
   if (samples.length === 0) {
-    return { ceiling: clampN(range.hi, CEIL_MIN, CEIL_MAX), lowConfidence: true } // 콜드 = 목표범위 상한
+    const cold = patternOut && pattern != null ? pattern : range.hi // 콜드 = 패턴 없으면 목표범위 상한
+    return { ceiling: clampN(cold, CEIL_MIN, CEIL_MAX), lowConfidence: true, patternOut }
   }
   const sorted = [...samples].sort((a, b) => a - b)
   const core = sorted.length >= 4 ? sorted.slice(1, -1) : sorted // ≥4면 1상·1하 트림
   let c = Math.round(median(core))
-  c = clampN(c, range.lo, range.hi + 4) // 목표범위 기준 band(개인차로 상한 약간 위까지 허용)
-  return { ceiling: clampN(c, CEIL_MIN, CEIL_MAX), lowConfidence: samples.length === 1 }
+  if (!patternOut) c = clampN(c, range.lo, range.hi + 4) // 목표범위 기준 band(개인차로 상한 약간 위까지 허용)
+  return { ceiling: clampN(c, CEIL_MIN, CEIL_MAX), lowConfidence: samples.length === 1, patternOut }
 }
 
 /** 최신부터 같은 작업무게가 이어지는 구간의 reps(최신우선). band 밖이거나 null이면 멈춘다. */
@@ -146,7 +161,13 @@ export function decideProgression(
   history: { date: string; entry: SessionEntry }[], inc: number, range: RepRange,
 ): Decision & { lowConfidence: boolean } {
   const base = workingWeight(history[0].entry.sets)
-  const { ceiling, lowConfidence } = learnCeiling(history, inc, range)
+  const { ceiling: learned, lowConfidence, patternOut } = learnCeiling(history, inc, range)
+  // P0-2: 증분이 현재 무게 대비 큰 점프(경량·고립, 예 레터럴 5→7.5kg=+50%)면 천장을 목표범위
+  // 상한까지 올려 늦게 증량 → 점프 후 붕괴(톱니) 완화. 단 범위 밖 패턴(P0-4)은 그대로 따른다.
+  const bigJump = base > 0 && inc > 0 && inc / base > BIG_JUMP_FRAC
+  const ceiling = bigJump && !patternOut ? Math.max(learned, range.hi) : learned
+  // P0-4: 저반복 패턴이면 하한도 천장 아래로 — 늘 5회(5×5)를 "너무 무거움(stuck)"으로 오판하지 않는다.
+  const floor = Math.min(range.lo, ceiling)
   const run = sameWeightRun(history, inc)
   const r0 = run[0] ?? null
   const r1 = run[1] ?? null
@@ -162,15 +183,15 @@ export function decideProgression(
     const reason = gap > CEILING_RECENT_DAYS ? 'returned' : 'decline'
     return { kind: 'deload', weight: deloadWeight(), ceiling, lastReps: r0, reason, lowConfidence }
   }
-  // (B) STUCK-LOW — 정체인데 목표범위 하한보다 낮음 = 너무 무거움(목표별).
-  if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 <= range.lo - STUCK_MARGIN) {
+  // (B) STUCK-LOW — 정체인데 하한(floor)보다 낮음 = 너무 무거움(목표별·패턴 존중).
+  if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 <= floor - STUCK_MARGIN) {
     return { kind: 'deload', weight: deloadWeight(), ceiling, lastReps: r0, reason: 'stuck', lowConfidence }
   }
   // (C) BUMP — 천장(목표 reps)에 도달한 채 정체. 증량은 천장을 실제로 찍어야(조기발화 방지),
-  //     정체 판정만 ±1회 슬랙. 리셋은 목표범위 하한.
+  //     정체 판정만 ±1회 슬랙. 리셋은 하한(저반복 패턴이면 그 천장).
   if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 >= ceiling) {
     const weight = roundToIncrement(base + inc, inc)
-    return { kind: 'bump', weight, repsReset: range.lo, ceiling, lastReps: r0, lowConfidence }
+    return { kind: 'bump', weight, repsReset: floor, ceiling, lastReps: r0, lowConfidence }
   }
   // (D) BUILD — 아직 천장 전, 또는 같은무게 기록 부족.
   return { kind: 'build', ceiling, lastReps: r0, lowConfidence }

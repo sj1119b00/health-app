@@ -36,6 +36,11 @@ export const REP_RANGE: Record<TrainingGoal, { lo: number; hi: number }> = {
   endurance: { lo: 12, hi: 20 },
 }
 
+// ── v2.2 엔진 보정 (설계 §4.3 P0: specs/2026-06-29-unified-progression-formula-design.md) ──
+export const BIG_JUMP_FRAC = 0.15     // 증분/현재무게가 이 비율 초과면 큰 점프(경량·고립) → 천장을 상한 근처로 올려 늦게 증량(톱니 완화)
+export const PATTERN_RECENT_N = 6     // 사용자 reps 패턴 판정에 쓰는 최근 세션 수
+export const PATTERN_MIN_SESSIONS = 3 // 패턴 판정 최소 표본(그 미만이면 패턴 없음)
+
 // ── 디트레이닝 (보수적 기본값: 보고서 D-2, 정확 %는 미검증) ──
 export const DETRAIN_GRACE_DAYS = 21 // 이 일수 이하면 감량 없음(근력 ~3주 유지)
 export const DETRAIN_PER_WEEK = 0.025 // 임계 후 주당 감량 비율

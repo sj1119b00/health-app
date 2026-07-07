@@ -108,6 +108,8 @@ export default function Workout() {
 
   // 시작 제안 모달: 대기 중인 루틴 시작 정보
   const [pending, setPending] = useState<{ built: { id: number; name: string; entries: WorkEntry[] }; rows: StartSuggestionRow[] } | null>(null)
+  // §4.2: 부위는 계속 훈련 중인데 이 종목만 오래 쉰 경우 카드에 보일 중립 한 줄. 닫으면 이번 운동 동안 숨김.
+  const [cardNotes, setCardNotes] = useState<Record<number, string>>({})
   const [allSessions, setAllSessions] = useState<Session[]>([])
   const [goalSettings, setGoalSettings] = useState<Settings | null>(null)
 
@@ -421,8 +423,11 @@ export default function Workout() {
     const built = { id: r.id, name: r.name, entries: buildEntriesFrom(r, perf) }
     // 무게 추천 끔(suggestWeight===false)이면 시작 제안 모달을 띄우지 않는다(지난번 무게로 미리채움·참고표시는 유지).
     // now(현재 시각)는 호출부(effect·핸들러)에서 넘긴다 — 렌더 중 Date.now() 호출을 피한다.
-    const rows = settings.suggestWeight === false ? [] : buildStartSuggestions(r, sessions, exMap, settings, now, perf)
-    if (rows.length > 0) { setPending({ built, rows }); return }
+    const sugg = settings.suggestWeight === false
+      ? { rows: [], cardNotes: {} }
+      : buildStartSuggestions(r, sessions, exMap, settings, now, perf)
+    setCardNotes(sugg.cardNotes)
+    if (sugg.rows.length > 0) { setPending({ built, rows: sugg.rows }); return }
     commitStart(built, settings.bodyLogEnabled === true)
   }
 
@@ -437,15 +442,16 @@ export default function Workout() {
     void saveSettings(next)
   }
 
-  // 모달 "선택 적용하고 시작": 선택한 운동 무게 반영 + 거절 연속 리셋(수락)
-  function applyPending(weightById: Record<number, number>) {
+  // 모달 "선택 적용하고 시작": 선택한 운동 무게·목표횟수 반영 + 거절 연속 리셋(수락)
+  function applyPending(applyById: Record<number, { weight: number; reps?: number }>) {
     if (!pending) return
     const entries = pending.built.entries.map((e) => {
-      const nw = weightById[e.exerciseId]
-      if (nw == null || nw <= 0 || e.setTargets) return e
+      const a = applyById[e.exerciseId]
+      if (a == null || a.weight <= 0 || e.setTargets) return e
+      const nr = a.reps
       const drafts = (e.drafts ?? e.sets.map(() => ({ weight: e.targetWeight, reps: e.targetReps })))
-        .map((d, i) => (e.sets[i] == null ? { weight: nw, reps: d.reps } : d))
-      return { ...e, targetWeight: nw, drafts }
+        .map((d, i) => (e.sets[i] == null ? { weight: a.weight, reps: nr ?? d.reps } : d))
+      return { ...e, targetWeight: a.weight, ...(nr != null && nr > 0 ? { targetReps: nr } : {}), drafts }
     })
     commitStart({ ...pending.built, entries })
     setPending(null)
@@ -1176,6 +1182,22 @@ export default function Workout() {
           <button className="small" aria-label="운동 메뉴" onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}
             style={{ padding: '4px 9px', lineHeight: 1, fontWeight: 800, color: 'var(--muted)', flex: '0 0 auto' }}>⋯</button>
         </div>
+
+        {cardNotes[focusEx.exerciseId] && (
+          <div className="row" style={{
+            gap: 8, alignItems: 'center', margin: '6px 0 2px', padding: '8px 11px',
+            background: 'var(--surface-50)', borderRadius: 10,
+          }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: 'var(--slate-600)', lineHeight: 1.5 }}>
+              {cardNotes[focusEx.exerciseId]}
+            </span>
+            <button aria-label="안내 닫기"
+              onClick={() => setCardNotes((n) => { const { [focusEx.exerciseId]: _, ...rest } = n; return rest })}
+              style={{ padding: '2px 6px', minHeight: 0, border: 'none', background: 'transparent', boxShadow: 'none', color: 'var(--muted)', fontWeight: 800, fontSize: 13, flex: '0 0 auto' }}>
+              ✕
+            </button>
+          </div>
+        )}
 
         <ExerciseMemo value={focusEx.note ?? ''} onChange={(v) => setEntryNote(focusIdx, v)} />
 
