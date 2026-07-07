@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllSessions } from '../repo'
 import type { Session } from '../types'
-import { gritSeries, gritToday, gritTier, gritStateLine, GRIT_GAIN } from '../logic/grit'
+import { gritSeries, gritToday, gritTier, gritStateLine } from '../logic/grit'
 
 type Range = 'week' | 'month' | 'all'
 const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, all: 3650 }
@@ -103,14 +103,14 @@ export default function Grit() {
         )}
       </div>
 
-      {/* 그릿 지수란? (간단 설명 — 상승치만, 감소 수치는 비노출) */}
+      {/* 그릿 지수란? (간단 설명 — 수치·규칙 디테일 비노출, 어떻게 오르는지는 쓰면서 발견하게) */}
       <div className="card" style={{ marginTop: 12 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)', marginBottom: 8 }}>그릿 지수란?</div>
         <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>꾸준히 운동한 나의 근성을 숫자로 보여줘요.</p>
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
-          <li>운동한 날마다 올라요 — 꾸준히 이어가면 <b style={{ color: 'var(--ink)' }}>+1에서 +{GRIT_GAIN}까지</b> 커져요 (하루 한 번)</li>
-          <li>운동을 안 하면 조금씩 내려가요 — 복귀한 날은 회복분까지 더해져 더 크게 올라요</li>
-          <li><b style={{ color: 'var(--ink)' }}>3일 이상 쉬면</b> 다음 운동은 +1부터 다시 시작하고, 더 길어지면 그릿도 떨어져요 — 오늘 운동으로 지켜요!</li>
+          <li>운동을 완료하면 지수가 올라가요</li>
+          <li>운동을 오래 안 하면 조금씩 내려가요</li>
+          <li>운동이 지속될수록 <b style={{ color: 'var(--ink)' }}>점점 더 많이</b> 올라가요</li>
         </ul>
       </div>
     </div>

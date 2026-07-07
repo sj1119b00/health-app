@@ -14,13 +14,15 @@ describe('Grit 화면', () => {
     await waitFor(() => expect(screen.getByText(/GRIT/)).toBeTruthy())
   })
 
-  it('간단 설명(+6·3일 경고)은 있지만 감소 수치는 노출하지 않는다', async () => {
+  it('간단 설명은 질적으로만 — 상승·감소 수치와 규칙 디테일은 노출하지 않는다', async () => {
     await addSession({ routineId: 1, date: new Date().toISOString(), note: '', entries: [], origin: 'workout' })
     render(<MemoryRouter><Grit /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText(/그릿 지수란/)).toBeTruthy())
-    expect(screen.getByText(/3일 이상 쉬면/)).toBeTruthy()       // 3일 경고(리셋+감소) 노출
-    expect(screen.getAllByText(/\+6/).length).toBeGreaterThan(0) // 상승치 +6 노출
+    expect(screen.getByText(/운동을 완료하면 지수가 올라가요/)).toBeTruthy()
+    expect(screen.getByText(/점점 더 많이/)).toBeTruthy()        // 지속 보상은 질적으로만
+    expect(screen.queryByText(/\+\d/)).toBeNull()               // 상승 수치 비노출
     expect(screen.queryByText(/−2|−4/)).toBeNull()              // 감소 수치 비노출
+    expect(screen.queryByText(/3일/)).toBeNull()                // 리셋·유예 일수 비노출
     expect(screen.queryByText('규칙')).toBeNull()               // 옛 규칙 나열 아님
   })
 })

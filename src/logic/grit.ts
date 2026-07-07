@@ -117,8 +117,8 @@ export function gritStateLine(sessions: Session[], today: Date): string {
   if (d === null) return '오늘 운동하면 그릿이 쌓여요'
   if (d === 0) return '오늘 운동 완료! 내일도 이어가요'
   if (d < GRIT_GRACE_DAYS) return `휴식 ${d}일째 — 아직 그대로예요 · 오늘 운동하면 올라요`
-  // 유예 마지막 날: 오늘 쉬면 내일부터 감소 + 상승폭 리셋. 강하게 오늘 운동을 유도.
-  if (d === GRIT_GRACE_DAYS) return '오늘 안 하면 그릿이 떨어지고 상승폭도 +1부터 다시예요 · 오늘 꼭 운동하세요'
+  // 유예 마지막 날: 오늘 쉬면 내일부터 감소 + 상승폭 리셋. 수치는 숨기고 강하게 오늘 운동만 유도.
+  if (d === GRIT_GRACE_DAYS) return '오늘 운동 안 하면 그릿이 떨어져요 · 오늘 꼭 운동하세요'
   if (d <= GRIT_LATE_AFTER_DAYS) return `휴식 ${d}일째 — 그릿이 천천히 내려가고 있어요`
   return `휴식 ${d}일째 — 감소가 빨라졌어요`
 }
