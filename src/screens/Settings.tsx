@@ -6,6 +6,7 @@ import { getSettings, saveSettings, exportAllJson, importAllSafely, undoLastImpo
 import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { hardRefresh } from '../lib/refresh'
+import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
 import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon } from '../components/icons'
@@ -53,15 +54,7 @@ export default function Settings() {
   }
 
   async function doExport() {
-    const json = await exportAllJson()
-    const blob = new Blob([json], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `health-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    markBackedUp()
+    await downloadBackupFile()
     setLastBackup(getLastBackupAt())
   }
 
