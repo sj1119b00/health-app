@@ -92,4 +92,19 @@ describe('homeBackupNotice', () => {
       firstSessionAt: '2026-05-01T00:00:00Z', snoozedUntil: null, noticeShown: false, now,
     })).toBe('first-snapshot')
   })
+  it('스누즈 만료 직후(밀리초 정밀도 무관)엔 다시 stale', () => {
+    expect(homeBackupNotice({
+      times: T('2026-06-01T00:00:00Z', null, null),
+      firstSessionAt: '2026-05-01T00:00:00Z',
+      snoozedUntil: '2026-07-08T12:00:00Z', // now와 같은 시각(초 단위 표기)
+      noticeShown: true, now: new Date('2026-07-08T12:00:00.500Z'),
+    })).toBe('stale')
+  })
+  it('정확히 7일 경과 시점부터 stale (>= 경계)', () => {
+    expect(homeBackupNotice({
+      times: T('2026-07-01T12:00:00Z', null, null),
+      firstSessionAt: '2026-06-01T00:00:00Z', snoozedUntil: null,
+      noticeShown: true, now: new Date('2026-07-08T12:00:00Z'),
+    })).toBe('stale')
+  })
 })

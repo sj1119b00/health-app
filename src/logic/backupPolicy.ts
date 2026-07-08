@@ -41,7 +41,7 @@ export function homeBackupNotice(a: {
 }): HomeBackupNotice {
   if (a.times.snapshotAt != null && !a.noticeShown) return 'first-snapshot'
   if (a.firstSessionAt == null) return null // 기록이 없으면 넛지도 없음
-  if (a.snoozedUntil != null && a.now.toISOString() < a.snoozedUntil) return null
+  if (a.snoozedUntil != null && a.now.getTime() < new Date(a.snoozedUntil).getTime()) return null
   const base = latestBackupAt(a.times) ?? a.firstSessionAt // 백업 전무 = 첫 기록 시점 기준
   const days = (a.now.getTime() - new Date(base).getTime()) / 86_400_000
   return days >= NUDGE_AFTER_DAYS ? 'stale' : null
