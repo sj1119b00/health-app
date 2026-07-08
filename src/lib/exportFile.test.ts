@@ -18,7 +18,7 @@ describe('downloadBackupFile', () => {
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:x')
     globalThis.URL.revokeObjectURL = vi.fn()
 
-    await downloadBackupFile(new Date(2026, 6, 8, 9))
+    await downloadBackupFile(new Date(Date.UTC(2026, 6, 8)))
     expect(clicks).toEqual(['health-backup-2026-07-08.json'])
     expect(getLastBackupAt()).not.toBeNull()
   })
