@@ -1,6 +1,6 @@
 import { exportAll } from '../repo'
 import { serializeBackup } from '../logic/backup'
-import { saveLocalSnapshot } from './localSnapshot'
+import { saveLocalSnapshot, isLocalSnapshotSupported } from './localSnapshot'
 
 let running = false
 
@@ -10,6 +10,9 @@ let running = false
  */
 export async function runAutoBackup(): Promise<void> {
   if (running) return
+  // 활성 목적지가 없으면(웹·iOS: 폰 저장 미지원) 낭비 export를 건너뛴다.
+  // 2단계에서 드라이브 연결 시 조건에 `|| isDriveConnected()`를 추가한다.
+  if (!isLocalSnapshotSupported()) return
   running = true
   try {
     const data = await exportAll()
