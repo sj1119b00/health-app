@@ -74,7 +74,7 @@ public class LocalBackupPlugin extends Plugin {
             String sel = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
             com.getcapacitor.JSArray files = new com.getcapacitor.JSArray();
             try (Cursor c = resolver.query(collection, new String[]{ MediaStore.MediaColumns.DISPLAY_NAME },
-                    sel, new String[]{ REL_PATH, "FitMate-%" }, null)) {
+                    sel, new String[]{ REL_PATH, "FitMate-백업-%" }, null)) {
                 while (c != null && c.moveToNext()) files.put(c.getString(0));
             }
             JSObject ret = new JSObject();
