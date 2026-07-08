@@ -120,3 +120,18 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     expect(s.note).toBe('옮김')
   })
 })
+
+describe('Settings 자동 저장 상태 행 (안드로이드 전용)', () => {
+  it('웹에서는 자동 저장 행이 안 보인다', async () => {
+    renderSettings()
+    await screen.findByText('데이터 내보내기')
+    expect(screen.queryByText('자동 저장')).not.toBeInTheDocument()
+  })
+
+  it('안드로이드에서는 자동 저장 상태 행이 보인다', async () => {
+    vi.spyOn(await import('../lib/localSnapshot'), 'isLocalSnapshotSupported').mockReturnValue(true)
+    renderSettings()
+    expect(await screen.findByText('자동 저장')).toBeInTheDocument()
+    expect(screen.getByText(/마지막 자동 저장/)).toBeInTheDocument()
+  })
+})

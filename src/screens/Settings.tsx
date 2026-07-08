@@ -9,9 +9,10 @@ import { hardRefresh } from '../lib/refresh'
 import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
-import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon } from '../components/icons'
+import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon } from '../components/icons'
 import { endDemo } from '../lib/demo'
-import { markBackedUp, getLastBackupAt, backupAgeLabel } from '../lib/backupStatus'
+import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt } from '../lib/backupStatus'
+import { isLocalSnapshotSupported } from '../lib/localSnapshot'
 
 // 목표별 보조 라벨(예: "72% · 10회") — 세그먼트 컨트롤의 작은 설명줄.
 const GOAL_DETAIL: Record<TrainingGoal, string> = {
@@ -34,7 +35,7 @@ export default function Settings() {
   const [lastBackup, setLastBackup] = useState<string | null>(getLastBackupAt())
   const [backupJson, setBackupJson] = useState('')
   const [goalOpen, setGoalOpen] = useState(false)
-  const [dataPanel, setDataPanel] = useState<'export' | 'import' | null>(null)
+  const [dataPanel, setDataPanel] = useState<'export' | 'import' | 'snapshot' | null>(null)
   const [canUndo, setCanUndo] = useState(hasPreImportSnapshot)
 
   useEffect(() => { void getSettings().then(setS) }, [])
@@ -186,6 +187,28 @@ export default function Settings() {
         기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.
       </p>
       <div className="menu-group">
+        {/* 자동 저장 상태 (안드로이드 앱 전용) */}
+        {isLocalSnapshotSupported() && (
+          <>
+            <button className="menurow" onClick={() => setDataPanel((p) => (p === 'snapshot' ? null : 'snapshot'))} aria-expanded={dataPanel === 'snapshot'}>
+              <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ShieldIcon /></span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="mr-label">자동 저장</span>
+                <span className="mr-sub" style={{ display: 'block' }}>마지막 자동 저장: {backupAgeLabel(getSnapshotAt())}</span>
+              </span>
+              <span className="mr-chev">{dataPanel === 'snapshot' ? '▴' : '▾'}</span>
+            </button>
+            {dataPanel === 'snapshot' && (
+              <div style={panelBox}>
+                <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: 0 }}>
+                  운동을 끝낼 때마다 기록 전체가 폰의 Documents/FitMate 폴더에 자동 저장돼요.
+                  최근 5개를 보관해요. 복원은 "데이터 불러오기 → 파일로 불러오기"에서 하면 돼요.
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
         {/* 데이터 내보내기 (펼침) */}
         <button className="menurow" onClick={() => setDataPanel((p) => (p === 'export' ? null : 'export'))} aria-expanded={dataPanel === 'export'}>
           <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ExportIcon /></span>
