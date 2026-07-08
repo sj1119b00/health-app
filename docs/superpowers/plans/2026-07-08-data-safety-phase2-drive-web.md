@@ -1294,7 +1294,7 @@ import 추가: `isDriveAvailable, isDriveConnected, getDriveAccount, connectDriv
 
 ```tsx
   const snoozed = getNudgeSnoozedUntil()
-  if (notice?.startsWith('drive-') && snoozed != null && now.toISOString() < snoozed) return null
+  if (notice?.startsWith('drive-') && snoozed != null && now.getTime() < new Date(snoozed).getTime()) return null
 ```
 
 import 추가: `connectDrive, isDriveAvailable, isDriveConnected` (lib/googleAuth), `clearDriveIssue, getDriveIssue` (lib/backupStatus), `runAutoBackup` (lib/backupRun). `homeBackupNotice` 호출 인자에 `driveIssue: getDriveIssue()`가 Task 3에서 이미 추가됐는지 확인.
