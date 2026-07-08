@@ -129,9 +129,10 @@ describe('Settings 자동 저장 상태 행 (안드로이드 전용)', () => {
   })
 
   it('안드로이드에서는 자동 저장 상태 행이 보인다', async () => {
-    vi.spyOn(await import('../lib/localSnapshot'), 'isLocalSnapshotSupported').mockReturnValue(true)
+    const spy = vi.spyOn(await import('../lib/localSnapshot'), 'isLocalSnapshotSupported').mockReturnValue(true)
     renderSettings()
     expect(await screen.findByText('자동 저장')).toBeInTheDocument()
     expect(screen.getByText(/마지막 자동 저장/)).toBeInTheDocument()
+    spy.mockRestore()
   })
 })
