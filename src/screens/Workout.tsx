@@ -29,6 +29,7 @@ import { onRecAccept, onRecDecline } from '../logic/recDecline'
 import StartSuggestModal from '../components/StartSuggestModal'
 import BodyCompPrompt, { type BodyCompInput } from '../components/BodyCompPrompt'
 import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkEntry, type SetDraft } from '../lib/activeWorkout'
+import { runAutoBackup } from '../lib/backupRun'
 
 // 자유 운동: 루틴 없이 시작해서 그때그때 운동을 담아 기록한다. 루틴을 통째로 가져올 수도 있다.
 type WorkEntry = ActiveWorkEntry
@@ -746,6 +747,7 @@ export default function Workout() {
     // 전후 리플레이가 세션 날짜에 못 미쳐 gain이 0으로 잘못 잡히는 창을 없앤다.
     await addSession({ routineId: sessionRoutineId, date: now.toISOString(), entries, note: note.trim(), durationSec, origin: 'workout' })
     clearActiveWorkout()
+    void runAutoBackup() // 자동 백업 (fire-and-forget — 종료 연출을 기다리게 하지 않음)
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
     let doneSets = 0
     let totalVolume = 0
