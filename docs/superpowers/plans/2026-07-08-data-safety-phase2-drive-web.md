@@ -973,13 +973,27 @@ export async function downloadDriveBackup(id: string): Promise<string> {
 
 - [ ] **Step 4: backupRun에 드라이브 단계 추가**
 
-`src/lib/backupRun.ts`의 스냅샷 줄 다음에:
+**먼저 1단계에서 추가된 활성-목적지 가드를 드라이브까지 포함하도록 완화한다.** 1단계 Task 6 fix로 `runAutoBackup` 맨 위에 다음 조기 리턴이 들어가 있다:
+
+```ts
+  if (!isLocalSnapshotSupported()) return
+```
+
+이를 드라이브 연결도 활성 목적지로 인정하도록 바꾼다(안 그러면 드라이브 연결한 웹/아이폰 사용자가 조기 리턴돼 업로드가 안 됨):
+
+```ts
+  if (!isLocalSnapshotSupported() && !isDriveConnected()) return
+```
+
+그리고 스냅샷 줄 다음에 드라이브 업로드를 추가:
 
 ```ts
     if (isDriveConnected()) await uploadDriveBackup(JSON.stringify(data)) // 드라이브는 compact JSON (스펙)
 ```
 
-import 추가: `import { isDriveConnected } from './googleAuth'`, `import { uploadDriveBackup } from './driveBackup'`
+import 추가: `import { isDriveConnected } from './googleAuth'`, `import { uploadDriveBackup } from './driveBackup'` (`isLocalSnapshotSupported`는 1단계에서 이미 import됨)
+
+`src/lib/backupRun.test.ts`의 기존 가드 테스트("폰 저장 미지원이면 건너뛴다")도 갱신: 드라이브 미연결까지 함께여야 건너뛰도록 `isDriveConnected` 모킹을 false로 두고, 드라이브만 연결된 경우엔 export가 일어나는 케이스를 추가한다.
 
 `src/lib/backupRun.test.ts`에 케이스 추가:
 
