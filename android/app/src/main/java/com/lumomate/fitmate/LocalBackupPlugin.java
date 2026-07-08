@@ -64,4 +64,39 @@ public class LocalBackupPlugin extends Plugin {
         }
         return null;
     }
+
+    @PluginMethod
+    public void list(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29) { call.reject("unsupported"); return; }
+        try {
+            ContentResolver resolver = getContext().getContentResolver();
+            Uri collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            String sel = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
+            com.getcapacitor.JSArray files = new com.getcapacitor.JSArray();
+            try (Cursor c = resolver.query(collection, new String[]{ MediaStore.MediaColumns.DISPLAY_NAME },
+                    sel, new String[]{ REL_PATH, "FitMate-%" }, null)) {
+                while (c != null && c.moveToNext()) files.put(c.getString(0));
+            }
+            JSObject ret = new JSObject();
+            ret.put("files", files);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("list failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void remove(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29) { call.reject("unsupported"); return; }
+        String fileName = call.getString("fileName");
+        if (fileName == null) { call.reject("fileName required"); return; }
+        try {
+            ContentResolver resolver = getContext().getContentResolver();
+            Uri target = findByName(resolver, fileName);
+            if (target != null) resolver.delete(target, null, null);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("remove failed: " + e.getMessage());
+        }
+    }
 }
