@@ -11,6 +11,7 @@ import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { isTourSeen } from '../lib/tour'
 import { GUIDE_TOUR_ID } from './Guide'
 import GritCard from '../components/GritCard'
+import BackupNudge from '../components/BackupNudge'
 
 // 홈 화면 안내는 종합 사용 설명서(Guide, /guide)로 일원화했다. 별도 홈 코치마크는 없다.
 
@@ -117,6 +118,9 @@ export default function Home() {
           <button className="hchip muted-chip" onClick={() => setDemoCleaned(false)}>확인</button>
         </div>
       )}
+
+      {/* 백업 안내: 첫 자동저장 안내 또는 7일 경과 넛지 (조건 아닐 땐 안 뜸) */}
+      <BackupNudge sessions={sessions.filter((s) => !demoRoutineIds.has(s.routineId))} now={now} />
 
       {/* 진행 중인 운동 (있을 때만) */}
       {hasActive && active && (() => {
