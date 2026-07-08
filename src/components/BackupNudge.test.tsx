@@ -1,10 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import BackupNudge from './BackupNudge'
 import { markBackedUp, markSnapshotDone, markSnapshotNoticeShown, getNudgeSnoozedUntil } from '../lib/backupStatus'
 import type { Session } from '../types'
 
-vi.mock('../lib/exportFile', () => ({ downloadBackupFile: vi.fn(async () => {}) }))
+// downloadBackupFile은 실제로 markBackedUp을 호출해 타임스탬프를 갱신한다(프로덕션 동작 재현).
+// 테스트의 now와 동일한 시각을 하드코딩해야 한다 — outer scope 변수(now)를 factory에서
+// 참조하면 vitest의 훅 규칙(hoisting) 위반이라 리터럴로 고정한다.
+vi.mock('../lib/exportFile', () => ({
+  downloadBackupFile: vi.fn(async () => {
+    const { markBackedUp } = await import('../lib/backupStatus')
+    markBackedUp(new Date('2026-07-08T12:00:00Z'))
+  }),
+}))
 
 const S = (date: string): Session =>
   ({ id: 1, routineId: 1, date, entries: [], note: '' } as unknown as Session)
@@ -26,6 +34,7 @@ describe('BackupNudge', () => {
     fireEvent.click(screen.getByText('지금 내보내기'))
     const { downloadBackupFile } = await import('../lib/exportFile')
     expect(downloadBackupFile).toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByText(/백업한 지 7일이 지났어요/)).not.toBeInTheDocument())
   })
 
   it('X를 누르면 7일 스누즈되고 사라진다', () => {

@@ -46,7 +46,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
       <p className="small-muted" style={{ margin: '4px 0 10px' }}>
         폰이 바뀌거나 문제가 생겨도 기록을 지키려면 백업해 두세요.
       </p>
-      <button className="primary block" onClick={() => { void downloadBackupFile().then(rerender) }}>
+      <button className="primary block" onClick={() => { void downloadBackupFile(now).then(rerender) }}>
         지금 내보내기
       </button>
     </div>
