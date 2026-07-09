@@ -11,13 +11,14 @@ vi.mock('../lib/googleAuth', () => ({
   getDriveAccount: vi.fn(() => null as string | null),
   connectDrive: vi.fn(async () => null),
   disconnectDrive: vi.fn(async () => {}),
+  preloadGis: vi.fn(),
 }))
 vi.mock('../lib/driveBackup', () => ({
   uploadDriveBackup: vi.fn(async () => true),
   listDriveBackups: vi.fn(async () => []),
   downloadDriveBackup: vi.fn(async () => '{}'),
 }))
-import { isDriveAvailable, isDriveConnected, getDriveAccount } from '../lib/googleAuth'
+import { isDriveAvailable, isDriveConnected, getDriveAccount, preloadGis } from '../lib/googleAuth'
 
 beforeEach(async () => {
   cleanup()
@@ -158,6 +159,16 @@ describe('Settings 구글 드라이브 백업 행', () => {
     renderSettings()
     fireEvent.click(await screen.findByText('구글 드라이브 백업'))
     expect(screen.getByText('구글 계정 연결')).toBeInTheDocument()
+  })
+
+  it('드라이브 패널을 열면 GIS를 미리 불러온다(팝업 차단 방지)', async () => {
+    vi.mocked(isDriveAvailable).mockReturnValue(true)
+    vi.mocked(isDriveConnected).mockReturnValue(false)
+    vi.mocked(preloadGis).mockClear()
+    renderSettings()
+    expect(preloadGis).not.toHaveBeenCalled() // 패널 열기 전엔 호출 안 함
+    fireEvent.click(await screen.findByText('구글 드라이브 백업'))
+    expect(preloadGis).toHaveBeenCalled()
   })
 
   it('드라이브 연동됨: 계정·지금 백업·복원·해제가 보인다', async () => {

@@ -13,7 +13,7 @@ import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshI
 import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt, getDriveBackupAt, getDriveIssue } from '../lib/backupStatus'
 import { isLocalSnapshotSupported } from '../lib/localSnapshot'
-import { isDriveAvailable, getDriveAccount, connectDrive, disconnectDrive } from '../lib/googleAuth'
+import { isDriveAvailable, getDriveAccount, connectDrive, disconnectDrive, preloadGis } from '../lib/googleAuth'
 import { uploadDriveBackup, listDriveBackups, downloadDriveBackup } from '../lib/driveBackup'
 import type { DriveFile } from '../lib/driveApi'
 
@@ -52,6 +52,9 @@ export default function Settings() {
   const [driveBusy, setDriveBusy] = useState(false)
 
   useEffect(() => { void getSettings().then(setS) }, [])
+
+  // 드라이브 패널을 열면 GIS를 미리 불러둔다 — 연결 팝업이 탭 제스처 안에서 열려 차단을 피한다.
+  useEffect(() => { if (dataPanel === 'drive') preloadGis() }, [dataPanel])
 
   // 목표 세그먼트는 누르면 바로 저장한다.
   async function selectGoal(g: TrainingGoal) {

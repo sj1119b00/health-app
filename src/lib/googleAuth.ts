@@ -41,6 +41,16 @@ function loadGis(): Promise<void> {
 export function isDriveAvailable(): boolean {
   return !!getClientId() && !Capacitor.isNativePlatform()
 }
+
+/**
+ * 연결 팝업이 사용자 탭 제스처 안에서 열리도록 GIS를 미리 불러둔다(드라이브 화면 진입 시 호출).
+ * 미리 안 불러두면 첫 연결에서 loadGis 네트워크 대기 뒤에 팝업이 떠, 제스처가 소진돼
+ * 브라우저가 팝업을 차단한다 — 특히 iOS 홈화면 PWA. 실패는 무시(실제 연결 때 재시도).
+ */
+export function preloadGis(): void {
+  if (!isDriveAvailable()) return
+  void loadGis().catch(() => { /* 무시 */ })
+}
 export function getDriveAccount(): string | null {
   try { return localStorage.getItem(KEY_ACCOUNT) } catch { return null }
 }
