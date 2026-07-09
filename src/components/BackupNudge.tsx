@@ -1,29 +1,61 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { Session } from '../types'
 import { homeBackupNotice } from '../logic/backupPolicy'
 import {
   getBackupTimes, getNudgeSnoozedUntil, snoozeNudge,
-  isSnapshotNoticeShown, markSnapshotNoticeShown, getDriveIssue,
+  isSnapshotNoticeShown, markSnapshotNoticeShown, getDriveIssue, clearDriveIssue,
 } from '../lib/backupStatus'
 import { downloadBackupFile } from '../lib/exportFile'
+import { connectDrive, isDriveAvailable, isDriveConnected } from '../lib/googleAuth'
+import { runAutoBackup } from '../lib/backupRun'
 
-/** 홈 백업 안내 카드: 첫 자동저장 안내 또는 "백업 7일 경과" 넛지. 조건이 아니면 null. */
+/** 홈 백업 안내 카드: 첫 자동저장 안내, 드라이브 이슈, 또는 "백업 7일 경과" 넛지. 조건이 아니면 null. */
 export default function BackupNudge({ sessions, now }: { sessions: Session[]; now: Date }) {
+  const navigate = useNavigate()
   const [, bump] = useState(0) // localStorage 변경 후 리렌더용
   const rerender = () => bump((n) => n + 1)
 
   const firstSessionAt = sessions.length
     ? sessions.map((s) => s.date).sort()[0]
     : null
+  const snoozedUntil = getNudgeSnoozedUntil()
   const notice = homeBackupNotice({
     times: getBackupTimes(),
     firstSessionAt,
-    snoozedUntil: getNudgeSnoozedUntil(),
+    snoozedUntil,
     noticeShown: isSnapshotNoticeShown(),
     driveIssue: getDriveIssue(),
     now,
   })
   if (notice === null) return null
+
+  // homeBackupNotice는 스누즈를 드라이브 이슈에 적용하지 않는다(조용히 죽어있지 않기 — 스펙).
+  // 문제 상태 배너 전용으로 여기서만 스누즈를 적용한다.
+  if (notice.startsWith('drive-') && snoozedUntil != null && now.getTime() < new Date(snoozedUntil).getTime()) return null
+
+  if (notice === 'drive-pending' || notice === 'drive-reauth' || notice === 'drive-quota') {
+    const text = notice === 'drive-pending' ? '드라이브 백업이 밀려 있어요'
+      : notice === 'drive-reauth' ? '드라이브 연결이 풀렸어요'
+      : '드라이브 용량이 부족해요 — 공간을 비워 주세요'
+    const action = async () => {
+      if (notice === 'drive-reauth') { if (await connectDrive()) clearDriveIssue() }
+      else await runAutoBackup()
+      rerender()
+    }
+    return (
+      <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+        <span style={{ fontSize: 18 }}>☁️</span>
+        <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--slate-600)' }}>{text}</span>
+        {notice !== 'drive-quota' && (
+          <button className="hchip" style={{ background: 'var(--accent)', color: '#fff' }} onClick={() => void action()}>
+            {notice === 'drive-reauth' ? '다시 연결' : '지금 백업'}
+          </button>
+        )}
+        <button aria-label="닫기" className="hchip muted-chip" onClick={() => { snoozeNudge(now, 1); rerender() }}>✕</button>
+      </div>
+    )
+  }
 
   if (notice === 'first-snapshot') {
     return (
@@ -50,6 +82,12 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
       <button className="primary block" onClick={() => { void downloadBackupFile(now).then(rerender) }}>
         지금 내보내기
       </button>
+      {isDriveAvailable() && !isDriveConnected() && (
+        <button className="block" onClick={() => navigate('/settings')}
+          style={{ marginTop: 6, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--accent)' }}>
+          ☁️ 드라이브 연동하면 자동으로 백업돼요
+        </button>
+      )}
     </div>
   )
 }

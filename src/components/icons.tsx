@@ -164,3 +164,12 @@ export function ShieldIcon({ size }: { size?: number }) {
     </Svg>
   )
 }
+
+/** 구글 드라이브 백업(구름) */
+export function CloudIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M17.5 18a4.5 4.5 0 0 0 .4-9 6 6 0 0 0-11.6 1.6A4 4 0 0 0 7 18h10.5z" />
+    </Svg>
+  )
+}

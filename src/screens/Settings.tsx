@@ -2,17 +2,20 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Settings as SettingsT, TrainingGoal } from '../types'
 import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
-import { getSettings, saveSettings, exportAllJson, importAllSafely, undoLastImport } from '../repo'
+import { getSettings, saveSettings, exportAllJson, importAllSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
 import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { hardRefresh } from '../lib/refresh'
 import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
-import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon } from '../components/icons'
+import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon, CloudIcon } from '../components/icons'
 import { endDemo } from '../lib/demo'
-import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt } from '../lib/backupStatus'
+import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt, getDriveBackupAt, getDriveIssue } from '../lib/backupStatus'
 import { isLocalSnapshotSupported } from '../lib/localSnapshot'
+import { isDriveAvailable, getDriveAccount, connectDrive, disconnectDrive } from '../lib/googleAuth'
+import { uploadDriveBackup, listDriveBackups, downloadDriveBackup } from '../lib/driveBackup'
+import type { DriveFile } from '../lib/driveApi'
 
 // 목표별 보조 라벨(예: "72% · 10회") — 세그먼트 컨트롤의 작은 설명줄.
 const GOAL_DETAIL: Record<TrainingGoal, string> = {
@@ -27,6 +30,13 @@ const panelBox: CSSProperties = {
   borderRadius: 14, padding: 14,
 }
 
+// 드라이브 백업 실패 사유를 사용자 문구로. issue가 null이면(성공/미시도) 호출부에서 부르지 않는다.
+function driveIssueMessage(issue: ReturnType<typeof getDriveIssue>): string {
+  if (issue === 'quota') return '드라이브 용량이 부족해요. 드라이브 공간을 비우고 다시 시도해 주세요.'
+  if (issue === 'reauth') return '드라이브 연결이 풀렸어요. 다시 연결해 주세요.'
+  return '백업하지 못했어요. 잠시 후 다시 시도해 주세요.'
+}
+
 // 설정 = 진짜 환경설정만. 기능 진입점은 각 소속 화면(루틴 탭·기록 신체 탭)으로 옮겼다.
 // 단일 페이지를 .section-title 소제목으로만 구분한다(허브·하위 화면 없음).
 export default function Settings() {
@@ -35,8 +45,11 @@ export default function Settings() {
   const [lastBackup, setLastBackup] = useState<string | null>(getLastBackupAt())
   const [backupJson, setBackupJson] = useState('')
   const [goalOpen, setGoalOpen] = useState(false)
-  const [dataPanel, setDataPanel] = useState<'export' | 'import' | 'snapshot' | null>(null)
+  const [dataPanel, setDataPanel] = useState<'export' | 'import' | 'snapshot' | 'drive' | null>(null)
   const [canUndo, setCanUndo] = useState(hasPreImportSnapshot)
+  const [driveAccount, setDriveAccountState] = useState<string | null>(getDriveAccount())
+  const [driveBackups, setDriveBackups] = useState<DriveFile[] | null>(null) // null = 목록 안 불러옴
+  const [driveBusy, setDriveBusy] = useState(false)
 
   useEffect(() => { void getSettings().then(setS) }, [])
 
@@ -117,6 +130,58 @@ export default function Settings() {
     }
   }
 
+  // 연결: 성공 시 새 폰 복원 제안 (기록이 비어 있고 백업이 있으면 — 자동 노출 철학)
+  async function doConnectDrive() {
+    setDriveBusy(true)
+    try {
+      const acct = await connectDrive()
+      if (!acct) { alert('연결에 실패했어요. 팝업이 차단됐는지 확인해 주세요.'); return }
+      setDriveAccountState(acct.email)
+      const sessions = await listAllSessions()
+      if (sessions.length === 0) {
+        const backups = await listDriveBackups().catch(() => [])
+        if (backups.length > 0) {
+          const when = backups[0].createdTime ? new Date(backups[0].createdTime).toLocaleDateString() : backups[0].name
+          if (confirm(`이 계정에 ${when} 백업이 있어요. 복원할까요?`)) {
+            const json = await downloadDriveBackup(backups[0].id)
+            await runImport(json)
+          }
+        }
+      }
+    } finally { setDriveBusy(false) }
+  }
+
+  async function doDriveBackupNow() {
+    setDriveBusy(true)
+    try {
+      const json = JSON.stringify(await exportAll())
+      if (await uploadDriveBackup(json)) alert('드라이브에 백업했어요.')
+      else alert(driveIssueMessage(getDriveIssue()))
+    } finally { setDriveBusy(false) }
+  }
+
+  async function doLoadDriveBackups() {
+    setDriveBusy(true)
+    try { setDriveBackups(await listDriveBackups()) }
+    catch (e) { alert((e as Error).message) }
+    finally { setDriveBusy(false) }
+  }
+
+  async function doRestoreDrive(f: DriveFile) {
+    setDriveBusy(true)
+    try { await runImport(await downloadDriveBackup(f.id)) }
+    catch (e) { alert('불러올 수 없어요: ' + (e as Error).message) }
+    finally { setDriveBusy(false) }
+  }
+
+  async function doDisconnectDrive() {
+    // 스펙: 숨김 데이터 소실 경로(드라이브 설정에서 직접 삭제)를 여기서 한 줄 안내
+    if (!confirm('드라이브 연결을 해제할까요?\n드라이브에 있는 기존 백업은 지워지지 않아요.\n(백업 삭제는 구글 드라이브 설정 › 앱 관리에서만 할 수 있어요)')) return
+    await disconnectDrive()
+    setDriveAccountState(null)
+    setDriveBackups(null)
+  }
+
   return (
     <div>
       <h1>설정</h1>
@@ -187,6 +252,63 @@ export default function Settings() {
         기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.
       </p>
       <div className="menu-group">
+        {/* 구글 드라이브 백업 (웹 전용 v1) */}
+        {isDriveAvailable() && (
+          <>
+            <button className="menurow" onClick={() => setDataPanel((p) => (p === 'drive' ? null : 'drive'))} aria-expanded={dataPanel === 'drive'}>
+              <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><CloudIcon /></span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="mr-label">구글 드라이브 백업</span>
+                <span className="mr-sub" style={{ display: 'block' }}>
+                  {driveAccount ? `마지막 백업: ${backupAgeLabel(getDriveBackupAt())}` : '폰을 잃어버려도 기록 지키기'}
+                </span>
+              </span>
+              <span className="mr-chev">{dataPanel === 'drive' ? '▴' : '▾'}</span>
+            </button>
+            {dataPanel === 'drive' && (
+              <div style={panelBox}>
+                {!driveAccount ? (
+                  <>
+                    <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
+                      운동을 끝낼 때마다 기록을 암호화해 내 구글 드라이브에 자동 백업해요.
+                      이 앱이 만든 백업만 접근하는 권한이라 드라이브의 다른 파일은 볼 수 없어요.
+                    </p>
+                    <button className="primary block" disabled={driveBusy} onClick={() => void doConnectDrive()}>구글 계정 연결</button>
+                  </>
+                ) : (
+                  <>
+                    <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
+                      연결됨 · {driveAccount}
+                      {getDriveIssue() && <><br />⚠ {driveIssueMessage(getDriveIssue())}</>}
+                    </p>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button disabled={driveBusy} onClick={() => void doDriveBackupNow()}
+                        style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}>지금 백업</button>
+                      <button disabled={driveBusy} onClick={() => void doLoadDriveBackups()}
+                        style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}>백업에서 복원</button>
+                    </div>
+                    {driveBackups != null && (
+                      <div style={{ marginTop: 10 }}>
+                        {driveBackups.length === 0 && <p className="small-muted" style={{ margin: 0 }}>아직 백업이 없어요.</p>}
+                        {driveBackups.map((f) => (
+                          <button key={f.id} className="block" disabled={driveBusy} onClick={() => void doRestoreDrive(f)}
+                            style={{ marginTop: 6, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)', textAlign: 'left' }}>
+                            {f.createdTime ? new Date(f.createdTime).toLocaleString() : f.name} · {Math.max(1, Math.round(f.size / 1024))}KB
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button className="block" disabled={driveBusy} onClick={() => void doDisconnectDrive()}
+                      style={{ marginTop: 10, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-500)' }}>
+                      연결 해제
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
         {/* 자동 저장 상태 (안드로이드 앱 전용) */}
         {isLocalSnapshotSupported() && (
           <>

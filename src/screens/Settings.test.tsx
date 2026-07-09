@@ -5,6 +5,20 @@ import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises } from '../repo'
 import Settings from './Settings'
 
+vi.mock('../lib/googleAuth', () => ({
+  isDriveAvailable: vi.fn(() => false),
+  isDriveConnected: vi.fn(() => false),
+  getDriveAccount: vi.fn(() => null as string | null),
+  connectDrive: vi.fn(async () => null),
+  disconnectDrive: vi.fn(async () => {}),
+}))
+vi.mock('../lib/driveBackup', () => ({
+  uploadDriveBackup: vi.fn(async () => true),
+  listDriveBackups: vi.fn(async () => []),
+  downloadDriveBackup: vi.fn(async () => '{}'),
+}))
+import { isDriveAvailable, isDriveConnected, getDriveAccount } from '../lib/googleAuth'
+
 beforeEach(async () => {
   cleanup()
   localStorage.clear()
@@ -134,5 +148,34 @@ describe('Settings 자동 저장 상태 행 (안드로이드 전용)', () => {
     expect(await screen.findByText('자동 저장')).toBeInTheDocument()
     expect(screen.getByText(/마지막 자동 저장/)).toBeInTheDocument()
     spy.mockRestore()
+  })
+})
+
+describe('Settings 구글 드라이브 백업 행', () => {
+  it('드라이브 미연동: 연결 버튼이 보인다', async () => {
+    vi.mocked(isDriveAvailable).mockReturnValue(true)
+    vi.mocked(isDriveConnected).mockReturnValue(false)
+    renderSettings()
+    fireEvent.click(await screen.findByText('구글 드라이브 백업'))
+    expect(screen.getByText('구글 계정 연결')).toBeInTheDocument()
+  })
+
+  it('드라이브 연동됨: 계정·지금 백업·복원·해제가 보인다', async () => {
+    vi.mocked(isDriveAvailable).mockReturnValue(true)
+    vi.mocked(isDriveConnected).mockReturnValue(true)
+    vi.mocked(getDriveAccount).mockReturnValue('u@gmail.com')
+    renderSettings()
+    fireEvent.click(await screen.findByText('구글 드라이브 백업'))
+    expect(screen.getByText(/u@gmail\.com/)).toBeInTheDocument()
+    expect(screen.getByText('지금 백업')).toBeInTheDocument()
+    expect(screen.getByText('백업에서 복원')).toBeInTheDocument()
+    expect(screen.getByText('연결 해제')).toBeInTheDocument()
+  })
+
+  it('웹이 아니거나 클라이언트 ID가 없으면 드라이브 행이 없다', async () => {
+    vi.mocked(isDriveAvailable).mockReturnValue(false)
+    renderSettings()
+    await screen.findByText('데이터 내보내기')
+    expect(screen.queryByText('구글 드라이브 백업')).not.toBeInTheDocument()
   })
 })

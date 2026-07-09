@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import BackupNudge from './BackupNudge'
-import { markBackedUp, markSnapshotDone, markSnapshotNoticeShown, getNudgeSnoozedUntil } from '../lib/backupStatus'
+import { markBackedUp, markSnapshotDone, markSnapshotNoticeShown, getNudgeSnoozedUntil, setDriveIssue } from '../lib/backupStatus'
 import type { Session } from '../types'
 
 // downloadBackupFile은 실제로 markBackedUp을 호출해 타임스탬프를 갱신한다(프로덕션 동작 재현).
@@ -18,18 +19,22 @@ const S = (date: string): Session =>
   ({ id: 1, routineId: 1, date, entries: [], note: '' } as unknown as Session)
 const now = new Date('2026-07-08T12:00:00Z')
 
+function renderNudge(sessions: Session[]) {
+  return render(<MemoryRouter><BackupNudge sessions={sessions} now={now} /></MemoryRouter>)
+}
+
 describe('BackupNudge', () => {
   beforeEach(() => localStorage.clear())
 
   it('기록이 없으면 아무것도 렌더하지 않는다', () => {
-    const { container } = render(<BackupNudge sessions={[]} now={now} />)
+    const { container } = renderNudge([])
     expect(container).toBeEmptyDOMElement()
   })
 
   it('백업 7일 경과면 넛지가 뜨고, 내보내기를 누르면 파일 다운로드 후 사라진다', async () => {
     markBackedUp(new Date('2026-06-25T00:00:00Z'))
     markSnapshotNoticeShown()
-    render(<BackupNudge sessions={[S('2026-06-01T00:00:00Z')]} now={now} />)
+    renderNudge([S('2026-06-01T00:00:00Z')])
     expect(screen.getByText(/백업한 지 7일이 지났어요/)).toBeInTheDocument()
     fireEvent.click(screen.getByText('지금 내보내기'))
     const { downloadBackupFile } = await import('../lib/exportFile')
@@ -40,7 +45,7 @@ describe('BackupNudge', () => {
   it('X를 누르면 7일 스누즈되고 사라진다', () => {
     markBackedUp(new Date('2026-06-25T00:00:00Z'))
     markSnapshotNoticeShown()
-    render(<BackupNudge sessions={[S('2026-06-01T00:00:00Z')]} now={now} />)
+    renderNudge([S('2026-06-01T00:00:00Z')])
     fireEvent.click(screen.getByLabelText('닫기'))
     expect(getNudgeSnoozedUntil()).not.toBeNull()
     expect(screen.queryByText(/백업한 지/)).not.toBeInTheDocument()
@@ -48,9 +53,29 @@ describe('BackupNudge', () => {
 
   it('첫 스냅샷 성공 후엔 안내 카드가 넛지보다 우선하고, 확인 시 다시 안 뜬다', () => {
     markSnapshotDone(new Date('2026-07-08T10:00:00Z'))
-    render(<BackupNudge sessions={[S('2026-06-01T00:00:00Z')]} now={now} />)
+    renderNudge([S('2026-06-01T00:00:00Z')])
     expect(screen.getByText(/폰에 자동 백업/)).toBeInTheDocument()
     fireEvent.click(screen.getByText('확인'))
     expect(screen.queryByText(/자동 백업/)).not.toBeInTheDocument()
+  })
+
+  it('드라이브 백업이 밀려 있으면 한 탭 배너', () => {
+    setDriveIssue('pending')
+    renderNudge([S('2026-06-01T00:00:00Z')])
+    expect(screen.getByText(/드라이브 백업이 밀려 있어요/)).toBeInTheDocument()
+    expect(screen.getByText('지금 백업')).toBeInTheDocument()
+  })
+
+  it('재연결 필요 배너', () => {
+    setDriveIssue('reauth')
+    renderNudge([S('2026-06-01T00:00:00Z')])
+    expect(screen.getByText(/드라이브 연결이 풀렸어요/)).toBeInTheDocument()
+    expect(screen.getByText('다시 연결')).toBeInTheDocument()
+  })
+
+  it('용량 부족 배너', () => {
+    setDriveIssue('quota')
+    renderNudge([S('2026-06-01T00:00:00Z')])
+    expect(screen.getByText(/드라이브 용량이 부족해요/)).toBeInTheDocument()
   })
 })
