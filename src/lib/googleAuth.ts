@@ -2,10 +2,14 @@ import { Capacitor } from '@capacitor/core'
 import { getDriveUser } from './driveApi'
 import { clearDriveIssue } from './backupStatus'
 
+// 구글 드라이브 백업용 OAuth 웹 클라이언트 ID.
+// 공개값이고 승인된 도메인(health-app-coral-six.vercel.app / localhost)에서만 동작하도록
+// 콘솔에서 잠겨 있어, 빌드에 그대로 박아도 안전하다. 배포 시 Vercel 환경변수 없이도 켜진다.
+const DEFAULT_CLIENT_ID = '932747218484-u326efhs06bj7d21fuo9ljbt9uuhve14.apps.googleusercontent.com'
 // 함수로 읽는다(모듈 최상단 상수 X): 테스트에서 vi.stubEnv가 모듈 임포트 호이스팅보다
 // 나중에 실행돼, 최상단에서 한 번만 읽으면 undefined로 굳어버린다.
 function getClientId(): string | undefined {
-  return import.meta.env.VITE_GOOGLE_CLIENT_ID
+  return import.meta.env.VITE_GOOGLE_CLIENT_ID ?? DEFAULT_CLIENT_ID
 }
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
 const KEY_ACCOUNT = 'health:driveAccount'
