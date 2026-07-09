@@ -72,6 +72,19 @@ describe('uploadDriveBackup', () => {
     await uploadDriveBackup('{}')
     expect(getDriveIssue()).toBe('quota')
   })
+
+  it('DriveApiError가 아닌 에러도 pending', async () => {
+    uploadMock.mockRejectedValueOnce(new Error('network down'))
+    expect(await uploadDriveBackup('{}')).toBe(false)
+    expect(getDriveIssue()).toBe('pending')
+  })
+
+  it('보존 정리 실패해도 업로드 성공은 그대로', async () => {
+    listMock.mockRejectedValueOnce(new Error('list failed'))
+    expect(await uploadDriveBackup('{}')).toBe(true)
+    expect(getDriveIssue()).toBeNull()
+    expect(getDriveBackupAt()).not.toBeNull()
+  })
 })
 
 describe('downloadDriveBackup', () => {

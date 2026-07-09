@@ -54,6 +54,14 @@ describe('runAutoBackup', () => {
     expect(JSON.parse(json).version).toBe(1)
   })
 
+  it('폰 저장 미지원이어도 드라이브 연결돼 있으면 업로드한다', async () => {
+    supportedMock.mockReturnValueOnce(false)
+    driveConnected = true
+    await runAutoBackup()
+    // 구 가드(if (!isLocalSnapshotSupported()) return)였다면 여기서 조기 종료돼 실패한다.
+    expect(driveUploadMock).toHaveBeenCalledTimes(1)
+  })
+
   it('미연결이면 드라이브 단계는 건너뛴다', async () => {
     driveConnected = false
     await runAutoBackup()
