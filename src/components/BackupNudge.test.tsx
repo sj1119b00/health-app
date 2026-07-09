@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import BackupNudge from './BackupNudge'
-import { markBackedUp, markSnapshotDone, markSnapshotNoticeShown, getNudgeSnoozedUntil, setDriveIssue } from '../lib/backupStatus'
+import { markBackedUp, markSnapshotDone, markSnapshotNoticeShown, getNudgeSnoozedUntil, getDriveIssue, setDriveIssue } from '../lib/backupStatus'
 import type { Session } from '../types'
 
 // downloadBackupFile은 실제로 markBackedUp을 호출해 타임스탬프를 갱신한다(프로덕션 동작 재현).
@@ -13,6 +13,11 @@ vi.mock('../lib/exportFile', () => ({
     const { markBackedUp } = await import('../lib/backupStatus')
     markBackedUp(new Date('2026-07-08T12:00:00Z'))
   }),
+}))
+vi.mock('../lib/googleAuth', () => ({
+  isDriveAvailable: vi.fn(() => false),
+  isDriveConnected: vi.fn(() => false),
+  connectDrive: vi.fn(async () => null as { email: string } | null),
 }))
 
 const S = (date: string): Session =>
@@ -71,6 +76,29 @@ describe('BackupNudge', () => {
     renderNudge([S('2026-06-01T00:00:00Z')])
     expect(screen.getByText(/드라이브 연결이 풀렸어요/)).toBeInTheDocument()
     expect(screen.getByText('다시 연결')).toBeInTheDocument()
+  })
+
+  it('재연결 성공하면 이슈가 풀리고 배너가 사라진다', async () => {
+    const { connectDrive } = await import('../lib/googleAuth')
+    vi.mocked(connectDrive).mockResolvedValueOnce({ email: 'user@gmail.com' })
+    setDriveIssue('reauth')
+    renderNudge([S('2026-06-01T00:00:00Z')])
+    fireEvent.click(screen.getByText('다시 연결'))
+    await waitFor(() => expect(screen.queryByText(/드라이브 연결이 풀렸어요/)).not.toBeInTheDocument())
+    expect(connectDrive).toHaveBeenCalledTimes(1)
+    expect(getDriveIssue()).toBeNull()
+  })
+
+  it('재연결 실패하면 알림을 띄우고 배너는 그대로 남는다', async () => {
+    const { connectDrive } = await import('../lib/googleAuth')
+    vi.mocked(connectDrive).mockResolvedValueOnce(null)
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    setDriveIssue('reauth')
+    renderNudge([S('2026-06-01T00:00:00Z')])
+    fireEvent.click(screen.getByText('다시 연결'))
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('연결에 실패했어요. 팝업이 차단됐는지 확인해 주세요.'))
+    expect(screen.getByText(/드라이브 연결이 풀렸어요/)).toBeInTheDocument()
+    alertSpy.mockRestore()
   })
 
   it('용량 부족 배너', () => {
