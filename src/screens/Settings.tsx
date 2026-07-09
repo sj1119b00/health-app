@@ -280,19 +280,6 @@ export default function Settings() {
             <span className="mr-sub" style={{ display: 'block' }}>업데이트가 바로 안 보일 때 · 운동 기록은 유지돼요</span>
           </span>
         </button>
-
-        {/* SPIKE: 검증 후 제거 */}
-        <button className="menurow" onClick={() => {
-          void import('@capacitor/core').then(async ({ registerPlugin }) => {
-            const p = registerPlugin<{ write(o: { fileName: string; data: string }): Promise<{ uri: string }> }>('LocalBackup')
-            try {
-              const r = await p.write({ fileName: `FitMate-스파이크-${Date.now()}.json`, data: '{"spike":true}' })
-              alert('성공: ' + r.uri)
-            } catch (e) { alert('실패: ' + (e as Error).message) }
-          })
-        }}>
-          <span className="mr-label">[SPIKE] Documents 쓰기 테스트</span>
-        </button>
       </div>
 
       <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>버전 {__BUILD__}</div>
