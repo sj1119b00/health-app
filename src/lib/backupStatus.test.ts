@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import {
   markSnapshotDone, getSnapshotAt, markDriveBackupDone, getDriveBackupAt,
   snoozeNudge, getNudgeSnoozedUntil, isSnapshotNoticeShown, markSnapshotNoticeShown,
-  getBackupTimes, markBackedUp, getLastBackupAt, backupAgeLabel
+  getBackupTimes, markBackedUp, getLastBackupAt, backupAgeLabel,
+  setDriveIssue, getDriveIssue, clearDriveIssue,
 } from './backupStatus'
 
 beforeEach(() => localStorage.clear())
@@ -67,5 +68,15 @@ describe('백업 시각 확장 키', () => {
       snapshotAt: '2026-07-02T00:00:00.000Z',
       driveAt: null,
     })
+  })
+
+  it('드라이브 이슈 플래그', () => {
+    expect(getDriveIssue()).toBeNull()
+    setDriveIssue('pending')
+    expect(getDriveIssue()).toBe('pending')
+    setDriveIssue('reauth')
+    expect(getDriveIssue()).toBe('reauth')
+    clearDriveIssue()
+    expect(getDriveIssue()).toBeNull()
   })
 })

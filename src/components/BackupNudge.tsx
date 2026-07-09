@@ -3,7 +3,7 @@ import type { Session } from '../types'
 import { homeBackupNotice } from '../logic/backupPolicy'
 import {
   getBackupTimes, getNudgeSnoozedUntil, snoozeNudge,
-  isSnapshotNoticeShown, markSnapshotNoticeShown,
+  isSnapshotNoticeShown, markSnapshotNoticeShown, getDriveIssue,
 } from '../lib/backupStatus'
 import { downloadBackupFile } from '../lib/exportFile'
 
@@ -20,6 +20,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
     firstSessionAt,
     snoozedUntil: getNudgeSnoozedUntil(),
     noticeShown: isSnapshotNoticeShown(),
+    driveIssue: getDriveIssue(),
     now,
   })
   if (notice === null) return null

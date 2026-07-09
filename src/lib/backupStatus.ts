@@ -1,4 +1,4 @@
-import type { BackupTimes } from '../logic/backupPolicy'
+import type { BackupTimes, DriveIssue } from '../logic/backupPolicy'
 
 const KEY = 'health:lastBackupAt'
 
@@ -56,4 +56,20 @@ export function markSnapshotNoticeShown(): void {
 
 export function getBackupTimes(): BackupTimes {
   return { manualAt: getLastBackupAt(), snapshotAt: getSnapshotAt(), driveAt: getDriveBackupAt() }
+}
+
+const KEY_DRIVE_ISSUE = 'health:driveIssue'
+
+/** 드라이브 백업 문제 상태 — 배너·설정에 노출해 조용한 실패를 막는다 */
+export function setDriveIssue(issue: DriveIssue): void {
+  try { localStorage.setItem(KEY_DRIVE_ISSUE, issue) } catch { /* 무시 */ }
+}
+export function getDriveIssue(): DriveIssue | null {
+  try {
+    const v = localStorage.getItem(KEY_DRIVE_ISSUE)
+    return v === 'pending' || v === 'reauth' || v === 'quota' ? v : null
+  } catch { return null }
+}
+export function clearDriveIssue(): void {
+  try { localStorage.removeItem(KEY_DRIVE_ISSUE) } catch { /* 무시 */ }
 }

@@ -24,21 +24,36 @@ export function snapshotFileName(now: Date): string {
   return `FitMate-백업-${y}-${m}-${d}.json`
 }
 
+export type DriveIssue = 'pending' | 'reauth' | 'quota'
+
+/** 드라이브 백업 파일명. ISO에서 파일명 금지 문자를 치환 — 사전순=시간순 유지. */
+export function driveBackupFileName(now: Date): string {
+  return `fitmate-backup-${now.toISOString().replace(/[:.]/g, '-')}.enc`
+}
+
 /** 보존 개수를 넘는 오래된 파일명 목록(삭제 대상). 파일명이 날짜라 사전순=시간순. */
 export function pruneNames(names: string[], keep: number): string[] {
   return names.slice().sort().reverse().slice(keep)
 }
 
-export type HomeBackupNotice = 'first-snapshot' | 'stale' | null
+export type HomeBackupNotice =
+  | 'first-snapshot' | 'stale'
+  | 'drive-pending' | 'drive-reauth' | 'drive-quota'
+  | null
 
-/** 홈에 보여줄 백업 안내. 첫 스냅샷 안내 > 7일 경과 넛지 > 없음. */
+/** 홈에 보여줄 백업 안내. 드라이브 이슈 > 첫 스냅샷 안내 > 7일 경과 넛지 > 없음. */
 export function homeBackupNotice(a: {
   times: BackupTimes
   firstSessionAt: string | null // 데모 제외 가장 오래된 세션 (없으면 null)
   snoozedUntil: string | null
   noticeShown: boolean // 첫 스냅샷 안내를 이미 봤는가
+  driveIssue: DriveIssue | null
   now: Date
 }): HomeBackupNotice {
+  // 드라이브 문제는 행동이 필요하므로 최우선 (조용히 죽어있지 않기 — 스펙)
+  if (a.driveIssue === 'reauth') return 'drive-reauth'
+  if (a.driveIssue === 'quota') return 'drive-quota'
+  if (a.driveIssue === 'pending') return 'drive-pending'
   if (a.times.snapshotAt != null && !a.noticeShown) return 'first-snapshot'
   if (a.firstSessionAt == null) return null // 기록이 없으면 넛지도 없음
   if (a.snoozedUntil != null && a.now.getTime() < new Date(a.snoozedUntil).getTime()) return null
