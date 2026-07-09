@@ -155,7 +155,7 @@ export default function Settings() {
     setDriveBusy(true)
     try {
       const json = JSON.stringify(await exportAll())
-      if (await uploadDriveBackup(json)) alert('드라이브에 백업했어요.')
+      if (await uploadDriveBackup(json, new Date(), true)) alert('드라이브에 백업했어요.')
       else alert(driveIssueMessage(getDriveIssue()))
     } finally { setDriveBusy(false) }
   }

@@ -8,7 +8,8 @@ import {
 } from '../lib/backupStatus'
 import { downloadBackupFile } from '../lib/exportFile'
 import { connectDrive, isDriveAvailable, isDriveConnected } from '../lib/googleAuth'
-import { runAutoBackup } from '../lib/backupRun'
+import { exportAll } from '../repo'
+import { uploadDriveBackup } from '../lib/driveBackup'
 
 /** 홈 백업 안내 카드: 첫 자동저장 안내, 드라이브 이슈, 또는 "백업 7일 경과" 넛지. 조건이 아니면 null. */
 export default function BackupNudge({ sessions, now }: { sessions: Session[]; now: Date }) {
@@ -47,8 +48,9 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
           const acct = await connectDrive()
           if (acct) { clearDriveIssue(); rerender() }
           else alert('연결에 실패했어요. 팝업이 차단됐는지 확인해 주세요.')
-        } else {
-          await runAutoBackup()
+        } else {  // drive-pending (quota has no button)
+          const json = JSON.stringify(await exportAll())
+          await uploadDriveBackup(json, new Date(), true)
           rerender()
         }
       } finally { setBusy(false) }

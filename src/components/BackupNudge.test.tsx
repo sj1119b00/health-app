@@ -19,6 +19,12 @@ vi.mock('../lib/googleAuth', () => ({
   isDriveConnected: vi.fn(() => false),
   connectDrive: vi.fn(async () => null as { email: string } | null),
 }))
+vi.mock('../lib/driveBackup', () => ({
+  uploadDriveBackup: vi.fn(async () => true),
+}))
+vi.mock('../repo', () => ({
+  exportAll: vi.fn(async () => ({ version: 1 })),
+}))
 
 const S = (date: string): Session =>
   ({ id: 1, routineId: 1, date, entries: [], note: '' } as unknown as Session)
@@ -69,6 +75,15 @@ describe('BackupNudge', () => {
     renderNudge([S('2026-06-01T00:00:00Z')])
     expect(screen.getByText(/드라이브 백업이 밀려 있어요/)).toBeInTheDocument()
     expect(screen.getByText('지금 백업')).toBeInTheDocument()
+  })
+
+  it('pending 배너의 "지금 백업"은 인터랙티브 토큰으로 업로드를 재시도한다', async () => {
+    const { uploadDriveBackup } = await import('../lib/driveBackup')
+    setDriveIssue('pending')
+    renderNudge([S('2026-06-01T00:00:00Z')])
+    fireEvent.click(screen.getByText('지금 백업'))
+    await waitFor(() => expect(uploadDriveBackup).toHaveBeenCalled())
+    expect(vi.mocked(uploadDriveBackup).mock.calls[0][2]).toBe(true)
   })
 
   it('재연결 필요 배너', () => {

@@ -12,9 +12,10 @@ import { markDriveBackupDone, setDriveIssue, clearDriveIssue } from './backupSta
  * 백업 JSON을 암호화해 드라이브 appDataFolder에 올린다.
  * 반드시 사용자 제스처 흐름 안에서 호출(토큰 재발급 제약). 실패는 이슈 플래그로 남긴다.
  */
-export async function uploadDriveBackup(compactJson: string, now: Date = new Date()): Promise<boolean> {
+export async function uploadDriveBackup(compactJson: string, now: Date = new Date(), interactive = false): Promise<boolean> {
   if (!isDriveConnected()) return false
-  const token = await requestDriveToken({ silent: true })
+  let token = await requestDriveToken({ silent: true })
+  if (!token && interactive) token = await requestDriveToken({ silent: false })
   if (!token) { setDriveIssue('pending'); return false }
   try {
     const envelope = await sealBackup(compactJson, APP_BACKUP_KEY, now)

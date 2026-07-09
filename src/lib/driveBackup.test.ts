@@ -61,6 +61,13 @@ describe('uploadDriveBackup', () => {
     expect(getDriveIssue()).toBe('pending')
   })
 
+  it('interactive=true면 silent 실패 후 인터랙티브 토큰으로 재시도해 성공', async () => {
+    tokenMock.mockImplementation(async (o: { silent: boolean }) => (o.silent ? null : 'tok'))
+    expect(await uploadDriveBackup('{}', new Date(), true)).toBe(true)
+    expect(uploadMock).toHaveBeenCalledTimes(1)
+    expect(getDriveIssue()).toBeNull()
+  })
+
   it('401이면 reauth', async () => {
     uploadMock.mockRejectedValueOnce(new DriveApiError(401, 'unauthorized'))
     await uploadDriveBackup('{}')
