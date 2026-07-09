@@ -1,0 +1,53 @@
+import { sealBackup, openBackup } from '../logic/backupEnvelope'
+import { APP_BACKUP_KEY } from '../logic/backupKey'
+import { driveBackupFileName, pruneNames, DRIVE_KEEP } from '../logic/backupPolicy'
+import { requestDriveToken, isDriveConnected } from './googleAuth'
+import {
+  uploadAppDataFile, listAppDataFiles, deleteAppDataFile, downloadAppDataFile,
+  DriveApiError, type DriveFile,
+} from './driveApi'
+import { markDriveBackupDone, setDriveIssue, clearDriveIssue } from './backupStatus'
+
+/**
+ * 백업 JSON을 암호화해 드라이브 appDataFolder에 올린다.
+ * 반드시 사용자 제스처 흐름 안에서 호출(토큰 재발급 제약). 실패는 이슈 플래그로 남긴다.
+ */
+export async function uploadDriveBackup(compactJson: string, now: Date = new Date()): Promise<boolean> {
+  if (!isDriveConnected()) return false
+  const token = await requestDriveToken({ silent: true })
+  if (!token) { setDriveIssue('pending'); return false }
+  try {
+    const envelope = await sealBackup(compactJson, APP_BACKUP_KEY, now)
+    await uploadAppDataFile(token, driveBackupFileName(now), envelope)
+    try {
+      const files = await listAppDataFiles(token)
+      const del = new Set(pruneNames(files.map((f) => f.name), DRIVE_KEEP))
+      for (const f of files.filter((x) => del.has(x.name))) await deleteAppDataFile(token, f.id)
+    } catch { /* 보존 정리 실패는 업로드 성공에 영향 없음 */ }
+    markDriveBackupDone(now)
+    clearDriveIssue()
+    return true
+  } catch (e) {
+    if (e instanceof DriveApiError && e.status === 401) setDriveIssue('reauth')
+    else if (e instanceof DriveApiError && e.status === 403 && /quota/i.test(e.message)) setDriveIssue('quota')
+    else setDriveIssue('pending')
+    return false
+  }
+}
+
+async function requireToken(): Promise<string> {
+  const t = (await requestDriveToken({ silent: true })) ?? (await requestDriveToken({ silent: false }))
+  if (!t) throw new Error('구글 연결에 실패했어요. 팝업 차단을 확인해 주세요.')
+  return t
+}
+
+/** 복원 화면용 백업 목록 (최신 먼저 — 설정의 제스처 안에서 호출). */
+export async function listDriveBackups(): Promise<DriveFile[]> {
+  return listAppDataFiles(await requireToken())
+}
+
+/** 봉투를 내려받아 열어 평문 백업 JSON을 돌려준다. EnvelopeError는 호출부에서 메시지 처리. */
+export async function downloadDriveBackup(id: string): Promise<string> {
+  const envelope = await downloadAppDataFile(await requireToken(), id)
+  return openBackup(envelope, APP_BACKUP_KEY)
+}
