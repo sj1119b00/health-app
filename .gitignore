@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 .gstack/
 .vercel
+
+# Local env files (구글 클라이언트 ID 등 — 커밋 안 함; .env.local은 *.local로도 커버됨)
+.env
+.env.*
+!.env.example
+.superpowers/
