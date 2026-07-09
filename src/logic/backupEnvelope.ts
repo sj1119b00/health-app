@@ -4,7 +4,12 @@ export const ENVELOPE_FORMAT = 'fitmate-drive-backup'
 export const ENVELOPE_VERSION = 1
 
 export class EnvelopeError extends Error {
-  constructor(public kind: 'format' | 'newer' | 'decrypt', message: string) { super(message) }
+  // 명시 필드 (파라미터 프로퍼티는 erasableSyntaxOnly에서 금지)
+  kind: 'format' | 'newer' | 'decrypt'
+  constructor(kind: 'format' | 'newer' | 'decrypt', message: string) {
+    super(message)
+    this.kind = kind
+  }
 }
 
 // base64 ↔ bytes (1MB급도 안전하게 청크 처리 — 스프레드는 스택 초과 위험)

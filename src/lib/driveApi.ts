@@ -3,7 +3,12 @@
 export interface DriveFile { id: string; name: string; size: number; createdTime: string }
 
 export class DriveApiError extends Error {
-  constructor(public status: number, message: string) { super(message) }
+  // 명시 필드 (파라미터 프로퍼티는 erasableSyntaxOnly에서 금지)
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
 }
 
 const API = 'https://www.googleapis.com/drive/v3'
