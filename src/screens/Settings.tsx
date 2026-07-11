@@ -14,7 +14,7 @@ import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt, getDriveBackupAt, getDriveIssue } from '../lib/backupStatus'
 import { isLocalSnapshotSupported } from '../lib/localSnapshot'
 import { isDriveAvailable, getDriveAccount, connectDrive, disconnectDrive, preloadGis } from '../lib/googleAuth'
-import { uploadDriveBackup, listDriveBackups, downloadDriveBackup } from '../lib/driveBackup'
+import { uploadDriveBackup, listDriveBackups, downloadDriveBackup, getLastDriveErrorDetail } from '../lib/driveBackup'
 import type { DriveFile } from '../lib/driveApi'
 
 // 목표별 보조 라벨(예: "72% · 10회") — 세그먼트 컨트롤의 작은 설명줄.
@@ -159,7 +159,7 @@ export default function Settings() {
     try {
       const json = JSON.stringify(await exportAll())
       if (await uploadDriveBackup(json, new Date(), true)) alert('드라이브에 백업했어요.')
-      else alert(driveIssueMessage(getDriveIssue()))
+      else alert(driveIssueMessage(getDriveIssue()) + '\n\n[진단] ' + getLastDriveErrorDetail())
     } finally { setDriveBusy(false) }
   }
 
