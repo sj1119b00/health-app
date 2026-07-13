@@ -165,7 +165,8 @@ export default function Settings() {
 
   async function doLoadDriveBackups() {
     setDriveBusy(true)
-    try { setDriveBackups(await listDriveBackups()) }
+    // 목록은 최신 1개만 노출 (드라이브 보관은 3개 유지 — 표시만 단순화)
+    try { setDriveBackups((await listDriveBackups()).slice(0, 1)) }
     catch (e) { alert((e as Error).message) }
     finally { setDriveBusy(false) }
   }

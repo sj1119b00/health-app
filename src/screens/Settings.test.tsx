@@ -19,6 +19,7 @@ vi.mock('../lib/driveBackup', () => ({
   downloadDriveBackup: vi.fn(async () => '{}'),
 }))
 import { isDriveAvailable, isDriveConnected, getDriveAccount, preloadGis } from '../lib/googleAuth'
+import { listDriveBackups } from '../lib/driveBackup'
 
 beforeEach(async () => {
   cleanup()
@@ -181,6 +182,23 @@ describe('Settings 구글 드라이브 백업 행', () => {
     expect(screen.getByText('지금 백업')).toBeInTheDocument()
     expect(screen.getByText('백업에서 복원')).toBeInTheDocument()
     expect(screen.getByText('연결 해제')).toBeInTheDocument()
+  })
+
+  it('백업에서 복원: 백업이 여러 개여도 최신 1개만 보인다', async () => {
+    vi.mocked(isDriveAvailable).mockReturnValue(true)
+    vi.mocked(isDriveConnected).mockReturnValue(true)
+    vi.mocked(getDriveAccount).mockReturnValue('u@gmail.com')
+    vi.mocked(listDriveBackups).mockResolvedValue([
+      { id: 'c', name: 'fitmate-2026-07-13.json', size: 3000, createdTime: '2026-07-13T00:00:00Z' },
+      { id: 'b', name: 'fitmate-2026-07-09.json', size: 2000, createdTime: '2026-07-09T00:00:00Z' },
+      { id: 'a', name: 'fitmate-2026-07-01.json', size: 1000, createdTime: '2026-07-01T00:00:00Z' },
+    ])
+    renderSettings()
+    fireEvent.click(await screen.findByText('구글 드라이브 백업'))
+    fireEvent.click(screen.getByText('백업에서 복원'))
+    expect(await screen.findByText(/· 3KB$/)).toBeInTheDocument() // 최신(첫 번째)만
+    expect(screen.queryByText(/· 2KB$/)).toBeNull()
+    expect(screen.queryByText(/· 1KB$/)).toBeNull()
   })
 
   it('웹이 아니거나 클라이언트 ID가 없으면 드라이브 행이 없다', async () => {
