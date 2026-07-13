@@ -3,7 +3,7 @@ import { db } from './db'
 import {
   ensureSettings, getSettings, saveSettings, addExercise, listExercises, ensureDefaultExercises,
   saveRoutine, getRoutine, getLatestSession, addSession, exportAll, importAll,
-  importRoutines, listRoutines, importAllSafely, undoLastImport,
+  importRoutines, listRoutines, importAllSafely, undoLastImport, mergeBackup, mergeBackupSafely,
   addBodyMetric, listBodyMetrics, deleteBodyMetric, latestBodyMetric,
 } from './repo'
 import { parseBackup, type BackupData } from './logic/backup'
@@ -154,6 +154,96 @@ describe('repo', () => {
 
     // 스냅샷 소진 → 두 번째 되돌리기는 false
     expect(await undoLastImport()).toBe(false)
+  })
+
+  it('mergeBackup: 폰 기록은 그대로, 백업에만 있는 세션만 추가(같은 시각은 중복 안 됨)', async () => {
+    // 폰: 백업 이후 5일 더 운동한 상태 흉내
+    await addSession({ routineId: 0, date: '2026-07-01T10:00:00Z', entries: [], note: '공통' })
+    await addSession({ routineId: 0, date: '2026-07-10T10:00:00Z', entries: [], note: '백업 후 기록' })
+
+    const backup: BackupData = {
+      version: 1,
+      exercises: [],
+      routines: [],
+      sessions: [
+        { id: 1, routineId: 0, date: '2026-07-01T10:00:00Z', entries: [], note: '공통' }, // 이미 있음
+        { id: 2, routineId: 0, date: '2026-06-20T10:00:00Z', entries: [], note: '백업에만 있음' },
+      ],
+      settings: [],
+    }
+    const r = await mergeBackup(backup)
+    expect(r.sessions).toBe(1)
+    const dates = (await db.sessions.toArray()).map((s) => s.date).sort()
+    expect(dates).toEqual(['2026-06-20T10:00:00Z', '2026-07-01T10:00:00Z', '2026-07-10T10:00:00Z'])
+  })
+
+  it('mergeBackup: 운동·루틴은 이름 매칭으로 id를 이어주고, 없는 것만 추가', async () => {
+    // 폰: 벤치(id는 폰 기준), "상체" 루틴 보유
+    const benchLocal = await addExercise({ name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 })
+    await saveRoutine({ name: '상체', order: 0, exercises: [{ exerciseId: benchLocal, targetWeight: 60, targetReps: 5, targetSets: 3, restSeconds: 90 }] })
+
+    // 백업: 같은 벤치가 다른 id(7), 새 운동 스쿼트(9), 새 루틴 "하체"(id 3)
+    const backup: BackupData = {
+      version: 1,
+      exercises: [
+        { id: 7, name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 },
+        { id: 9, name: '스쿼트', equipment: 'freeweight', muscle: '하체', incrementKg: 5 },
+      ],
+      routines: [{ id: 3, name: '하체', order: 1, exercises: [{ exerciseId: 9, targetWeight: 80, targetReps: 5, targetSets: 3, restSeconds: 120 }] }],
+      sessions: [{
+        id: 1, routineId: 3, date: '2026-06-20T10:00:00Z', note: '',
+        entries: [{ exerciseId: 7, targetWeight: 60, targetReps: 5, targetSets: 3, sets: [{ status: 'done', weight: 60, reps: 5 }] }],
+      }],
+      settings: [],
+    }
+    const r = await mergeBackup(backup)
+    expect(r.exercises).toBe(1) // 스쿼트만 추가(벤치는 이름 매칭)
+    expect(r.routines).toBe(1)
+    expect(r.sessions).toBe(1)
+    expect((await listExercises()).filter((e) => e.name === '벤치프레스')).toHaveLength(1)
+
+    // 넘어온 세션의 벤치 참조가 폰 벤치 id로 리매핑됨
+    const merged = (await db.sessions.toArray()).find((s) => s.date === '2026-06-20T10:00:00Z')!
+    expect(merged.entries[0].exerciseId).toBe(benchLocal)
+    // 세션의 루틴 참조도 새로 받은 "하체" id로 연결됨
+    const lower = (await listRoutines()).find((x) => x.name === '하체')!
+    expect(merged.routineId).toBe(lower.id)
+    // 새 루틴이 가리키는 스쿼트도 폰에 실제 존재하는 id
+    const squat = (await listExercises()).find((e) => e.name === '스쿼트')!
+    expect(lower.exercises[0].exerciseId).toBe(squat.id)
+  })
+
+  it('mergeBackup: 설정은 폰 것을 유지하고, 체성분은 시각 기준으로 합친다', async () => {
+    await ensureSettings()
+    const s = await getSettings()
+    await saveSettings({ ...s, defaultRestSeconds: 120 })
+    await addBodyMetric({ date: '2026-07-01T00:00:00Z', weightKg: 70 })
+
+    const backup: BackupData = {
+      version: 1, exercises: [], routines: [], sessions: [],
+      settings: [{ id: 1, defaultRestSeconds: 60, goal: 'hypertrophy' }],
+      bodyMetrics: [
+        { id: 1, date: '2026-07-01T00:00:00Z', weightKg: 70 }, // 이미 있음
+        { id: 2, date: '2026-06-01T00:00:00Z', weightKg: 72 },
+      ],
+    }
+    const r = await mergeBackup(backup)
+    expect((await getSettings()).defaultRestSeconds).toBe(120) // 폰 설정 유지
+    expect(r.bodyMetrics).toBe(1)
+    expect(await listBodyMetrics()).toHaveLength(2)
+  })
+
+  it('mergeBackupSafely 후 undoLastImport로 합치기 직전 상태 복구', async () => {
+    await addSession({ routineId: 0, date: '2026-07-10T10:00:00Z', entries: [], note: '' })
+    const backup: BackupData = {
+      version: 1, exercises: [], routines: [],
+      sessions: [{ id: 1, routineId: 0, date: '2026-06-20T10:00:00Z', entries: [], note: '' }],
+      settings: [],
+    }
+    await mergeBackupSafely(backup)
+    expect(await db.sessions.count()).toBe(2)
+    expect(await undoLastImport()).toBe(true)
+    expect((await db.sessions.toArray()).map((s) => s.date)).toEqual(['2026-07-10T10:00:00Z'])
   })
 
   it('체성분 기록: 추가·최신순 조회·최신 1건·삭제', async () => {

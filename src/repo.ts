@@ -1,6 +1,6 @@
 import { db } from './db'
 import {
-  DEFAULT_SETTINGS, incrementFor,
+  DEFAULT_SETTINGS, incrementFor, FREE_ROUTINE_ID,
   type Exercise, type Routine, type RoutineExercise, type Session, type Settings, type BodyMetric,
 } from './types'
 import { DEFAULT_EXERCISES } from './data/defaultExercises'
@@ -187,6 +187,83 @@ export async function importAllSafely(data: BackupData): Promise<void> {
   const current = await exportAllJson() // 교체 전 현재 상태(진행 중 운동 포함)
   savePreImportSnapshot(current)
   await importAll(data)
+}
+
+export interface MergeResult { sessions: number; routines: number; exercises: number; bodyMetrics: number }
+
+/**
+ * 백업을 지우지 않고 합친다: 폰에 이미 있는 것은 그대로 두고, 백업에만 있는 것만 추가.
+ * - 운동·루틴은 이름, 세션·체성분은 기록 시각(date)이 같으면 같은 것으로 본다.
+ * - 백업의 id는 폰과 다를 수 있어 버리고 새로 받되, 세션·루틴이 가리키는 운동 id는 이름 매칭으로 이어준다.
+ * - 설정·진행 중 운동은 폰 것을 유지한다.
+ */
+export async function mergeBackup(data: BackupData): Promise<MergeResult> {
+  const added: MergeResult = { sessions: 0, routines: 0, exercises: 0, bodyMetrics: 0 }
+  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.bodyMetrics], async () => {
+    // 운동: 백업 id → 폰 id 매핑(이름 기준). 없는 운동은 추가.
+    const exByName = new Map((await db.exercises.toArray()).map((e) => [e.name, e.id!]))
+    const exIdMap = new Map<number, number>()
+    for (const ex of data.exercises) {
+      let localId = exByName.get(ex.name)
+      if (localId == null) {
+        const { id: _id, ...rest } = ex
+        localId = await db.exercises.add(rest as Exercise)
+        exByName.set(ex.name, localId)
+        added.exercises++
+      }
+      if (ex.id != null) exIdMap.set(ex.id, localId)
+    }
+    const mapExId = (id: number) => exIdMap.get(id) ?? id
+
+    // 루틴: 이름이 같으면 폰 것 유지, 없으면 추가(가리키는 운동 id 리매핑).
+    const rByName = new Map((await db.routines.toArray()).map((r) => [r.name, r.id!]))
+    const rIdMap = new Map<number, number>()
+    for (const r of data.routines) {
+      let localId = rByName.get(r.name)
+      if (localId == null) {
+        const { id: _id, ...rest } = r
+        localId = await db.routines.add({
+          ...rest,
+          exercises: rest.exercises.map((e) => ({ ...e, exerciseId: mapExId(e.exerciseId) })),
+        } as Routine)
+        rByName.set(r.name, localId)
+        added.routines++
+      }
+      if (r.id != null) rIdMap.set(r.id, localId)
+    }
+
+    // 세션: 시작 시각이 같으면 같은 기록(폰 것 유지 — 폰에서 수정했어도 보존).
+    const localDates = new Set((await db.sessions.toArray()).map((s) => s.date))
+    for (const s of data.sessions) {
+      if (localDates.has(s.date)) continue
+      const { id: _id, ...rest } = s
+      await db.sessions.add({
+        ...rest,
+        // 백업 쪽 루틴이 안 넘어왔으면(지워진 루틴) 자유 기록으로 붙여 기록 자체는 살린다.
+        routineId: s.routineId === FREE_ROUTINE_ID ? FREE_ROUTINE_ID : (rIdMap.get(s.routineId) ?? FREE_ROUTINE_ID),
+        entries: rest.entries.map((en) => ({ ...en, exerciseId: mapExId(en.exerciseId) })),
+      } as Session)
+      added.sessions++
+    }
+
+    // 체성분: 기록 시각 기준.
+    if (Array.isArray(data.bodyMetrics)) {
+      const localBm = new Set((await db.bodyMetrics.toArray()).map((b) => b.date))
+      for (const b of data.bodyMetrics) {
+        if (localBm.has(b.date)) continue
+        const { id: _id, ...rest } = b
+        await db.bodyMetrics.add(rest as BodyMetric)
+        added.bodyMetrics++
+      }
+    }
+  })
+  return added
+}
+
+/** 합치기 전 현재 상태를 떠둔다 — 결과가 이상하면 undoLastImport로 복구. */
+export async function mergeBackupSafely(data: BackupData): Promise<MergeResult> {
+  savePreImportSnapshot(await exportAllJson())
+  return mergeBackup(data)
 }
 
 /** 마지막 불러오기 직전 상태로 되돌린다. 떠둔 스냅샷이 없으면 false. */

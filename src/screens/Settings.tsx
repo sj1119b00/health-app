@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Settings as SettingsT, TrainingGoal } from '../types'
 import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
-import { getSettings, saveSettings, exportAllJson, importAllSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
+import { getSettings, saveSettings, exportAllJson, importAllSafely, mergeBackupSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
 import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { hardRefresh } from '../lib/refresh'
@@ -119,6 +119,37 @@ export default function Settings() {
     }
   }
 
+  // 드라이브 복원: 교체가 아니라 합치기 — 폰 기록은 그대로 두고 백업에만 있는 기록만 가져온다.
+  async function runMerge(json: string) {
+    let data
+    try {
+      data = parseBackup(json)
+    } catch (err) {
+      alert('불러올 수 없어요: ' + (err as Error).message)
+      return
+    }
+    const sum = summarizeBackup(data)
+    const last = sum.lastSessionDate ? new Date(sum.lastSessionDate).toLocaleDateString() : '없음'
+    const msg = [
+      '이 백업을 기록에 합칠까요?', '',
+      `· 백업: 기록 ${sum.sessions}개 · 루틴 ${sum.routines}개`,
+      `· 마지막 기록: ${last}`, '',
+      '폰에 있는 기록은 그대로 두고,',
+      '백업에만 있는 기록을 가져와요.',
+    ].join('\n')
+    if (!confirm(msg)) return
+    try {
+      await endDemo()
+      const r = await mergeBackupSafely(data)
+      setCanUndo(true)
+      alert(r.sessions > 0
+        ? `기록 ${r.sessions}개를 가져왔어요. 폰에 있던 기록은 그대로예요.`
+        : '가져올 새 기록이 없어요. 폰 기록이 이미 백업을 다 담고 있어요.')
+    } catch (err) {
+      alert('불러오기 실패: ' + (err as Error).message)
+    }
+  }
+
   async function undoImport() {
     if (!confirm('불러오기 직전 상태로 되돌릴까요? 방금 불러온 내용은 사라져요.')) return
     try {
@@ -147,7 +178,7 @@ export default function Settings() {
           const when = backups[0].createdTime ? new Date(backups[0].createdTime).toLocaleDateString() : backups[0].name
           if (confirm(`이 계정에 ${when} 백업이 있어요. 복원할까요?`)) {
             const json = await downloadDriveBackup(backups[0].id)
-            await runImport(json)
+            await runMerge(json)
           }
         }
       }
@@ -173,7 +204,7 @@ export default function Settings() {
 
   async function doRestoreDrive(f: DriveFile) {
     setDriveBusy(true)
-    try { await runImport(await downloadDriveBackup(f.id)) }
+    try { await runMerge(await downloadDriveBackup(f.id)) }
     catch (e) { alert('불러올 수 없어요: ' + (e as Error).message) }
     finally { setDriveBusy(false) }
   }
