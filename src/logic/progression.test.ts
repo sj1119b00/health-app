@@ -105,25 +105,24 @@ describe('decideProgression', () => {
     expect(d.kind).toBe('bump')
     if (d.kind === 'bump') { expect(d.weight).toBe(62.5); expect(d.repsReset).toBe(8) }
   })
-  it('deload decline: 반복수 하락', () => {
+  // 감량 제안은 하지 않는다(사용자 결정) — 후퇴/정체는 '유지'로 떨어진다.
+  it('반복수 하락 → 유지(build), 감량 아님', () => {
     const h = [sess('2026-06-10', 60, 6), sess('2026-06-07', 60, 9)]
-    const d = decideProgression(h, 2.5, HYP)
-    expect(d.kind).toBe('deload')
-    if (d.kind === 'deload') expect(d.reason).toBe('decline')
+    expect(decideProgression(h, 2.5, HYP).kind).toBe('build')
   })
-  it('deload stuck: 저반복 정체(너무 무거움)', () => {
+  it('저반복 정체(너무 무거움) → 유지(build), 감량 아님', () => {
     const h = [sess('2026-06-10', 100, 4), sess('2026-06-07', 100, 4)]
-    const d = decideProgression(h, 5, HYP)
-    expect(d.kind).toBe('deload')
-    if (d.kind === 'deload') expect(d.reason).toBe('stuck')
+    expect(decideProgression(h, 5, HYP).kind).toBe('build')
+  })
+  // 회귀 방지(중요): 하락 가드를 지우면 이 케이스가 bump로 샌다.
+  // r0=8 < r1-1=9 → 후퇴. 그런데 근력 천장은 5라 r0(8) ≥ 천장 → bump 조건에도 걸린다.
+  // 반복수가 줄고 있는 사람에게 증량을 권하면 안 된다.
+  it('후퇴 중이면 천장을 넘겼어도 증량하지 않는다', () => {
+    const h = [sess('2026-06-10', 100, 8), sess('2026-06-07', 100, 10)]
+    expect(decideProgression(h, 5, STR).kind).toBe('build')
   })
   it('<2 세션이면 build', () => {
     expect(decideProgression([sess('2026-06-10', 60, 12)], 2.5, HYP).kind).toBe('build')
-  })
-  it('디로드 무게는 항상 ≥1증분 하락', () => {
-    const h = [sess('2026-06-10', 100, 4), sess('2026-06-07', 100, 4)]
-    const d = decideProgression(h, 5, HYP)
-    if (d.kind === 'deload') expect(d.weight).toBeLessThanOrEqual(95)
   })
 
   // ── 근력 목표(저반복)에서도 정상 동작해야 한다(리뷰 P0/R2 회귀 방지) ──
@@ -141,11 +140,9 @@ describe('decideProgression', () => {
     const h = [sess('2026-06-10', 100, 3), sess('2026-06-07', 100, 3)]
     expect(decideProgression(h, 5, STR).kind).toBe('build')
   })
-  it('근력: 2회 정체는 stuck(범위 하한−1 이하 = 너무 무거움 — R2 사각 해소)', () => {
+  it('근력: 2회 정체(너무 무거움)는 증량하지 않고 유지(R2 사각 해소)', () => {
     const h = [sess('2026-06-10', 100, 2), sess('2026-06-07', 100, 2)]
-    const d = decideProgression(h, 5, STR)
-    expect(d.kind).toBe('deload')
-    if (d.kind === 'deload') expect(d.reason).toBe('stuck')
+    expect(decideProgression(h, 5, STR).kind).toBe('build')
   })
 
   // ── P0-4: 사용자의 일관된 reps 패턴이 목표범위 밖이면 범위를 강제하지 않는다 ──
@@ -156,9 +153,9 @@ describe('decideProgression', () => {
     expect(d.kind).toBe('bump') // deload(stuck) 아님
     if (d.kind === 'bump') { expect(d.weight).toBe(105); expect(d.repsReset).toBe(5) }
   })
-  it('P0-4: 표본 2세션뿐이면 패턴 미확정 → 기존대로 stuck(콜드스타트 위양성 방지)', () => {
+  it('P0-4: 표본 2세션뿐이면 패턴 미확정 → 증량 보류(콜드스타트 위양성 방지)', () => {
     const h = [sess('2026-06-10', 100, 5), sess('2026-06-07', 100, 5)]
-    expect(decideProgression(h, 5, HYP).kind).toBe('deload')
+    expect(decideProgression(h, 5, HYP).kind).toBe('build')
   })
   it('P0-4: 늘 18회 고반복 → 천장을 범위(≤16)로 끌어내리지 않고 18을 따라감', () => {
     const h = [sess('2026-06-10', 30, 18), sess('2026-06-07', 30, 18), sess('2026-06-04', 30, 18)]

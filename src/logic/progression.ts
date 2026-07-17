@@ -1,7 +1,7 @@
 import type { SessionEntry, SetRecord } from '../types'
 import {
-  PROGRESSION_CONSECUTIVE, PROGRESSION_WINDOW, REP_TOL, STUCK_MARGIN,
-  DELOAD_PCT, MAX_BUMP_STEPS, CEILING_RECENT_DAYS, CEIL_MIN, CEIL_MAX, WEIGHT_EPS,
+  PROGRESSION_CONSECUTIVE, PROGRESSION_WINDOW, REP_TOL,
+  MAX_BUMP_STEPS, CEILING_RECENT_DAYS, CEIL_MIN, CEIL_MAX, WEIGHT_EPS,
   BIG_JUMP_FRAC, PATTERN_RECENT_N, PATTERN_MIN_SESSIONS,
 } from './suggestionConstants'
 
@@ -149,13 +149,13 @@ export function sameWeightRun(history: { entry: SessionEntry }[], inc: number): 
 }
 
 export type Decision =
-  | { kind: 'deload'; weight: number; ceiling: number; lastReps: number; reason: 'decline' | 'stuck' | 'returned' }
   | { kind: 'bump'; weight: number; repsReset: number; ceiling: number; lastReps: number }
   | { kind: 'build'; ceiling: number; lastReps: number | null }
 
 /**
- * 같은 작업무게의 reps 추이로 결정: decline → stuck-low → bump → build (먼저 맞는 것).
+ * 같은 작업무게의 reps 추이로 결정: decline → bump → build (먼저 맞는 것).
  * range는 목표별 반복수 범위. history는 최신우선. 디트레이닝(장기공백)은 호출 전 처리 전제.
+ * 감량(디로드)은 제안하지 않는다 — 무게를 내릴지는 사용자가 정한다. 후퇴·정체는 build(유지).
  */
 export function decideProgression(
   history: { date: string; entry: SessionEntry }[], inc: number, range: RepRange,
@@ -172,21 +172,15 @@ export function decideProgression(
   const r0 = run[0] ?? null
   const r1 = run[1] ?? null
   const enough = run.length >= PROGRESSION_WINDOW
-  const deloadWeight = (): number => {
-    const w = roundToIncrement(base * (1 - DELOAD_PCT), inc)
-    return Math.max(inc, Math.min(w, base - inc)) // 항상 진짜 ≥1증분 하락
-  }
 
   // (A) DECLINE — reps가 흔들림 이상으로 후퇴(중앙값 기반이라 마지막 한 세트엔 안 흔들림).
+  //     감량은 제안하지 않으므로 유지(build). 이 가드를 지우면 안 된다 — 후퇴 중이어도
+  //     천장 위(예: 근력 천장 5회에 8회)면 아래 BUMP에 걸려 증량을 권하게 된다.
   if (enough && r0 != null && r1 != null && r0 < r1 - REP_TOL) {
-    const gap = Math.abs(elapsedDays(history[1].date, Date.parse(history[0].date)))
-    const reason = gap > CEILING_RECENT_DAYS ? 'returned' : 'decline'
-    return { kind: 'deload', weight: deloadWeight(), ceiling, lastReps: r0, reason, lowConfidence }
+    return { kind: 'build', ceiling, lastReps: r0, lowConfidence }
   }
-  // (B) STUCK-LOW — 정체인데 하한(floor)보다 낮음 = 너무 무거움(목표별·패턴 존중).
-  if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 <= floor - STUCK_MARGIN) {
-    return { kind: 'deload', weight: deloadWeight(), ceiling, lastReps: r0, reason: 'stuck', lowConfidence }
-  }
+  // 정체인데 하한보다 낮음(= 너무 무거움)은 따로 잡지 않는다: 그런 r0는 천장보다 낮으니
+  // BUMP 조건(r0 ≥ 천장)에 걸릴 수 없어 그대로 (C)를 지나 build로 떨어진다.
   // (C) BUMP — 천장(목표 reps)에 도달한 채 정체. 증량은 천장을 실제로 찍어야(조기발화 방지),
   //     정체 판정만 ±1회 슬랙. 리셋은 하한(저반복 패턴이면 그 천장).
   if (enough && r0 != null && r1 != null && r0 <= r1 + REP_TOL && r0 >= ceiling) {

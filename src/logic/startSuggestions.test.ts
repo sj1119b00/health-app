@@ -34,7 +34,7 @@ describe('buildStartSuggestions', () => {
     const lastPerf = { 1: { weight: 60, reps: 12 } }
     const { rows } = buildStartSuggestions(routine, sessions, byId, settings, NOW, lastPerf)
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ exerciseId: 1, name: '벤치프레스', baseWeight: 60, suggestedWeight: 62.5, raised: true })
+    expect(rows[0]).toMatchObject({ exerciseId: 1, name: '벤치프레스', baseWeight: 60, suggestedWeight: 62.5 })
     expect(rows[0].targetReps).toBe(8) // §4.1: 증량 후 리셋 = 범위 하한(8~12의 8)
     expect(rows[0].reason).toContain('올려')
   })
@@ -45,14 +45,11 @@ describe('buildStartSuggestions', () => {
     expect(rows[0].baseWeight).toBe(60) // re.targetWeight
   })
 
-  it('오래 쉰 운동은 lowered 행으로 포함된다(디트레이닝, 목표 횟수 동봉)', () => {
-    // 마지막 수행 2026-05-01 → 45일 경과 → 디트레이닝 감량(lowered)
+  // 감량은 제안하지 않으므로 오래 쉬어도 띄울 게 없다 → 모달 자체가 안 뜬다.
+  it('오래 쉰 운동은 행으로 뜨지 않는다(감량 제안 없음)', () => {
     const sessions = [sess('2026-05-01', 1, 60)]
     const { rows } = buildStartSuggestions(routine, sessions, byId, settings, NOW, { 1: { weight: 60, reps: 10 } })
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ exerciseId: 1, lowered: true, raised: false })
-    expect(rows[0].suggestedWeight).toBeLessThan(60)
-    expect(rows[0].targetReps).toBe(8) // §4.1 P2-7: 복귀는 범위 바닥부터
+    expect(rows).toHaveLength(0)
   })
 
   it('§4.2: 같은 부위를 다른 종목으로 계속 훈련했으면 행 대신 카드 노트', () => {
@@ -71,7 +68,6 @@ describe('buildStartSuggestions', () => {
     const { rows } = buildStartSuggestions(routine, sessions, byId, settings, NOW, lastPerf)
     expect(rows[0].baseWeight).toBe(60) // 70 아님 — 직전 세션 대표 무게
     expect(rows[0].suggestedWeight).toBe(62.5)
-    expect(rows[0].raised).toBe(true)
   })
 
   it('setTargets(세트별 목표)가 있는 운동은 제안 행에서 제외된다', () => {

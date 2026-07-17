@@ -37,10 +37,9 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 20 }}>
+        {/* 행은 전부 증량이다 — 감량은 제안하지 않는다(무게를 내릴지는 사용자가 정한다). */}
         {rows.map((r) => {
-          const pill = r.raised
-            ? { icon: '▲', label: '증량 추천', color: 'var(--green-600)', bg: 'var(--green-bg)', border: 'var(--green)' }
-            : { icon: '▼', label: '감량 · 참고', color: 'var(--amber)', bg: 'var(--warn-bg)', border: 'var(--amber)' }
+          const pill = { icon: '▲', label: '증량 추천', color: 'var(--green-600)', bg: 'var(--green-bg)', border: 'var(--green)' }
           const isSel = selected.has(r.exerciseId)
           return (
             <div key={r.exerciseId}

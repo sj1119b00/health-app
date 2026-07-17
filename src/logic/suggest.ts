@@ -1,6 +1,6 @@
 import type { Exercise, Routine, Session, SessionEntry, SetRecord, Settings } from '../types'
 import { resolveOneRm } from './oneRepMax'
-import { prescribe, roundToIncrement } from './prescription'
+import { prescribe } from './prescription'
 import { workingWeight, decideProgression } from './progression'
 import { elapsedDays, detrainFactor } from './detraining'
 import { REP_RANGE, DETRAIN_GRACE_DAYS } from './suggestionConstants'
@@ -9,8 +9,8 @@ export interface Suggestion {
   exerciseId: number
   suggestedWeight: number
   targetReps?: number
+  /** 증량 제안. 감량은 제안하지 않으므로(사용자 결정) false = 지난 무게 유지. */
   raised: boolean
-  lowered: boolean
   reason: string
   lowConfidence: boolean
   basis: 'progression' | 'detraining' | 'prescription' | 'none'
@@ -75,7 +75,7 @@ export function suggestNextTargets(
   return routine.exercises.map((re): Suggestion => {
     const ex = exercisesById[re.exerciseId]
     const blank: Suggestion = {
-      exerciseId: re.exerciseId, suggestedWeight: re.targetWeight, raised: false, lowered: false,
+      exerciseId: re.exerciseId, suggestedWeight: re.targetWeight, raised: false,
       reason: '', lowConfidence: false, basis: 'none',
     }
 
@@ -111,34 +111,18 @@ export function suggestNextTargets(
             contextNote: `${ex.muscle} 계속 훈련 중 · 지난 ${base}kg 유지`,
           }
         }
-        const w = Math.max(ex.incrementKg, roundToIncrement(base * factor, ex.incrementKg))
-        const lowered = w < base // 반올림 결과가 같은 무게면 감량 아님(P2-8)
+        // 감량은 제안하지 않는다(무게를 내릴지는 사용자가 정한다) — 지난 무게 그대로.
+        // 이 분기는 남는다: 아래 점진 판정이 오래된 reps 추세로 오판하는 걸 막는 가드도 겸한다.
         return {
-          ...blank, suggestedWeight: w, lowered, basis: 'detraining', lastSets, lastTargetWeight,
+          ...blank, suggestedWeight: base, basis: 'detraining', lastSets, lastTargetWeight,
           targetReps: range.lo, // 복귀는 목표범위 바닥부터 재빌드(P2-7)
-          reason: lowered
-            // %는 반올림된 실제 무게 기준으로(P2-9: 문구·숫자 불일치 방지)
-            ? `${days}일 쉬었어요 → 관절 적응을 위해 직전 무게의 ${Math.round((w / base) * 100)}%(${w}kg)로 시작하길 권해요.`
-            : `${days}일 쉬었어요 → 무게는 지난번 그대로, 가볍게 몸 풀고 시작해요.`,
+          reason: `${days}일 쉬었어요 → 무게는 지난번 그대로, 가볍게 몸 풀고 시작해요.`,
         }
       }
 
       // 기록 기반 자가학습 더블 프로그레션 (세션 저장 목표값 의존 X — 자유운동에선 가짜라서).
       // 목표별 반복수 범위로 판정(근력 저반복도 정상 동작).
       const d = decideProgression(history, ex.incrementKg, range)
-      if (d.kind === 'deload') {
-        const dropPct = Math.round((1 - d.weight / base) * 100) // 실제 반올림 무게 기준(P2-9)
-        const reason = d.reason === 'returned'
-          ? `오랜만에 복귀했네요 → 가볍게 ${d.weight}kg부터 다시 쌓아가요.`
-          : d.reason === 'stuck'
-            ? `이 무게가 아직 버거워 보여요(${d.lastReps}회) → ${d.weight}kg로 살짝 낮춰 반복수부터 쌓아요.`
-            : `이 무게에서 반복수가 줄고 있어요 → 약 ${dropPct}% 낮춰(${d.weight}kg) 폼을 다지고 다시 올려요.`
-        return {
-          ...blank, suggestedWeight: d.weight, lowered: true, basis: 'progression',
-          targetReps: Math.min(range.lo, d.ceiling), // 바닥부터 재빌드(§4.1, 저반복 패턴이면 그 천장)
-          lowConfidence: d.lowConfidence, lastSets, lastTargetWeight, reason,
-        }
-      }
       if (d.kind === 'bump') {
         return {
           ...blank, suggestedWeight: d.weight, raised: true, targetReps: d.repsReset, basis: 'progression',

@@ -20,8 +20,6 @@ export const PROGRESSION_CONSECUTIVE = 2 // 2세션 연속 목표 달성 시 증
 // 모두 suggestionConstants 한 곳에서 튜닝. 근거: ACSM 2-10%·NSCA 2-for-2 + 2026-06-23 딥리서치/적대적 검증.
 export const PROGRESSION_WINDOW = PROGRESSION_CONSECUTIVE // = 2, 같은 무게 최근 2세션으로 판정
 export const REP_TOL = 1              // ±1회 흔들림 허용(증량·하락 게이트 대칭)
-export const STUCK_MARGIN = 1         // r0 ≤ 목표범위 하한−1 이고 정체 → 너무 무거움(디로드). 근력 2회 정체도 잡음
-export const DELOAD_PCT = 0.10        // 디로드 폭 −10%
 export const MAX_BUMP_STEPS = 3       // 천장 학습: 증가가 inc*3 초과면 오타/단위오류로 폐기
 export const CEILING_RECENT_DAYS = 45 // 이 일수 넘은 증량 이벤트는 천장 표본에서 제외
 export const CEIL_MIN = 3             // 천장 하한 클램프
