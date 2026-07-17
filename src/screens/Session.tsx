@@ -9,7 +9,7 @@ import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
-import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
+import { useRestEndNotification, restEndHaptic, clearDeliveredRestNotification } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
 import { useRestLiveActivity } from '../lib/restLiveActivityNative'
 import Stepper from '../components/Stepper'
@@ -196,9 +196,12 @@ export default function Session() {
   }, [phase, routine, targets, work, timer.endsAt, startedAt, sessionNote])
 
   // 알림을 탭하지 않고 앱으로 돌아온 경우 트레이에 남은 휴식 끝 알림 정리
+  // (웹=서비스워커, 네이티브=로컬 알림 — 둘 다 상대 플랫폼에선 no-op)
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void clearRestNotification()
+      if (document.visibilityState !== 'visible') return
+      void clearRestNotification()
+      void clearDeliveredRestNotification()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)

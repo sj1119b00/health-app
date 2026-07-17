@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
 import { getSettings, saveSettings, exportAllJson, importAllSafely, mergeBackupSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
 import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
+import { Capacitor } from '@capacitor/core'
 import { hardRefresh } from '../lib/refresh'
 import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
@@ -71,8 +72,10 @@ export default function Settings() {
   }
 
   async function doExport() {
-    await downloadBackupFile()
+    const outcome = await downloadBackupFile()
     setLastBackup(getLastBackupAt())
+    // 취소는 사용자가 알고 한 일이라 조용히. 오류는 알려야 백업했다고 오해하지 않는다.
+    if (outcome === 'failed') alert('내보내기를 못 했어요. "복사하기"로 옮겨 주세요.')
   }
 
   async function doCopyExport() {
@@ -434,7 +437,12 @@ export default function Settings() {
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><RefreshIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="mr-label">완전 새로고침</span>
-            <span className="mr-sub" style={{ display: 'block' }}>업데이트가 바로 안 보일 때 · 운동 기록은 유지돼요</span>
+            {/* 네이티브는 자산이 앱에 박혀 있어 "최신 버전 받아오기"를 할 수 없다(업데이트는 스토어로). */}
+            <span className="mr-sub" style={{ display: 'block' }}>
+              {Capacitor.isNativePlatform()
+                ? '화면이 이상할 때 다시 불러와요 · 운동 기록은 유지돼요'
+                : '업데이트가 바로 안 보일 때 · 운동 기록은 유지돼요'}
+            </span>
           </span>
         </button>
       </div>

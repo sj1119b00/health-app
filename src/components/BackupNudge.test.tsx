@@ -12,6 +12,7 @@ vi.mock('../lib/exportFile', () => ({
   downloadBackupFile: vi.fn(async () => {
     const { markBackedUp } = await import('../lib/backupStatus')
     markBackedUp(new Date('2026-07-08T12:00:00Z'))
+    return 'downloaded' as const
   }),
 }))
 vi.mock('../lib/googleAuth', () => ({
@@ -51,6 +52,22 @@ describe('BackupNudge', () => {
     const { downloadBackupFile } = await import('../lib/exportFile')
     expect(downloadBackupFile).toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByText(/백업한 지 7일이 지났어요/)).not.toBeInTheDocument())
+  })
+
+  // 내보내기가 실패하면 넛지는 남아 있어야 하고(백업 안 됐으니), 실패를 알려야 한다.
+  it('내보내기가 실패하면 알려주고 넛지가 그대로 남는다', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    alertSpy.mockClear()
+    const { downloadBackupFile } = await import('../lib/exportFile')
+    vi.mocked(downloadBackupFile).mockResolvedValueOnce('failed')
+
+    markBackedUp(new Date('2026-06-25T00:00:00Z'))
+    markSnapshotNoticeShown()
+    renderNudge([S('2026-06-01T00:00:00Z')])
+    fireEvent.click(screen.getByText('지금 내보내기'))
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled())
+    expect(screen.getByText(/백업한 지 7일이 지났어요/)).toBeInTheDocument()
   })
 
   it('X를 누르면 7일 스누즈되고 사라진다', () => {

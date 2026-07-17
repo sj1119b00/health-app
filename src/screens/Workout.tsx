@@ -13,7 +13,7 @@ import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
 import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '../lib/notify'
-import { useRestEndNotification, restEndHaptic } from '../lib/restTimerNative'
+import { useRestEndNotification, restEndHaptic, clearDeliveredRestNotification } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
 import { useRestLiveActivity } from '../lib/restLiveActivityNative'
 import NumberField from '../components/NumberField'
@@ -277,9 +277,13 @@ export default function Workout() {
     saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note, startedAt: startedAt ?? undefined })
   }, [ready, routineId, routineName, work, timer.endsAt, note, startedAt])
 
-  // 앱으로 돌아오면 남은 휴식 끝 알림 정리
+  // 앱으로 돌아오면 남은 휴식 끝 알림 정리 (웹=서비스워커, 네이티브=로컬 알림)
   useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === 'visible') void clearRestNotification() }
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      void clearRestNotification()
+      void clearDeliveredRestNotification()
+    }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])

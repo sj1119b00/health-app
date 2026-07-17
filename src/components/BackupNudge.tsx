@@ -18,6 +18,13 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
   const rerender = () => bump((n) => n + 1)
   const [busy, setBusy] = useState(false)
 
+  async function doExport() {
+    const outcome = await downloadBackupFile(now)
+    rerender() // 성공했으면 넛지가 사라지고, 아니면 그대로 남는다
+    // 취소는 사용자가 알고 한 일이라 조용히. 오류는 알려야 백업했다고 오해하지 않는다.
+    if (outcome === 'failed') alert('내보내기를 못 했어요. 설정 > 데이터 내보내기의 "복사하기"로 옮겨 주세요.')
+  }
+
   const firstSessionAt = sessions.length
     ? sessions.map((s) => s.date).sort()[0]
     : null
@@ -91,7 +98,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
       <p className="small-muted" style={{ margin: '4px 0 10px' }}>
         폰이 바뀌거나 문제가 생겨도 기록을 지키려면 백업해 두세요.
       </p>
-      <button className="primary block" onClick={() => { void downloadBackupFile(now).then(rerender) }}>
+      <button className="primary block" onClick={() => { void doExport() }}>
         지금 내보내기
       </button>
       {isDriveAvailable() && !isDriveConnected() && (

@@ -4,6 +4,8 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 
 const REST_NOTIF_ID = 1
+const REST_NOTIF_TITLE = '휴식 끝! 💪'
+const REST_NOTIF_BODY = '다음 세트를 시작하세요.'
 
 /** 휴식 끝 알림을 언제 띄울지 결정(순수). 미래면 {at}, 과거/무효면 null. */
 export function restNotificationSchedule(
@@ -27,8 +29,8 @@ export async function scheduleRestEndNotification(endsAt: number): Promise<void>
   await LocalNotifications.schedule({
     notifications: [{
       id: REST_NOTIF_ID,
-      title: '휴식 끝! 💪',
-      body: '다음 세트를 시작하세요.',
+      title: REST_NOTIF_TITLE,
+      body: REST_NOTIF_BODY,
       schedule: { at: sched.at, allowWhileIdle: true },
     }],
   })
@@ -38,6 +40,21 @@ export async function scheduleRestEndNotification(endsAt: number): Promise<void>
 export async function cancelRestEndNotification(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return
   await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIF_ID }] })
+}
+
+/**
+ * 알림을 탭하지 않고 앱으로 돌아온 경우, 트레이에 이미 뜬 휴식 끝 알림을 지운다.
+ * cancel()은 '예약된' 알림만 지우므로 '이미 뜬' 것에는 이 API가 따로 필요하다.
+ * 웹에선 no-op(notify.ts의 clearRestNotification이 담당).
+ */
+export async function clearDeliveredRestNotification(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  // 휴식 알림만 지정해서 지운다. removeAllDeliveredNotifications는 cancelAll()이라
+  // 휴식 오버레이 포그라운드 서비스 알림까지 건드린다.
+  // (title/body는 타입상 필수일 뿐, 안드로이드 구현은 id/tag만 본다)
+  await LocalNotifications.removeDeliveredNotifications({
+    notifications: [{ id: REST_NOTIF_ID, title: REST_NOTIF_TITLE, body: REST_NOTIF_BODY }],
+  })
 }
 
 /** 포그라운드에서 휴식이 끝났을 때의 진동(네이티브). 웹에선 no-op(sound.ts vibrate가 담당). */

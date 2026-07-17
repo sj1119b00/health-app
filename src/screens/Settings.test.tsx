@@ -18,11 +18,24 @@ vi.mock('../lib/driveBackup', () => ({
   listDriveBackups: vi.fn(async () => []),
   downloadDriveBackup: vi.fn(async () => '{}'),
 }))
+vi.mock('../lib/exportFile', () => ({
+  downloadBackupFile: vi.fn(async () => 'downloaded' as const),
+}))
+const platform = vi.hoisted(() => ({ native: false }))
+vi.mock('@capacitor/core', () => ({
+  Capacitor: {
+    isNativePlatform: () => platform.native,
+    getPlatform: () => (platform.native ? 'android' : 'web'),
+  },
+  registerPlugin: () => ({}), // localSnapshot 등이 쓴다 — 이 화면 테스트에선 호출되지 않음
+}))
 import { isDriveAvailable, isDriveConnected, getDriveAccount, preloadGis } from '../lib/googleAuth'
 import { listDriveBackups } from '../lib/driveBackup'
+import { downloadBackupFile } from '../lib/exportFile'
 
 beforeEach(async () => {
   cleanup()
+  platform.native = false
   localStorage.clear()
   await db.delete()
   await db.open()
@@ -97,6 +110,25 @@ describe('Settings 무게추천·체성분 토글', () => {
   })
 })
 
+// 네이티브는 자산이 앱에 박혀 있어 "네트워크에서 최신 버전"을 받아올 수 없다 —
+// 할 수 없는 일을 약속하면 안 된다(할 수 있는 건 화면 다시 불러오기).
+describe('Settings 완전 새로고침 문구', () => {
+  it('웹에선 업데이트를 받아온다고 안내한다', async () => {
+    renderSettings()
+    await screen.findByText('완전 새로고침')
+    expect(screen.getByText(/업데이트가 바로 안 보일 때/)).toBeInTheDocument()
+  })
+
+  it('네이티브에선 업데이트를 받아온다고 하지 않는다', async () => {
+    platform.native = true
+    renderSettings()
+    await screen.findByText('완전 새로고침')
+    expect(screen.queryByText(/업데이트가 바로 안 보일 때/)).not.toBeInTheDocument()
+    expect(screen.getByText(/화면이 이상할 때/)).toBeInTheDocument()
+    expect(screen.getByText(/운동 기록은 유지돼요/)).toBeInTheDocument()
+  })
+})
+
 describe('Settings 데이터 옮기기 - 복사하기', () => {
   it('복사하기를 누르면 클립보드에 백업 JSON이 쓰이고 마지막 백업 표시가 갱신된다', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
@@ -114,6 +146,36 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     expect(JSON.parse(json)).toHaveProperty('routines')
     await waitFor(() => expect(screen.getByText(/마지막 백업: 오늘/)).toBeInTheDocument())
     vi.unstubAllGlobals()
+  })
+
+  // 내보내기가 조용히 죽으면 사용자는 백업했다고 믿는다 — 실패는 반드시 알린다.
+  it('파일 내보내기가 실패하면 알려준다', async () => {
+    // 같은 window.alert 스파이가 파일 전체에서 누적되므로 이 테스트 몫만 남긴다
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    alertSpy.mockClear()
+    vi.mocked(downloadBackupFile).mockResolvedValueOnce('failed')
+
+    renderSettings()
+    fireEvent.click(await screen.findByText('데이터 내보내기'))
+    fireEvent.click(await screen.findByText('파일 내보내기'))
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled())
+    expect(String(alertSpy.mock.calls[0][0])).toMatch(/못 했어요/)
+    expect(screen.getByText(/마지막 백업: 아직 안 함/)).toBeInTheDocument()
+  })
+
+  it('공유 시트를 그냥 닫으면(취소) 아무 말도 하지 않는다', async () => {
+    // 같은 window.alert 스파이가 파일 전체에서 누적되므로 이 테스트 몫만 남긴다
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    alertSpy.mockClear()
+    vi.mocked(downloadBackupFile).mockResolvedValueOnce('canceled')
+
+    renderSettings()
+    fireEvent.click(await screen.findByText('데이터 내보내기'))
+    fireEvent.click(await screen.findByText('파일 내보내기'))
+
+    await waitFor(() => expect(downloadBackupFile).toHaveBeenCalled())
+    expect(alertSpy).not.toHaveBeenCalled()
   })
 
   it('백업 JSON을 붙여넣고 가져오면 전체 교체된다', async () => {
