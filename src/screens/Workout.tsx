@@ -23,7 +23,7 @@ import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
 import GritCelebration from '../components/GritCelebration'
 import RestTimerBar from '../components/RestTimerBar'
-import OverlayPermissionBanner from '../components/OverlayPermissionBanner'
+import RestPermissionBanner from '../components/RestPermissionBanner'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
 import { onRecAccept, onRecDecline } from '../logic/recDecline'
 import StartSuggestModal from '../components/StartSuggestModal'
@@ -1166,7 +1166,7 @@ export default function Workout() {
 
       {/* 스크롤 가운데: 이 운동 기록 · 관리 (이 영역만 스크롤된다) */}
       <div className="noscrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 14px' }}>
-        <OverlayPermissionBanner />
+        <RestPermissionBanner />
         <p className="section-title" style={{ marginTop: 0 }}>이 운동 · 할 세트를 탭하면 입력칸이 열려요</p>
         <div className="card" style={{ border: '1.5px solid var(--border)' }}>
         <div className="between" style={{ marginBottom: 4 }}>

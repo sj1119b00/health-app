@@ -48,8 +48,13 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 휴식 타이머는 정확한 시각 알림이 필요(정당한 타이머 용도). USE_EXACT_ALARM은 자동 부여되어 doze에서도 정시 발화. -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!--
+      휴식 끝 알림은 정시 발화가 필요하지만, 이 앱의 코어는 운동 '기록'이고 타이머는 부가 기능이다.
+      USE_EXACT_ALARM은 코어가 알람/캘린더인 앱만 허용하는 Play 제한 권한이라 쓰지 않는다(심사 거부 사유).
+      대신 사용자가 켜는 SCHEDULE_EXACT_ALARM만 선언한다 — Play 선언·심사 대상이 아니다.
+      안드로이드 문서 권고: "사용자가 쓸 수도 안 쓸 수도 있는 부가 기능이면 SCHEDULE_EXACT_ALARM을 쓰라",
+      "둘 중 하나만 요청하라". 안 켜면 플러그인이 부정확 알람으로 폴백한다(늦게 울림, 안 울리진 않음).
+    -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- 휴식 카운트다운을 다른 앱 위에 띄우는 플로팅 팝업(D2) + 포그라운드 서비스(D1 알림 카운트다운) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
