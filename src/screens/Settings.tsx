@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Settings as SettingsT, TrainingGoal } from '../types'
 import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
-import { getSettings, saveSettings, exportAllJson, importAllSafely, mergeBackupSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
+import { getSettings, saveSettings, exportAllJson, mergeBackupSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
 import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { Capacitor } from '@capacitor/core'
@@ -90,40 +90,9 @@ export default function Settings() {
     }
   }
 
-  // 불러오기: 먼저 파싱·검증 → "무엇으로 교체되는지" 미리보기 확인 → 직전 상태 스냅샷 후 교체.
-  async function runImport(json: string, onDone?: () => void) {
-    let data
-    try {
-      data = parseBackup(json)
-    } catch (err) {
-      alert('불러올 수 없어요: ' + (err as Error).message)
-      return
-    }
-    const sum = summarizeBackup(data)
-    const last = sum.lastSessionDate ? new Date(sum.lastSessionDate).toLocaleDateString() : '없음'
-    const msg = [
-      '이 백업으로 교체할까요?', '',
-      `· 루틴 ${sum.routines}개`,
-      `· 기록 ${sum.sessions}개`,
-      `· 운동 ${sum.exercises}개`,
-      `· 마지막 기록: ${last}`, '',
-      '지금 이 폰의 데이터는 교체돼요.',
-      '(교체 후 "직전 상태로 되돌리기"로 복구할 수 있어요)',
-    ].join('\n')
-    if (!confirm(msg)) return
-    try {
-      await endDemo()
-      await importAllSafely(data)
-      setCanUndo(true)
-      onDone?.()
-      alert('불러오기 완료! 잘못됐으면 "직전 상태로 되돌리기"를 누르세요.')
-    } catch (err) {
-      alert('불러오기 실패: ' + (err as Error).message)
-    }
-  }
-
-  // 드라이브 복원: 교체가 아니라 합치기 — 폰 기록은 그대로 두고 백업에만 있는 기록만 가져온다.
-  async function runMerge(json: string) {
+  // 모든 복원(드라이브·붙여넣기·파일)은 교체가 아니라 합치기 — 폰 기록은 그대로 두고
+  // 백업에만 있는 기록만 가져온다. 옛 백업을 불러와도 그 사이에 쌓은 기록이 사라지지 않는다.
+  async function runMerge(json: string, onDone?: () => void) {
     let data
     try {
       data = parseBackup(json)
@@ -145,6 +114,7 @@ export default function Settings() {
       await endDemo()
       const r = await mergeBackupSafely(data)
       setCanUndo(true)
+      onDone?.()
       alert(r.sessions > 0
         ? `기록 ${r.sessions}개를 가져왔어요. 폰에 있던 기록은 그대로예요.`
         : '가져올 새 기록이 없어요. 폰 기록이 이미 백업을 다 담고 있어요.')
@@ -401,24 +371,24 @@ export default function Settings() {
           <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ImportIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="mr-label">데이터 불러오기</span>
-            <span className="mr-sub" style={{ display: 'block' }}>백업으로 교체 · 되돌리기 가능</span>
+            <span className="mr-sub" style={{ display: 'block' }}>백업 합치기 · 되돌리기 가능</span>
           </span>
           <span className="mr-chev">{dataPanel === 'import' ? '▴' : '▾'}</span>
         </button>
         {dataPanel === 'import' && (
           <div style={panelBox}>
             <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
-              불러오면 지금 데이터가 백업 내용으로 교체돼요. 교체 전에 무엇으로 바뀌는지 확인하고, 교체 후엔 "되돌리기"로 복구할 수 있어요.
+              폰에 있는 기록은 그대로 두고, 백업에만 있는 기록을 가져와요. 옛 백업을 불러와도 그 사이에 한 운동은 사라지지 않아요. 잘못됐으면 "되돌리기"로 복구할 수 있어요.
             </p>
             <textarea placeholder="백업 JSON 붙여넣기" value={backupJson}
               onChange={(e) => setBackupJson(e.target.value)}
               style={{ width: '100%', minHeight: 90, marginBottom: 8, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--accent-tint-border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
-            <button className="block" onClick={() => { const j = backupJson.trim(); if (!j) { alert('백업 JSON을 붙여넣으세요'); return } void runImport(j, () => setBackupJson('')) }} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
+            <button className="block" onClick={() => { const j = backupJson.trim(); if (!j) { alert('백업 JSON을 붙여넣으세요'); return } void runMerge(j, () => setBackupJson('')) }} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
             <div className="spacer" />
             <label className="block" style={{ display: 'block' }}>
               <span className="small-muted">또는 파일로 불러오기</span>
               <input type="file" accept="application/json" style={{ marginTop: 6 }}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => runImport(t)) }} />
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => runMerge(t)) }} />
             </label>
             {canUndo && (
               <button className="block" onClick={() => void undoImport()}
