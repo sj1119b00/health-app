@@ -1219,12 +1219,8 @@ export default function Workout() {
 
       {/* 운동 추가/바꾸기 픽커(오버레이) */}
       {pickerOpen && (
-        <div className="sheet-backdrop" onClick={() => setPickerFor(null)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, margin: '0 auto', height: '85vh', display: 'flex', flexDirection: 'column', padding: '0 12px calc(12px + env(safe-area-inset-bottom))' }}>
-            <ExercisePicker title={pickerFor === 'add' ? '운동 고르기' : '운동 바꾸기'} catalog={catalog} excludeIds={pickerExclude}
-              onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={pickerFor === 'add' ? createAndAdd : undefined} fill />
-          </div>
-        </div>
+        <ExercisePicker title={pickerFor === 'add' ? '운동 고르기' : '운동 바꾸기'} catalog={catalog} excludeIds={pickerExclude}
+          onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={pickerFor === 'add' ? createAndAdd : undefined} />
       )}
 
       {/* 헤더 ⋯ → 오늘 전체 메모 시트 */}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Exercise, Muscle, Equipment } from '../types'
 import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS } from '../types'
 import { EXERCISE_INFO } from '../data/exerciseInfo'
@@ -13,12 +13,26 @@ interface Props {
   title?: string
   /** 있으면 검색 결과가 없을 때 "직접 추가"로 새 운동을 만들 수 있다. */
   onCreate?: (draft: { name: string; muscle: Muscle; equipment: Equipment }) => void
-  /** 오버레이(바텀시트)로 띄울 때 true. 부모 높이를 꽉 채우고 결과만 내부 스크롤 → 검색어 입력 중 카드가 위아래로 튀지 않는다. */
-  fill?: boolean
 }
 
-/** 검색바 + 부위 칩으로 운동을 찾아 고르는 카드. 없으면 그 자리에서 직접 추가까지. 추가·종목 변경 공용. */
-export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기', onCreate, fill = false }: Props) {
+/**
+ * 픽커를 감싸는 바텀시트. 운동이 199개라 인라인 패널(목록 340px)로는 한 번에 6개밖에
+ * 못 보여줬고, 패널이 화면 어디서 시작하는지가 문맥마다 달라 높이만 키우면 목록 아래가
+ * 화면 밖으로 밀려났다. 시트는 어디서 열든 항상 같은 크기로 뜬다.
+ */
+function PickerSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 480, margin: '0 auto', height: '92vh', display: 'flex', flexDirection: 'column', padding: '0 12px calc(12px + env(safe-area-inset-bottom))' }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** 검색바 + 부위 칩으로 운동을 찾아 고르는 바텀시트. 없으면 그 자리에서 직접 추가까지. 추가·종목 변경 공용. */
+export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기', onCreate }: Props) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | null>(null)
   const [equip, setEquip] = useState<Equipment | null>(null)
@@ -52,14 +66,13 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
     onCreate?.({ name, muscle: newMuscle, equipment: newEquip })
   }
 
-  // 오버레이일 때: 카드가 부모(고정 높이 시트)를 채우고 결과 영역만 늘어난다.
+  // 카드가 시트 높이를 채우고 결과 영역만 늘어난다.
   // 검색 결과 수에 따라 카드 높이가 변하지 않으므로 검색바가 제자리에 고정된다.
-  const cardStyle = fill
-    ? ({ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden', marginBottom: 0 } as const)
-    : undefined
+  const cardStyle = { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden', marginBottom: 0 } as const
 
   if (creating) {
     return (
+      <PickerSheet onClose={onClose}>
       <div className="card" style={cardStyle}>
         <div className="between" style={{ marginBottom: 13 }}>
           <span className="title-lg">직접 추가</span>
@@ -85,10 +98,12 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
         <div className="spacer" />
         <button className="primary block" onClick={submitCreate}>추가하고 담기</button>
       </div>
+      </PickerSheet>
     )
   }
 
   return (
+    <PickerSheet onClose={onClose}>
     <div className="card" style={cardStyle}>
       <div className="between" style={{ marginBottom: 13 }}>
         <span className="title-lg">{title}</span>
@@ -117,9 +132,9 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
             aria-pressed={equip === eq} onClick={() => setEquip(equip === eq ? null : eq)}>{EQUIPMENT_LABELS[eq]}</button>
         ))}
       </div>
-      <div style={fill ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {results.length > 0 ? (
-        <ul className="picker-list" style={fill ? { flex: 1, maxHeight: 'none' } : undefined}>
+        <ul className="picker-list" style={{ flex: 1, maxHeight: 'none' }}>
           {results.map((e) => (
             <li key={e.id}>
               <button type="button" className="picker-item" onClick={() => onPick(e)}
@@ -159,5 +174,6 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
         </button>
       )}
     </div>
+    </PickerSheet>
   )
 }

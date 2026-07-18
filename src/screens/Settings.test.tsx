@@ -178,7 +178,7 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     expect(alertSpy).not.toHaveBeenCalled()
   })
 
-  it('백업 JSON을 붙여넣고 가져오면 전체 교체된다', async () => {
+  it('백업 JSON을 붙여넣고 가져오면 백업이 합쳐진다', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.spyOn(window, 'alert').mockImplementation(() => {})
     const backup = JSON.stringify({
