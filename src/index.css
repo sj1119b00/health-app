@@ -68,7 +68,11 @@ body {
 
 /* 모든 화면 하단에 고정 탭바가 있으므로 본문 아래 여백으로 가림 방지 */
 /* overflow-x:clip → 화면 슬라이드 전환 시 가로 넘침만 잘라낸다(세로 sticky·고정요소는 영향 없음) */
-.app { max-width: 480px; margin: 0 auto; padding: 16px 18px calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom)); overflow-x: clip; }
+/* 상단 여백에 env(safe-area-inset-top): 안드로이드 15+(targetSdk 35↑)는 엣지투엣지가
+   강제라 앱 창이 상태바 아래까지 내려온다. 이게 없으면 화면 제목·날짜가 상태바
+   시계·배터리와 겹친다(API 36 에뮬레이터에서 확인). Workout 전체화면 오버레이는
+   .app 밖이라 자기 것을 따로 갖고 있다. */
+.app { max-width: 480px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom)); overflow-x: clip; }
 
 /* 숫자(무게·횟수·통계)는 Archivo로 또렷하게 */
 .num-font, .archivo { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
