@@ -953,7 +953,7 @@ export default function Workout() {
     const isSel = set == null && effSel === si
     const isEdit = set != null && editIdx === si
     const menuBtn = (
-      <button aria-label="세트 메뉴" onClick={(e) => { e.stopPropagation(); setSetMenu(setMenu === setMenuKey(si) ? null : setMenuKey(si)) }} style={rowMenuBtn}>⋯</button>
+      <button className="tap44" aria-label="세트 메뉴" onClick={(e) => { e.stopPropagation(); setSetMenu(setMenu === setMenuKey(si) ? null : setMenuKey(si)) }} style={rowMenuBtn}>⋯</button>
     )
 
     // 완료 기록 제자리 수정(무게·횟수만, 점선 + 검은 버튼). 올라가지 않는다.
@@ -1116,7 +1116,7 @@ export default function Workout() {
               </div>
               <div className="num-font" style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-400)', marginTop: 2 }}>● 총 {formatElapsed(elapsed)}</div>
             </div>
-            <button aria-label="전체 메모 메뉴" onClick={() => setNoteSheet(true)} style={rowMenuBtn}>⋯</button>
+            <button className="tap44" aria-label="전체 메모 메뉴" onClick={() => setNoteSheet(true)} style={rowMenuBtn}>⋯</button>
             <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>운동 종료</button>
           </div>
           <div className="between" style={{ alignItems: 'baseline', padding: '0 16px 6px' }}>
@@ -1184,7 +1184,7 @@ export default function Workout() {
               {fx && <div className="small-muted" style={{ marginTop: 2 }}>{fSubLine}</div>}
             </div>
           )}
-          <button className="small" aria-label="운동 메뉴" onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}
+          <button className="small tap44" aria-label="운동 메뉴" onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}
             style={{ padding: '4px 9px', lineHeight: 1, fontWeight: 800, color: 'var(--muted)', flex: '0 0 auto' }}>⋯</button>
         </div>
 
