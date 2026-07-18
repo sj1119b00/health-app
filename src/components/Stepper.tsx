@@ -20,8 +20,10 @@ interface Props {
 export default function Stepper({ value, onChange, step = 1, min = 0, decimal, unit, placeholder, className, ariaLabel }: Props) {
   // 2.5 같은 소수 step에서 부동소수점 오차를 정리한다.
   const round = (n: number) => Math.round(n * 100) / 100
+  // "137.5"처럼 5자리가 되면 좁은 카드 안 입력칸에서 잘린다. 그때만 글자를 줄인다.
+  const long = String(value).length >= 5
   return (
-    <div className={`stepper${className ? ` ${className}` : ''}`}>
+    <div className={`stepper${className ? ` ${className}` : ''}${long ? ' long' : ''}`}>
       <button type="button" aria-label={ariaLabel ? `${ariaLabel} 줄이기` : '줄이기'}
         onClick={() => onChange(round(Math.max(min, value - step)))}>−</button>
       <NumberField decimal={decimal} placeholder={placeholder} value={value} onChange={(n) => onChange(round(n))} ariaLabel={ariaLabel} />
