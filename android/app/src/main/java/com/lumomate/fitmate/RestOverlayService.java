@@ -82,6 +82,13 @@ public class RestOverlayService extends Service {
         Chronometer chrono = new Chronometer(this);
         chrono.setBase(base);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) chrono.setCountDown(true);
+        // Chronometer는 0에서 멈추지 않고 "-02:02"처럼 음수로 계속 센다.
+        // JS의 stopRestOverlay()에만 기대면 앱이 백그라운드일 때(=이 오버레이를 쓰는
+        // 바로 그 상황) WebView가 멈춰 호출이 오지 않아 팝업이 영영 안 사라진다.
+        // 그래서 서비스가 스스로 0을 감지해 정리한다.
+        chrono.setOnChronometerTickListener(c -> {
+            if (SystemClock.elapsedRealtime() >= base) stopAll();
+        });
         chrono.setTextColor(Color.WHITE);
         chrono.setTextSize(22);
         chrono.setPadding(44, 26, 44, 26);
