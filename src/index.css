@@ -74,6 +74,12 @@ body {
    .app 밖이라 자기 것을 따로 갖고 있다. */
 .app { max-width: 480px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom)); overflow-x: clip; }
 
+/* 네이티브 iOS: WKWebView에서 env(safe-area-inset-top)이 0으로 잡히면 위 패딩이
+   먹지 않아 헤더가 상태바·다이나믹아일랜드와 겹친다. 실제 inset이 있으면 그 값을,
+   0이면 64px 바닥값을 써서 항상 아일랜드(≈59px)를 확실히 비켜난다. (main.tsx에서
+   iOS에만 .cap-ios 부여 → 웹·안드로이드는 위 규칙 그대로.) */
+.cap-ios .app { padding-top: max(calc(16px + env(safe-area-inset-top)), 64px); }
+
 /* 숫자(무게·횟수·통계)는 Archivo로 또렷하게 */
 .num-font, .archivo { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
