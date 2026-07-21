@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gritTier, GRIT_TIERS, gritSeries, gritToday, daysSinceLastWorkout, gritStateLine } from './grit'
+import { gritTier, GRIT_TIERS, gritSeries, gritToday, gritGainForSave, daysSinceLastWorkout, gritStateLine } from './grit'
 import type { Session } from '../types'
 
 // 연속제 적립 시행일(2026-07-07) 전 날짜 — 이 블록들은 옛 규칙(+6 고정)을 검증한다.
@@ -161,5 +161,29 @@ describe('gritSeries 연속제 적립 (시행일부터)', () => {
     // < 비교가 <=로 퇴행하면 시행일 당일이 +6으로 새는 것을 잡는다.
     expect(gritToday([wkOn(7)], new Date(2026, 6, 7, 12))).toBe(1)
     expect(gritToday([wkOn(6)], new Date(2026, 6, 6, 12))).toBe(6)
+  })
+})
+
+describe('gritGainForSave (완료 연출 상승분 = 진짜 하루 변화)', () => {
+  // 저장 직전 세션들 + 오늘 세션 하나로 상승분을 구한다.
+  it('4일 쉬고 운동하면 체인 리셋 +1만 보여준다(오늘치 감소 −4가 얹혀 +5가 되면 회귀)', () => {
+    // 07-11~07-15 연속(체인 1..5=15), 07-16~07-19 4일 쉼(−4씩 → 11), 07-20(오늘) 운동
+    const before = [9, 8, 7, 6, 5].map(wkT2) // T2=07-20 기준 daysAgo
+    const after = [...before, wkT2(0)]
+    expect(gritGainForSave(before, after, T2)).toBe(1)
+  })
+  it('연속 운동이면 체인 증가분 그대로: 5일째면 +5', () => {
+    // 07-16~07-19 연속(체인 1..4), 07-20 운동 → 체인 5 → +5
+    const before = [4, 3, 2, 1].map(wkT2)
+    const after = [...before, wkT2(0)]
+    expect(gritGainForSave(before, after, T2)).toBe(5)
+  })
+  it('첫 운동은 +1', () => {
+    expect(gritGainForSave([], [wkT2(0)], T2)).toBe(1)
+  })
+  it('같은 날 두 번째 운동은 0(연출 생략)', () => {
+    const before = [wkT2(0)]
+    const after = [wkT2(0), wkT2(0)]
+    expect(gritGainForSave(before, after, T2)).toBe(0)
   })
 })

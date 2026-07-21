@@ -7,7 +7,7 @@ import {
   addSession, addExercise, getSettings, saveSettings, saveRoutine, addBodyMetric,
 } from '../repo'
 import { finalizeSets } from '../logic/finalize'
-import { gritToday } from '../logic/grit'
+import { gritToday, gritGainForSave } from '../logic/grit'
 import { formatElapsed } from '../lib/duration'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
@@ -744,11 +744,11 @@ export default function Workout() {
       sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
     }
     const durationSec = startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined
-    // 그릿은 저장된 기록에서 파생 계산한다(수동 값 없음). 저장 전후 차이 = 이번 완료로 오른 값.
+    // 그릿은 저장된 기록에서 파생 계산한다(수동 값 없음). 저장 직전/후 세션으로 상승분을 구한다.
     const now = new Date()
-    const gritBefore = gritToday(await listAllSessions(), now)
+    const beforeSessions = await listAllSessions()
     // 세션 날짜도 같은 now로: 자정 직전에 읽기(await) 사이에서 날짜가 넘어가면
-    // 전후 리플레이가 세션 날짜에 못 미쳐 gain이 0으로 잘못 잡히는 창을 없앤다.
+    // 오늘 총점 리플레이가 세션 날짜에 못 미쳐 gain이 잘못 잡히는 창을 없앤다.
     await addSession({ routineId: sessionRoutineId, date: now.toISOString(), entries, note: note.trim(), durationSec, origin: 'workout' })
     clearActiveWorkout()
     void runAutoBackup() // 자동 백업 (fire-and-forget — 종료 연출을 기다리게 하지 않음)
@@ -762,8 +762,9 @@ export default function Workout() {
         totalVolume += setVolume(s)
       }
     }
-    const gritScore = gritToday(await listAllSessions(), now)
-    const gritGain = gritScore - gritBefore
+    const afterSessions = await listAllSessions()
+    const gritScore = gritToday(afterSessions, now)
+    const gritGain = gritGainForSave(beforeSessions, afterSessions, now)
     setFinished({ title: routineName || '운동', doneSets, totalVolume, durationSec, gritGain, gritScore })
   }
 

@@ -97,6 +97,24 @@ export function gritToday(sessions: Session[], today: Date): number {
   return s.length ? s[s.length - 1].score : 0
 }
 
+/**
+ * 운동 저장 완료 시 연출에 보여줄 '이번 완료로 오른 값'.
+ *   before = 저장 직전 세션들, after = 저장 후 세션들(오늘 세션 포함).
+ * gain = 오늘 총점(after) − 어제 마감 총점(before, yesterday까지). 오늘 이미 적립돼 있으면
+ * (같은 날 두 번째 운동) 0 → 연출 생략. 기준을 어제로 잡는 이유: '오늘'을 쉰 날로 리플레이하면
+ * 오늘치 감소까지 미리 까여, 운동으로 그 감소가 되돌려지는 만큼이 상승분에 얹혀 부풀려진다
+ * (4일 쉬고 체인 리셋 +1인데 +5로 보이던 버그). 지난 휴식으로 이미 깎인 어제 점수에서
+ * +리셋값만큼 오르는, 진짜 하루 변화만 보여준다.
+ */
+export function gritGainForSave(before: Session[], after: Session[], today: Date): number {
+  const todayKey = dateKey(today)
+  const alreadyWorkedToday = before.some(s => s.origin === 'workout' && dateKey(new Date(s.date)) === todayKey)
+  if (alreadyWorkedToday) return 0
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+  return gritToday(after, today) - gritToday(before, yesterday)
+}
+
 /** 마지막 workout 세션 이후 경과일(오늘=0). 이력 없으면 null. */
 export function daysSinceLastWorkout(sessions: Session[], today: Date): number | null {
   let last: string | null = null
