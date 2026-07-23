@@ -500,7 +500,7 @@ button.cal-cell {
 .setrow-label.skip { color: var(--slate-400); }
 .setrow-vals { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; }
 .setval { display: inline-flex; align-items: baseline; gap: 2px; }
-.setval input { width: 44px; min-height: 34px; height: 34px; padding: 0 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-50); text-align: center; font-family: var(--font-num); font-weight: 800; font-size: 15px; color: var(--ink); }
+.setval input { width: 58px; min-height: 34px; height: 34px; padding: 0 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-50); text-align: center; font-family: var(--font-num); font-weight: 800; font-size: 15px; color: var(--ink); }
 .setval input:focus { box-shadow: none; border-color: var(--accent); background: #fff; }
 .setval .u { font-size: 11px; font-weight: 600; color: var(--muted); }
 .setval-x { color: var(--faint); font-weight: 700; font-size: 12px; flex: 0 0 auto; }
