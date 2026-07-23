@@ -273,10 +273,11 @@ input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 .stepper.big.fit.long input { font-size: 15px; }
 /* ── 통계 타일 ─────────────────────────────────────────── */
 .stat-grid { display: flex; gap: 14px; }
-.stat { flex: 1; background: var(--surface-50); border-radius: 16px; padding: 18px; text-align: center; }
+.stat { flex: 1; background: var(--surface-50); border-radius: 16px; padding: 18px 10px; text-align: center; }
 .stat .v { font-family: var(--font-num); font-weight: 900; font-size: 28px; color: var(--ink); line-height: 1; }
 .stat .v.accent { color: var(--accent); }
-.stat .l { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 3px; }
+/* nowrap: 한글 라벨이 좁은 칸에서 한 글자씩 세로로 꺾이는 것 방지(칸 최소폭도 라벨 기준으로 확보됨) */
+.stat .l { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 3px; white-space: nowrap; }
 
 /* ── 진행 바 ───────────────────────────────────────────── */
 .progressbar { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
