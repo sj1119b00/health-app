@@ -1226,7 +1226,7 @@ export default function Workout() {
 
       {/* 헤더 ⋯ → 오늘 전체 메모 시트 */}
       {noteSheet && (
-        <div className="sheet-backdrop" onClick={() => setNoteSheet(false)} style={{ alignItems: 'flex-end' }}>
+        <div className="sheet-backdrop" onClick={() => setNoteSheet(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-handle" />
             <div className="title-lg" style={{ marginBottom: 10 }}>오늘 전체 메모</div>
