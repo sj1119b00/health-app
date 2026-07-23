@@ -327,7 +327,7 @@ export default function RoutineEdit() {
       </div>
 
       <div className="section-title" style={{ margin: '0 2px 6px' }}>이름</div>
-      <input placeholder="예: 가슴" data-tour="routine-name" value={routine.name}
+      <input placeholder="예: 가슴" aria-label="루틴 이름" data-tour="routine-name" value={routine.name}
         onChange={(e) => update({ name: e.target.value })}
         style={{ fontWeight: 700, marginBottom: 18 }} />
 
