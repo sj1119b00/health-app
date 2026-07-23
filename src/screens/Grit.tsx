@@ -99,7 +99,10 @@ export default function Grit() {
             <circle cx={chart.last.cx} cy={chart.last.cy} r="4" fill="#2563eb" stroke="#fff" strokeWidth="2" />
           </svg>
         ) : (
-          <p className="small-muted" style={{ margin: '6px 0' }}>운동을 기록하면 여기에 그릿 변화가 그려져요.</p>
+          <p className="small-muted" style={{ margin: '6px 0' }}>
+            {/* 첫 운동 당일은 점이 하나뿐이라 선을 못 그림 — 기록이 있는데 "기록하면"이라 하지 않는다 */}
+            {view.length === 1 ? '내일부터 그릿 변화가 여기에 그려져요.' : '운동을 기록하면 여기에 그릿 변화가 그려져요.'}
+          </p>
         )}
       </div>
 
