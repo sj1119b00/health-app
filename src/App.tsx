@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Routes, Route, useLocation, useNavigationType, Navigate } from 'react-router-dom'
 import { TabBar } from './components/TabBar'
+import AppDialog from './components/AppDialog'
 import Home from './screens/Home'
 import RoutineEdit from './screens/RoutineEdit'
 import Session from './screens/Session'
@@ -80,6 +81,8 @@ export default function App() {
       </div>
       {/* 하단 탭바: 모든 화면에 항상 고정 */}
       <TabBar />
+      {/* FitMate 확인창·알림창(시스템 confirm/alert 대체) — 전역 1개 */}
+      <AppDialog />
     </>
   )
 }

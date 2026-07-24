@@ -1,0 +1,52 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { subscribeDialog, currentDialog, answerDialog } from '../lib/dialog'
+
+// FitMate 확인창·알림창 호스트 — 앱의 시트 언어(.sheet-backdrop/.sheet)로 렌더.
+// App에 딱 한 번 마운트한다. 다른 시트(z-50) 위에서 뜰 수 있어 z-60.
+
+export default function AppDialog() {
+  const req = useSyncExternalStore(subscribeDialog, currentDialog)
+
+  // ESC = 취소(알림창은 닫기). 시트가 떠 있을 때만 듣는다.
+  useEffect(() => {
+    if (!req) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') answerDialog(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [req])
+
+  if (!req) return null
+
+  return (
+    <div className="sheet-backdrop" style={{ zIndex: 60 }} onClick={() => answerDialog(false)}>
+      <div className="sheet" role="alertdialog" aria-modal="true" aria-label={req.title}
+        onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <div className="title-lg" style={{ marginBottom: req.message ? 6 : 16 }}>{req.title}</div>
+        {req.message && (
+          <p className="muted" style={{ margin: '0 0 18px', fontSize: '.84rem', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
+            {req.message}
+          </p>
+        )}
+        {req.kind === 'confirm' ? (
+          <>
+            {/* 파괴 동작은 빨간 확인 버튼 + 포커스는 안전한 취소 쪽에 */}
+            <button autoFocus={!req.danger} className="primary block"
+              style={req.danger ? { background: '#DC2626' } : undefined}
+              onClick={() => answerDialog(true)}>
+              {req.confirmText}
+            </button>
+            <button autoFocus={req.danger} className="ghost block" style={{ marginTop: 6 }}
+              onClick={() => answerDialog(false)}>
+              {req.cancelText}
+            </button>
+          </>
+        ) : (
+          <button autoFocus className="primary block" onClick={() => answerDialog(true)}>
+            {req.confirmText}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
