@@ -7,6 +7,7 @@ import {
   addBodyMetricSynced,
 } from '../repo'
 import { estimateOneRmFromBody } from '../logic/bodyEstimate'
+import { appConfirm, appAlert } from '../lib/dialog'
 import { prescribe } from '../logic/prescription'
 import Stepper from '../components/Stepper'
 import ExercisePicker from '../components/ExercisePicker'
@@ -231,14 +232,14 @@ export default function RoutineEdit() {
   async function autoWeight() {
     const st = await getSettings()
     if (!st.bodyWeightKg || st.bodyWeightKg <= 0) {
-      if (confirm('자동 무게 추천에 신체정보(몸무게 등)가 필요해요. 지금 입력할까요?')) navigate('/body')
+      if (await appConfirm('자동 무게 추천에 신체정보(몸무게 등)가 필요해요', { message: '지금 입력할까요?', confirmText: '입력하기' })) navigate('/body')
       return
     }
     // 마지막 체성분 기록이 한 달 넘었으면 새로 기록할지 물어본다(원하면 갱신).
     const latest = await latestBodyMetric()
     if (latest) {
       const days = Math.floor((Date.now() - new Date(latest.date).getTime()) / 86_400_000)
-      if (days > 30 && confirm(`마지막 체성분 기록이 ${days}일 전이에요. 지금 몸무게를 새로 기록할까요?`)) { setBodyPrompt(true); return }
+      if (days > 30 && (await appConfirm(`마지막 체성분 기록이 ${days}일 전이에요`, { message: '지금 몸무게를 새로 기록할까요?', confirmText: '새로 기록' }))) { setBodyPrompt(true); return }
     }
     const proposals = routine.exercises
       .map((re, idx) => {
@@ -252,11 +253,11 @@ export default function RoutineEdit() {
       })
       .filter((p): p is { idx: number; name: string; weight: number } => p != null)
     if (proposals.length === 0) {
-      alert('자동으로 채울 빈 무게 칸이 없어요. (이미 무게가 있거나 맨몸 운동이에요)')
+      await appAlert('자동으로 채울 빈 무게 칸이 없어요', { message: '이미 무게가 있거나 맨몸 운동이에요.' })
       return
     }
     const detail = proposals.map((p) => `· ${p.name} ${p.weight}kg`).join('\n')
-    if (!confirm(`내 신체정보로 추정한 시작 무게예요. 이 무게로 채울까요?\n\n${detail}\n\n대략 추정·참고예요. 빈 무게 칸만 채워요.`)) return
+    if (!(await appConfirm('이 무게로 채울까요?', { message: `내 신체정보로 추정한 시작 무게예요.\n\n${detail}\n\n대략 추정·참고예요. 빈 무게 칸만 채워요.`, confirmText: '채우기' }))) return
     setRoutine((r) => {
       const list = r.exercises.slice()
       for (const p of proposals) list[p.idx] = { ...list[p.idx], targetWeight: p.weight }
@@ -299,8 +300,8 @@ export default function RoutineEdit() {
   }
 
   async function save() {
-    if (!routine.name.trim()) { alert('루틴 이름을 입력하세요'); return }
-    if (routine.exercises.length === 0) { alert('운동을 하나 이상 추가하세요'); return }
+    if (!routine.name.trim()) { void appAlert('루틴 이름을 입력하세요'); return }
+    if (routine.exercises.length === 0) { void appAlert('운동을 하나 이상 추가하세요'); return }
     let order = routine.order
     if (!id) order = (await listRoutines()).length
     // 세트별 목표가 있으면 대표값(targetSets/targetWeight/targetReps)을 동기화 → 기존 읽기 코드 호환
@@ -314,7 +315,7 @@ export default function RoutineEdit() {
 
   async function remove() {
     if (!id) return
-    if (!confirm('이 루틴을 삭제할까요?')) return
+    if (!(await appConfirm('이 루틴을 삭제할까요?', { confirmText: '삭제', danger: true }))) return
     await deleteRoutine(Number(id))
     navigate('/')
   }

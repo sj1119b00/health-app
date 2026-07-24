@@ -15,6 +15,7 @@ import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt, getDriveBackupAt, getDriveIssue } from '../lib/backupStatus'
 import { isLocalSnapshotSupported } from '../lib/localSnapshot'
 import { isDriveAvailable, getDriveAccount, connectDrive, disconnectDrive, preloadGis } from '../lib/googleAuth'
+import { appConfirm, appAlert } from '../lib/dialog'
 import { uploadDriveBackup, listDriveBackups, downloadDriveBackup, getLastDriveErrorDetail } from '../lib/driveBackup'
 import type { DriveFile } from '../lib/driveApi'
 
@@ -75,7 +76,7 @@ export default function Settings() {
     const outcome = await downloadBackupFile()
     setLastBackup(getLastBackupAt())
     // 취소는 사용자가 알고 한 일이라 조용히. 오류는 알려야 백업했다고 오해하지 않는다.
-    if (outcome === 'failed') alert('내보내기를 못 했어요. "복사하기"로 옮겨 주세요.')
+    if (outcome === 'failed') await appAlert('내보내기를 못 했어요', { message: '"복사하기"로 옮겨 주세요.' })
   }
 
   async function doCopyExport() {
@@ -84,9 +85,9 @@ export default function Settings() {
       await navigator.clipboard.writeText(json)
       markBackedUp()
       setLastBackup(getLastBackupAt())
-      alert('기록을 복사했어요. 새 폰 앱의 "붙여넣기"에 넣으면 그대로 옮겨져요.')
+      await appAlert('기록을 복사했어요', { message: '새 폰 앱의 "붙여넣기"에 넣으면 그대로 옮겨져요.' })
     } catch {
-      alert('복사를 못 했어요. 아래 "파일로 내보내기"를 써 주세요.')
+      await appAlert('복사를 못 했어요', { message: '아래 "파일로 내보내기"를 써 주세요.' })
     }
   }
 
@@ -97,43 +98,35 @@ export default function Settings() {
     try {
       data = parseBackup(json)
     } catch (err) {
-      alert('불러올 수 없어요: ' + (err as Error).message)
+      await appAlert('불러올 수 없어요', { message: (err as Error).message })
       return
     }
     const sum = summarizeBackup(data)
     const last = sum.lastSessionDate ? new Date(sum.lastSessionDate).toLocaleDateString() : '없음'
-    const msg = [
-      '이 백업을 기록에 합칠까요?', '',
-      `· 백업: 기록 ${sum.sessions}개 · 루틴 ${sum.routines}개`,
-      `· 마지막 기록: ${last}`, '',
-      '폰에 있는 기록은 그대로 두고,',
-      '백업에만 있는 기록을 가져와요.',
-    ].join('\n')
-    if (!confirm(msg)) return
+    if (!(await appConfirm('이 백업을 기록에 합칠까요?', { message: [`· 백업: 기록 ${sum.sessions}개 · 루틴 ${sum.routines}개`, `· 마지막 기록: ${last}`, '', '폰에 있는 기록은 그대로 두고,', '백업에만 있는 기록을 가져와요.'].join('\n'), confirmText: '합치기' }))) return
     try {
       await endDemo()
       const r = await mergeBackupSafely(data)
       setCanUndo(true)
       onDone?.()
-      alert(r.sessions > 0
-        ? `기록 ${r.sessions}개를 가져왔어요. 폰에 있던 기록은 그대로예요.`
-        : '가져올 새 기록이 없어요. 폰 기록이 이미 백업을 다 담고 있어요.')
+      if (r.sessions > 0) await appAlert(`기록 ${r.sessions}개를 가져왔어요`, { message: '폰에 있던 기록은 그대로예요.' })
+      else await appAlert('가져올 새 기록이 없어요', { message: '폰 기록이 이미 백업을 다 담고 있어요.' })
     } catch (err) {
-      alert('불러오기 실패: ' + (err as Error).message)
+      await appAlert('불러오기 실패', { message: (err as Error).message })
     }
   }
 
   async function undoImport() {
-    if (!confirm('불러오기 직전 상태로 되돌릴까요? 방금 불러온 내용은 사라져요.')) return
+    if (!(await appConfirm('불러오기 직전 상태로 되돌릴까요?', { message: '방금 불러온 내용은 사라져요.', confirmText: '되돌리기', danger: true }))) return
     try {
       if (await undoLastImport()) {
         setCanUndo(false)
-        alert('직전 상태로 되돌렸어요.')
+        await appAlert('직전 상태로 되돌렸어요.')
       } else {
-        alert('되돌릴 직전 상태가 없어요.')
+        await appAlert('되돌릴 직전 상태가 없어요.')
       }
     } catch (err) {
-      alert('되돌리기 실패: ' + (err as Error).message)
+      await appAlert('되돌리기 실패', { message: (err as Error).message })
     }
   }
 
@@ -142,14 +135,14 @@ export default function Settings() {
     setDriveBusy(true)
     try {
       const acct = await connectDrive()
-      if (!acct) { alert('연결에 실패했어요. 팝업이 차단됐는지 확인해 주세요.'); return }
+      if (!acct) { await appAlert('연결에 실패했어요', { message: '팝업이 차단됐는지 확인해 주세요.' }); return }
       setDriveAccountState(acct.email)
       const sessions = await listAllSessions()
       if (sessions.length === 0) {
         const backups = await listDriveBackups().catch(() => [])
         if (backups.length > 0) {
           const when = backups[0].createdTime ? new Date(backups[0].createdTime).toLocaleDateString() : backups[0].name
-          if (confirm(`이 계정에 ${when} 백업이 있어요. 복원할까요?`)) {
+          if (await appConfirm(`이 계정에 ${when} 백업이 있어요`, { message: '복원할까요?', confirmText: '복원' })) {
             const json = await downloadDriveBackup(backups[0].id)
             await runMerge(json)
           }
@@ -162,8 +155,8 @@ export default function Settings() {
     setDriveBusy(true)
     try {
       const json = JSON.stringify(await exportAll())
-      if (await uploadDriveBackup(json, new Date(), true)) alert('드라이브에 백업했어요.')
-      else alert(driveIssueMessage(getDriveIssue()) + '\n\n[진단] ' + getLastDriveErrorDetail())
+      if (await uploadDriveBackup(json, new Date(), true)) await appAlert('드라이브에 백업했어요.')
+      else await appAlert(driveIssueMessage(getDriveIssue()), { message: '[진단] ' + getLastDriveErrorDetail() })
     } finally { setDriveBusy(false) }
   }
 
@@ -171,20 +164,20 @@ export default function Settings() {
     setDriveBusy(true)
     // 목록은 최신 1개만 노출 (드라이브 보관은 3개 유지 — 표시만 단순화)
     try { setDriveBackups((await listDriveBackups()).slice(0, 1)) }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { await appAlert((e as Error).message) }
     finally { setDriveBusy(false) }
   }
 
   async function doRestoreDrive(f: DriveFile) {
     setDriveBusy(true)
     try { await runMerge(await downloadDriveBackup(f.id)) }
-    catch (e) { alert('불러올 수 없어요: ' + (e as Error).message) }
+    catch (e) { await appAlert('불러올 수 없어요', { message: (e as Error).message }) }
     finally { setDriveBusy(false) }
   }
 
   async function doDisconnectDrive() {
     // 스펙: 숨김 데이터 소실 경로(드라이브 설정에서 직접 삭제)를 여기서 한 줄 안내
-    if (!confirm('드라이브 연결을 해제할까요?\n드라이브에 있는 기존 백업은 지워지지 않아요.\n(백업 삭제는 구글 드라이브 설정 › 앱 관리에서만 할 수 있어요)')) return
+    if (!(await appConfirm('드라이브 연결을 해제할까요?', { message: '드라이브에 있는 기존 백업은 지워지지 않아요.\n(백업 삭제는 구글 드라이브 설정 › 앱 관리에서만 할 수 있어요)', confirmText: '해제' }))) return
     await disconnectDrive()
     setDriveAccountState(null)
     setDriveBackups(null)
@@ -383,7 +376,7 @@ export default function Settings() {
             <textarea placeholder="백업 JSON 붙여넣기" value={backupJson}
               onChange={(e) => setBackupJson(e.target.value)}
               style={{ width: '100%', minHeight: 90, marginBottom: 8, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--accent-tint-border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
-            <button className="block" onClick={() => { const j = backupJson.trim(); if (!j) { alert('백업 JSON을 붙여넣으세요'); return } void runMerge(j, () => setBackupJson('')) }} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
+            <button className="block" onClick={() => { const j = backupJson.trim(); if (!j) { void appAlert('백업 JSON을 붙여넣으세요'); return } void runMerge(j, () => setBackupJson('')) }} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
             <div className="spacer" />
             <label className="block" style={{ display: 'block' }}>
               <span className="small-muted">또는 파일로 불러오기</span>

@@ -1,13 +1,15 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, listExercises, addSession } from '../repo'
 import { FREE_ROUTINE_ID } from '../types'
+import { clearDialogs } from '../lib/dialog'
+import AppDialog from '../components/AppDialog'
 import History from './History'
 
 beforeEach(async () => {
-  cleanup(); localStorage.clear()
+  cleanup(); localStorage.clear(); clearDialogs()
   localStorage.setItem('health:tour:history', '1') // 코치마크 끔
   await db.delete(); await db.open()
   await ensureSettings(); await ensureDefaultExercises()
@@ -17,6 +19,7 @@ function renderHistory() {
   return render(
     <MemoryRouter initialEntries={['/history']}>
       <Routes><Route path="/history" element={<History />} /></Routes>
+      <AppDialog />
     </MemoryRouter>,
   )
 }
@@ -36,20 +39,21 @@ async function seedOneSession() {
 describe('History 기록 삭제(상세 시트)', () => {
   it('상세 보기 → 🗑 확인하면 그 기록이 목록과 DB에서 사라진다', async () => {
     await seedOneSession()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderHistory()
     fireEvent.click(await screen.findByText('상세 보기'))
     fireEvent.click(await screen.findByLabelText('이 기록 삭제'))
+    fireEvent.click(await screen.findByText('삭제'))
     await waitFor(async () => expect(await db.sessions.count()).toBe(0))
     await waitFor(() => expect(screen.queryByText('상세 보기')).not.toBeInTheDocument())
   })
 
   it('확인을 취소하면 삭제되지 않는다', async () => {
     await seedOneSession()
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderHistory()
     fireEvent.click(await screen.findByText('상세 보기'))
     fireEvent.click(await screen.findByLabelText('이 기록 삭제'))
+    fireEvent.click(await screen.findByText('취소'))
+    await waitFor(() => expect(screen.queryByText('취소')).not.toBeInTheDocument())
     expect(await db.sessions.count()).toBe(1)
   })
 })
@@ -144,10 +148,10 @@ describe('History 신체(체성분) 탭', () => {
 
   it('🗑 확인하면 체성분 기록이 삭제된다', async () => {
     await db.bodyMetrics.add({ date: new Date().toISOString(), weightKg: 70 })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderHistory()
     fireEvent.click(screen.getByRole('button', { name: '신체' }))
     fireEvent.click(await screen.findByLabelText('기록 삭제'))
+    fireEvent.click(await screen.findByText('삭제'))
     await waitFor(async () => expect(await db.bodyMetrics.count()).toBe(0))
   })
 

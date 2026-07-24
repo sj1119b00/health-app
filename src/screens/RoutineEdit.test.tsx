@@ -5,9 +5,12 @@ import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveSettings } from '../repo'
 import { DEFAULT_SETTINGS } from '../types'
 import RoutineEdit from './RoutineEdit'
+import AppDialog from '../components/AppDialog'
+import { clearDialogs } from '../lib/dialog'
 
 beforeEach(async () => {
   cleanup()
+  clearDialogs()
   localStorage.clear()
   localStorage.setItem('health:tour:routine-edit', '1') // 코치마크 끄고 테스트
   await db.delete()
@@ -20,6 +23,7 @@ function renderNew() {
   return render(
     <MemoryRouter initialEntries={['/routine/new']}>
       <Routes><Route path="/routine/new" element={<RoutineEdit />} /></Routes>
+      <AppDialog />
     </MemoryRouter>,
   )
 }
@@ -137,11 +141,12 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
 
   it('자동 무게 추천: 신체정보로 빈 무게 칸을 채운다(#16)', async () => {
     await saveSettings({ ...DEFAULT_SETTINGS, sex: 'male', bodyWeightKg: 80 })
-    window.confirm = () => true
     renderNew()
     await addByName('벤치프레스') // 무게 0(빈칸)으로 담김 + 자동 펼침
     expect((screen.getByLabelText('무게(kg)') as HTMLInputElement).value).toBe('') // 0 = 빈칸
     fireEvent.click(screen.getByText('🤖 신체정보로 무게 자동 채우기'))
+    // 확인 시트에서 '채우기'로 적용
+    fireEvent.click(await screen.findByText('채우기'))
     await waitFor(() => {
       expect(Number((screen.getByLabelText('무게(kg)') as HTMLInputElement).value)).toBeGreaterThan(0)
     })
@@ -151,16 +156,19 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     await saveSettings({ ...DEFAULT_SETTINGS, sex: 'male', bodyWeightKg: 80 })
     const old = new Date(Date.now() - 40 * 86_400_000).toISOString() // 40일 전 기록
     await db.bodyMetrics.add({ date: old, weightKg: 80 })
-    window.confirm = () => true
     renderNew()
     await addByName('벤치프레스')
     fireEvent.click(screen.getByText('🤖 신체정보로 무게 자동 채우기'))
+    // 확인 시트에서 '새로 기록' 선택
+    fireEvent.click(await screen.findByText('새로 기록'))
     // 화면 이탈 없이 체성분 시트가 뜬다(편집 내용 유지)
     expect(await screen.findByText('오늘 체성분 기록')).toBeInTheDocument()
     expect(asCard('벤치프레스')).toBeInTheDocument()
     const sheet = within(document.querySelector('.sheet') as HTMLElement)
     fireEvent.change(sheet.getByLabelText('몸무게'), { target: { value: '82' } })
     fireEvent.click(sheet.getByText('저장'))
+    // 저장 후 이어지는 자동 채우기 확인 시트에서 '채우기'
+    fireEvent.click(await screen.findByText('채우기'))
     await waitFor(async () => {
       expect(await db.bodyMetrics.count()).toBe(2) // 새 기록 추가
       expect((await db.settings.get(1))?.bodyWeightKg).toBe(82) // 신체정보 미러링

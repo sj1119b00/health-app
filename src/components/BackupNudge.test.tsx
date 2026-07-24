@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import BackupNudge from './BackupNudge'
+import AppDialog from './AppDialog'
+import { clearDialogs } from '../lib/dialog'
 import { markBackedUp, markSnapshotDone, markSnapshotNoticeShown, getNudgeSnoozedUntil, getDriveIssue, setDriveIssue } from '../lib/backupStatus'
 import type { Session } from '../types'
 
@@ -32,11 +34,11 @@ const S = (date: string): Session =>
 const now = new Date('2026-07-08T12:00:00Z')
 
 function renderNudge(sessions: Session[]) {
-  return render(<MemoryRouter><BackupNudge sessions={sessions} now={now} /></MemoryRouter>)
+  return render(<MemoryRouter><BackupNudge sessions={sessions} now={now} /><AppDialog /></MemoryRouter>)
 }
 
 describe('BackupNudge', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => { localStorage.clear(); clearDialogs() })
 
   it('기록이 없으면 아무것도 렌더하지 않는다', () => {
     const { container } = renderNudge([])
@@ -56,8 +58,6 @@ describe('BackupNudge', () => {
 
   // 내보내기가 실패하면 넛지는 남아 있어야 하고(백업 안 됐으니), 실패를 알려야 한다.
   it('내보내기가 실패하면 알려주고 넛지가 그대로 남는다', async () => {
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
-    alertSpy.mockClear()
     const { downloadBackupFile } = await import('../lib/exportFile')
     vi.mocked(downloadBackupFile).mockResolvedValueOnce('failed')
 
@@ -66,7 +66,9 @@ describe('BackupNudge', () => {
     renderNudge([S('2026-06-01T00:00:00Z')])
     fireEvent.click(screen.getByText('지금 내보내기'))
 
-    await waitFor(() => expect(alertSpy).toHaveBeenCalled())
+    // 실패 알림이 FitMate 알림창(시트)으로 뜬다
+    expect(await screen.findByText('내보내기를 못 했어요')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('확인'))
     expect(screen.getByText(/백업한 지 7일이 지났어요/)).toBeInTheDocument()
   })
 
@@ -124,13 +126,13 @@ describe('BackupNudge', () => {
   it('재연결 실패하면 알림을 띄우고 배너는 그대로 남는다', async () => {
     const { connectDrive } = await import('../lib/googleAuth')
     vi.mocked(connectDrive).mockResolvedValueOnce(null)
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
     setDriveIssue('reauth')
     renderNudge([S('2026-06-01T00:00:00Z')])
     fireEvent.click(screen.getByText('다시 연결'))
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('연결에 실패했어요. 팝업이 차단됐는지 확인해 주세요.'))
+    expect(await screen.findByText('연결에 실패했어요')).toBeInTheDocument()
+    expect(screen.getByText('팝업이 차단됐는지 확인해 주세요.')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('확인'))
     expect(screen.getByText(/드라이브 연결이 풀렸어요/)).toBeInTheDocument()
-    alertSpy.mockRestore()
   })
 
   it('용량 부족 배너', () => {

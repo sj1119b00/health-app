@@ -9,6 +9,7 @@ import {
 import { finalizeSets } from '../logic/finalize'
 import { gritToday, gritGainForSave } from '../logic/grit'
 import { formatElapsed } from '../lib/duration'
+import { appConfirm } from '../lib/dialog'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
@@ -667,13 +668,13 @@ export default function Workout() {
     })
   }
 
-  function removeExercise(ei: number) {
+  async function removeExercise(ei: number) {
     // 진행 중 기록을 통째로 날리지 않도록, 완료/입력한 세트가 있으면 한 번 더 확인한다.
     // (아직 아무것도 안 한 운동은 오추가로 보고 바로 뺀다.)
     const e = work[ei]
     const ex = exById[e.exerciseId]
     const hasRecorded = e.sets.some((s) => s != null)
-    if (hasRecorded && !confirm(`'${ex?.name ?? '이 운동'}'을(를) 뺄까요? 완료한 세트 기록도 사라져요.`)) return
+    if (hasRecorded && !(await appConfirm(`'${ex?.name ?? '이 운동'}'을(를) 뺄까요?`, { message: '완료한 세트 기록도 사라져요.', confirmText: '빼기', danger: true }))) return
     setPickerFor(null)
     setExMenu(null)
     const remaining = work.filter((_, i) => i !== ei)
@@ -724,14 +725,14 @@ export default function Workout() {
       })
     }
     if (entries.length === 0) {
-      if (!confirm('기록된 세트가 없어요. 저장하지 않고 나갈까요?')) return
+      if (!(await appConfirm('기록된 세트가 없어요', { message: '저장하지 않고 나갈까요?', confirmText: '나가기' }))) return
       clearActiveWorkout(); navigate('/'); return
     }
     // 체크 안 한 세트가 있으면 어디에 몇 개인지 알려주고 한 번 더 확인한다.
     if (incomplete.length > 0) {
       const total = incomplete.reduce((a, b) => a + b.count, 0)
       const detail = incomplete.map((i) => `${i.name} ${i.count}개`).join(', ')
-      if (!confirm(`아직 체크 안 한 세트가 ${total}개 있어요 (${detail}).\n완료한 세트만 저장하고 종료할까요? 체크 안 한 세트는 기록에 안 남아요.`)) return
+      if (!(await appConfirm(`아직 체크 안 한 세트가 ${total}개 있어요`, { message: `${detail}\n완료한 세트만 저장하고 종료할까요? 체크 안 한 세트는 기록에 안 남아요.`, confirmText: '저장하고 종료' }))) return
     }
     // 루틴 없이 한 운동은 그 날짜 이름의 루틴으로 저장하고 세션을 연결 → 다음에 가져와서 이어할 수 있다
     let sessionRoutineId = routineId
@@ -1256,7 +1257,7 @@ export default function Workout() {
               {work[exMenu].sets.every((s) => s == null) && (
                 <button style={{ ...sheetItem, borderBottom: '1px solid var(--border)', color: 'var(--accent)' }} onClick={() => { const i = exMenu; setExMenu(null); setPickerFor(i) }}>다른 운동으로 교체</button>
               )}
-              <button style={{ ...sheetItem, color: '#dc2626' }} onClick={() => { const i = exMenu; setExMenu(null); removeExercise(i) }}>운동 빼기</button>
+              <button style={{ ...sheetItem, color: '#dc2626' }} onClick={() => { const i = exMenu; setExMenu(null); void removeExercise(i) }}>운동 빼기</button>
             </div>
             <button style={{ ...sheetItem, background: '#fff', borderRadius: 16, textAlign: 'center' }} onClick={() => setExMenu(null)}>취소</button>
           </div>

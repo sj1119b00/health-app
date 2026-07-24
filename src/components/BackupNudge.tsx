@@ -10,6 +10,7 @@ import { downloadBackupFile } from '../lib/exportFile'
 import { connectDrive, isDriveAvailable, isDriveConnected } from '../lib/googleAuth'
 import { exportAll } from '../repo'
 import { uploadDriveBackup } from '../lib/driveBackup'
+import { appAlert } from '../lib/dialog'
 
 /** 홈 백업 안내 카드: 첫 자동저장 안내, 드라이브 이슈, 또는 "백업 7일 경과" 넛지. 조건이 아니면 null. */
 export default function BackupNudge({ sessions, now }: { sessions: Session[]; now: Date }) {
@@ -22,7 +23,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
     const outcome = await downloadBackupFile(now)
     rerender() // 성공했으면 넛지가 사라지고, 아니면 그대로 남는다
     // 취소는 사용자가 알고 한 일이라 조용히. 오류는 알려야 백업했다고 오해하지 않는다.
-    if (outcome === 'failed') alert('내보내기를 못 했어요. 설정 > 데이터 내보내기의 "복사하기"로 옮겨 주세요.')
+    if (outcome === 'failed') await appAlert('내보내기를 못 했어요', { message: '설정 > 데이터 내보내기의 "복사하기"로 옮겨 주세요.' })
   }
 
   const firstSessionAt = sessions.length
@@ -54,7 +55,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
         if (notice === 'drive-reauth') {
           const acct = await connectDrive()
           if (acct) { clearDriveIssue(); rerender() }
-          else alert('연결에 실패했어요. 팝업이 차단됐는지 확인해 주세요.')
+          else await appAlert('연결에 실패했어요', { message: '팝업이 차단됐는지 확인해 주세요.' })
         } else {  // drive-pending (quota has no button)
           const json = JSON.stringify(await exportAll())
           await uploadDriveBackup(json, new Date(), true)

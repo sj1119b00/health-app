@@ -4,22 +4,24 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession, getSettings, saveSettings } from '../repo'
 import Workout from './Workout'
+import AppDialog from '../components/AppDialog'
+import { clearDialogs } from '../lib/dialog'
 
 beforeEach(async () => {
   cleanup()
+  clearDialogs() // 이전 테스트에서 남은 다이얼로그 큐 비우기
   localStorage.clear()
   await db.delete()
   await db.open()
   await ensureSettings()
   await ensureDefaultExercises()
-  // 미완료 세트 종료 확인 등은 기본 '예'로 진행(개별 테스트에서 필요하면 덮어쓴다).
-  window.confirm = () => true
 })
 
 function renderWorkout() {
   return render(
     <MemoryRouter initialEntries={['/workout']}>
       <Routes><Route path="/workout" element={<Workout />} /></Routes>
+      <AppDialog />
     </MemoryRouter>,
   )
 }
@@ -109,6 +111,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
 
     await waitFor(async () => {
       expect(await db.routines.count()).toBe(1)
@@ -131,6 +134,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
     expect(await screen.findByText('잘했어요!')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: /그릿.*상승/ })).toBeNull()
     expect(screen.queryByText(/GRIT/)).toBeNull()
@@ -145,6 +149,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
 
     await waitFor(async () => {
       expect(await db.routines.count()).toBe(2)
@@ -165,6 +170,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await screen.findByText('벤치프레스', { selector: '.title-lg' })
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
 
     await waitFor(async () => {
       expect(await db.sessions.count()).toBe(1)
@@ -280,7 +286,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 기본 3세트
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 1세트만 완료
-    fireEvent.click(screen.getByText('운동 종료')) // 미완료 2개 → confirm(true)
+    fireEvent.click(screen.getByText('운동 종료')) // 미완료 2개 → 확인 시트
+    fireEvent.click(await screen.findByText('저장하고 종료'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     const session = (await db.sessions.toArray())[0]
     // 완료한 1세트만 저장되고, 미완료 2세트는 skipped가 아니라 아예 빠진다
@@ -289,11 +296,11 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
   })
 
   it('미완료 종료 확인을 취소하면 저장되지 않는다', async () => {
-    window.confirm = () => false
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(await screen.findByText('취소')) // 확인 시트에서 취소
     // 취소 → 저장 안 되고 화면 유지
     expect(await db.sessions.count()).toBe(0)
     expect(screen.getByText('운동 종료')).toBeInTheDocument()
@@ -311,7 +318,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.change(screen.getByLabelText('드롭 2 무게'), { target: { value: '80' } })
     fireEvent.change(screen.getByLabelText('드롭 2 횟수'), { target: { value: '2' } })
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 드롭세트 완료
-    fireEvent.click(screen.getByText('운동 종료')) // 나머지 미완료 → confirm(true)
+    fireEvent.click(screen.getByText('운동 종료')) // 나머지 미완료 → 확인 시트
+    fireEvent.click(await screen.findByText('저장하고 종료'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     const first = (await db.sessions.toArray())[0].entries[0].sets[0]
     expect(first.drops).toEqual([{ weight: 100, reps: 2 }, { weight: 80, reps: 2 }])
@@ -325,6 +333,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByLabelText('전체 메모 메뉴')) // 전체 메모는 헤더 ⋯ 메뉴 안에 있다
     fireEvent.change(await screen.findByLabelText('전체 메모'), { target: { value: '어깨 살짝 뻐근' } })
     fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].note).toBe('어깨 살짝 뻐근')
   })
@@ -336,6 +345,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.change(await screen.findByLabelText('운동 메모'), { target: { value: '폼 안정적' } })
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
     fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].entries[0].note).toBe('폼 안정적')
   })

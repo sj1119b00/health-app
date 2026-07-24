@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RECOMMENDED_ROUTINES, type RecommendedRoutine } from '../data/recommendedRoutines'
 import { importRoutines } from '../repo'
+import { appAlert } from '../lib/dialog'
 
 export default function Recommended() {
   const navigate = useNavigate()
@@ -12,10 +13,10 @@ export default function Recommended() {
     setBusy(true)
     try {
       const [id] = await importRoutines([rec.routine])
-      alert(`"${rec.routine.name}" 루틴을 추가했어요.\n이어지는 화면에서 각 운동의 무게를 내 수준에 맞게 입력해 주세요.`)
+      await appAlert(`"${rec.routine.name}" 루틴을 추가했어요`, { message: '이어지는 화면에서 각 운동의 무게를 내 수준에 맞게 입력해 주세요.' })
       navigate(`/routine/${id}`)
     } catch (err) {
-      alert('추가 실패: ' + (err as Error).message)
+      await appAlert('추가 실패', { message: (err as Error).message })
       setBusy(false)
     }
   }

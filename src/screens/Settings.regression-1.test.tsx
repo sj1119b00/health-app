@@ -14,6 +14,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises } from '../repo'
 import Settings from './Settings'
+import AppDialog from '../components/AppDialog'
+import { clearDialogs } from '../lib/dialog'
 
 vi.mock('../lib/googleAuth', () => ({
   isDriveAvailable: vi.fn(() => false),
@@ -38,6 +40,7 @@ vi.mock('@capacitor/core', () => ({
 
 beforeEach(async () => {
   cleanup()
+  clearDialogs() // 이전 테스트에서 남은 다이얼로그 큐 비우기
   localStorage.clear()
   await db.delete()
   await db.open()
@@ -49,6 +52,7 @@ function renderSettings() {
   return render(
     <MemoryRouter initialEntries={['/settings']}>
       <Routes><Route path="/settings" element={<Settings />} /></Routes>
+      <AppDialog />
     </MemoryRouter>,
   )
 }
@@ -65,8 +69,6 @@ async function seedPhoneOnlySession() {
 
 describe('ISSUE-001 회귀: 붙여넣기 불러오기는 폰 기록을 지우지 않는다', () => {
   it('옛 백업을 붙여넣어도 백업에 없는 폰 기록이 남아 있다', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    vi.spyOn(window, 'alert').mockImplementation(() => {})
     await seedPhoneOnlySession()
 
     // 백업은 폰 기록보다 앞선 시점 것 하나만 담고 있다(= 옛 백업).
@@ -81,6 +83,7 @@ describe('ISSUE-001 회귀: 붙여넣기 불러오기는 폰 기록을 지우지
     const ta = await screen.findByPlaceholderText(/백업 JSON 붙여넣기/)
     fireEvent.change(ta, { target: { value: backup } })
     fireEvent.click(screen.getByText('붙여넣기로 가져오기'))
+    fireEvent.click(await screen.findByText('합치기')) // 확인 시트에서 합치기
 
     // 합치기: 폰 기록 1개 + 백업에만 있던 기록 1개 = 2개.
     // 교체였다면 1개('백업에만 있는 기록')만 남고 폰 기록이 사라진다.
@@ -90,9 +93,6 @@ describe('ISSUE-001 회귀: 붙여넣기 불러오기는 폰 기록을 지우지
   })
 
   it('같은 백업을 두 번 불러와도 기록이 중복되지 않는다', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    vi.spyOn(window, 'alert').mockImplementation(() => {})
-
     const backup = JSON.stringify({
       version: 1, exercises: [], routines: [],
       sessions: [{ routineId: 0, date: '2026-06-01T00:00:00.000Z', entries: [], note: '한 번만' }],
@@ -105,10 +105,15 @@ describe('ISSUE-001 회귀: 붙여넣기 불러오기는 폰 기록을 지우지
 
     fireEvent.change(ta, { target: { value: backup } })
     fireEvent.click(screen.getByText('붙여넣기로 가져오기'))
+    fireEvent.click(await screen.findByText('합치기')) // 확인 시트에서 합치기
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    fireEvent.click(await screen.findByText('확인')) // 완료 알림 닫기
 
     fireEvent.change(ta, { target: { value: backup } })
     fireEvent.click(screen.getByText('붙여넣기로 가져오기'))
+    fireEvent.click(await screen.findByText('합치기'))
+    // 합치기 완료(새 기록 없음 알림)까지 기다린 뒤 중복이 없는지 확인
+    expect(await screen.findByText('가져올 새 기록이 없어요')).toBeInTheDocument()
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
   })
 })

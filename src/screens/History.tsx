@@ -16,6 +16,7 @@ import {
   type ExGroup, type PartGroup,
 } from '../logic/historyView'
 import { formatElapsed } from '../lib/duration'
+import { appConfirm, appAlert } from '../lib/dialog'
 import HistoryDetailSheet from '../components/HistoryDetailSheet'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import NumberField from '../components/NumberField'
@@ -91,7 +92,7 @@ export default function History() {
 
   async function removeSession(s: Session) {
     if (s.id == null) return
-    if (!confirm('이 기록을 삭제할까요? 되돌릴 수 없어요.')) return
+    if (!(await appConfirm('이 기록을 삭제할까요?', { message: '되돌릴 수 없어요.', confirmText: '삭제', danger: true }))) return
     // 자동 선택(가장 최근 날) 상태에서 삭제하면 화면이 튀므로 보고 있던 날짜·달을 고정
     if (selected == null) setSelected(effSelected)
     if (ym == null) setYm(effYm)
@@ -407,7 +408,7 @@ function BodyTab() {
   const [fat, setFat] = useState(0)
 
   async function record() {
-    if (weight <= 0 && smm <= 0 && fat <= 0) { alert('몸무게·골격근량·체지방 중 하나는 입력해 주세요'); return }
+    if (weight <= 0 && smm <= 0 && fat <= 0) { void appAlert('몸무게·골격근량·체지방 중 하나는 입력해 주세요'); return }
     await addBodyMetricSynced({
       ...(weight > 0 ? { weightKg: weight } : {}),
       ...(smm > 0 ? { skeletalMuscleKg: smm } : {}),
@@ -418,7 +419,7 @@ function BodyTab() {
 
   async function remove(id?: number) {
     if (id == null) return
-    if (!confirm('이 기록을 삭제할까요?')) return
+    if (!(await appConfirm('이 기록을 삭제할까요?', { confirmText: '삭제', danger: true }))) return
     await deleteBodyMetric(id)
   }
 

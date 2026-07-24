@@ -4,6 +4,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises } from '../repo'
 import Settings from './Settings'
+import AppDialog from '../components/AppDialog'
+import { clearDialogs } from '../lib/dialog'
 
 vi.mock('../lib/googleAuth', () => ({
   isDriveAvailable: vi.fn(() => false),
@@ -35,6 +37,7 @@ import { downloadBackupFile } from '../lib/exportFile'
 
 beforeEach(async () => {
   cleanup()
+  clearDialogs() // 이전 테스트에서 남은 다이얼로그 큐 비우기
   platform.native = false
   localStorage.clear()
   await db.delete()
@@ -49,6 +52,7 @@ function renderSettings() {
       <Routes>
         <Route path="/settings" element={<Settings />} />
       </Routes>
+      <AppDialog />
     </MemoryRouter>,
   )
 }
@@ -133,7 +137,6 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
   it('복사하기를 누르면 클립보드에 백업 JSON이 쓰이고 마지막 백업 표시가 갱신된다', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
-    vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     renderSettings()
     // 마지막 백업 상태는 패널을 펼치지 않아도 행 부제로 보인다
@@ -144,30 +147,27 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     const json = writeText.mock.calls[0][0] as string
     expect(JSON.parse(json)).toHaveProperty('routines')
+    // 완료 알림 시트를 확인하고 닫는다
+    expect(await screen.findByText('기록을 복사했어요')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('확인'))
     await waitFor(() => expect(screen.getByText(/마지막 백업: 오늘/)).toBeInTheDocument())
     vi.unstubAllGlobals()
   })
 
   // 내보내기가 조용히 죽으면 사용자는 백업했다고 믿는다 — 실패는 반드시 알린다.
   it('파일 내보내기가 실패하면 알려준다', async () => {
-    // 같은 window.alert 스파이가 파일 전체에서 누적되므로 이 테스트 몫만 남긴다
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
-    alertSpy.mockClear()
     vi.mocked(downloadBackupFile).mockResolvedValueOnce('failed')
 
     renderSettings()
     fireEvent.click(await screen.findByText('데이터 내보내기'))
     fireEvent.click(await screen.findByText('파일 내보내기'))
 
-    await waitFor(() => expect(alertSpy).toHaveBeenCalled())
-    expect(String(alertSpy.mock.calls[0][0])).toMatch(/못 했어요/)
+    expect(await screen.findByText('내보내기를 못 했어요')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('확인')) // 알림 시트 닫기
     expect(screen.getByText(/마지막 백업: 아직 안 함/)).toBeInTheDocument()
   })
 
   it('공유 시트를 그냥 닫으면(취소) 아무 말도 하지 않는다', async () => {
-    // 같은 window.alert 스파이가 파일 전체에서 누적되므로 이 테스트 몫만 남긴다
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
-    alertSpy.mockClear()
     vi.mocked(downloadBackupFile).mockResolvedValueOnce('canceled')
 
     renderSettings()
@@ -175,12 +175,11 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     fireEvent.click(await screen.findByText('파일 내보내기'))
 
     await waitFor(() => expect(downloadBackupFile).toHaveBeenCalled())
-    expect(alertSpy).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 0)) // 결과 처리 마이크로태스크 소진
+    expect(document.querySelector('.sheet')).toBeNull() // 알림 시트가 뜨지 않는다
   })
 
   it('백업 JSON을 붙여넣고 가져오면 백업이 합쳐진다', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    vi.spyOn(window, 'alert').mockImplementation(() => {})
     const backup = JSON.stringify({
       version: 1, exercises: [], routines: [],
       sessions: [{ routineId: 0, date: '2026-06-01T00:00:00.000Z', entries: [], note: '옮김' }],
@@ -192,10 +191,12 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     const ta = await screen.findByPlaceholderText(/백업 JSON 붙여넣기/)
     fireEvent.change(ta, { target: { value: backup } })
     fireEvent.click(screen.getByText('붙여넣기로 가져오기'))
+    fireEvent.click(await screen.findByText('합치기')) // 확인 시트에서 합치기
 
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     const s = (await db.sessions.toArray())[0]
     expect(s.note).toBe('옮김')
+    fireEvent.click(await screen.findByText('확인')) // 완료 알림 닫기
   })
 })
 
