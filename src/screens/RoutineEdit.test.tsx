@@ -227,4 +227,17 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     openDetail(0)
     expect(screen.getAllByText(/종목 변경/)).toHaveLength(1) // 카드 상단 1개뿐
   })
+
+  it('lb 모드: 무게 표시 라벨은 무게(lb)이고, 입력한 lb 값은 kg 캐논으로 환산 저장된다', async () => {
+    localStorage.setItem('health:unit', 'lb')
+    renderNew()
+    fireEvent.change(screen.getByPlaceholderText('예: 가슴'), { target: { value: '가슴' } })
+    await addByName('벤치프레스')
+    expect(screen.getByText('무게(lb)')).toBeInTheDocument() // 단위 라벨이 lb로 바뀜
+    fireEvent.change(screen.getByLabelText('무게(lb)'), { target: { value: '100' } })
+    fireEvent.click(screen.getByText('저장'))
+    await waitFor(async () => expect(await db.routines.count()).toBe(1))
+    const re = (await db.routines.toArray())[0].exercises[0]
+    expect(re.targetWeight).toBeCloseTo(45.359237, 5) // 100lb → kg 캐논 저장(100 × 0.45359237)
+  })
 })

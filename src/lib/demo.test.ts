@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from '../db'
 import {
-  ensureSettings, ensureDefaultExercises, getRoutine, getLatestSession, countSessions,
+  ensureSettings, ensureDefaultExercises, getRoutine, getLatestSession, countSessions, listExercises,
 } from '../repo'
-import { startDemo, endDemo, getDemoRoutineId } from './demo'
+import { startDemo, endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME_EN } from './demo'
 
 beforeEach(async () => {
   await db.delete()
@@ -48,5 +48,26 @@ describe('사용법 체험(데모)', () => {
     const [a, b] = await Promise.all([startDemo(), startDemo()])
     expect(a).toBe(b)
     expect((await db.routines.toArray()).filter((r) => r.name.includes('체험'))).toHaveLength(1)
+  })
+
+  it('startDemo(en 모드): 루틴 이름은 DEMO_ROUTINE_NAME_EN이지만 운동 이름은 캐논(ko) 그대로 유지된다', async () => {
+    localStorage.setItem('health:lang', 'en')
+    const id = await startDemo()
+    const r = (await getRoutine(id))!
+    expect(r.name).toBe(DEMO_ROUTINE_NAME_EN)
+    const exs = await listExercises()
+    const ex = exs.find((e) => e.id === r.exercises[0].exerciseId)
+    expect(ex?.name).toBe('벤치프레스') // 카탈로그 매칭용 캐논 이름은 언어와 무관하게 유지
+    expect(exs.some((e) => e.name === 'Bench Press')).toBe(false) // 영어 이름 중복 운동 생성 안 됨
+  })
+
+  it('cleanupOrphanDemos: en 이름(DEMO_ROUTINE_NAME_EN)으로 남은 떠돌이 체험도 정리한다', async () => {
+    localStorage.setItem('health:lang', 'en')
+    const id = await startDemo()
+    localStorage.removeItem('health:demoRoutineId') // 플래그 유실 상황을 흉내
+    const cleaned = await cleanupOrphanDemos()
+    expect(cleaned).toBe(1)
+    expect(await getRoutine(id)).toBeUndefined()
+    expect(await countSessions(id)).toBe(0)
   })
 })

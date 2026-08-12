@@ -5,7 +5,7 @@ import { listRoutines, countSessions, listAllSessions, listExercises } from '../
 import { FREE_ROUTINE_ID, type Session } from '../types'
 import { computeHomeStats } from '../logic/homeStats'
 import { sessionDateKey, dateKey } from '../logic/calendar'
-import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
+import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME, DEMO_ROUTINE_NAME_EN } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { isTourSeen } from '../lib/tour'
@@ -65,7 +65,7 @@ export default function Home() {
   const demoDone = demoRoutine != null && demoSessionCount >= 2
   // 체험 루틴(활성 플래그 + 이름 일치 떠돌이) id 집합. 내 루틴 목록·주간 요약 어디에도 안 보이게 한다.
   const demoRoutineIds = new Set(
-    routines.filter((r) => r.id === demoId || r.name === DEMO_ROUTINE_NAME).map((r) => r.id),
+    routines.filter((r) => r.id === demoId || [DEMO_ROUTINE_NAME, DEMO_ROUTINE_NAME_EN].includes(r.name)).map((r) => r.id),
   )
 
   // 기록에 영영 남은 떠돌이 체험 흔적(끝까지 안 한 체험 등)을 진입 시 한 번 자동 정리하고 알린다.
