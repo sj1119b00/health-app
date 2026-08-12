@@ -10,7 +10,7 @@ import { monthCells, dateKey, sessionDateKey, type CalendarCell } from '../logic
 import { getDemoRoutineId } from '../lib/demo'
 import {
   PERIODS, type Period,
-  sessionTitle, sessionSummary, monthDayLabel, dowKr,
+  sessionTitle, sessionSummary, monthDayLabel, dowKr, periodLabel,
   filterByPeriod, buildExerciseGroups, buildPartGroups, lineChartGeometry, periodCutoff,
   buildBodySeries, bodyChartGeometry, type BodyMetricField,
   type ExGroup, type PartGroup,
@@ -20,19 +20,30 @@ import { appConfirm, appAlert } from '../lib/dialog'
 import HistoryDetailSheet from '../components/HistoryDetailSheet'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import NumberField from '../components/NumberField'
+import { t, tn } from '../i18n'
+import { dowLabel, monthTitle } from '../lib/dateFmt'
+import { kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
+import { exName } from '../data/exerciseNamesEn'
+import { muscleLabel } from '../i18n/labels'
 
-const HISTORY_TOUR: CoachStep[] = [
-  { title: '운동 기록 📅', body: '운동을 마칠 때마다 자동으로 여기에 쌓여요.' },
-  { target: 'tabs', title: '골라 보기', body: '날짜별·운동별·부위별에 신체(체성분)까지 골라 볼 수 있어요.' },
-  { target: 'calendar', title: '달력', body: '점이 있는 날이 운동한 날이에요. 날짜를 누르면 아래에 그날 기록이 나와요.' },
-  { target: 'detail-btn', title: '상세 보기', body: '상세 보기를 누르면 세트별 무게·횟수까지 볼 수 있어요.' },
-]
+function historyTour(): CoachStep[] {
+  return [
+    { title: t('history.tour.records.title'), body: t('history.tour.records.body') },
+    { target: 'tabs', title: t('history.tour.tabs.title'), body: t('history.tour.tabs.body') },
+    { target: 'calendar', title: t('history.tour.calendar.title'), body: t('history.tour.calendar.body') },
+    { target: 'detail-btn', title: t('history.detailBtn'), body: t('history.tour.detail.body') },
+  ]
+}
 
-const DOW = ['일', '월', '화', '수', '목', '금', '토']
 type Tab = 'date' | 'ex' | 'part' | 'body'
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'date', label: '날짜별' }, { key: 'ex', label: '운동별' }, { key: 'part', label: '부위별' }, { key: 'body', label: '신체' },
-]
+function tabsList(): { key: Tab; label: string }[] {
+  return [
+    { key: 'date', label: t('history.tab.date') },
+    { key: 'ex', label: t('history.tab.ex') },
+    { key: 'part', label: t('history.tab.part') },
+    { key: 'body', label: t('history.tab.body') },
+  ]
+}
 
 function BurstIcon({ stroke, size = 21 }: { stroke: string; size?: number }) {
   return (
@@ -50,7 +61,7 @@ export default function History() {
 
   // 설정·루틴 편집 등 외부에서 신체 탭으로 바로 들어올 수 있게(?tab=body)
   const [tab, setTab] = useState<Tab>(params.get('tab') === 'body' ? 'body' : 'date')
-  const [period, setPeriod] = useState<Period>('전체')
+  const [period, setPeriod] = useState<Period>('전체') // i18n-ok — 데이터 값, 표시는 periodLabel()
   // 홈에서 "그 날짜로" 들어오면(?date=YYYY-MM-DD) 그 날을 바로 선택해서 연다.
   const [selected, setSelected] = useState<string | null>(params.get('date'))
   const [ym, setYm] = useState<{ y: number; m: number } | null>(null)
@@ -92,7 +103,7 @@ export default function History() {
 
   async function removeSession(s: Session) {
     if (s.id == null) return
-    if (!(await appConfirm('이 기록을 삭제할까요?', { message: '되돌릴 수 없어요.', confirmText: '삭제', danger: true }))) return
+    if (!(await appConfirm(t('history.deleteRecord.confirm'), { message: t('history.deleteRecord.msg'), confirmText: t('common.delete'), danger: true }))) return
     // 자동 선택(가장 최근 날) 상태에서 삭제하면 화면이 튀므로 보고 있던 날짜·달을 고정
     if (selected == null) setSelected(effSelected)
     if (ym == null) setYm(effYm)
@@ -102,23 +113,24 @@ export default function History() {
 
   const sheetSession = sheetId != null ? real.find((s) => s.id === sheetId) ?? null : null
   const now = new Date()
-  const rangeLabel = period === '전체' ? '전체 기간' : `${fmtDot(periodCutoff(period, now)!)} – ${fmtDot(now)}`
+  const rangeLabel = period === '전체' /* i18n-ok — 데이터 값 비교 */ ? t('history.range.all') : `${fmtDot(periodCutoff(period, now)!)} – ${fmtDot(now)}`
+  const TABS = tabsList()
 
   return (
     <div>
-      <h1>기록</h1>
+      <h1>{t('history.pageTitle')}</h1>
 
       {/* 탭바 */}
       <div data-tour="tabs" style={{ display: 'flex', gap: 4, background: '#E8EDF3', borderRadius: 15, padding: 4, marginBottom: 16 }}>
-        {TABS.map((t) => {
-          const on = tab === t.key
+        {TABS.map((tb) => {
+          const on = tab === tb.key
           return (
-            <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={on}
+            <button key={tb.key} type="button" onClick={() => setTab(tb.key)} aria-pressed={on}
               style={{
                 flex: 1, textAlign: 'center', padding: '10px 4px', borderRadius: 11, border: 'none', cursor: 'pointer',
                 background: on ? '#fff' : 'transparent', boxShadow: on ? '0 2px 8px -2px rgba(20,30,60,.25)' : 'none',
                 fontWeight: 700, fontSize: 13, color: on ? 'var(--ink)' : '#94A3B8',
-              }}>{t.label}</button>
+              }}>{tb.label}</button>
           )
         })}
       </div>
@@ -127,14 +139,14 @@ export default function History() {
       {(tab === 'ex' || tab === 'part') && (
         <div style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 16, padding: '11px 12px 12px', marginBottom: 14, boxShadow: '0 10px 22px -22px rgba(20,30,60,.4)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
-            <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--ink)' }}>기간</span>
+            <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--ink)' }}>{t('history.period.sectionTitle')}</span>
             <span style={{ fontFamily: 'var(--font-num)', fontWeight: 600, fontSize: 11, color: '#94A3B8' }}>{rangeLabel}</span>
           </div>
           <div className="seg">
             {PERIODS.map((p) => (
               <button key={p} type="button" className={`seg-item${period === p ? ' on' : ''}`} aria-pressed={period === p}
                 onClick={() => setPeriod(p)} style={{ boxShadow: 'none', padding: '9px 4px' }}>
-                <span className="t" style={{ fontSize: 12.5 }}>{p}</span>
+                <span className="t" style={{ fontSize: 12.5 }}>{periodLabel(p)}</span>
               </button>
             ))}
           </div>
@@ -164,7 +176,7 @@ export default function History() {
 
       {/* 기록이 없으면 마지막 단계(상세 보기)를 보여줄 수 없으니 첫 기록 후, 날짜별 탭에서만 안내
           (?tab=body 직행 시 달력·상세 스텝이 대상 없이 스킵된 채 투어가 소진되는 것 방지) */}
-      {tab === 'date' && real.length > 0 && <CoachMarks tourId="history" steps={HISTORY_TOUR} />}
+      {tab === 'date' && real.length > 0 && <CoachMarks tourId="history" steps={historyTour()} />}
     </div>
   )
 }
@@ -194,12 +206,12 @@ function DateTab(props: {
     <>
       <div data-tour="calendar" style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 22, padding: '15px 14px 16px', boxShadow: '0 14px 28px -24px rgba(20,30,60,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 13 }}>
-          <button type="button" aria-label="이전 달" onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>◀</button>
-          <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--ink)' }}>{effYm.y}년 {effYm.m + 1}월</div>
-          <button type="button" aria-label="다음 달" onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>▶</button>
+          <button type="button" aria-label={t('history.calendar.prevMonth')} onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>◀</button>
+          <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--ink)' }}>{monthTitle(effYm.y, effYm.m)}</div>
+          <button type="button" aria-label={t('history.calendar.nextMonth')} onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>▶</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5, marginBottom: 6 }}>
-          {DOW.map((d) => <div key={d} style={{ textAlign: 'center', fontWeight: 600, fontSize: 10.5, color: '#94A3B8' }}>{d}</div>)}
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} style={{ textAlign: 'center', fontWeight: 600, fontSize: 10.5, color: '#94A3B8' }}>{dowLabel(i)}</div>)}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5 }}>
           {cells.map((c, i) => {
@@ -224,7 +236,7 @@ function DateTab(props: {
       {daySessions.length === 0 ? (
         <div style={{ marginTop: 14, background: '#fff', border: '1px dashed #E2E8F0', borderRadius: 20, padding: 30, textAlign: 'center' }}>
           <div style={{ fontWeight: 700, fontSize: 13, color: '#64748B' }}>{monthDayLabel(effSelected)}</div>
-          <div style={{ fontWeight: 500, fontSize: 12.5, color: '#94A3B8', marginTop: 5 }}>이날은 운동 기록이 없어요.</div>
+          <div style={{ fontWeight: 500, fontSize: 12.5, color: '#94A3B8', marginTop: 5 }}>{t('history.day.empty')}</div>
         </div>
       ) : (
         daySessions.map((s, idx) => {
@@ -235,26 +247,26 @@ function DateTab(props: {
               <div style={{ background: 'var(--accent-tint)', padding: '15px 16px 14px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--accent)' }}>{monthDayLabel(dk)} · {dowKr(dk)}요일</div>
+                    <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--accent)' }}>{monthDayLabel(dk)} · {t('history.dowSuffix', { dow: dowKr(dk) })}</div>
                     <div style={{ fontWeight: 800, fontSize: 23, color: 'var(--ink)', letterSpacing: '-.02em', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sessionTitle(s, routines, exercises)}</div>
                   </div>
                   <div style={{ width: 44, height: 44, borderRadius: 13, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="#fff" size={23} /></div>
                 </div>
                 <div style={{ display: 'flex', gap: 7, marginTop: 14 }}>
-                  <CardStat value={s.durationSec != null ? formatElapsed(s.durationSec) : '-'} label="시간" />
-                  <CardStat value={String(sm.sets)} label="세트" />
-                  <CardStat value={`${Math.round(sm.volume).toLocaleString()}kg`} label="총무게" accent wide />
+                  <CardStat value={s.durationSec != null ? formatElapsed(s.durationSec) : '-'} label={t('history.stat.time')} />
+                  <CardStat value={String(sm.sets)} label={t('history.stat.sets')} />
+                  <CardStat value={`${Math.round(kgToDisplay(sm.volume)).toLocaleString()}${unitLabel()}`} label={t('history.stat.volume')} accent wide />
                 </div>
               </div>
               <div style={{ padding: '12px 14px 14px' }}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 13 }}>
                   {s.entries.map((e, j) => (
-                    <span key={j} style={{ fontWeight: 700, fontSize: 11, color: '#475569', background: '#F1F5F9', borderRadius: 8, padding: '5px 10px' }}>{exercises.find((x) => x.id === e.exerciseId)?.name ?? '운동'}</span>
+                    <span key={j} style={{ fontWeight: 700, fontSize: 11, color: '#475569', background: '#F1F5F9', borderRadius: 8, padding: '5px 10px' }}>{exName(exercises.find((x) => x.id === e.exerciseId)?.name ?? t('history.exercise.fallback'))}</span>
                   ))}
                 </div>
                 <button type="button" data-tour={idx === 0 ? 'detail-btn' : undefined} onClick={() => s.id != null && onOpen(s.id)}
                   style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, background: 'var(--accent)', borderRadius: 14, padding: 14, border: 'none', cursor: 'pointer', boxShadow: 'none' }}>
-                  <span style={{ fontWeight: 800, fontSize: 14, color: '#fff' }}>상세 보기</span>
+                  <span style={{ fontWeight: 800, fontSize: 14, color: '#fff' }}>{t('history.detailBtn')}</span>
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </button>
               </div>
@@ -278,18 +290,18 @@ function CardStat({ value, label, accent, wide }: { value: string; label: string
 // ───────────────────────── 운동별 ─────────────────────────
 function ExerciseTab({ groups }: { groups: ExGroup[] }) {
   const [q, setQ] = useState('')
-  if (groups.length === 0) return <EmptyTab emoji="📈" text="아직 이 기간엔 운동 기록이 없어요." />
+  if (groups.length === 0) return <EmptyTab emoji="📈" text={t('history.empty.period')} />
   const query = q.trim().toLowerCase()
-  const shown = query ? groups.filter((g) => g.name.toLowerCase().includes(query)) : groups
+  const shown = query ? groups.filter((g) => exName(g.name).toLowerCase().includes(query)) : groups
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ position: 'relative' }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="운동 검색" aria-label="운동 검색"
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('history.exerciseSearch.placeholder')} aria-label={t('history.exerciseSearch.placeholder')}
           style={{ width: '100%', boxSizing: 'border-box', padding: '11px 34px 11px 38px', borderRadius: 12, border: '1px solid var(--border)', background: '#fff', fontSize: 14, fontFamily: 'inherit' }} />
-        {q && <button type="button" aria-label="검색 지우기" onClick={() => setQ('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94A3B8', fontSize: 15, padding: 6, boxShadow: 'none', cursor: 'pointer' }}>✕</button>}
+        {q && <button type="button" aria-label={t('history.exerciseSearch.clear')} onClick={() => setQ('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94A3B8', fontSize: 15, padding: 6, boxShadow: 'none', cursor: 'pointer' }}>✕</button>}
       </div>
-      {shown.length === 0 && <EmptyTab emoji="🔍" text="검색 결과가 없어요." />}
+      {shown.length === 0 && <EmptyTab emoji="🔍" text={t('history.empty.search')} />}
       {shown.map((g) => {
         const geo = lineChartGeometry(g.points)
         const deltaColor = g.deltaKind === 'up' ? 'var(--green-600)' : g.deltaKind === 'down' ? '#DC2626' : '#94A3B8'
@@ -297,8 +309,8 @@ function ExerciseTab({ groups }: { groups: ExGroup[] }) {
           <div key={g.exerciseId} style={CARD}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</div>
-                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{g.count}회 기록</div>
+                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exName(g.name)}</div>
+                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{tn('history.recordCountN', g.count)}</div>
               </div>
               <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
                 <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{g.best}</div>
@@ -308,8 +320,8 @@ function ExerciseTab({ groups }: { groups: ExGroup[] }) {
 
             <div style={{ borderTop: '1px solid #F1F5F9', padding: '12px 14px 8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--accent)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: 'var(--accent)' }} />무게(kg)</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--amber)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: '#F59E0B' }} />횟수(회)</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--accent)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: 'var(--accent)' }} />{t('set.weightLabelUnit', { unit: unitLabel() })}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--amber)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: '#F59E0B' }} />{t('set.repsLabelUnit')}</span>
               </div>
               <svg viewBox="0 0 300 168" width="100%" style={{ display: 'block', overflow: 'visible' }}>
                 <line x1="18" y1="60" x2="282" y2="60" stroke="#F1F5F9" strokeWidth="1" />
@@ -355,7 +367,7 @@ function ExerciseTab({ groups }: { groups: ExGroup[] }) {
 
 // ───────────────────────── 부위별 ─────────────────────────
 function PartTab({ groups }: { groups: PartGroup[] }) {
-  if (groups.length === 0) return <EmptyTab emoji="💪" text="아직 이 기간엔 운동 기록이 없어요." />
+  if (groups.length === 0) return <EmptyTab emoji="💪" text={t('history.empty.period')} />
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {groups.map((g) => (
@@ -363,16 +375,16 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 15px 12px' }}>
             <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="var(--accent)" size={21} /></div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{g.muscle}</div>
-              <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{g.count}회 · 누적 {Math.round(g.total).toLocaleString()}kg</div>
+              <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{muscleLabel(g.muscle)}</div>
+              <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{tn('history.part.summary', g.count, { total: Math.round(kgToDisplay(g.total)).toLocaleString(), unit: unitLabel() })}</div>
             </div>
           </div>
           <div style={{ borderTop: '1px solid #F1F5F9', padding: '13px 15px 11px' }}>
-            <div style={{ fontWeight: 700, fontSize: 9.5, color: '#94A3B8', letterSpacing: '.02em', marginBottom: 11 }}>날짜별 총무게(kg)</div>
+            <div style={{ fontWeight: 700, fontSize: 9.5, color: '#94A3B8', letterSpacing: '.02em', marginBottom: 11 }}>{t('history.part.dailyVolumeHeader', { unit: unitLabel() })}</div>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 96 }}>
               {g.sessions.map((s, i) => (
                 <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-                  <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 10, color: 'var(--accent)', marginBottom: 5, whiteSpace: 'nowrap' }}>{Math.round(s.volume).toLocaleString()}</span>
+                  <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 10, color: 'var(--accent)', marginBottom: 5, whiteSpace: 'nowrap' }}>{Math.round(kgToDisplay(s.volume)).toLocaleString()}</span>
                   <div className="chart-bar" style={{ width: '100%', maxWidth: 34, height: `${s.barPct}%`, background: 'linear-gradient(180deg,#60A5FA,#2563EB)', borderRadius: '7px 7px 0 0', minHeight: 6, animationDelay: `${i * 0.07}s` }} />
                 </div>
               ))}
@@ -381,7 +393,7 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
               {g.sessions.map((s, i) => (
                 <div key={i} style={{ flex: 1, textAlign: 'center' }}>
                   <div style={{ fontFamily: 'var(--font-num)', fontWeight: 700, fontSize: 9.5, color: '#475569' }}>{s.dateMini}</div>
-                  <div style={{ fontWeight: 600, fontSize: 8.5, color: '#A6AEBC', marginTop: 2 }}>{s.sets}세트·{s.reps}회</div>
+                  <div style={{ fontWeight: 600, fontSize: 8.5, color: '#A6AEBC', marginTop: 2 }}>{tn('unit.setsN', s.sets)}·{tn('unit.repsN', s.reps)}</div>
                 </div>
               ))}
             </div>
@@ -393,11 +405,13 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
 }
 
 // ───────────────────────── 신체(체성분) ─────────────────────────
-const BODY_FIELDS: { field: BodyMetricField; label: string; unit: string }[] = [
-  { field: 'weightKg', label: '몸무게', unit: 'kg' },
-  { field: 'skeletalMuscleKg', label: '골격근량', unit: 'kg' },
-  { field: 'bodyFatPct', label: '체지방', unit: '%' },
-]
+function bodyFields(): { field: BodyMetricField; label: string; unit: string }[] {
+  return [
+    { field: 'weightKg', label: t('body.weight'), unit: unitLabel() },
+    { field: 'skeletalMuscleKg', label: t('body.muscle'), unit: unitLabel() },
+    { field: 'bodyFatPct', label: t('body.fat'), unit: '%' },
+  ]
+}
 const round1 = (n: number) => Math.round(n * 10) / 10
 
 function BodyTab() {
@@ -408,7 +422,7 @@ function BodyTab() {
   const [fat, setFat] = useState(0)
 
   async function record() {
-    if (weight <= 0 && smm <= 0 && fat <= 0) { void appAlert('몸무게·골격근량·체지방 중 하나는 입력해 주세요'); return }
+    if (weight <= 0 && smm <= 0 && fat <= 0) { void appAlert(t('history.body.needOne')); return }
     await addBodyMetricSynced({
       ...(weight > 0 ? { weightKg: weight } : {}),
       ...(smm > 0 ? { skeletalMuscleKg: smm } : {}),
@@ -419,13 +433,16 @@ function BodyTab() {
 
   async function remove(id?: number) {
     if (id == null) return
-    if (!(await appConfirm('이 기록을 삭제할까요?', { confirmText: '삭제', danger: true }))) return
+    if (!(await appConfirm(t('history.deleteRecord.confirm'), { confirmText: t('common.delete'), danger: true }))) return
     await deleteBodyMetric(id)
   }
 
   const fmtDate = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}` }
+  const BODY_FIELDS = bodyFields()
   const sel = BODY_FIELDS.find((f) => f.field === field)!
-  const series = buildBodySeries(metrics, field)
+  const isPct = field === 'bodyFatPct'
+  const rawSeries = buildBodySeries(metrics, field)
+  const series = isPct ? rawSeries : rawSeries.map((p) => ({ ...p, value: kgToDisplay(p.value) }))
   const geo = bodyChartGeometry(series)
   const latest = series.length > 0 ? series[series.length - 1].value : null
   const delta = series.length > 1 ? round1(series[series.length - 1].value - series[0].value) : null
@@ -435,41 +452,41 @@ function BodyTab() {
       {/* 입력: 생각날 때 수동 기록(매일 강요 X). 저장마다 한 줄씩 쌓여 변화를 본다. */}
       <div className="card" style={{ marginBottom: 0 }}>
         <div className="row">
-          <label className="field">몸무게(kg)
-            <NumberField decimal value={weight} onChange={setWeight} ariaLabel="몸무게" />
+          <label className="field">{t('body.weight')}({unitLabel()})
+            <NumberField decimal value={kgToDisplay(weight)} onChange={(n) => setWeight(displayToKg(n))} ariaLabel={t('body.weight')} />
           </label>
-          <label className="field">골격근량(kg)
-            <NumberField decimal value={smm} onChange={setSmm} ariaLabel="골격근량" />
+          <label className="field">{t('body.muscle')}({unitLabel()})
+            <NumberField decimal value={kgToDisplay(smm)} onChange={(n) => setSmm(displayToKg(n))} ariaLabel={t('body.muscle')} />
           </label>
         </div>
         <div className="spacer" />
-        <label className="field">체지방(%)
-          <NumberField decimal value={fat} onChange={setFat} ariaLabel="체지방" />
+        <label className="field">{t('body.fat')}(%)
+          <NumberField decimal value={fat} onChange={setFat} ariaLabel={t('body.fat')} />
         </label>
         <div className="spacer" />
-        <button className="dark block" onClick={() => void record()}>기록</button>
+        <button className="dark block" onClick={() => void record()}>{t('history.body.recordBtn')}</button>
         <p className="small-muted" style={{ margin: '10px 2px 0', lineHeight: 1.5 }}>
-          생각날 때 적어두면 돼요. 매일 안 해도 괜찮아요 — 적은 만큼 변화가 쌓여요.
+          {t('history.body.hint')}
         </p>
       </div>
 
       {metrics.length === 0 ? (
-        <EmptyTab emoji="📏" text="아직 체성분 기록이 없어요. 위에서 첫 기록을 남겨보세요." />
+        <EmptyTab emoji="📏" text={t('history.body.empty')} />
       ) : (
         <>
           {/* 추이 차트 */}
           <div style={CARD}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{sel.label} 추이</div>
-                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>최근 {series.length}회</div>
+                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{t('history.body.trendTitle', { label: sel.label })}</div>
+                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{tn('history.body.recentN', series.length)}</div>
               </div>
               {latest != null && (
                 <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
                   <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{latest}{sel.unit}</div>
                   {delta != null && (
                     <div style={{ fontWeight: 700, fontSize: 9, color: '#94A3B8', marginTop: 3 }}>
-                      기간 {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta}{sel.unit}
+                      {t('history.body.deltaPrefix')} {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta}{sel.unit}
                     </div>
                   )}
                 </div>
@@ -483,7 +500,7 @@ function BodyTab() {
             </div>
             <div style={{ borderTop: '1px solid #F1F5F9', padding: '12px 14px 8px' }}>
               {series.length === 0 ? (
-                <p className="small-muted" style={{ margin: '6px 2px 10px' }}>{sel.label} 기록이 아직 없어요.</p>
+                <p className="small-muted" style={{ margin: '6px 2px 10px' }}>{t('history.body.fieldEmpty', { label: sel.label })}</p>
               ) : (
                 <svg viewBox="0 0 300 150" width="100%" style={{ display: 'block', overflow: 'visible' }}>
                   <line x1="18" y1="44" x2="282" y2="44" stroke="#F1F5F9" strokeWidth="1" />
@@ -504,18 +521,18 @@ function BodyTab() {
           {/* 기록 목록(최신순) */}
           {metrics.map((m, i) => {
             const prev = metrics[i + 1] // 목록은 최신순 → 다음 항목이 더 과거
-            const dw = m.weightKg != null && prev?.weightKg != null ? round1(m.weightKg - prev.weightKg) : null
+            const dw = m.weightKg != null && prev?.weightKg != null ? round1(kgToDisplay(m.weightKg) - kgToDisplay(prev.weightKg)) : null
             return (
               <div className="card between" key={m.id} style={{ marginBottom: 0 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--slate-700)' }}>{fmtDate(m.date)}</div>
                   <div className="small-muted" style={{ marginTop: 3 }}>
-                    {m.weightKg != null && <span>몸무게 {m.weightKg}kg{dw != null && dw !== 0 ? ` (${dw > 0 ? '+' : ''}${dw})` : ''} </span>}
-                    {m.skeletalMuscleKg != null && <span>· 골격근 {m.skeletalMuscleKg}kg </span>}
-                    {m.bodyFatPct != null && <span>· 체지방 {m.bodyFatPct}%</span>}
+                    {m.weightKg != null && <span>{t('body.weight')} {kgToDisplay(m.weightKg)}{unitLabel()}{dw != null && dw !== 0 ? ` (${dw > 0 ? '+' : ''}${dw})` : ''} </span>}
+                    {m.skeletalMuscleKg != null && <span>· {t('history.body.muscleShort')} {kgToDisplay(m.skeletalMuscleKg)}{unitLabel()} </span>}
+                    {m.bodyFatPct != null && <span>· {t('body.fat')} {m.bodyFatPct}%</span>}
                   </div>
                 </div>
-                <button className="ghost" aria-label="기록 삭제" onClick={() => void remove(m.id)} style={{ color: 'var(--slate-400)', fontSize: 15 }}>🗑</button>
+                <button className="ghost" aria-label={t('history.body.deleteRecordAria')} onClick={() => void remove(m.id)} style={{ color: 'var(--slate-400)', fontSize: 15 }}>🗑</button>
               </div>
             )
           })}

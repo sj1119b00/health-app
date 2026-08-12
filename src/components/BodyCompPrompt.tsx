@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import type { BodyField } from '../types'
 import NumberField from './NumberField'
+import { t } from '../i18n'
+import { kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
 
 export interface BodyCompInput { weightKg?: number; skeletalMuscleKg?: number; bodyFatPct?: number }
 
-const FIELD_META: Record<BodyField, { label: string; unit: string; key: keyof BodyCompInput }> = {
-  weight: { label: '몸무게', unit: 'kg', key: 'weightKg' },
-  muscle: { label: '골격근량', unit: 'kg', key: 'skeletalMuscleKg' },
-  fat: { label: '체지방', unit: '%', key: 'bodyFatPct' },
+function fieldMeta(): Record<BodyField, { label: string; unit: string; key: keyof BodyCompInput }> {
+  return {
+    weight: { label: t('body.weight'), unit: unitLabel(), key: 'weightKg' },
+    muscle: { label: t('body.muscle'), unit: unitLabel(), key: 'skeletalMuscleKg' },
+    fat: { label: t('body.fat'), unit: '%', key: 'bodyFatPct' },
+  }
 }
 const ALL: BodyField[] = ['weight', 'muscle', 'fat']
 
@@ -22,6 +26,7 @@ interface Props {
 export default function BodyCompPrompt({ fields, onSave, onSkip }: Props) {
   const list = fields.length > 0 ? fields : ALL
   const [vals, setVals] = useState<Record<string, number>>({})
+  const FIELD_META = fieldMeta()
 
   const save = () => {
     const m: BodyCompInput = {}
@@ -37,19 +42,24 @@ export default function BodyCompPrompt({ fields, onSave, onSkip }: Props) {
     <div className="sheet-backdrop" onClick={onSkip}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="title-lg" style={{ marginBottom: 4 }}>오늘 체성분 기록</div>
+        <div className="title-lg" style={{ marginBottom: 4 }}>{t('body.prompt.title')}</div>
         <p className="muted" style={{ margin: '0 0 16px', fontSize: '.81rem', lineHeight: 1.55 }}>
-          입력할 항목만 적고 저장하세요. 건너뛰어도 괜찮아요.
+          {t('body.prompt.desc')}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>
-          {list.map((f) => (
-            <label key={f} className="field">{FIELD_META[f].label}({FIELD_META[f].unit})
-              <NumberField decimal value={vals[f] ?? 0} onChange={(n) => setVals((p) => ({ ...p, [f]: n }))} ariaLabel={FIELD_META[f].label} />
-            </label>
-          ))}
+          {list.map((f) => {
+            const isPct = f === 'fat'
+            return (
+              <label key={f} className="field">{FIELD_META[f].label}({FIELD_META[f].unit})
+                <NumberField decimal value={isPct ? (vals[f] ?? 0) : kgToDisplay(vals[f] ?? 0)}
+                  onChange={(n) => setVals((p) => ({ ...p, [f]: isPct ? n : displayToKg(n) }))}
+                  ariaLabel={FIELD_META[f].label} />
+              </label>
+            )
+          })}
         </div>
-        <button className="dark block" onClick={save}>저장</button>
-        <button className="ghost block" style={{ marginTop: 2 }} onClick={onSkip}>건너뛰기</button>
+        <button className="dark block" onClick={save}>{t('common.save')}</button>
+        <button className="ghost block" style={{ marginTop: 2 }} onClick={onSkip}>{t('rest.skip')}</button>
       </div>
     </div>
   )

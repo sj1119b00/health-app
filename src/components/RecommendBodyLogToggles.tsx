@@ -1,7 +1,10 @@
 import type { BodyField, Settings } from '../types'
 import { DumbbellIcon, ScaleIcon } from './icons'
+import { t } from '../i18n'
 
-const FIELD_LABELS: Record<BodyField, string> = { weight: '몸무게', muscle: '골격근량', fat: '체지방' }
+function fieldLabels(): Record<BodyField, string> {
+  return { weight: t('body.weight'), muscle: t('body.muscle'), fat: t('body.fat') }
+}
 const ALL_FIELDS: BodyField[] = ['weight', 'muscle', 'fat']
 
 interface Props {
@@ -15,6 +18,7 @@ export default function RecommendBodyLogToggles({ settings, onPatch }: Props) {
   const suggestOn = settings.suggestWeight !== false // 미정의=켜짐
   const bodyOn = settings.bodyLogEnabled === true
   const fields = settings.bodyLogFields ?? ALL_FIELDS
+  const FIELD_LABELS = fieldLabels()
 
   const toggleField = (f: BodyField) => {
     const next = fields.includes(f) ? fields.filter((x) => x !== f) : [...fields, f]
@@ -27,8 +31,8 @@ export default function RecommendBodyLogToggles({ settings, onPatch }: Props) {
       <button className="menurow" aria-pressed={suggestOn} onClick={() => onPatch({ suggestWeight: !suggestOn })}>
         <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><DumbbellIcon /></span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="mr-label">무게·횟수 추천 받기</span>
-          <span className="mr-sub" style={{ display: 'block' }}>기록을 보고 무게를 올릴지·횟수를 더 쌓을지 먼저 알려줘요</span>
+          <span className="mr-label">{t('rec.toggle.title')}</span>
+          <span className="mr-sub" style={{ display: 'block' }}>{t('rec.toggle.desc')}</span>
         </span>
         <span className={`switch${suggestOn ? ' on' : ''}`} />
       </button>
@@ -36,8 +40,8 @@ export default function RecommendBodyLogToggles({ settings, onPatch }: Props) {
       <button className="menurow" aria-pressed={bodyOn} onClick={() => onPatch({ bodyLogEnabled: !bodyOn })}>
         <span className="mr-icon" style={{ background: 'var(--green-bg)', color: 'var(--green-600)' }}><ScaleIcon /></span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="mr-label">운동 시작 시 체성분 입력</span>
-          <span className="mr-sub" style={{ display: 'block' }}>시작할 때 몸무게·체지방 등을 한 번 물어봐요</span>
+          <span className="mr-label">{t('rec.toggle.bodyLogTitle')}</span>
+          <span className="mr-sub" style={{ display: 'block' }}>{t('rec.toggle.bodyLogDesc')}</span>
         </span>
         <span className={`switch${bodyOn ? ' on' : ''}`} />
       </button>

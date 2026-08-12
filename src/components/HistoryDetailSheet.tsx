@@ -5,6 +5,9 @@ import { sessionTitle, sessionSummary, monthDayLabel, dowKr, topWeightOf } from 
 import { formatElapsed } from '../lib/duration'
 import CompletedSetRow from './CompletedSetRow'
 import ExerciseMemo from './ExerciseMemo'
+import { t, tn } from '../i18n'
+import { kgToDisplay, unitLabel } from '../lib/weight'
+import { exName } from '../data/exerciseNamesEn'
 
 // 날짜별 탭의 "상세 보기" 바텀시트.
 // 보기 + 그 자리에서 수정: 세트 칩을 탭하면 그 세트만 인라인 편집(자동저장), 메모도 탭하면 편집.
@@ -16,16 +19,16 @@ function chipsFor(sets: SetRecord[]): Chip[] {
   const tw = topWeightOf(sets)
   let bestMarked = false
   return sets.map((x, i) => {
-    if (x.status === 'skipped') return { kind: 'skip', setNo: `SET ${i + 1}`, w: '', r: '건너뜀', editable: false, si: i }
+    if (x.status === 'skipped') return { kind: 'skip', setNo: `SET ${i + 1}`, w: '', r: t('set.skipped'), editable: false, si: i }
     const isBest = !bestMarked && x.weight > 0 && x.weight === tw
     if (isBest) bestMarked = true
     const isDrop = !!(x.drops && x.drops.length > 1)
     if (isDrop) {
-      const chain = x.drops!.map((d) => `${d.weight > 0 ? d.weight : '맨몸'}·${d.reps}`).join('→')
-      return { kind: isBest ? 'best' : 'normal', setNo: isBest ? '★ 최고' : '드롭', w: chain, r: '', editable: false, si: i }
+      const chain = x.drops!.map((d) => `${d.weight > 0 ? kgToDisplay(d.weight) : t('common.bodyweight')}·${d.reps}`).join('→')
+      return { kind: isBest ? 'best' : 'normal', setNo: isBest ? t('history.detail.bestBadge') : t('set.dropBadge'), w: chain, r: '', editable: false, si: i }
     }
-    const w = x.weight > 0 ? `${x.weight}kg` : '맨몸'
-    return { kind: isBest ? 'best' : 'normal', setNo: isBest ? '★ 최고' : `SET ${i + 1}`, w, r: `${x.reps}회`, editable: true, si: i }
+    const w = x.weight > 0 ? `${kgToDisplay(x.weight)}${unitLabel()}` : t('common.bodyweight')
+    return { kind: isBest ? 'best' : 'normal', setNo: isBest ? t('history.detail.bestBadge') : `SET ${i + 1}`, w, r: tn('unit.repsN', x.reps), editable: true, si: i }
   })
 }
 
@@ -48,7 +51,7 @@ function ChipBox({ chip, active, onTap }: { chip: Chip; active: boolean; onTap?:
     </>
   )
   if (chip.editable && onTap) {
-    return <button type="button" onClick={onTap} aria-label={`${chip.si + 1}세트 수정`} style={{ ...style, cursor: 'pointer' }}>{inner}</button>
+    return <button type="button" onClick={onTap} aria-label={t('history.detail.editSetAria', { n: chip.si + 1 })} style={{ ...style, cursor: 'pointer' }}>{inner}</button>
   }
   return <div style={style}>{inner}</div>
 }
@@ -68,26 +71,26 @@ function DayMemo({ value, onChange }: { value: string; onChange: (v: string) => 
   if (open) {
     return (
       <textarea autoFocus value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => { if (!value.trim()) setOpen(false) }}
-        placeholder="오늘 운동 전체 메모" aria-label="오늘 메모"
+        placeholder={t('history.detail.dayMemoPlaceholder')} aria-label={t('history.detail.dayMemoAria')}
         style={{ width: '100%', minHeight: 52, fontSize: 12.5, padding: '11px 13px', borderRadius: 14, marginBottom: 13,
           border: '1px solid #FBF0D2', background: '#FFFCF2', color: '#5C4A1E', fontFamily: 'inherit', boxSizing: 'border-box', lineHeight: 1.5 }} />
     )
   }
   if (value.trim()) {
     return (
-      <button type="button" onClick={() => setOpen(true)} aria-label="오늘 메모 수정"
+      <button type="button" onClick={() => setOpen(true)} aria-label={t('history.detail.dayMemoEditAria')}
         style={{ display: 'flex', gap: 8, width: '100%', textAlign: 'left', marginBottom: 13, padding: '11px 13px', background: '#FFFCF2', border: '1px solid #FBF0D2', borderRadius: 14, boxShadow: 'none', cursor: 'pointer' }}>
         <span style={{ fontSize: 13, flex: '0 0 auto' }}>✏️</span>
         <span>
-          <span style={{ display: 'block', fontWeight: 700, fontSize: 9.5, color: '#B68A1E', marginBottom: 2 }}>오늘의 메모</span>
+          <span style={{ display: 'block', fontWeight: 700, fontSize: 9.5, color: '#B68A1E', marginBottom: 2 }}>{t('history.detail.dayMemoTitle')}</span>
           <span style={{ fontWeight: 500, fontSize: 12, color: '#5C4A1E', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{value}</span>
         </span>
       </button>
     )
   }
   return (
-    <button type="button" onClick={() => setOpen(true)} aria-label="오늘 메모 추가"
-      style={{ display: 'block', textAlign: 'left', background: 'transparent', border: 'none', color: '#B68A1E', fontSize: 12.5, fontWeight: 700, padding: 2, marginBottom: 12, boxShadow: 'none', minHeight: 0, cursor: 'pointer' }}>＋ 오늘 메모</button>
+    <button type="button" onClick={() => setOpen(true)} aria-label={t('history.detail.dayMemoAddAria')}
+      style={{ display: 'block', textAlign: 'left', background: 'transparent', border: 'none', color: '#B68A1E', fontSize: 12.5, fontWeight: 700, padding: 2, marginBottom: 12, boxShadow: 'none', minHeight: 0, cursor: 'pointer' }}>{t('history.detail.dayMemoAddBtn')}</button>
   )
 }
 
@@ -116,7 +119,7 @@ export default function HistoryDetailSheet(props: {
   const title = sessionTitle({ ...session, entries }, routines, exercises)
   const summary = sessionSummary({ ...session, entries })
   const time = session.durationSec != null ? formatElapsed(session.durationSec) : '-'
-  const exName = (id: number) => exercises.find((e) => e.id === id)?.name ?? '운동'
+  const exerciseNameOf = (id: number) => exercises.find((e) => e.id === id)?.name ?? t('history.exercise.fallback')
   const isWeighted = (id: number) => exercises.find((e) => e.id === id)?.equipment !== 'bodyweight'
 
   const editSet = (ei: number, si: number, weight: number, reps: number) =>
@@ -138,19 +141,19 @@ export default function HistoryDetailSheet(props: {
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, padding: '10px 18px 0', flex: '0 0 auto' }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--accent)' }}>{monthDayLabel(dk)} · {dowKr(dk)}요일</div>
+            <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--accent)' }}>{monthDayLabel(dk)} · {t('history.dowSuffix', { dow: dowKr(dk) })}</div>
             <div style={{ fontWeight: 800, fontSize: 24, color: 'var(--ink)', letterSpacing: '-.02em', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
           </div>
-          <button type="button" aria-label="닫기" onClick={onClose} style={circleBtn}>
+          <button type="button" aria-label={t('common.close')} onClick={onClose} style={circleBtn}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
 
         <div className="noscrollbar" style={{ overflow: 'auto', padding: '13px 18px calc(20px + env(safe-area-inset-bottom))', flex: 1 }}>
           <div style={{ display: 'flex', gap: 7, marginBottom: 13 }}>
-            <StatBox value={time} label="시간" />
-            <StatBox value={String(summary.sets)} label="세트" />
-            <StatBox value={`${Math.round(summary.volume).toLocaleString()}kg`} label="총무게" accent wide />
+            <StatBox value={time} label={t('history.stat.time')} />
+            <StatBox value={String(summary.sets)} label={t('history.stat.sets')} />
+            <StatBox value={`${Math.round(kgToDisplay(summary.volume)).toLocaleString()}${unitLabel()}`} label={t('history.stat.volume')} accent wide />
           </div>
 
           <DayMemo value={note} onChange={setNote} />
@@ -161,11 +164,13 @@ export default function HistoryDetailSheet(props: {
             return (
               <div key={ei} style={{ padding: '13px 0', borderBottom: '1px solid #F2F5F9' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--ink)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exName(e.exerciseId)}</span>
-                  <span style={{ fontWeight: 600, fontSize: 10.5, color: '#94A3B8', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{done}/{e.sets.length} 세트</span>
+                  <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--ink)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exName(exerciseNameOf(e.exerciseId))}</span>
+                  <span style={{ fontWeight: 600, fontSize: 10.5, color: '#94A3B8', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{t('history.detail.setsFraction', { done, total: e.sets.length })}</span>
                 </div>
                 <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>
-                  목표 {e.targetWeight > 0 ? `${e.targetWeight}kg · ` : ''}{e.targetReps}회 × {e.targetSets}
+                  {e.targetWeight > 0
+                    ? tn('history.detail.targetWithWeight', e.targetReps, { weight: kgToDisplay(e.targetWeight), unit: unitLabel(), sets: e.targetSets })
+                    : tn('history.detail.targetNoWeight', e.targetReps, { sets: e.targetSets })}
                 </div>
                 <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 10 }}>
                   {chipsFor(e.sets).map((c) => {
@@ -179,9 +184,9 @@ export default function HistoryDetailSheet(props: {
                   if (!s) return null
                   return (
                     <div style={{ marginTop: 10, border: '1px solid var(--accent-tint-border)', background: 'var(--accent-tint)', borderRadius: 12, padding: '6px 12px 10px' }}>
-                      <div style={{ fontWeight: 700, fontSize: 10.5, color: 'var(--accent)', margin: '4px 0 2px' }}>{si + 1}번째 세트 수정</div>
+                      <div style={{ fontWeight: 700, fontSize: 10.5, color: 'var(--accent)', margin: '4px 0 2px' }}>{t('history.detail.editingSetN', { n: si + 1 })}</div>
                       <CompletedSetRow index={si} set={s} weighted={weighted} onEdit={(w, r) => editSet(ei, si, w, r)} />
-                      <button type="button" onClick={() => setEditKey(null)} style={{ marginTop: 6, background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 9, padding: '7px 16px', fontWeight: 700, fontSize: 12.5, boxShadow: 'none', cursor: 'pointer' }}>완료</button>
+                      <button type="button" onClick={() => setEditKey(null)} style={{ marginTop: 6, background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 9, padding: '7px 16px', fontWeight: 700, fontSize: 12.5, boxShadow: 'none', cursor: 'pointer' }}>{t('history.detail.editSetDone')}</button>
                     </div>
                   )
                 })()}
@@ -192,11 +197,11 @@ export default function HistoryDetailSheet(props: {
             )
           })}
 
-          <button type="button" aria-label="이 기록 삭제" onClick={onDelete}
+          <button type="button" aria-label={t('history.detail.deleteAria')} onClick={onDelete}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, width: '100%', marginTop: 16,
               background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', borderRadius: 14, padding: 13, fontWeight: 800, fontSize: 14, boxShadow: 'none', cursor: 'pointer' }}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" /></svg>
-            이 기록 삭제
+            {t('history.detail.deleteAria')}
           </button>
         </div>
       </div>
