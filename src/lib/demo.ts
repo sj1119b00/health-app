@@ -2,13 +2,16 @@ import {
   importRoutines, getRoutine, saveRoutine, addSession, deleteRoutine, deleteSessionsForRoutine,
   listRoutines,
 } from '../repo'
+import { t, getLang } from '../i18n'
 
 // 사용법 체험(데모): 체험용 루틴과 "어제 운동한" 가짜 기록을 만들어
 // 기록·세트 체크 한 사이클을 직접 보여준 뒤, 끝나면 흔적 없이 지운다.
 const DEMO_KEY = 'health:demoRoutineId'
 
-/** 체험용 루틴 이름. 플래그가 사라져도 이 이름으로 떠돌이 체험 흔적을 찾아 지운다. */
+/** 체험용 루틴 이름(ko). 플래그가 사라져도 이 이름으로 떠돌이 체험 흔적을 찾아 지운다. */
 export const DEMO_ROUTINE_NAME = '🧪 체험 루틴 (자동 삭제)'
+/** 체험용 루틴 이름(en). */
+export const DEMO_ROUTINE_NAME_EN = '🧪 Demo Routine (auto-deleted)'
 
 const DEMO_WEIGHT = 40 // 어제 기록 무게(kg)
 
@@ -35,7 +38,8 @@ export function startDemo(): Promise<number> {
 async function doStartDemo(): Promise<number> {
   await endDemo()
   const [id] = await importRoutines([{
-    name: DEMO_ROUTINE_NAME,
+    name: getLang() === 'en' ? DEMO_ROUTINE_NAME_EN : DEMO_ROUTINE_NAME,
+    // 운동 name은 캐논(ko) 그대로 — importRoutines가 카탈로그를 이름으로 매칭한다.
     exercises: [{ name: '벤치프레스', muscle: '가슴', equipment: 'freeweight', weight: DEMO_WEIGHT, reps: 10, sets: 2 }],
   }])
   const r = (await getRoutine(id))!
@@ -54,7 +58,7 @@ async function doStartDemo(): Promise<number> {
         { status: 'done', weight: DEMO_WEIGHT, reps: 10 },
       ],
     }],
-    note: '체험용 기록',
+    note: t('demo.pastNote'),
   })
   try { localStorage.setItem(DEMO_KEY, String(id)) } catch { /* 무시 */ }
   return id
@@ -77,7 +81,7 @@ export async function endDemo(): Promise<void> {
 export async function cleanupOrphanDemos(): Promise<number> {
   const activeId = getDemoRoutineId()
   const orphans = (await listRoutines()).filter(
-    (r) => r.name === DEMO_ROUTINE_NAME && r.id !== activeId,
+    (r) => [DEMO_ROUTINE_NAME, DEMO_ROUTINE_NAME_EN].includes(r.name) && r.id !== activeId,
   )
   for (const r of orphans) {
     if (r.id == null) continue

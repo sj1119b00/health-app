@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, SetTarget, Equipment, Muscle } from '../types'
-import { EQUIPMENT_LABELS, incrementForMuscle, incrementFor } from '../types'
+import { incrementForMuscle, incrementFor } from '../types'
 import {
   getRoutine, saveRoutine, deleteRoutine, listExercises, addExercise, listRoutines, getSettings, latestBodyMetric,
   addBodyMetricSynced,
@@ -9,6 +9,10 @@ import {
 import { estimateOneRmFromBody } from '../logic/bodyEstimate'
 import { appConfirm, appAlert } from '../lib/dialog'
 import { prescribe } from '../logic/prescription'
+import { t, tn } from '../i18n'
+import { muscleLabel, equipLabel } from '../i18n/labels'
+import { exName } from '../data/exerciseNamesEn'
+import { kgToDisplay, displayToKg, unitLabel, stepInDisplay, fmtWeight } from '../lib/weight'
 import Stepper from '../components/Stepper'
 import ExercisePicker from '../components/ExercisePicker'
 import BodyCompPrompt from '../components/BodyCompPrompt'
@@ -23,23 +27,25 @@ const reorderBtn = (disabled: boolean): CSSProperties => ({
   opacity: disabled ? 0.35 : 1,
 })
 
-const ROUTINE_TOUR: CoachStep[] = [
-  {
-    target: 'routine-name',
-    title: '루틴 이름',
-    body: '예: 가슴, 등/이두처럼 알아보기 쉬운 이름을 지어요.',
-  },
-  {
-    target: 'add-exercise',
-    title: '운동 추가',
-    body: '누르면 검색창이 열려요. 운동 이름을 검색하거나 부위 칩으로 걸러서 골라 담아요. 무게·횟수·세트는 담긴 카드에서 정해요.',
-  },
-  {
-    target: 'save-routine',
-    title: '저장',
-    body: '다 담았으면 저장을 누르세요. 홈에서 시작을 누르면 오늘의 목표 무게를 확인하고 운동을 시작할 수 있어요.',
-  },
-]
+function routineTour(): CoachStep[] {
+  return [
+    {
+      target: 'routine-name',
+      title: t('routine.name'),
+      body: t('routine.tour.name.body'),
+    },
+    {
+      target: 'add-exercise',
+      title: t('workout.addExercise'),
+      body: t('routine.tour.addExercise.body'),
+    },
+    {
+      target: 'save-routine',
+      title: t('common.save'),
+      body: t('routine.tour.save.body'),
+    },
+  ]
+}
 
 const emptyRoutine = (): Routine => ({ name: '', order: 0, exercises: [] })
 
@@ -232,14 +238,14 @@ export default function RoutineEdit() {
   async function autoWeight() {
     const st = await getSettings()
     if (!st.bodyWeightKg || st.bodyWeightKg <= 0) {
-      if (await appConfirm('자동 무게 추천에 신체정보(몸무게 등)가 필요해요', { message: '지금 입력할까요?', confirmText: '입력하기' })) navigate('/body')
+      if (await appConfirm(t('routine.autoWeight.needBody.title'), { message: t('routine.autoWeight.needBody.msg'), confirmText: t('routine.autoWeight.needBody.cta') })) navigate('/body')
       return
     }
     // 마지막 체성분 기록이 한 달 넘었으면 새로 기록할지 물어본다(원하면 갱신).
     const latest = await latestBodyMetric()
     if (latest) {
       const days = Math.floor((Date.now() - new Date(latest.date).getTime()) / 86_400_000)
-      if (days > 30 && (await appConfirm(`마지막 체성분 기록이 ${days}일 전이에요`, { message: '지금 몸무게를 새로 기록할까요?', confirmText: '새로 기록' }))) { setBodyPrompt(true); return }
+      if (days > 30 && (await appConfirm(t('routine.autoWeight.stale.title', { days }), { message: t('routine.autoWeight.stale.msg'), confirmText: t('routine.autoWeight.stale.cta') }))) { setBodyPrompt(true); return }
     }
     const proposals = routine.exercises
       .map((re, idx) => {
@@ -253,11 +259,11 @@ export default function RoutineEdit() {
       })
       .filter((p): p is { idx: number; name: string; weight: number } => p != null)
     if (proposals.length === 0) {
-      await appAlert('자동으로 채울 빈 무게 칸이 없어요', { message: '이미 무게가 있거나 맨몸 운동이에요.' })
+      await appAlert(t('routine.autoWeight.none.title'), { message: t('routine.autoWeight.none.msg') })
       return
     }
-    const detail = proposals.map((p) => `· ${p.name} ${p.weight}kg`).join('\n')
-    if (!(await appConfirm('이 무게로 채울까요?', { message: `내 신체정보로 추정한 시작 무게예요.\n\n${detail}\n\n대략 추정·참고예요. 빈 무게 칸만 채워요.`, confirmText: '채우기' }))) return
+    const detail = proposals.map((p) => t('routine.autoWeight.confirm.item', { name: exName(p.name), weight: fmtWeight(p.weight) })).join('\n')
+    if (!(await appConfirm(t('routine.autoWeight.confirm.title'), { message: t('routine.autoWeight.confirm.msg', { detail }), confirmText: t('routine.autoWeight.confirm.cta') }))) return
     setRoutine((r) => {
       const list = r.exercises.slice()
       for (const p of proposals) list[p.idx] = { ...list[p.idx], targetWeight: p.weight }
@@ -300,8 +306,8 @@ export default function RoutineEdit() {
   }
 
   async function save() {
-    if (!routine.name.trim()) { void appAlert('루틴 이름을 입력하세요'); return }
-    if (routine.exercises.length === 0) { void appAlert('운동을 하나 이상 추가하세요'); return }
+    if (!routine.name.trim()) { void appAlert(t('routine.validation.needName')); return }
+    if (routine.exercises.length === 0) { void appAlert(t('routine.validation.needExercise')); return }
     let order = routine.order
     if (!id) order = (await listRoutines()).length
     // 세트별 목표가 있으면 대표값(targetSets/targetWeight/targetReps)을 동기화 → 기존 읽기 코드 호환
@@ -315,7 +321,7 @@ export default function RoutineEdit() {
 
   async function remove() {
     if (!id) return
-    if (!(await appConfirm('이 루틴을 삭제할까요?', { confirmText: '삭제', danger: true }))) return
+    if (!(await appConfirm(t('routine.delete.confirm'), { confirmText: t('common.delete'), danger: true }))) return
     await deleteRoutine(Number(id))
     navigate('/')
   }
@@ -323,16 +329,16 @@ export default function RoutineEdit() {
   return (
     <div>
       <div className="between" style={{ marginBottom: 16 }}>
-        <h1 className="title-lg" style={{ fontSize: 20 }}>{id ? '루틴 편집' : '루틴 만들기'}</h1>
-        <button className="hchip muted-chip" onClick={() => navigate('/')}>취소</button>
+        <h1 className="title-lg" style={{ fontSize: 20 }}>{id ? t('routine.editTitle') : t('routine.create')}</h1>
+        <button className="hchip muted-chip" onClick={() => navigate('/')}>{t('common.cancel')}</button>
       </div>
 
-      <div className="section-title" style={{ margin: '0 2px 6px' }}>이름</div>
-      <input placeholder="예: 가슴" aria-label="루틴 이름" data-tour="routine-name" value={routine.name}
+      <div className="section-title" style={{ margin: '0 2px 6px' }}>{t('routine.nameLabel')}</div>
+      <input placeholder={t('routine.namePlaceholder')} aria-label={t('routine.name')} data-tour="routine-name" value={routine.name}
         onChange={(e) => update({ name: e.target.value })}
         style={{ fontWeight: 700, marginBottom: 18 }} />
 
-      <h2>이 루틴의 운동 <span className="faint">({routine.exercises.length})</span></h2>
+      <h2>{t('routine.exercisesTitle')} <span className="faint">({routine.exercises.length})</span></h2>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {routine.exercises.length === 0 && (
@@ -341,7 +347,7 @@ export default function RoutineEdit() {
           textAlign: 'center', padding: 22, color: 'var(--slate-400)',
           fontSize: 13, fontWeight: 500,
         }}>
-          아직 운동이 없어요. 아래에서 추가해요.
+          {t('routine.exercises.empty')}
         </div>
       )}
 
@@ -356,19 +362,19 @@ export default function RoutineEdit() {
               <div className="between" style={{ alignItems: 'flex-start', marginBottom: 12 }}>
                 {ex ? (
                   <button type="button" className="exname" style={{ minWidth: 0, textAlign: 'left' }}
-                    onClick={() => setPickerFor(pickerFor === idx ? null : idx)} aria-label={`${ex.name} 종목 변경`}>
-                    <span className="title-lg" style={{ display: 'block' }}>{ex.name}</span>
-                    <span className="small-muted" style={{ display: 'block' }}>{EQUIPMENT_LABELS[ex.equipment]} · {ex.muscle}</span>
-                    <span style={{ display: 'block', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>종목 변경 {pickerFor === idx ? '▴' : '▾'}</span>
+                    onClick={() => setPickerFor(pickerFor === idx ? null : idx)} aria-label={t('routine.aria.swapExercise', { name: exName(ex.name) })}>
+                    <span className="title-lg" style={{ display: 'block' }}>{exName(ex.name)}</span>
+                    <span className="small-muted" style={{ display: 'block' }}>{equipLabel(ex.equipment)} · {muscleLabel(ex.muscle)}</span>
+                    <span style={{ display: 'block', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>{t('routine.swapExercise')} {pickerFor === idx ? '▴' : '▾'}</span>
                   </button>
                 ) : (
                   <div style={{ minWidth: 0 }}>
-                    <div className="title-lg">(삭제된 운동)</div>
+                    <div className="title-lg">{t('routine.exerciseDeleted')}</div>
                   </div>
                 )}
                 <div className="row" style={{ gap: 5, flex: '0 0 auto' }}>
-                  <button style={reorderBtn(idx === 0)} onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="위로">↑</button>
-                  <button style={reorderBtn(last)} onClick={() => move(idx, 1)} disabled={last} aria-label="아래로">↓</button>
+                  <button style={reorderBtn(idx === 0)} onClick={() => move(idx, -1)} disabled={idx === 0} aria-label={t('routine.aria.moveUp')}>↑</button>
+                  <button style={reorderBtn(last)} onClick={() => move(idx, 1)} disabled={last} aria-label={t('routine.aria.moveDown')}>↓</button>
                 </div>
               </div>
 
@@ -381,28 +387,28 @@ export default function RoutineEdit() {
                         return (
                           <div key={si}>
                             <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
-                              <span className="small-muted" style={{ width: 40, flex: '0 0 auto', fontWeight: 600 }}>{si + 1}세트</span>
+                              <span className="small-muted" style={{ width: 40, flex: '0 0 auto', fontWeight: 600 }}>{tn('unit.setsN', si + 1)}</span>
                               {isDrop ? (
-                                <span className="small-muted" style={{ flex: 1, fontWeight: 700, color: 'var(--accent)' }}>드롭세트</span>
+                                <span className="small-muted" style={{ flex: 1, fontWeight: 700, color: 'var(--accent)' }}>{t('set.dropSetTag')}</span>
                               ) : (
                                 <>
                                   {!bodyweight && (
-                                    <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
-                                      <Stepper decimal step={2.5} value={st.weight} ariaLabel={`${si + 1}세트 무게`}
-                                        onChange={(n) => setPerSet(idx, si, { weight: n })} />
+                                    <div className="field" style={{ gap: 4 }}><span>{t('set.weightLabelUnit', { unit: unitLabel() })}</span>
+                                      <Stepper decimal step={stepInDisplay(2.5)} value={kgToDisplay(st.weight)} ariaLabel={t('set.aria.weight', { n: si + 1 })}
+                                        onChange={(n) => setPerSet(idx, si, { weight: displayToKg(n) })} />
                                     </div>
                                   )}
-                                  <div className="field" style={{ gap: 4 }}><span>횟수</span>
-                                    <Stepper value={st.reps} ariaLabel={`${si + 1}세트 횟수`}
+                                  <div className="field" style={{ gap: 4 }}><span>{t('set.repsWord')}</span>
+                                    <Stepper value={st.reps} ariaLabel={t('set.aria.reps', { n: si + 1 })}
                                       onChange={(n) => setPerSet(idx, si, { reps: n })} />
                                   </div>
                                 </>
                               )}
                               {!bodyweight && (
-                                <button type="button" className="ghost" aria-label={`${si + 1}세트 드롭세트`}
+                                <button type="button" className="ghost" aria-label={t('routine.aria.setDropToggle', { n: si + 1 })}
                                   style={{ minHeight: 0, padding: '4px 8px', color: 'var(--accent)', fontSize: 11, fontWeight: 700, flex: '0 0 auto' }}
                                   onClick={() => toggleSetDrop(idx, si, !isDrop)}>
-                                  {isDrop ? '일반' : '드롭'}
+                                  {isDrop ? t('routine.normalShort') : t('set.dropBadge')}
                                 </button>
                               )}
                             </div>
@@ -411,16 +417,16 @@ export default function RoutineEdit() {
                                 {st.drops!.map((dr, di) => (
                                   <div className="row" key={di} style={{ alignItems: 'flex-end', gap: 8 }}>
                                     <span className="small-muted" style={{ width: 16, flex: '0 0 auto', fontWeight: 700 }}>{di + 1}</span>
-                                    <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
-                                      <Stepper decimal step={2.5} value={dr.weight} ariaLabel={`${si + 1}세트 드롭 ${di + 1} 무게`}
-                                        onChange={(n) => setDropStep(idx, si, di, { weight: n })} />
+                                    <div className="field" style={{ gap: 4 }}><span>{t('set.weightLabelUnit', { unit: unitLabel() })}</span>
+                                      <Stepper decimal step={stepInDisplay(2.5)} value={kgToDisplay(dr.weight)} ariaLabel={t('routine.aria.setDropWeight', { set: si + 1, drop: di + 1 })}
+                                        onChange={(n) => setDropStep(idx, si, di, { weight: displayToKg(n) })} />
                                     </div>
-                                    <div className="field" style={{ gap: 4 }}><span>횟수</span>
-                                      <Stepper value={dr.reps} ariaLabel={`${si + 1}세트 드롭 ${di + 1} 횟수`}
+                                    <div className="field" style={{ gap: 4 }}><span>{t('set.repsWord')}</span>
+                                      <Stepper value={dr.reps} ariaLabel={t('routine.aria.setDropReps', { set: si + 1, drop: di + 1 })}
                                         onChange={(n) => setDropStep(idx, si, di, { reps: n })} />
                                     </div>
                                     {st.drops!.length > 1 && (
-                                      <button type="button" className="ghost" aria-label={`드롭 ${di + 1} 삭제`}
+                                      <button type="button" className="ghost" aria-label={t('set.aria.dropDelete', { n: di + 1 })}
                                         style={{ minHeight: 0, padding: '4px 8px', color: 'var(--amber)', fontSize: 12, fontWeight: 700, flex: '0 0 auto' }}
                                         onClick={() => removeDropStep(idx, si, di)}>✕</button>
                                     )}
@@ -429,15 +435,15 @@ export default function RoutineEdit() {
                                 <button type="button" onClick={() => addDropStep(idx, si)} style={{
                                   alignSelf: 'flex-start', minHeight: 0, padding: '4px 8px', borderRadius: 8, boxShadow: 'none',
                                   border: '1px dashed var(--accent-tint-border)', background: 'var(--accent-tint)', color: 'var(--accent)', fontSize: 11, fontWeight: 700,
-                                }}>＋ 드롭 추가</button>
+                                }}>{t('set.addDrop')}</button>
                               </div>
                             )}
                           </div>
                         )
                       })}
                       <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
-                        <div className="field" style={{ gap: 4 }}><span>세트</span>
-                          <Stepper value={re.targetSets} ariaLabel="세트"
+                        <div className="field" style={{ gap: 4 }}><span>{t('set.setsWord')}</span>
+                          <Stepper value={re.targetSets} ariaLabel={t('set.setsWord')}
                             onChange={(n) => setSetCount(idx, n)} />
                         </div>
                       </div>
@@ -445,17 +451,17 @@ export default function RoutineEdit() {
                   ) : (
                     <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
                       {!bodyweight && (
-                        <div className="field" style={{ gap: 4 }}><span>무게(kg)</span>
-                          <Stepper decimal step={2.5} value={re.targetWeight} ariaLabel="무게(kg)"
-                            onChange={(n) => updateExercise(idx, { targetWeight: n })} />
+                        <div className="field" style={{ gap: 4 }}><span>{t('set.weightLabelUnit', { unit: unitLabel() })}</span>
+                          <Stepper decimal step={stepInDisplay(2.5)} value={kgToDisplay(re.targetWeight)} ariaLabel={t('set.weightLabelUnit', { unit: unitLabel() })}
+                            onChange={(n) => updateExercise(idx, { targetWeight: displayToKg(n) })} />
                         </div>
                       )}
-                      <div className="field" style={{ gap: 4 }}><span>횟수</span>
-                        <Stepper value={re.targetReps} ariaLabel="횟수"
+                      <div className="field" style={{ gap: 4 }}><span>{t('set.repsWord')}</span>
+                        <Stepper value={re.targetReps} ariaLabel={t('set.repsWord')}
                           onChange={(n) => updateExercise(idx, { targetReps: n })} />
                       </div>
-                      <div className="field" style={{ gap: 4 }}><span>세트</span>
-                        <Stepper value={re.targetSets} ariaLabel="세트"
+                      <div className="field" style={{ gap: 4 }}><span>{t('set.setsWord')}</span>
+                        <Stepper value={re.targetSets} ariaLabel={t('set.setsWord')}
                           onChange={(n) => setSetCount(idx, n)} />
                       </div>
                     </div>
@@ -467,21 +473,21 @@ export default function RoutineEdit() {
                 style={{ minHeight: 0, padding: '8px 2px 2px', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
                 onClick={() => toggleSetTargets(idx, !re.setTargets)}>
                 {re.setTargets
-                  ? '세트 공통으로 되돌리기'
-                  : bodyweight ? '세트마다 다르게 (세트별 횟수)' : '세트마다 다르게 (드롭세트·세트별 무게)'}
+                  ? t('routine.setTargets.off')
+                  : bodyweight ? t('routine.setTargets.onBodyweight') : t('routine.setTargets.onWeighted')}
               </button>
 
               {/* 세부 설정 (접힘): 휴식 */}
               <button type="button" className="ghost"
                 style={{ minHeight: 0, padding: '7px 2px 2px', marginTop: 2, color: 'var(--accent)', fontSize: 12, fontWeight: 700, display: 'block' }}
                 onClick={() => setExpanded(detailOpen ? null : idx)} aria-expanded={detailOpen}>
-                세부 설정 {detailOpen ? '▴' : '▾'}
+                {t('routine.detailToggle')} {detailOpen ? '▴' : '▾'}
               </button>
               {detailOpen && (
                 <div style={{ marginTop: 6 }}>
                   <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
-                    <div className="field" style={{ gap: 4 }}><span>휴식(초)</span>
-                      <Stepper value={re.restSeconds} step={5} ariaLabel="휴식 시간"
+                    <div className="field" style={{ gap: 4 }}><span>{t('routine.restSecondsLabel')}</span>
+                      <Stepper value={re.restSeconds} step={5} ariaLabel={t('routine.aria.restTime')}
                         onChange={(n) => updateExercise(idx, { restSeconds: n })} />
                     </div>
                   </div>
@@ -492,12 +498,12 @@ export default function RoutineEdit() {
               <div style={{ textAlign: 'right', marginTop: 8 }}>
                 <button className="ghost" onClick={() => removeExercise(idx)}
                   style={{ minHeight: 44, padding: '8px 12px', margin: '-8px -8px -8px 0', color: 'var(--amber)', fontSize: 12, fontWeight: 700 }}>
-                  삭제
+                  {t('common.delete')}
                 </button>
               </div>
             </div>
             {pickerFor === idx && (
-              <ExercisePicker title="운동 바꾸기" catalog={catalog} excludeIds={pickerExclude}
+              <ExercisePicker title={t('routine.swapPickerTitle')} catalog={catalog} excludeIds={pickerExclude}
                 onPick={pickExercise} onClose={() => setPickerFor(null)} />
             )}
           </div>
@@ -512,15 +518,15 @@ export default function RoutineEdit() {
 
       {pickerFor !== 'add' && (
         <button className="tint block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker}>
-          ＋ 운동 추가
+          {t('routine.addExerciseCta')}
         </button>
       )}
 
       {routine.exercises.length > 0 && (
         <>
           <div className="spacer" />
-          <button className="ghost block" onClick={() => void autoWeight()}>🤖 신체정보로 무게 자동 채우기</button>
-          <p className="small-muted" style={{ marginTop: 6 }}>빈 무게 칸만 내 신체정보로 추정해 채워요(참고). 적용은 확인 후에만요.</p>
+          <button className="ghost block" onClick={() => void autoWeight()}>{t('routine.autoWeightCta')}</button>
+          <p className="small-muted" style={{ marginTop: 6 }}>{t('routine.autoWeightHint')}</p>
         </>
       )}
 
@@ -528,23 +534,23 @@ export default function RoutineEdit() {
       {!id && routine.exercises.length === 0 && (
         <>
           <div className="spacer" />
-          <button className="block" onClick={() => navigate('/recommended')}>⭐ 추천 루틴에서 가져오기</button>
-          <p className="small-muted" style={{ marginTop: 8 }}>유명 보디빌더 루틴을 그대로 가져와 무게만 맞추면 돼요.</p>
+          <button className="block" onClick={() => navigate('/recommended')}>{t('routine.emptyState.recommendedCta')}</button>
+          <p className="small-muted" style={{ marginTop: 8 }}>{t('routine.emptyState.recommendedHint')}</p>
         </>
       )}
 
       <div className="spacer" />
       {dirty && (
         <p className="small-muted" style={{ textAlign: 'center', marginBottom: 8, color: 'var(--amber)', fontWeight: 700, fontSize: 12 }}>
-          ● 저장 안 된 변경사항이 있어요
+          {t('routine.unsavedNotice')}
         </p>
       )}
-      <button className="dark block" data-tour="save-routine" onClick={() => void save()}>저장</button>
+      <button className="dark block" data-tour="save-routine" onClick={() => void save()}>{t('common.save')}</button>
       {id && (
         <div style={{ textAlign: 'center', marginTop: 14 }}>
           <button className="ghost" onClick={() => void remove()}
             style={{ color: 'var(--amber)', fontSize: 13, fontWeight: 700 }}>
-            이 루틴 삭제
+            {t('routine.deleteCta')}
           </button>
         </div>
       )}
@@ -558,7 +564,7 @@ export default function RoutineEdit() {
         />
       )}
 
-      <CoachMarks tourId="routine-edit" steps={ROUTINE_TOUR} />
+      <CoachMarks tourId="routine-edit" steps={routineTour()} />
     </div>
   )
 }

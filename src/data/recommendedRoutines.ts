@@ -3,7 +3,11 @@ import type { Equipment, Muscle } from '../types'
 
 export interface RecommendedRoutine {
   bodybuilder: string
+  bodybuilderEn: string
   tagline: string
+  taglineEn: string
+  /** en 루틴 이름(사용자 소유 라벨). 적용 시 getLang()==='en'이면 routine.name 대신 이걸 쓴다 — 운동 이름은 항상 캐논(ko) 유지. */
+  routineNameEn: string
   routine: ImportRoutine
 }
 
@@ -24,7 +28,10 @@ function routine(name: string, rows: Row[]): ImportRoutine {
 export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   {
     bodybuilder: '아놀드 슈워제네거',
+    bodybuilderEn: 'Arnold Schwarzenegger',
     tagline: '미스터 올림피아 7회 · 보디빌딩 황금기의 아이콘',
+    taglineEn: "7× Mr. Olympia · Icon of bodybuilding's golden era",
+    routineNameEn: 'Arnold · Chest/Back',
     routine: routine('아놀드 · 가슴/등', [
       ['벤치프레스', '가슴', 'freeweight', 10, 5],
       ['인클라인 벤치프레스', '가슴', 'freeweight', 10, 4],
@@ -36,7 +43,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '로니 콜먼',
+    bodybuilderEn: 'Ronnie Coleman',
     tagline: '미스터 올림피아 8회 · 역대 최강의 매스',
+    taglineEn: '8× Mr. Olympia · The most massive physique ever',
+    routineNameEn: 'Ronnie Coleman · Back',
     routine: routine('로니 콜먼 · 등', [
       ['데드리프트', '등', 'freeweight', 6, 4],
       ['바벨 로우', '등', 'freeweight', 10, 4],
@@ -47,7 +57,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '톰 플라츠',
+    bodybuilderEn: 'Tom Platz',
     tagline: '역사상 최고의 하체 · 스쿼트의 전설',
+    taglineEn: 'Greatest legs in history · Legend of the squat',
+    routineNameEn: 'Tom Platz · Legs',
     routine: routine('톰 플라츠 · 하체', [
       ['백스쿼트', '하체', 'freeweight', 10, 8],
       ['핵 스쿼트', '하체', 'machine', 10, 4],
@@ -58,7 +71,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '도리안 예이츠',
+    bodybuilderEn: 'Dorian Yates',
     tagline: '미스터 올림피아 6회 · 고강도 저볼륨(HIT)의 대가',
+    taglineEn: '6× Mr. Olympia · Master of High-Intensity Training (HIT)',
+    routineNameEn: 'Dorian Yates · Shoulders/Triceps',
     routine: routine('도리안 예이츠 · 어깨/삼두', [
       ['숄더 프레스 머신', '어깨', 'machine', 8, 3],
       ['사이드 레터럴 레이즈', '어깨', 'freeweight', 10, 3],
@@ -69,7 +85,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '제이 커틀러',
+    bodybuilderEn: 'Jay Cutler',
     tagline: '미스터 올림피아 4회 · 압도적인 성실함',
+    taglineEn: '4× Mr. Olympia · Unmatched work ethic',
+    routineNameEn: 'Jay Cutler · Chest',
     routine: routine('제이 커틀러 · 가슴', [
       ['인클라인 벤치프레스', '가슴', 'freeweight', 10, 4],
       ['덤벨 벤치프레스', '가슴', 'freeweight', 10, 4],
@@ -80,7 +99,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '필 히스',
+    bodybuilderEn: 'Phil Heath',
     tagline: '미스터 올림피아 7회 · "더 기프트"',
+    taglineEn: '7× Mr. Olympia · "The Gift"',
+    routineNameEn: 'Phil Heath · Arms',
     routine: routine('필 히스 · 팔', [
       ['바벨 컬', '이두', 'freeweight', 10, 4],
       ['인클라인 덤벨 컬', '이두', 'freeweight', 12, 3],
@@ -92,7 +114,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '크리스 범스테드',
+    bodybuilderEn: 'Chris Bumstead',
     tagline: '클래식 피지크 올림피아 6회 · 현시대의 아이콘',
+    taglineEn: '6× Classic Physique Olympia · Icon of this era',
+    routineNameEn: 'Chris Bumstead · Back',
     routine: routine('크리스 범스테드 · 등', [
       ['풀업', '등', 'bodyweight', 10, 3],
       ['티바 로우', '등', 'machine', 10, 4],
@@ -103,7 +128,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '프랭크 제인',
+    bodybuilderEn: 'Frank Zane',
     tagline: '미스터 올림피아 3회 · 미학적인 몸의 교과서',
+    taglineEn: '3× Mr. Olympia · The textbook of aesthetics',
+    routineNameEn: 'Frank Zane · Back/Biceps',
     routine: routine('프랭크 제인 · 등/이두', [
       ['데드리프트', '등', 'freeweight', 10, 3],
       ['티바 로우', '등', 'machine', 10, 3],
@@ -114,7 +142,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '리 헤이니',
+    bodybuilderEn: 'Lee Haney',
     tagline: '미스터 올림피아 8회 · "자극하되, 파괴하지 마라"',
+    taglineEn: "8× Mr. Olympia · \"Stimulate, don't annihilate\"",
+    routineNameEn: 'Lee Haney · Shoulders',
     routine: routine('리 헤이니 · 어깨', [
       ['덤벨 숄더 프레스', '어깨', 'freeweight', 10, 4],
       ['밀리터리 프레스', '어깨', 'freeweight', 8, 4],
@@ -125,7 +156,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '빅 라미',
+    bodybuilderEn: 'Big Ramy',
     tagline: '미스터 올림피아 2회 · 이집트의 매스 몬스터',
+    taglineEn: "2× Mr. Olympia · Egypt's Mass Monster",
+    routineNameEn: 'Big Ramy · Chest/Shoulders',
     routine: routine('빅 라미 · 가슴/어깨', [
       ['체스트 프레스 머신', '가슴', 'machine', 12, 4],
       ['인클라인 덤벨 프레스', '가슴', 'freeweight', 10, 4],
@@ -136,7 +170,10 @@ export const RECOMMENDED_ROUTINES: RecommendedRoutine[] = [
   },
   {
     bodybuilder: '박재훈',
+    bodybuilderEn: 'Jaehoon Park',
     tagline: 'IFBB 프로 · 2023 텍사스 프로 우승 · 한국 하체의 상징',
+    taglineEn: "IFBB Pro · 2023 Texas Pro champion · Korea's icon of leg day",
+    routineNameEn: 'Jaehoon Park · Legs',
     routine: routine('박재훈 · 하체', [
       ['백스쿼트', '하체', 'freeweight', 8, 5],
       ['핵 스쿼트', '하체', 'machine', 10, 4],

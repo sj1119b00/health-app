@@ -12,6 +12,9 @@ import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '
 import { useRestEndNotification, restEndHaptic, clearDeliveredRestNotification } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
 import { useRestLiveActivity } from '../lib/restLiveActivityNative'
+import { t, tn } from '../i18n'
+import { exName } from '../data/exerciseNamesEn'
+import { fmtWeight, kgToDisplay, displayToKg, unitLabel, stepInDisplay } from '../lib/weight'
 import Stepper from '../components/Stepper'
 import NumberField from '../components/NumberField'
 import CompletedSetRow from '../components/CompletedSetRow'
@@ -23,35 +26,39 @@ import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { getDemoRoutineId } from '../lib/demo'
 
 // 사용법 체험: 어제 기록 → 오늘 세트 체크 → 기록 저장을 실제 화면으로 보여준다.
-const DEMO_TOUR: CoachStep[] = [
-  {
-    title: '사용법 체험 🧪',
-    body: '체험 루틴이에요. 여기서 오늘 목표를 확인하고 운동을 시작해요. 무게는 직접 고칠 수 있어요.',
-  },
-  {
-    target: 'start-workout',
-    title: '직접 해보세요!',
-    body: '운동 시작을 누르고, 세트를 마칠 때마다 ✓를 눌러보세요. 마지막에 운동 종료를 누르면 오늘 기록이 저장돼요.',
-  },
-]
+function demoTour(): CoachStep[] {
+  return [
+    {
+      title: t('session.demoTour.welcome.title'),
+      body: t('session.demoTour.welcome.body'),
+    },
+    {
+      target: 'start-workout',
+      title: t('session.demoTour.try.title'),
+      body: t('session.demoTour.try.body'),
+    },
+  ]
+}
 
-const SESSION_TOUR: CoachStep[] = [
-  {
-    target: 'set-check',
-    title: '세트 완료 체크',
-    body: '한 세트를 마치면 ✓를 누르세요. 실제로 한 무게·횟수가 목표와 다르면 숫자를 고친 뒤 체크하면 그대로 기록돼요. 체크하면 휴식 타이머가 자동으로 시작돼요.',
-  },
-  {
-    target: 'set-skip',
-    title: '건너뛰기',
-    body: '남은 세트를 못 하겠으면 이 버튼을 누르면 돼요. 이 세트부터 끝까지 건너뛴 것으로 기록돼요.',
-  },
-  {
-    target: 'finish',
-    title: '운동 종료',
-    body: '운동을 마치면 눌러서 기록을 저장하세요. 이렇게 모든 운동이 자동으로 기록돼요.',
-  },
-]
+function sessionTour(): CoachStep[] {
+  return [
+    {
+      target: 'set-check',
+      title: t('session.tour.check.title'),
+      body: t('session.tour.check.body'),
+    },
+    {
+      target: 'set-skip',
+      title: t('rest.skip'),
+      body: t('session.tour.skip.body'),
+    },
+    {
+      target: 'finish',
+      title: t('workout.finishButton'),
+      body: t('session.tour.finish.body'),
+    },
+  ]
+}
 
 type Phase = 'loading' | 'start' | 'active'
 
@@ -405,40 +412,41 @@ export default function Session() {
     )
   }
 
-  if (phase === 'loading' || !routine) return <p className="muted">불러오는 중…</p>
+  if (phase === 'loading' || !routine) return <p className="muted">{t('workout.loading')}</p>
 
   if (phase === 'start') {
     return (
       <div>
         <div className="row" style={{ marginBottom: 6 }}>
-          <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>루틴 시작</span>
+          <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/')}>‹</button>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>{t('session.startHeader')}</span>
         </div>
         <h1 style={{ marginBottom: 3 }}>{routine.name}</h1>
-        <p className="muted" style={{ marginTop: 0, marginBottom: 18 }}>오늘의 목표 무게를 확인하고 시작해요</p>
+        <p className="muted" style={{ marginTop: 0, marginBottom: 18 }}>{t('session.startSub')}</p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
           {routine.exercises.map((re, i) => {
             const ex = exById[re.exerciseId]
             const weighted = ex?.equipment !== 'bodyweight'
+            const name = ex ? exName(ex.name) : t('history.exercise.fallback')
             return (
               <div className="card" key={i} style={{ marginBottom: 0, padding: '14px 16px' }}>
                 <div className="between">
                   <div style={{ minWidth: 0 }}>
-                    <div className="title-lg">{ex?.name ?? '(운동)'}</div>
-                    <div className="small-muted" style={{ marginTop: 1 }}>{re.targetReps}회 × {re.targetSets}세트</div>
+                    <div className="title-lg">{ex ? exName(ex.name) : t('trend.exerciseFallback')}</div>
+                    <div className="small-muted" style={{ marginTop: 1 }}>{tn('unit.repsBySets', re.targetReps, { sets: re.targetSets })}</div>
                   </div>
                   {weighted ? (
                     <Stepper
-                      value={targets[i]}
-                      onChange={(n) => setTargets((t) => t.map((v, k) => (k === i ? n : v)))}
-                      step={2.5}
+                      value={kgToDisplay(targets[i])}
+                      onChange={(n) => setTargets((t) => t.map((v, k) => (k === i ? displayToKg(n) : v)))}
+                      step={stepInDisplay(2.5)}
                       decimal
-                      unit="kg"
-                      ariaLabel={`${ex?.name ?? '운동'} 무게`}
+                      unit={unitLabel()}
+                      ariaLabel={t('session.aria.exerciseWeight', { name })}
                     />
                   ) : (
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', background: 'var(--surface-50)', borderRadius: 8, padding: '5px 10px', whiteSpace: 'nowrap', flex: '0 0 auto' }}>맨몸 · 횟수만</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', background: 'var(--surface-50)', borderRadius: 8, padding: '5px 10px', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{t('session.bodyweightOnly')}</span>
                   )}
                 </div>
               </div>
@@ -447,9 +455,9 @@ export default function Session() {
         </div>
 
         <div className="spacer" />
-        <button className="primary block" data-tour="start-workout" onClick={startWorkout}>운동 시작</button>
+        <button className="primary block" data-tour="start-workout" onClick={startWorkout}>{t('workout.start.title')}</button>
 
-        {routine.id === getDemoRoutineId() && <CoachMarks always tourId="demo-start" steps={DEMO_TOUR} />}
+        {routine.id === getDemoRoutineId() && <CoachMarks always tourId="demo-start" steps={demoTour()} />}
       </div>
     )
   }
@@ -463,20 +471,20 @@ export default function Session() {
     <div>
       <div className="between" style={{ marginBottom: 12 }}>
         <div className="row" style={{ gap: 10, minWidth: 0 }}>
-          <button className="backbtn" aria-label="뒤로" onClick={quit}>‹</button>
+          <button className="backbtn" aria-label={t('common.back')} onClick={quit}>‹</button>
           <div style={{ minWidth: 0 }}>
             <span className="title-lg">{routine.name}</span>
-            <div className="num-font" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>⏱ {formatElapsed(elapsed)}<span style={{ color: 'var(--slate-400)', fontWeight: 600 }}> · 운동 중</span></div>
+            <div className="num-font" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>⏱ {formatElapsed(elapsed)}<span style={{ color: 'var(--slate-400)', fontWeight: 600 }}>{t('session.inProgressLabel')}</span></div>
           </div>
         </div>
-        <button className="dark small" data-tour="finish" onClick={() => void finish()}>운동 종료</button>
+        <button className="dark small" data-tour="finish" onClick={() => void finish()}>{t('workout.finishButton')}</button>
       </div>
 
       <div className="between" style={{ alignItems: 'baseline', marginBottom: 7 }}>
-        <span className="small-muted">전체 진행</span>
+        <span className="small-muted">{t('workout.overallProgress')}</span>
         <span>
           <span className="num-font" style={{ fontWeight: 800, fontSize: 15, color: 'var(--ink)' }}>{doneSets}</span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--slate-400)' }}> / {totalSets} 세트</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--slate-400)' }}>{t('session.ofTotalSets', { total: totalSets })}</span>
         </span>
       </div>
       <div className="progressbar" style={{ marginBottom: 14 }}><span style={{ width: `${pct}%` }} /></div>
@@ -489,11 +497,13 @@ export default function Session() {
       {work.map((e, ei) => {
         const ex = exById[e.exerciseId]
         const weighted = ex?.equipment !== 'bodyweight'
-        const name = ex?.name ?? '(운동)'
+        const name = ex ? exName(ex.name) : t('trend.exerciseFallback')
         const total = e.sets.length
         const doneCount = e.sets.filter((s) => s != null).length
         const fullyDone = doneCount === total
-        const targetSub = weighted ? `목표 ${e.targetWeight}kg · ${e.targetReps}회` : `맨몸 · ${e.targetReps}회`
+        const targetSub = weighted
+          ? `${t('workout.targetWeight', { w: fmtWeight(e.targetWeight) })} · ${tn('unit.repsN', e.targetReps)}`
+          : `${t('common.bodyweight')} · ${tn('unit.repsN', e.targetReps)}`
 
         // ── 접힌 카드: 탭하면 펼침 ──
         if (activeIndex !== ei) {
@@ -509,11 +519,11 @@ export default function Session() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="title-lg" style={{ color: fullyDone ? 'var(--green-600)' : 'var(--ink)' }}>{name}</div>
                 <div className="small-muted" style={{ marginTop: 1 }}>
-                  {fullyDone ? `완료 · ${summarizeDone(e.sets.filter((s): s is SetRecord => s != null), weighted)}` : `${targetSub} · ${doneCount}/${total}`}
+                  {fullyDone ? `${t('history.detail.editSetDone')} · ${summarizeDone(e.sets.filter((s): s is SetRecord => s != null), weighted)}` : `${targetSub} · ${doneCount}/${total}`}
                 </div>
                 {e.note?.trim()
                   ? <span style={{ display: 'inline-block', marginTop: 6, background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', fontSize: 11, fontWeight: 700, borderRadius: 7, padding: '3px 8px' }}>📝 {e.note}</span>
-                  : !fullyDone && <span style={{ display: 'inline-block', marginTop: 6, color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>＋ 메모</span>}
+                  : !fullyDone && <span style={{ display: 'inline-block', marginTop: 6, color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>{t('memo.add')}</span>}
               </div>
             </button>
           )
@@ -553,15 +563,15 @@ export default function Session() {
                 return (
                   <div key={si} style={{ background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', borderRadius: 16, padding: 16 }}>
                     <div className="between" style={{ marginBottom: 11 }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)' }}>{isDrop ? '드롭세트' : `${si + 1}세트 · 다음`}</span>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)' }}>{isDrop ? t('set.dropSetTag') : t('session.setOrdinalNext', { n: si + 1 })}</span>
                       {weighted && (
                         <span style={{ position: 'relative' }}>
-                          <button className="setskip" aria-label="세트 메뉴" onClick={() => setSetMenu(setMenu === key ? null : key)} style={{ fontWeight: 800 }}>⋯</button>
+                          <button className="setskip" aria-label={t('set.menuAria')} onClick={() => setSetMenu(setMenu === key ? null : key)} style={{ fontWeight: 800 }}>⋯</button>
                           {setMenu === key && (
                             <div style={overflowMenuStyle}>
                               {isDrop
-                                ? <button style={menuItemStyle} onClick={() => convertToNormalSet(ei, si)}>일반 세트로</button>
-                                : <button style={menuItemStyle} onClick={() => convertToDropSet(ei, si)}>드롭세트로 만들기</button>}
+                                ? <button style={menuItemStyle} onClick={() => convertToNormalSet(ei, si)}>{t('set.toNormalShort')}</button>
+                                : <button style={menuItemStyle} onClick={() => convertToDropSet(ei, si)}>{t('set.toDrop')}</button>}
                             </div>
                           )}
                         </span>
@@ -574,38 +584,42 @@ export default function Session() {
                             <div key={di} className="setrow-active" style={{ background: '#fff', borderRadius: 9, padding: '4px 8px' }}>
                               <span className="small-muted" style={{ width: 16, fontWeight: 700 }}>{di + 1}</span>
                               <div className="setrow-vals">
-                                <span className="setval"><NumberField decimal value={dr.weight} onChange={(n) => updateDrop(ei, si, di, n, dr.reps)} ariaLabel={`드롭 ${di + 1} 무게`} /><span className="u">kg</span></span>
+                                <span className="setval"><NumberField decimal value={kgToDisplay(dr.weight)} onChange={(n) => updateDrop(ei, si, di, displayToKg(n), dr.reps)} ariaLabel={t('set.aria.dropWeight', { n: di + 1 })} /><span className="u">{unitLabel()}</span></span>
                                 <span className="setval-x">×</span>
-                                <span className="setval"><NumberField value={dr.reps} onChange={(n) => updateDrop(ei, si, di, dr.weight, n)} ariaLabel={`드롭 ${di + 1} 횟수`} /><span className="u">회</span></span>
+                                <span className="setval"><NumberField value={dr.reps} onChange={(n) => updateDrop(ei, si, di, dr.weight, n)} ariaLabel={t('set.aria.dropReps', { n: di + 1 })} /><span className="u">{t('unit.reps')}</span></span>
                               </div>
-                              {d.drops!.length > 1 && <button className="setskip" aria-label={`드롭 ${di + 1} 삭제`} onClick={() => removeDrop(ei, si, di)}>✕</button>}
+                              {d.drops!.length > 1 && <button className="setskip" aria-label={t('set.aria.dropDelete', { n: di + 1 })} onClick={() => removeDrop(ei, si, di)}>✕</button>}
                             </div>
                           ))}
                         </div>
-                        <button type="button" onClick={() => addDrop(ei, si)} style={{ width: '100%', minHeight: 0, padding: 7, marginBottom: 11, borderRadius: 10, boxShadow: 'none', border: '1px dashed var(--accent-tint-border)', background: '#fff', color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>＋ 드롭 추가</button>
+                        <button type="button" onClick={() => addDrop(ei, si)} style={{ width: '100%', minHeight: 0, padding: 7, marginBottom: 11, borderRadius: 10, boxShadow: 'none', border: '1px dashed var(--accent-tint-border)', background: '#fff', color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}>{t('set.addDrop')}</button>
                       </>
                     ) : (
                       <>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, marginBottom: 11 }}>
                           {weighted && (
                             <>
-                              <Stepper value={d.weight} onChange={(n) => setDraftVal(ei, si, n, d.reps)} step={2.5} decimal unit="kg" ariaLabel="무게" />
+                              <Stepper value={kgToDisplay(d.weight)} onChange={(n) => setDraftVal(ei, si, displayToKg(n), d.reps)} step={stepInDisplay(2.5)} decimal unit={unitLabel()} ariaLabel={t('set.weightWord')} />
                               <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--faint)' }}>×</span>
                             </>
                           )}
-                          <Stepper value={d.reps} onChange={(n) => setDraftVal(ei, si, weighted ? d.weight : 0, n)} step={1} unit="회" ariaLabel="횟수" />
+                          <Stepper value={d.reps} onChange={(n) => setDraftVal(ei, si, weighted ? d.weight : 0, n)} step={1} unit={t('unit.reps')} ariaLabel={t('set.repsWord')} />
                         </div>
                         {last && last.status !== 'skipped' && (
                           <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, color: 'var(--slate-400)', marginBottom: 11 }}>
-                            지난번 · {last.drops && last.drops.length > 0 ? last.drops.map((x) => `${x.weight}×${x.reps}`).join('→') : `${weighted ? `${last.weight}kg·` : ''}${last.reps}회`}
+                            {t('session.lastPerformed', {
+                              detail: last.drops && last.drops.length > 0
+                                ? last.drops.map((x) => `${fmtWeight(x.weight)}×${x.reps}`).join('→')
+                                : `${weighted ? `${fmtWeight(last.weight)}·` : ''}${tn('unit.repsN', last.reps)}`,
+                            })}
                           </div>
                         )}
                       </>
                     )}
-                    <button data-tour="set-check" aria-label="이 세트 완료" onClick={() => completeNext(ei)}
-                      style={{ width: '100%', minHeight: 54, borderRadius: 14, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800 }}>눌러서 완료 ✓</button>
-                    <button data-tour="set-skip" aria-label="이 세트부터 건너뛰기" onClick={() => skipFromHere(ei, si)}
-                      style={{ display: 'block', margin: '8px auto 0', background: 'none', border: 'none', color: 'var(--slate-400)', fontSize: 13, fontWeight: 700, boxShadow: 'none', minHeight: 0 }}>이 세트 건너뛰기</button>
+                    <button data-tour="set-check" aria-label={t('set.aria.completeThis')} onClick={() => completeNext(ei)}
+                      style={{ width: '100%', minHeight: 54, borderRadius: 14, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800 }}>{t('set.tapToComplete')}</button>
+                    <button data-tour="set-skip" aria-label={t('session.skipFromHere.aria')} onClick={() => skipFromHere(ei, si)}
+                      style={{ display: 'block', margin: '8px auto 0', background: 'none', border: 'none', color: 'var(--slate-400)', fontSize: 13, fontWeight: 700, boxShadow: 'none', minHeight: 0 }}>{t('session.skipFromHere.label')}</button>
                   </div>
                 )
               })}
@@ -615,20 +629,20 @@ export default function Session() {
       })}
 
       <div style={{ marginTop: 14 }}>
-        <div className="small-muted" style={{ fontWeight: 600, marginBottom: 6 }}>오늘 전체 메모</div>
+        <div className="small-muted" style={{ fontWeight: 600, marginBottom: 6 }}>{t('workout.noteSheet.title')}</div>
         <textarea
           value={sessionNote}
           onChange={(e) => setSessionNote(e.target.value)}
-          placeholder="오늘 운동 전체 메모 (선택) — 컨디션, 다음에 바꿀 점 등"
-          aria-label="전체 메모"
+          placeholder={t('workout.noteSheet.placeholder')}
+          aria-label={t('workout.noteSheet.aria')}
           style={{ width: '100%', minHeight: 56, fontSize: 14, padding: 11, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }}
         />
       </div>
 
       <div className="spacer" />
-      <button className="ghost block" onClick={quit}>저장하지 않고 나가기</button>
+      <button className="ghost block" onClick={quit}>{t('session.quitWithoutSaving')}</button>
 
-      <CoachMarks tourId="session" steps={SESSION_TOUR} />
+      <CoachMarks tourId="session" steps={sessionTour()} />
     </div>
   )
 }
