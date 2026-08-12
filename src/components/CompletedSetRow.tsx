@@ -1,6 +1,8 @@
 import { useState, type CSSProperties } from 'react'
 import type { SetRecord } from '../types'
 import NumberField from './NumberField'
+import { t } from '../i18n'
+import { fmtWeight, kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
 
 interface Props {
   index: number
@@ -36,15 +38,15 @@ export default function CompletedSetRow({ index, set, weighted, onEdit, onUndo, 
 
   const dot = (cls: string, content: string) =>
     onUndo
-      ? <button className={cls} aria-label="완료 취소" onClick={onUndo} style={undoStyle}>{content}</button>
+      ? <button className={cls} aria-label={t('set.undo')} onClick={onUndo} style={undoStyle}>{content}</button>
       : <span className={cls}>{content}</span>
 
   const menu = onDelete ? (
     <span style={{ position: 'relative' }}>
-      <button aria-label={`${index + 1}세트 더보기`} onClick={() => setMenuOpen((o) => !o)} style={dotsBtn}>⋯</button>
+      <button aria-label={t('set.aria.more', { n: index + 1 })} onClick={() => setMenuOpen((o) => !o)} style={dotsBtn}>⋯</button>
       {menuOpen && (
         <div style={menuWrap}>
-          <button style={menuItem} onClick={() => { setMenuOpen(false); onDelete() }}>세트 삭제</button>
+          <button style={menuItem} onClick={() => { setMenuOpen(false); onDelete() }}>{t('set.delete')}</button>
         </div>
       )}
     </span>
@@ -54,7 +56,7 @@ export default function CompletedSetRow({ index, set, weighted, onEdit, onUndo, 
     return (
       <div className="setrow-done skip">
         {dot('setdot skip', String(index + 1))}
-        <span className="setrow-label skip">건너뜀</span>
+        <span className="setrow-label skip">{t('set.skipped')}</span>
         {menu}
       </div>
     )
@@ -64,8 +66,8 @@ export default function CompletedSetRow({ index, set, weighted, onEdit, onUndo, 
       <div className="setrow-done">
         {dot('setdot done', '✓')}
         <span className="setrow-label" style={{ minWidth: 0 }}>
-          <span className="badge" style={{ marginRight: 6, background: 'var(--accent-tint)', color: 'var(--accent)' }}>드롭</span>
-          {set.drops.map((d) => `${d.weight}kg×${d.reps}`).join(' → ')}
+          <span className="badge" style={{ marginRight: 6, background: 'var(--accent-tint)', color: 'var(--accent)' }}>{t('set.dropBadge')}</span>
+          {set.drops.map((d) => `${fmtWeight(d.weight)}×${d.reps}`).join(' → ')}
         </span>
         {menu}
       </div>
@@ -77,11 +79,11 @@ export default function CompletedSetRow({ index, set, weighted, onEdit, onUndo, 
       <div className="setrow-vals">
         {weighted && (
           <>
-            <span className="setval"><NumberField decimal value={set.weight} onChange={(n) => onEdit(n, set.reps)} ariaLabel={`${index + 1}세트 무게`} /><span className="u">kg</span></span>
+            <span className="setval"><NumberField decimal value={kgToDisplay(set.weight)} onChange={(n) => onEdit(displayToKg(n), set.reps)} ariaLabel={t('set.aria.weight', { n: index + 1 })} /><span className="u">{unitLabel()}</span></span>
             <span className="setval-x">×</span>
           </>
         )}
-        <span className="setval"><NumberField value={set.reps} onChange={(n) => onEdit(weighted ? set.weight : 0, n)} ariaLabel={`${index + 1}세트 횟수`} /><span className="u">회</span></span>
+        <span className="setval"><NumberField value={set.reps} onChange={(n) => onEdit(weighted ? set.weight : 0, n)} ariaLabel={t('set.aria.reps', { n: index + 1 })} /><span className="u">{t('unit.reps')}</span></span>
       </div>
       {menu}
     </div>

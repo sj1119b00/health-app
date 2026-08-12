@@ -1,4 +1,5 @@
 import type { SetRecord } from '../types'
+import { t } from '../i18n'
 
 /** 세트별 현재 입력값(체크 전). drops가 있으면 드롭세트 편집 중이고 weight/reps는 첫 드롭과 같다. */
 export interface SetDraft {
@@ -73,5 +74,5 @@ export function activeWorkoutSummary(a: ActiveWorkout): { title: string; doneSet
     totalSets += e.sets.length
     doneSets += e.sets.filter((s) => s != null).length
   }
-  return { title: a.routineName || '자유 운동', doneSets, totalSets }
+  return { title: a.routineName || t('workout.freeTitle'), doneSets, totalSets }
 }

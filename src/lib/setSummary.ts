@@ -1,4 +1,6 @@
 import type { SetRecord } from '../types'
+import { t, tn } from '../i18n'
+import { fmtWeight } from './weight'
 
 /**
  * 접힌 완료 운동의 한 줄 요약(접두 "완료 · " 뒤에 붙일 부분).
@@ -8,10 +10,10 @@ import type { SetRecord } from '../types'
  */
 export function summarizeDone(sets: SetRecord[], weighted: boolean): string {
   const done = sets.filter((s) => s.status !== 'skipped')
-  if (done.length === 0) return '건너뜀'
+  if (done.length === 0) return t('set.skipped')
   const uniform = done.length === sets.length && done.every((s) => s.weight === done[0].weight && s.reps === done[0].reps)
   if (uniform) {
-    return weighted ? `${done[0].weight}kg · ${done[0].reps}회` : `${done[0].reps}회`
+    return weighted ? `${fmtWeight(done[0].weight)} · ${tn('unit.repsN', done[0].reps)}` : tn('unit.repsN', done[0].reps)
   }
-  return `${done.length}세트`
+  return tn('unit.setsN', done.length)
 }

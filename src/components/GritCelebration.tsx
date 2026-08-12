@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { gritTier } from '../logic/grit'
+import { t } from '../i18n'
 
 interface Props {
   /** 완료 전 그릿(화면 정중앙에 먼저 보여줄 기존 점수) */
@@ -80,8 +81,8 @@ export default function GritCelebration({ from, to, onDone }: Props) {
 
   // 여운 문구: 칭호가 올랐으면 그걸 최우선으로. 아니면 연속제 규칙을 그 순간에 알린다.
   const afterLine = tierUp
-    ? `칭호 상승! ${tier.name} 🎉`
-    : `꾸준히 이어갈수록 크게 올라요 · ${tier.name}`
+    ? t('grit.tierUp', { tier: tier.name })
+    : t('grit.celebrate.afterLine', { tier: tier.name })
 
   return createPortal(
     // document.body로 포털 → 화면 전환 transform의 영향 없이 항상 뷰포트 전체를 덮는다(코치마크와 동일 이유).
@@ -90,7 +91,7 @@ export default function GritCelebration({ from, to, onDone }: Props) {
       className="grit-celebrate"
       role="dialog"
       aria-modal="true"
-      aria-label={`그릿 ${from.toLocaleString()}에서 ${to.toLocaleString()}으로 상승`}
+      aria-label={t('grit.celebrate.aria', { from: from.toLocaleString(), to: to.toLocaleString() })}
       tabIndex={-1}
       onClick={fire}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') fire() }}
@@ -102,7 +103,7 @@ export default function GritCelebration({ from, to, onDone }: Props) {
         <div className={'grit-celebrate-chip num-font' + (merged ? ' merged' : '')} aria-hidden={merged}>+{gain} GRIT</div>
         <div className={'grit-celebrate-after' + (settled ? ' show' : '')}>{afterLine}</div>
       </div>
-      <div className={'grit-celebrate-hint' + (settled ? ' show' : '')}>탭해서 계속</div>
+      <div className={'grit-celebrate-hint' + (settled ? ' show' : '')}>{t('grit.celebrate.hint')}</div>
     </div>,
     document.body,
   )

@@ -1,5 +1,7 @@
 import { formatElapsed } from '../lib/duration'
 import { gritTier } from '../logic/grit'
+import { t } from '../i18n'
+import { kgToDisplay, unitLabel } from '../lib/weight'
 
 interface Props {
   /** 저장한 운동 이름(루틴명/부위). 예: "가슴" */
@@ -26,22 +28,22 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
       <div style={{ width: 96, height: 96, borderRadius: '50%', background: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 18px 36px -14px rgba(34,197,94,.45)' }}>
         <span style={{ fontSize: 48, fontWeight: 800, color: '#fff' }}>✓</span>
       </div>
-      <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--ink)', marginTop: 24, letterSpacing: '-0.01em' }}>잘했어요!</div>
-      <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--muted)', marginTop: 5 }}>{title} 기록을 저장했어요</div>
+      <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--ink)', marginTop: 24, letterSpacing: '-0.01em' }}>{t('finish.wellDone')}</div>
+      <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--muted)', marginTop: 5 }}>{t('finish.savedRecord', { title })}</div>
 
       <div className="stat-grid" style={{ width: '100%', marginTop: 24 }}>
         {durationSec != null && (
-          <div className="stat"><div className="v">{formatElapsed(durationSec)}</div><div className="l">운동 시간</div></div>
+          <div className="stat"><div className="v">{formatElapsed(durationSec)}</div><div className="l">{t('finish.durationLabel')}</div></div>
         )}
-        <div className="stat"><div className="v">{doneSets}</div><div className="l">완료 세트</div></div>
-        <div className="stat"><div className="v accent">{totalVolume.toLocaleString()}</div><div className="l">볼륨(kg)</div></div>
+        <div className="stat"><div className="v">{doneSets}</div><div className="l">{t('finish.doneSetsLabel')}</div></div>
+        <div className="stat"><div className="v accent">{kgToDisplay(totalVolume).toLocaleString()}</div><div className="l">{t('finish.volumeLabel', { unit: unitLabel() })}</div></div>
       </div>
 
       {showGrit && (
         // 그릿은 엠버 주황 불 정체성(그릿 상세·홈 불꽃·상승 연출과 동일 팔레트) — 파랑 액센트와 구분한다.
         <div style={{ width: '100%', marginTop: 18, padding: '14px 16px', borderRadius: 16, background: '#fff2e0', border: '1px solid #fed7aa', textAlign: 'center' }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#c2410c' }}>
-            {tierUp ? `칭호 상승! ${tier!.name} 🎉` : `그릿 ${tier!.name}`}
+            {tierUp ? t('grit.tierUp', { tier: tier!.name }) : t('grit.tierLabel', { tier: tier!.name })}
           </div>
           <div className="num-font" style={{ fontSize: 30, fontWeight: 900, color: '#ea580c', lineHeight: 1.1, marginTop: 4 }}>
             {gritScore!.toLocaleString()} <span style={{ fontSize: 15 }}>GRIT</span>
@@ -50,8 +52,8 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
         </div>
       )}
 
-      <button className="dark block" style={{ marginTop: 28 }} onClick={onHome}>홈으로</button>
-      {onHistory && <button className="ghost" style={{ marginTop: 12 }} onClick={onHistory}>기록에서 보기</button>}
+      <button className="dark block" style={{ marginTop: 28 }} onClick={onHome}>{t('finish.goHome')}</button>
+      {onHistory && <button className="ghost" style={{ marginTop: 12 }} onClick={onHistory}>{t('finish.viewInHistory')}</button>}
     </div>
   )
 }

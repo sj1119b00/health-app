@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 interface Props {
   secondsLeft: number
   /** 이번 휴식 총 시간(초). 0이면 링은 비운다. */
@@ -23,13 +25,13 @@ export default function RestTimerBar({ secondsLeft, total, onAddTime, onSkip }: 
         }}>{mmss}</div>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: '#fff' }}>휴식 중</div>
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>끝나면 다음 세트로 바로 이어가요</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: '#fff' }}>{t('rest.inProgress')}</div>
+        <div style={{ fontSize: 11.5, fontWeight: 600, color: '#94a3b8', marginTop: 2 }}>{t('rest.autoNext')}</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '0 0 auto' }}>
         {/* 운동 중(땀 찬 손) 조작 대상이라 히트 영역 42px 이상 확보 */}
-        <button onClick={onAddTime} style={{ fontSize: 13, fontWeight: 700, color: '#fff', background: '#334155', borderRadius: 9, padding: '10px 16px', border: 'none', minHeight: 42, boxShadow: 'none' }}>+30초</button>
-        <button onClick={onSkip} style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', background: '#fff', borderRadius: 9, padding: '10px 16px', border: 'none', minHeight: 42, boxShadow: 'none' }}>건너뛰기</button>
+        <button onClick={onAddTime} style={{ fontSize: 13, fontWeight: 700, color: '#fff', background: '#334155', borderRadius: 9, padding: '10px 16px', border: 'none', minHeight: 42, boxShadow: 'none' }}>{t('rest.add30')}</button>
+        <button onClick={onSkip} style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', background: '#fff', borderRadius: 9, padding: '10px 16px', border: 'none', minHeight: 42, boxShadow: 'none' }}>{t('rest.skip')}</button>
       </div>
     </div>
   )

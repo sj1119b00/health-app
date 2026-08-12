@@ -1,4 +1,5 @@
 import NumberField from './NumberField'
+import { t } from '../i18n'
 
 interface Props {
   value: number
@@ -24,11 +25,11 @@ export default function Stepper({ value, onChange, step = 1, min = 0, decimal, u
   const long = String(value).length >= 5
   return (
     <div className={`stepper${className ? ` ${className}` : ''}${long ? ' long' : ''}`}>
-      <button type="button" aria-label={ariaLabel ? `${ariaLabel} 줄이기` : '줄이기'}
+      <button type="button" aria-label={ariaLabel ? t('stepper.decreaseNamed', { label: ariaLabel }) : t('stepper.decrease')}
         onClick={() => onChange(round(Math.max(min, value - step)))}>−</button>
       <NumberField decimal={decimal} placeholder={placeholder} value={value} onChange={(n) => onChange(round(n))} ariaLabel={ariaLabel} />
       {unit && <span className="st-unit">{unit}</span>}
-      <button type="button" aria-label={ariaLabel ? `${ariaLabel} 늘리기` : '늘리기'}
+      <button type="button" aria-label={ariaLabel ? t('stepper.increaseNamed', { label: ariaLabel }) : t('stepper.increase')}
         onClick={() => onChange(round(value + step))}>＋</button>
     </div>
   )

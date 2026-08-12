@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../i18n'
 
 interface Props {
   value: string
@@ -20,8 +21,8 @@ export default function ExerciseMemo({ value, onChange }: Props) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={() => { if (!value.trim()) setOpen(false) }}
-        placeholder="메모 — 컨디션, 다음에 바꿀 점 등"
-        aria-label="운동 메모"
+        placeholder={t('memo.placeholder')}
+        aria-label={t('memo.aria')}
         style={{
           width: '100%', minHeight: 52, fontSize: 13, padding: '10px 12px', borderRadius: 12,
           border: '1px solid var(--accent-tint-border)', background: 'var(--accent-tint)',
@@ -55,6 +56,6 @@ export default function ExerciseMemo({ value, onChange }: Props) {
         display: 'block', textAlign: 'left', background: 'transparent', border: 'none',
         color: 'var(--accent)', fontSize: 13, fontWeight: 700, padding: 2, marginBottom: 8, boxShadow: 'none', minHeight: 0,
       }}
-    >＋ 메모</button>
+    >{t('memo.add')}</button>
   )
 }

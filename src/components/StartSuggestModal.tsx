@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import type { StartSuggestionRow } from '../logic/startSuggestions'
 import NumberField from './NumberField'
+import { t, tn } from '../i18n'
+import { exName } from '../data/exerciseNamesEn'
+import { fmtWeight, kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
 
 interface Props {
   rows: StartSuggestionRow[]
@@ -31,15 +34,15 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
       <style>{`.stepper.suggest-box input{font-size:18px}`}</style>
       <div className="sheet" style={{ overflowY: 'auto' }}>
         <div className="sheet-handle" />
-        <div className="title-lg" style={{ marginBottom: 4 }}>오늘은 무게를 조정해볼까요?</div>
+        <div className="title-lg" style={{ marginBottom: 4 }}>{t('suggest.title')}</div>
         <p className="muted" style={{ margin: '0 0 18px', fontSize: '.81rem', lineHeight: 1.55 }}>
-          적용할 운동만 골라 체크하세요. 체크 안 하면 원래 무게로 시작해요.
+          {t('suggest.desc')}
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 20 }}>
         {/* 행은 전부 증량이다 — 감량은 제안하지 않는다(무게를 내릴지는 사용자가 정한다). */}
         {rows.map((r) => {
-          const pill = { icon: '▲', label: '증량 추천', color: 'var(--green-600)', bg: 'var(--green-bg)', border: 'var(--green)' }
+          const pill = { icon: '▲', label: t('suggest.increaseLabel'), color: 'var(--green-600)', bg: 'var(--green-bg)', border: 'var(--green)' }
           const isSel = selected.has(r.exerciseId)
           return (
             <div key={r.exerciseId}
@@ -50,17 +53,17 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
               }}>
               <div className="row between" style={{ alignItems: 'center', marginBottom: 9 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-                  <button type="button" role="checkbox" aria-checked={isSel} aria-label={`${r.name} 적용`}
+                  <button type="button" role="checkbox" aria-checked={isSel} aria-label={t('suggest.aria.apply', { name: exName(r.name) })}
                     onClick={() => toggle(r.exerciseId)}
                     style={{
                       width: 22, height: 22, flex: '0 0 auto', minHeight: 0, borderRadius: '50%', padding: 0, cursor: 'pointer',
                       border: `1.5px solid ${isSel ? pill.border : 'var(--border)'}`,
                       background: isSel ? pill.border : '#fff', color: '#fff', fontWeight: 800, fontSize: 13, lineHeight: 1,
                     }}>{isSel ? '✓' : ''}</button>
-                  <span style={{ fontWeight: 700, fontSize: '.94rem', color: 'var(--ink)' }}>{r.name}</span>
+                  <span style={{ fontWeight: 700, fontSize: '.94rem', color: 'var(--ink)' }}>{exName(r.name)}</span>
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  {r.lowConfidence && <span className="badge warn">참고</span>}
+                  {r.lowConfidence && <span className="badge warn">{t('suggest.lowConfidence')}</span>}
                   <span style={{ fontWeight: 600, fontSize: '.69rem', color: pill.color, background: pill.bg, borderRadius: 7, padding: '4px 9px', whiteSpace: 'nowrap' }}>
                     {pill.icon} {pill.label}
                   </span>
@@ -68,17 +71,17 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
               </div>
 
               <div className="row" style={{ alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span className="num-font" style={{ fontWeight: 700, fontSize: '.94rem', color: 'var(--slate-400)', textDecoration: 'line-through' }}>{r.baseWeight}kg</span>
+                <span className="num-font" style={{ fontWeight: 700, fontSize: '.94rem', color: 'var(--slate-400)', textDecoration: 'line-through' }}>{fmtWeight(r.baseWeight)}</span>
                 <span style={{ fontWeight: 700, color: 'var(--faint)' }}>→</span>
                 <span className="stepper suggest-box"
                   style={{ display: 'inline-flex', alignItems: 'baseline', gap: 1, background: pill.bg, border: `1.5px solid ${pill.border}`, borderRadius: 9, padding: '6px 11px' }}>
-                  <NumberField decimal ariaLabel={`${r.name} 제안 무게`} value={values[r.exerciseId]}
-                    onChange={(n) => setValues((v) => ({ ...v, [r.exerciseId]: n }))} />
-                  <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>kg</span>
+                  <NumberField decimal ariaLabel={t('suggest.aria.suggestedWeight', { name: exName(r.name) })} value={kgToDisplay(values[r.exerciseId])}
+                    onChange={(n) => setValues((v) => ({ ...v, [r.exerciseId]: displayToKg(n) }))} />
+                  <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>{unitLabel()}</span>
                 </span>
                 {r.targetReps != null && (
                   <span style={{ fontWeight: 700, fontSize: '.78rem', color: 'var(--slate-600)', whiteSpace: 'nowrap' }}>
-                    · 목표 {r.targetReps}회
+                    · {tn('suggest.targetReps', r.targetReps)}
                   </span>
                 )}
               </div>
@@ -89,10 +92,10 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
         </div>
 
         <button className="primary block" disabled={selected.size === 0} onClick={applySelected}>
-          선택 적용하고 시작
+          {t('suggest.applySelected')}
         </button>
         <button className="ghost block" style={{ marginTop: 2, color: 'var(--muted)', fontWeight: 700 }} onClick={onKeep}>
-          추천 없이 시작
+          {t('suggest.startWithoutRec')}
         </button>
       </div>
     </div>

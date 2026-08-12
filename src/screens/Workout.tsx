@@ -10,6 +10,9 @@ import { finalizeSets } from '../logic/finalize'
 import { gritToday, gritGainForSave } from '../logic/grit'
 import { formatElapsed } from '../lib/duration'
 import { appConfirm } from '../lib/dialog'
+import { t, tn } from '../i18n'
+import { exName } from '../data/exerciseNamesEn'
+import { fmtWeight, kgToDisplay, displayToKg, unitLabel, stepInDisplay } from '../lib/weight'
 import { useRestTimer } from '../hooks/useRestTimer'
 import { useElapsed } from '../hooks/useElapsed'
 import { unlockAudio, playBeep, vibrate } from '../lib/sound'
@@ -60,7 +63,10 @@ const valCell: CSSProperties = { flex: 1, minWidth: 0, overflow: 'hidden', textO
 
 /** 루틴 없이 끝낸 운동을 자동 저장할 때 쓰는 루틴 이름 (예: "2026년 6월 11일 루틴") */
 function dateRoutineName(d: Date): string {
-  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 루틴`
+  return t('workout.dateRoutineName', {
+    y: d.getFullYear(), m: d.getMonth() + 1, day: d.getDate(),
+    date: d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
+  })
 }
 
 function mapById(exs: Exercise[]): Record<number, Exercise> {
@@ -84,9 +90,9 @@ function normalizeWork(work: WorkEntry[]): WorkEntry[] {
 // 세트 한 줄에 보일 "무게×횟수"(드롭이면 체인) 텍스트.
 function setValueText(weighted: boolean, d: { weight: number; reps: number; drops?: { weight: number; reps: number }[] }): string {
   if (d.drops && d.drops.length > 0) {
-    return d.drops.map((x) => `${weighted ? `${x.weight}×` : ''}${x.reps}`).join(' → ')
+    return d.drops.map((x) => `${weighted ? `${kgToDisplay(x.weight)}×` : ''}${x.reps}`).join(' → ')
   }
-  return weighted ? `${d.weight}kg × ${d.reps}회` : `맨몸 × ${d.reps}회`
+  return weighted ? `${fmtWeight(d.weight)} × ${tn('unit.repsN', d.reps)}` : `${t('common.bodyweight')} × ${tn('unit.repsN', d.reps)}`
 }
 
 interface FinishedSummary {
@@ -674,7 +680,8 @@ export default function Workout() {
     const e = work[ei]
     const ex = exById[e.exerciseId]
     const hasRecorded = e.sets.some((s) => s != null)
-    if (hasRecorded && !(await appConfirm(`'${ex?.name ?? '이 운동'}'을(를) 뺄까요?`, { message: '완료한 세트 기록도 사라져요.', confirmText: '빼기', danger: true }))) return
+    const exLabel = ex?.name ? exName(ex.name) : t('workout.thisExercise')
+    if (hasRecorded && !(await appConfirm(t('workout.removeExercise.confirm', { name: exLabel }), { message: t('workout.removeExercise.msg'), confirmText: t('workout.removeExercise.cta'), danger: true }))) return
     setPickerFor(null)
     setExMenu(null)
     const remaining = work.filter((_, i) => i !== ei)
@@ -706,7 +713,7 @@ export default function Workout() {
     for (const e of work) {
       const completed = e.sets.filter((s): s is SetRecord => s != null)
       const missing = e.sets.length - completed.length
-      if (missing > 0) incomplete.push({ name: exById[e.exerciseId]?.name ?? '운동', count: missing })
+      if (missing > 0) incomplete.push({ name: exName(exById[e.exerciseId]?.name ?? t('history.exercise.fallback')), count: missing })
       if (completed.length === 0) continue // 한 세트도 완료 안 한 운동은 기록하지 않음
       entries.push({
         exerciseId: e.exerciseId,
@@ -725,14 +732,14 @@ export default function Workout() {
       })
     }
     if (entries.length === 0) {
-      if (!(await appConfirm('기록된 세트가 없어요', { message: '저장하지 않고 나갈까요?', confirmText: '나가기' }))) return
+      if (!(await appConfirm(t('workout.finish.emptyTitle'), { message: t('workout.finish.emptyMsg'), confirmText: t('workout.finish.emptyCta') }))) return
       clearActiveWorkout(); navigate('/'); return
     }
     // 체크 안 한 세트가 있으면 어디에 몇 개인지 알려주고 한 번 더 확인한다.
     if (incomplete.length > 0) {
       const total = incomplete.reduce((a, b) => a + b.count, 0)
-      const detail = incomplete.map((i) => `${i.name} ${i.count}개`).join(', ')
-      if (!(await appConfirm(`아직 체크 안 한 세트가 ${total}개 있어요`, { message: `${detail}\n완료한 세트만 저장하고 종료할까요? 체크 안 한 세트는 기록에 안 남아요.`, confirmText: '저장하고 종료' }))) return
+      const detail = incomplete.map((i) => t('workout.finish.detailItem', { name: i.name, count: i.count })).join(', ')
+      if (!(await appConfirm(tn('workout.finish.incompleteTitle', total), { message: `${detail}\n${t('workout.finish.incompleteMsg')}`, confirmText: t('workout.finish.saveAndExit') }))) return
     }
     // 루틴 없이 한 운동은 그 날짜 이름의 루틴으로 저장하고 세션을 연결 → 다음에 가져와서 이어할 수 있다
     let sessionRoutineId = routineId
@@ -766,7 +773,7 @@ export default function Workout() {
     const afterSessions = await listAllSessions()
     const gritScore = gritToday(afterSessions, now)
     const gritGain = gritGainForSave(beforeSessions, afterSessions, now)
-    setFinished({ title: routineName || '운동', doneSets, totalVolume, durationSec, gritGain, gritScore })
+    setFinished({ title: routineName || t('workout.finishTitleFallback'), doneSets, totalVolume, durationSec, gritGain, gritScore })
   }
 
   // 뒤로/나가기는 진행상태를 지우지 않는다. 홈으로만 이동(나중에 이어하기).
@@ -774,7 +781,7 @@ export default function Workout() {
     navigate('/')
   }
 
-  if (!ready) return <p className="muted">불러오는 중…</p>
+  if (!ready) return <p className="muted">{t('workout.loading')}</p>
 
   if (finished) {
     // 완료 화면 전에 그릿 상승 연출 먼저(오른 게 있을 때만). 탭하거나 연출이 끝나면 완료 화면으로.
@@ -821,16 +828,16 @@ export default function Workout() {
     return (
       <div>
         <div className="topbar" style={{ marginBottom: 6 }}>
-          <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
-          <h1 style={{ margin: 0 }}>운동 시작</h1>
+          <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/')}>‹</button>
+          <h1 style={{ margin: 0 }}>{t('workout.start.title')}</h1>
         </div>
         <p className="muted" style={{ fontSize: 13, margin: '0 0 18px' }}>
-          {routines.length > 0 ? '어떤 루틴으로 할까요?' : '루틴 없이 시작하거나, 먼저 루틴을 만들 수 있어요.'}
+          {routines.length > 0 ? t('workout.start.subWithRoutines') : t('workout.start.subNoRoutines')}
         </p>
 
         {routines.length > 0 && (
           <>
-            <p className="section-title">내 루틴으로 시작</p>
+            <p className="section-title">{t('workout.start.myRoutines')}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
               {routines.map((r) => {
                 const sets = r.exercises.reduce((a, re) => a + re.targetSets, 0)
@@ -840,7 +847,7 @@ export default function Workout() {
                       <span style={{ width: 6, height: 40, borderRadius: 99, background: 'var(--accent)', flex: '0 0 auto' }} />
                       <span style={{ minWidth: 0 }}>
                         <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
-                        <span className="rr-sub" style={{ display: 'block' }}>{r.exercises.length}개 운동 · {sets}세트</span>
+                        <span className="rr-sub" style={{ display: 'block' }}>{tn('workout.start.exerciseCount', r.exercises.length)} · {tn('unit.setsN', sets)}</span>
                       </span>
                     </span>
                     <span aria-hidden style={{ width: 42, height: 42, borderRadius: 999, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', boxShadow: 'var(--shadow-blue)' }}>
@@ -856,15 +863,15 @@ export default function Workout() {
         {routines.length > 0 && (
           <div style={{ position: 'relative', textAlign: 'center', marginBottom: 18 }}>
             <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: 1, background: 'var(--border)' }} />
-            <span className="small-muted" style={{ position: 'relative', background: 'var(--bg)', padding: '0 12px' }}>또는</span>
+            <span className="small-muted" style={{ position: 'relative', background: 'var(--bg)', padding: '0 12px' }}>{t('common.or')}</span>
           </div>
         )}
         {pickerFor !== 'add' && recentExercises.length > 0 && (
           <div style={{ marginBottom: 14 }}>
-            <p className="section-title">최근 한 운동</p>
+            <p className="section-title">{t('workout.start.recent')}</p>
             <div className="chips">
               {recentExercises.map((ex) => (
-                <button key={ex.id} type="button" className="chip" onClick={() => quickAdd(ex)}>＋ {ex.name}</button>
+                <button key={ex.id} type="button" className="chip" onClick={() => quickAdd(ex)}>{t('workout.start.quickAdd', { name: exName(ex.name) })}</button>
               ))}
             </div>
           </div>
@@ -880,15 +887,15 @@ export default function Workout() {
               display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px',
               fontSize: 26, fontWeight: 700,
             }}>＋</span>
-            <span className="title-lg" style={{ display: 'block' }}>루틴 없이 시작</span>
+            <span className="title-lg" style={{ display: 'block' }}>{t('workout.start.noRoutine')}</span>
             <span className="small-muted" style={{ display: 'block', marginTop: 6, fontWeight: 500 }}>
-              운동을 하나씩 담아 기록하고, 끝내면 오늘 날짜 루틴으로 자동 저장돼요.
+              {t('workout.start.noRoutineDesc')}
             </span>
           </button>
         )}
         {routines.length === 0 && pickerFor !== 'add' && (
           <button className="ghost block" style={{ marginTop: 12, color: 'var(--accent)', fontWeight: 700 }} onClick={() => navigate('/routine/new')}>
-            ＋ 루틴 먼저 만들기
+            {t('workout.start.createRoutineFirst')}
           </button>
         )}
       </div>
@@ -898,7 +905,7 @@ export default function Workout() {
   // ── 진행 화면: 합친 카드 + 운동 탭 ─────────────────────────
   const isFree = routineId === FREE_ROUTINE_ID
   const isRoutine = !isFree
-  const modeLabel = isFree ? '자유' : '루틴'
+  const modeLabel = isFree ? t('workout.mode.free') : t('workout.mode.routine')
   const modeColor = isFree ? '#7c3aed' : 'var(--accent-press)'
   const modeBg = isFree ? '#f3eeff' : 'var(--accent-tint)'
 
@@ -907,12 +914,12 @@ export default function Workout() {
   const focusEx = work[focusIdx]
   const fx = exById[focusEx.exerciseId]
   const fWeighted = fx?.equipment !== 'bodyweight'
-  const fName = fx?.name ?? '(운동)'
+  const fName = fx ? exName(fx.name) : `(${t('history.exercise.fallback')})`
   const fTotal = focusEx.sets.length
   const fDoneCount = focusEx.sets.filter((s) => s != null).length
   const fNoSets = fDoneCount === 0 && focusEx.sets.every((s) => s == null)
-  const fSubLine = (focusEx.setTargets ? '세트별 목표' : !fWeighted ? '맨몸' : isRoutine ? `목표 ${focusEx.targetWeight}kg` : '자유 기록')
-    + ` · ${fTotal}세트 · ${fDoneCount}/${fTotal} 완료`
+  const fSubLine = (focusEx.setTargets ? t('workout.perSetTarget') : !fWeighted ? t('common.bodyweight') : isRoutine ? t('workout.targetWeight', { w: fmtWeight(focusEx.targetWeight) }) : t('workout.freeRecord'))
+    + ` · ${tn('unit.setsN', fTotal)} · ${t('workout.doneOfTotal', { done: fDoneCount, total: fTotal })}`
 
   // 탭 순서: 고른 운동을 맨 앞, 그다음 아직 안 끝난 운동, 완료한 운동은 맨 오른쪽으로 모은다.
   const tabDone = (e: WorkEntry) => e.sets.length > 0 && e.sets.every((s) => s != null)
@@ -955,7 +962,7 @@ export default function Workout() {
     const isSel = set == null && effSel === si
     const isEdit = set != null && editIdx === si
     const menuBtn = (
-      <button className="tap44" aria-label="세트 메뉴" onClick={(e) => { e.stopPropagation(); setSetMenu(setMenu === setMenuKey(si) ? null : setMenuKey(si)) }} style={rowMenuBtn}>⋯</button>
+      <button className="tap44" aria-label={t('set.menuAria')} onClick={(e) => { e.stopPropagation(); setSetMenu(setMenu === setMenuKey(si) ? null : setMenuKey(si)) }} style={rowMenuBtn}>⋯</button>
     )
 
     // 완료 기록 제자리 수정(무게·횟수만, 점선 + 검은 버튼). 올라가지 않는다.
@@ -964,24 +971,24 @@ export default function Workout() {
         <div key={si} style={{ background: '#fff', border: '1.5px dashed var(--slate-400)', borderRadius: 15, padding: '12px 13px 13px' }}>
           <div className="row" style={{ gap: 8, marginBottom: 10 }}>
             <span aria-hidden style={statDone}>✓</span>
-            <span style={{ flex: 1, fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>기록 수정 · 무게·횟수</span>
+            <span style={{ flex: 1, fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>{t('set.editRecordLabel')}</span>
           </div>
           <div style={{ display: 'flex', gap: 10, marginBottom: 11 }}>
             {fWeighted && (
               <div style={editBox}>
-                <div style={capStyle}>무게(kg)</div>
-                <Stepper className="big fit" value={set.weight} step={2.5} decimal ariaLabel="수정 무게"
-                  onChange={(n) => editCompletedSet(focusIdx, si, n, set.reps)} />
+                <div style={capStyle}>{t('set.weightLabelUnit', { unit: unitLabel() })}</div>
+                <Stepper className="big fit" value={kgToDisplay(set.weight)} step={stepInDisplay(2.5)} decimal ariaLabel={t('set.aria.editWeight')}
+                  onChange={(n) => editCompletedSet(focusIdx, si, displayToKg(n), set.reps)} />
               </div>
             )}
             <div style={editBox}>
-              <div style={capStyle}>횟수(회)</div>
-              <Stepper className="big fit" value={set.reps} step={1} ariaLabel="수정 횟수"
+              <div style={capStyle}>{t('set.repsLabelUnit')}</div>
+              <Stepper className="big fit" value={set.reps} step={1} ariaLabel={t('set.aria.editReps')}
                 onChange={(n) => editCompletedSet(focusIdx, si, fWeighted ? set.weight : 0, n)} />
             </div>
           </div>
           <button onClick={() => setEditIdx(null)}
-            style={{ width: '100%', height: 44, border: 'none', borderRadius: 12, background: 'var(--ink)', color: '#fff', fontSize: 15, fontWeight: 800 }}>수정 완료</button>
+            style={{ width: '100%', height: 44, border: 'none', borderRadius: 12, background: 'var(--ink)', color: '#fff', fontSize: 15, fontWeight: 800 }}>{t('set.editDone')}</button>
         </div>
       )
     }
@@ -991,17 +998,19 @@ export default function Workout() {
       const isDrop = !!d.drops && d.drops.length > 0
       const last = lastByExercise[focusEx.exerciseId]?.[si]
       const lastRef = last && last.status !== 'skipped'
-        ? `지난번 ${last.drops && last.drops.length > 0
-          ? last.drops.map((x) => `${x.weight}×${x.reps}`).join('→')
-          : `${fWeighted ? `${last.weight}kg·` : ''}${last.reps}회`}`
-        : '첫 도전'
+        ? t('workout.lastRef', {
+          detail: last.drops && last.drops.length > 0
+            ? last.drops.map((x) => `${kgToDisplay(x.weight)}×${x.reps}`).join('→')
+            : `${fWeighted ? `${fmtWeight(last.weight)}·` : ''}${tn('unit.repsN', last.reps)}`,
+        })
+        : t('workout.firstTry')
       return (
         <div key={si} style={{ background: 'var(--accent-tint)', border: '1.5px solid var(--accent-soft)', borderRadius: 15, padding: '12px 13px 13px' }}>
           <div className="between" style={{ marginBottom: 11 }}>
             <span className="row" style={{ gap: 8, minWidth: 0 }}>
               <span aria-hidden style={statSel}>▶</span>
-              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-press)', flex: '0 0 auto' }}>이번 세트</span>
-              {isDrop && <span style={dropTag}>드롭세트</span>}
+              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-press)', flex: '0 0 auto' }}>{t('set.thisSet')}</span>
+              {isDrop && <span style={dropTag}>{t('set.dropSetTag')}</span>}
               <span className="small-muted" style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· {lastRef}</span>
             </span>
             {menuBtn}
@@ -1010,38 +1019,38 @@ export default function Workout() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 12 }}>
               {d.drops!.map((dr, di) => (
                 <div key={di} className="setrow-active" style={{ borderColor: '#e9defb' }}>
-                  <span style={{ width: 40, flex: '0 0 auto', fontSize: 11, fontWeight: 700, color: '#7c3aed' }}>{di === 0 ? '시작' : `드롭${di}`}</span>
+                  <span style={{ width: 40, flex: '0 0 auto', fontSize: 11, fontWeight: 700, color: '#7c3aed' }}>{di === 0 ? t('set.dropStart') : t('set.dropN', { n: di })}</span>
                   <div className="setrow-vals">
-                    <span className="setval"><NumberField decimal value={dr.weight} onChange={(n) => updateDrop(focusIdx, si, di, n, dr.reps)} ariaLabel={`드롭 ${di + 1} 무게`} /><span className="u">kg</span></span>
+                    <span className="setval"><NumberField decimal value={kgToDisplay(dr.weight)} onChange={(n) => updateDrop(focusIdx, si, di, displayToKg(n), dr.reps)} ariaLabel={t('set.aria.dropWeight', { n: di + 1 })} /><span className="u">{unitLabel()}</span></span>
                     <span className="setval-x">×</span>
-                    <span className="setval"><NumberField value={dr.reps} onChange={(n) => updateDrop(focusIdx, si, di, dr.weight, n)} ariaLabel={`드롭 ${di + 1} 횟수`} /><span className="u">회</span></span>
+                    <span className="setval"><NumberField value={dr.reps} onChange={(n) => updateDrop(focusIdx, si, di, dr.weight, n)} ariaLabel={t('set.aria.dropReps', { n: di + 1 })} /><span className="u">{t('unit.reps')}</span></span>
                   </div>
-                  {d.drops!.length > 1 && <button className="setskip" aria-label={`드롭 ${di + 1} 삭제`} onClick={() => removeDrop(focusIdx, si, di)}>✕</button>}
+                  {d.drops!.length > 1 && <button className="setskip" aria-label={t('set.aria.dropDelete', { n: di + 1 })} onClick={() => removeDrop(focusIdx, si, di)}>✕</button>}
                 </div>
               ))}
-              <button type="button" onClick={() => addDrop(focusIdx, si)} style={dropAddBtn}>＋ 드롭 단계 추가</button>
+              <button type="button" onClick={() => addDrop(focusIdx, si)} style={dropAddBtn}>{t('set.addDropStage')}</button>
             </div>
           ) : (
             <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
               {fWeighted ? (
                 <div style={inputBox}>
-                  <div style={capStyle}>무게(kg)</div>
-                  <Stepper className="big fit" value={d.weight} onChange={(n) => updateDraft(focusIdx, si, n, d.reps)} step={2.5} decimal ariaLabel="무게" />
+                  <div style={capStyle}>{t('set.weightLabelUnit', { unit: unitLabel() })}</div>
+                  <Stepper className="big fit" value={kgToDisplay(d.weight)} onChange={(n) => updateDraft(focusIdx, si, displayToKg(n), d.reps)} step={stepInDisplay(2.5)} decimal ariaLabel={t('set.weightWord')} />
                 </div>
               ) : (
                 <div style={{ ...inputBox, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <div style={capStyle}>무게</div>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', background: 'var(--surface-50)', borderRadius: 8, padding: '6px 14px' }}>맨몸</span>
+                  <div style={capStyle}>{t('set.weightWord')}</div>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', background: 'var(--surface-50)', borderRadius: 8, padding: '6px 14px' }}>{t('common.bodyweight')}</span>
                 </div>
               )}
               <div style={inputBox}>
-                <div style={capStyle}>횟수(회)</div>
-                <Stepper className="big fit" value={d.reps} onChange={(n) => updateDraft(focusIdx, si, fWeighted ? d.weight : 0, n)} step={1} ariaLabel="횟수" />
+                <div style={capStyle}>{t('set.repsLabelUnit')}</div>
+                <Stepper className="big fit" value={d.reps} onChange={(n) => updateDraft(focusIdx, si, fWeighted ? d.weight : 0, n)} step={1} ariaLabel={t('set.repsWord')} />
               </div>
             </div>
           )}
-          <button data-tour="set-check" aria-label="이 세트 완료" onClick={() => completeSet(focusIdx, si)}
-            style={{ width: '100%', minHeight: 46, padding: '6px 0', borderRadius: 12, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800, boxShadow: 'var(--shadow-blue)' }}>눌러서 완료 ✓</button>
+          <button data-tour="set-check" aria-label={t('set.aria.completeThis')} onClick={() => completeSet(focusIdx, si)}
+            style={{ width: '100%', minHeight: 46, padding: '6px 0', borderRadius: 12, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800, boxShadow: 'var(--shadow-blue)' }}>{t('set.tapToComplete')}</button>
         </div>
       )
     }
@@ -1052,9 +1061,9 @@ export default function Workout() {
       return (
         <div key={si} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--green-bg)', border: '1px solid var(--green-border)' }}>
           <span aria-hidden style={statDone}>✓</span>
-          {set.drops && set.drops.length > 0 && <span className="badge" style={{ background: 'var(--accent-tint)', color: 'var(--accent)', flex: '0 0 auto' }}>드롭</span>}
+          {set.drops && set.drops.length > 0 && <span className="badge" style={{ background: 'var(--accent-tint)', color: 'var(--accent)', flex: '0 0 auto' }}>{t('set.dropBadge')}</span>}
           <span style={{ ...valCell, fontWeight: 800, color: 'var(--green-600)' }}>{text}</span>
-          <button aria-label="완료 취소" onClick={() => uncompleteSet(focusIdx, si)} style={undoBtn}>↩</button>
+          <button aria-label={t('set.undo')} onClick={() => uncompleteSet(focusIdx, si)} style={undoBtn}>↩</button>
           {menuBtn}
         </div>
       )
@@ -1069,9 +1078,9 @@ export default function Workout() {
         style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--surface-50)', border: '1px solid var(--border)', cursor: 'pointer' }}>
         <span aria-hidden style={statIdle} />
         <span style={{ ...valCell, fontWeight: 700, color: 'var(--slate-600)' }}>
-          {setValueText(fWeighted, d)}{idleDrop && <span className="badge" style={{ marginLeft: 6, background: 'var(--accent-tint)', color: 'var(--accent)' }}>드롭</span>}
+          {setValueText(fWeighted, d)}{idleDrop && <span className="badge" style={{ marginLeft: 6, background: 'var(--accent-tint)', color: 'var(--accent)' }}>{t('set.dropBadge')}</span>}
         </span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--slate-400)', flex: '0 0 auto' }}>탭하여 입력</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--slate-400)', flex: '0 0 auto' }}>{t('set.tapToEnter')}</span>
         {menuBtn}
       </div>
     )
@@ -1091,16 +1100,16 @@ export default function Workout() {
         <div className="sheet-backdrop">
           <div className="sheet">
             <div className="sheet-handle" />
-            <div className="title-lg" style={{ marginBottom: 6 }}>무게 추천을 끌까요?</div>
+            <div className="title-lg" style={{ marginBottom: 6 }}>{t('workout.disableRec.title')}</div>
             <p className="muted" style={{ margin: '0 0 18px', fontSize: '.84rem', lineHeight: 1.55 }}>
-              최근에 추천을 거의 안 쓰셨어요. 끄면 시작할 때 더 이상 안 물어봐요. 나중에 설정에서 다시 켤 수 있어요.
+              {t('workout.disableRec.desc')}
             </p>
             <button className="primary block" onClick={() => { persistSettings({ ...goalSettings, suggestWeight: false }); setAskDisableRec(false) }}>
-              네, 꺼주세요
+              {t('workout.disableRec.yes')}
             </button>
             <button className="ghost block" style={{ marginTop: 2, color: 'var(--muted)', fontWeight: 700 }}
               onClick={() => { persistSettings({ ...goalSettings, recNeverAskDisable: true }); setAskDisableRec(false) }}>
-              아니요, 계속 받을게요
+              {t('workout.disableRec.no')}
             </button>
           </div>
         </div>
@@ -1110,25 +1119,25 @@ export default function Workout() {
       <div style={{ flex: '0 0 auto', background: 'var(--bg)' }}>
         <div style={{ background: '#fff', borderBottom: '1px solid var(--border)', paddingTop: 'env(safe-area-inset-top)' }}>
           <div className="topbar" style={{ margin: '0 0 6px', padding: '8px 16px 0' }}>
-            <button className="backbtn" aria-label="뒤로" onClick={leave}>‹</button>
+            <button className="backbtn" aria-label={t('common.back')} onClick={leave}>‹</button>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="row" style={{ gap: 6, minWidth: 0 }}>
-                <h1 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{routineName || '자유 운동'}</h1>
+                <h1 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{routineName || t('workout.freeTitle')}</h1>
                 <span style={{ fontSize: 9, fontWeight: 700, color: modeColor, background: modeBg, borderRadius: 6, padding: '3px 6px', flex: '0 0 auto' }}>{modeLabel}</span>
               </div>
-              <div className="num-font" style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-400)', marginTop: 2 }}>● 총 {formatElapsed(elapsed)}</div>
+              <div className="num-font" style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-400)', marginTop: 2 }}>● {t('workout.total')} {formatElapsed(elapsed)}</div>
             </div>
-            <button className="tap44" aria-label="전체 메모 메뉴" onClick={() => setNoteSheet(true)} style={rowMenuBtn}>⋯</button>
-            <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>운동 종료</button>
+            <button className="tap44" aria-label={t('workout.noteSheet.menuAria')} onClick={() => setNoteSheet(true)} style={rowMenuBtn}>⋯</button>
+            <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>{t('workout.finishButton')}</button>
           </div>
           <div className="between" style={{ alignItems: 'baseline', padding: '0 16px 6px' }}>
-            <span className="small-muted" style={{ fontWeight: 600 }}>전체 진행</span>
+            <span className="small-muted" style={{ fontWeight: 600 }}>{t('workout.overallProgress')}</span>
             <span>
               <span className="num-font" style={{ fontWeight: 800, fontSize: 15 }}>{doneSets}</span>
-              <span className="faint" style={{ fontSize: 12, fontWeight: 600 }}> / {totalSets} 세트</span>
+              <span className="faint" style={{ fontSize: 12, fontWeight: 600 }}>{' / '}{tn('workout.setsOfTotal', totalSets)}</span>
             </span>
           </div>
-          <div role="progressbar" aria-label="전체 진행률"
+          <div role="progressbar" aria-label={t('workout.progressAria')}
             aria-valuemin={0} aria-valuemax={100}
             aria-valuenow={totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0}
             style={{ height: 7, background: 'var(--surface-50)', overflow: 'hidden' }}>
@@ -1151,12 +1160,12 @@ export default function Workout() {
             return (
               <button key={i} type="button" onClick={() => switchTab(i)}
                 style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 74, maxWidth: 150, background: tabBg, border: `1.5px solid ${tabBorder}`, borderRadius: 12, padding: '8px 11px', textAlign: 'left', willChange: 'transform' }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: nameColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 120 }}>{ex?.name ?? '운동'}</span>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: subColor }}>{full ? '완료 ✓' : `${dc} / ${e.sets.length}`}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: nameColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 120 }}>{ex ? exName(ex.name) : t('history.exercise.fallback')}</span>
+                <span style={{ fontSize: 10.5, fontWeight: 700, color: subColor }}>{full ? t('workout.doneCheck') : `${dc} / ${e.sets.length}`}</span>
               </button>
             )
           })}
-          <button type="button" aria-label="운동 추가" disabled={catalog.length === 0} onClick={openPicker}
+          <button type="button" aria-label={t('workout.addExercise')} disabled={catalog.length === 0} onClick={openPicker}
             style={{ flex: '0 0 auto', width: 46, border: '1.5px dashed var(--faint)', background: '#fff', borderRadius: 12, color: 'var(--accent)', fontSize: 22, fontWeight: 700 }}>＋</button>
         </div>
 
@@ -1169,14 +1178,14 @@ export default function Workout() {
       {/* 스크롤 가운데: 이 운동 기록 · 관리 (이 영역만 스크롤된다) */}
       <div className="noscrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 14px' }}>
         <RestPermissionBanner />
-        <p className="section-title" style={{ marginTop: 0 }}>이 운동 · 할 세트를 탭하면 입력칸이 열려요</p>
+        <p className="section-title" style={{ marginTop: 0 }}>{t('workout.tapToOpen')}</p>
         <div className="card" style={{ border: '1.5px solid var(--border)' }}>
         <div className="between" style={{ marginBottom: 4 }}>
           {fNoSets ? (
             <button type="button" className="exname" style={{ minWidth: 0 }} onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>
               <span className="row" style={{ gap: 6, minWidth: 0 }}>
                 <span className="title-lg" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fName}</span>
-                {fx && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', borderRadius: 6, padding: '3px 7px', flex: '0 0 auto' }}>교체 ⇄</span>}
+                {fx && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', borderRadius: 6, padding: '3px 7px', flex: '0 0 auto' }}>{t('workout.swap')}</span>}
               </span>
               {fx && <span className="small-muted" style={{ display: 'block', marginTop: 2 }}>{fSubLine}</span>}
             </button>
@@ -1186,7 +1195,7 @@ export default function Workout() {
               {fx && <div className="small-muted" style={{ marginTop: 2 }}>{fSubLine}</div>}
             </div>
           )}
-          <button className="small tap44" aria-label="운동 메뉴" onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}
+          <button className="small tap44" aria-label={t('workout.exerciseMenu')} onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}
             style={{ padding: '4px 9px', lineHeight: 1, fontWeight: 800, color: 'var(--muted)', flex: '0 0 auto' }}>⋯</button>
         </div>
 
@@ -1198,7 +1207,7 @@ export default function Workout() {
             <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: 'var(--slate-600)', lineHeight: 1.5 }}>
               {cardNotes[focusEx.exerciseId]}
             </span>
-            <button aria-label="안내 닫기"
+            <button aria-label={t('workout.dismissNote')}
               onClick={() => setCardNotes((n) => { const { [focusEx.exerciseId]: _, ...rest } = n; return rest })}
               style={{ padding: '2px 6px', minHeight: 0, border: 'none', background: 'transparent', boxShadow: 'none', color: 'var(--muted)', fontWeight: 800, fontSize: 13, flex: '0 0 auto' }}>
               ✕
@@ -1215,13 +1224,13 @@ export default function Workout() {
           width: '100%', marginTop: 10, minHeight: 0, padding: 11, borderRadius: 12, boxShadow: 'none',
           border: '1px dashed var(--border)', background: 'transparent',
           color: 'var(--slate-400)', fontSize: 13, fontWeight: 700,
-        }}>＋ 세트 추가</button>
+        }}>{t('workout.addSet')}</button>
         </div>
       </div>
 
       {/* 운동 추가/바꾸기 픽커(오버레이) */}
       {pickerOpen && (
-        <ExercisePicker title={pickerFor === 'add' ? '운동 고르기' : '운동 바꾸기'} catalog={catalog} excludeIds={pickerExclude}
+        <ExercisePicker title={pickerFor === 'add' ? t('picker.title') : t('workout.swapExerciseTitle')} catalog={catalog} excludeIds={pickerExclude}
           onPick={onPickExercise} onClose={() => setPickerFor(null)} onCreate={pickerFor === 'add' ? createAndAdd : undefined} />
       )}
 
@@ -1230,20 +1239,20 @@ export default function Workout() {
         <div className="sheet-backdrop" onClick={() => setNoteSheet(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-handle" />
-            <div className="title-lg" style={{ marginBottom: 10 }}>오늘 전체 메모</div>
+            <div className="title-lg" style={{ marginBottom: 10 }}>{t('workout.noteSheet.title')}</div>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="오늘 운동 전체 메모 (선택) — 컨디션, 다음에 바꿀 점 등"
-              aria-label="전체 메모"
+              placeholder={t('workout.noteSheet.placeholder')}
+              aria-label={t('workout.noteSheet.aria')}
               style={{ width: '100%', minHeight: 90, fontSize: 14, padding: 11, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }}
             />
             {isFree && (
               <p className="small-muted" style={{ marginTop: 10 }}>
-                종료하면 오늘 운동이 "{dateRoutineName(new Date())}"으로 자동 저장돼요. 이름은 루틴 탭에서 바꿀 수 있어요.
+                {t('workout.noteSheet.autoSaveHint', { name: dateRoutineName(new Date()) })}
               </p>
             )}
-            <button className="dark block" style={{ marginTop: 12 }} onClick={() => setNoteSheet(false)}>닫기</button>
+            <button className="dark block" style={{ marginTop: 12 }} onClick={() => setNoteSheet(false)}>{t('common.close')}</button>
           </div>
         </div>
       )}
@@ -1253,13 +1262,13 @@ export default function Workout() {
         <div className="sheet-backdrop" onClick={() => setExMenu(null)} style={{ alignItems: 'flex-end' }}>
           <div onClick={(ev) => ev.stopPropagation()} style={{ width: '100%', maxWidth: 480, padding: 14, boxSizing: 'border-box' }}>
             <div style={{ background: '#fff', borderRadius: 18, overflow: 'hidden', marginBottom: 9 }}>
-              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 12, fontWeight: 700, color: 'var(--slate-400)' }}>{exById[work[exMenu].exerciseId]?.name ?? '운동'}</div>
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 12, fontWeight: 700, color: 'var(--slate-400)' }}>{exName(exById[work[exMenu].exerciseId]?.name ?? t('history.exercise.fallback'))}</div>
               {work[exMenu].sets.every((s) => s == null) && (
-                <button style={{ ...sheetItem, borderBottom: '1px solid var(--border)', color: 'var(--accent)' }} onClick={() => { const i = exMenu; setExMenu(null); setPickerFor(i) }}>다른 운동으로 교체</button>
+                <button style={{ ...sheetItem, borderBottom: '1px solid var(--border)', color: 'var(--accent)' }} onClick={() => { const i = exMenu; setExMenu(null); setPickerFor(i) }}>{t('workout.replaceExercise')}</button>
               )}
-              <button style={{ ...sheetItem, color: '#dc2626' }} onClick={() => { const i = exMenu; setExMenu(null); void removeExercise(i) }}>운동 빼기</button>
+              <button style={{ ...sheetItem, color: '#dc2626' }} onClick={() => { const i = exMenu; setExMenu(null); void removeExercise(i) }}>{t('workout.removeExerciseMenu')}</button>
             </div>
-            <button style={{ ...sheetItem, background: '#fff', borderRadius: 16, textAlign: 'center' }} onClick={() => setExMenu(null)}>취소</button>
+            <button style={{ ...sheetItem, background: '#fff', borderRadius: 16, textAlign: 'center' }} onClick={() => setExMenu(null)}>{t('common.cancel')}</button>
           </div>
         </div>
       )}
@@ -1272,19 +1281,19 @@ export default function Workout() {
               <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 12, fontWeight: 700, color: 'var(--slate-400)' }}>
                 {setMenuRecord != null
                   ? setValueText(setMenuWeighted, { weight: setMenuRecord.weight, reps: setMenuRecord.reps, drops: setMenuRecord.drops })
-                  : setMenuDraft ? setValueText(setMenuWeighted, setMenuDraft) : '세트'}
+                  : setMenuDraft ? setValueText(setMenuWeighted, setMenuDraft) : t('set.fallback')}
               </div>
               {setMenuDone ? (
                 <button style={{ ...sheetItem, color: 'var(--accent)', borderBottom: '1px solid var(--border)' }}
-                  onClick={() => { const si = setMenuParts[1]; setSetMenu(null); setEditIdx(si) }}>수정하기 (무게·횟수)</button>
+                  onClick={() => { const si = setMenuParts[1]; setSetMenu(null); setEditIdx(si) }}>{t('set.edit')}</button>
               ) : setMenuWeighted && (setMenuIsDrop
-                ? <button style={{ ...sheetItem, color: '#7c3aed', borderBottom: '1px solid var(--border)' }} onClick={() => convertToNormalSet(setMenuParts[0], setMenuParts[1])}>일반 세트로 되돌리기</button>
-                : <button style={{ ...sheetItem, color: '#7c3aed', borderBottom: '1px solid var(--border)' }} onClick={() => convertToDropSet(setMenuParts[0], setMenuParts[1])}>드롭세트로 만들기</button>)}
+                ? <button style={{ ...sheetItem, color: '#7c3aed', borderBottom: '1px solid var(--border)' }} onClick={() => convertToNormalSet(setMenuParts[0], setMenuParts[1])}>{t('set.toNormal')}</button>
+                : <button style={{ ...sheetItem, color: '#7c3aed', borderBottom: '1px solid var(--border)' }} onClick={() => convertToDropSet(setMenuParts[0], setMenuParts[1])}>{t('set.toDrop')}</button>)}
               {setMenuEntry.sets.length > 1 && (
-                <button style={{ ...sheetItem, color: '#dc2626' }} onClick={() => { const [ei, si] = setMenuParts; setSetMenu(null); removeSet(ei, si) }}>세트 삭제</button>
+                <button style={{ ...sheetItem, color: '#dc2626' }} onClick={() => { const [ei, si] = setMenuParts; setSetMenu(null); removeSet(ei, si) }}>{t('set.delete')}</button>
               )}
             </div>
-            <button style={{ ...sheetItem, background: '#fff', borderRadius: 16, textAlign: 'center' }} onClick={() => setSetMenu(null)}>취소</button>
+            <button style={{ ...sheetItem, background: '#fff', borderRadius: 16, textAlign: 'center' }} onClick={() => setSetMenu(null)}>{t('common.cancel')}</button>
           </div>
         </div>
       )}
