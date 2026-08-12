@@ -34,9 +34,13 @@ public class RestOverlayPlugin extends Plugin {
     @PluginMethod
     public void startRestOverlay(PluginCall call) {
         Double remainingMs = call.getDouble("remainingMs"); // JS(앱 타이머와 같은 시계)가 계산한 남은시간
+        String notifTitle = call.getString("notifTitle"); // JS 현재 언어 문구(생략 시 서비스가 한국어 기본값 사용)
+        String channelName = call.getString("channelName");
         Intent i = new Intent(getContext(), RestOverlayService.class);
         i.setAction(RestOverlayService.ACTION_START);
         i.putExtra(RestOverlayService.EXTRA_REMAINING_MS, remainingMs == null ? 0L : remainingMs.longValue());
+        i.putExtra(RestOverlayService.EXTRA_NOTIF_TITLE, notifTitle);
+        i.putExtra(RestOverlayService.EXTRA_CHANNEL_NAME, channelName);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(i);
         else getContext().startService(i);
         call.resolve();

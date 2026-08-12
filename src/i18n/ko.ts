@@ -633,6 +633,8 @@ export const ko = {
   'notif.restDone.title': '휴식 끝! 💪',
   'notif.restDone.body': '다음 세트를 시작하세요.',
   'notif.restDone.webBody': '다음 세트를 시작하세요. 누르면 앱으로 돌아가요.',
+  'notif.overlay.title': '휴식 중',
+  'notif.overlay.channel': '휴식 타이머',
   'banner.overlay.title': '쉬는 동안 타이머를 화면 위에',
   'banner.overlay.desc': '유튜브·릴스를 봐도 휴식 초가 떠 있어요.',
   'banner.restAlarm.title': '휴식 끝나면 제때 알려드릴까요',

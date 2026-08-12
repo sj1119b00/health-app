@@ -637,6 +637,8 @@ export const en: Record<MsgKey, Entry> = {
   'notif.restDone.title': 'Rest over! 💪',
   'notif.restDone.body': 'Start your next set.',
   'notif.restDone.webBody': 'Start your next set. Tap to return to the app.',
+  'notif.overlay.title': 'Resting',
+  'notif.overlay.channel': 'Rest timer',
   'banner.overlay.title': 'Keep the timer on screen during rest',
   'banner.overlay.desc': "It stays visible even while you're watching YouTube or Reels.",
   'banner.restAlarm.title': 'Want a heads-up right when rest ends?',

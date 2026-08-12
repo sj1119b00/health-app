@@ -32,6 +32,8 @@ public class RestOverlayService extends Service {
     public static final String ACTION_START = "START";
     public static final String ACTION_STOP = "STOP";
     public static final String EXTRA_REMAINING_MS = "remainingMs";
+    public static final String EXTRA_NOTIF_TITLE = "notifTitle";
+    public static final String EXTRA_CHANNEL_NAME = "channelName";
     private static final String CHANNEL_ID = "rest_overlay";
     private static final int NOTIF_ID = 42;
 
@@ -50,22 +52,25 @@ public class RestOverlayService extends Service {
         long remainingMs = Math.max(0L, intent.getLongExtra(EXTRA_REMAINING_MS, 0L));
         long overlayBase = SystemClock.elapsedRealtime() + remainingMs; // Chronometer가 이 시각까지 카운트다운
         long notifWhen = System.currentTimeMillis() + remainingMs;       // 알림 카운트다운 종료 시각
+        String notifTitle = intent.getStringExtra(EXTRA_NOTIF_TITLE);   // JS 현재 언어 문구(없으면 기본값)
+        String channelName = intent.getStringExtra(EXTRA_CHANNEL_NAME);
 
-        startForeground(NOTIF_ID, buildNotification(notifWhen));
+        startForeground(NOTIF_ID, buildNotification(notifWhen, notifTitle, channelName));
         removeOverlay();         // +30초 재시작 등에서 중복 방지
         showOverlay(overlayBase);
         return START_NOT_STICKY;
     }
 
-    private Notification buildNotification(long whenMs) {
+    private Notification buildNotification(long whenMs, String title, String channelName) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
+            // 채널명은 최초 생성 시 박제(Android 특성) — 기존 설치 사용자는 한국어로 남을 수 있음(허용, 스펙 범위 외)
             nm.createNotificationChannel(new NotificationChannel(
-                CHANNEL_ID, "휴식 타이머", NotificationManager.IMPORTANCE_LOW));
+                CHANNEL_ID, channelName != null ? channelName : "휴식 타이머", NotificationManager.IMPORTANCE_LOW));
         }
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("휴식 중")
+            .setContentTitle(title != null ? title : "휴식 중")
             .setUsesChronometer(true)
             .setWhen(whenMs)
             .setOngoing(true)

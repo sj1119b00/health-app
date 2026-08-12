@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { t } from '../i18n'
 
 interface RestOverlayPlugin {
   hasOverlayPermission(): Promise<{ granted: boolean }>
   requestOverlayPermission(): Promise<void>
-  startRestOverlay(opts: { remainingMs: number }): Promise<void>
+  startRestOverlay(opts: { remainingMs: number; notifTitle?: string; channelName?: string }): Promise<void>
   stopRestOverlay(): Promise<void>
 }
 
@@ -36,7 +37,11 @@ export async function startRestOverlay(endsAt: number): Promise<void> {
   if (!isAndroid()) return
   const remainingMs = endsAt - Date.now() // 앱 안 타이머와 동일한 시계로 남은시간 계산 → 표시 일치
   if (remainingMs <= 0) return
-  await RestOverlay.startRestOverlay({ remainingMs })
+  await RestOverlay.startRestOverlay({
+    remainingMs,
+    notifTitle: t('notif.overlay.title'),      // ko '휴식 중' / en 'Resting'
+    channelName: t('notif.overlay.channel'),   // ko '휴식 타이머' / en 'Rest timer'
+  })
 }
 
 /** 휴식 끝/건너뛰기 시 오버레이 중지. 안드로이드가 아니면 no-op. */
