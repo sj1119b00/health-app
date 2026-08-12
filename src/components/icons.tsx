@@ -173,3 +173,23 @@ export function CloudIcon({ size }: { size?: number }) {
     </Svg>
   )
 }
+
+/** 언어(지구본) */
+export function GlobeIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17-2.5-2.6-2.5-14.4 0-17Z" />
+    </Svg>
+  )
+}
+
+/** 무게 단위(저울) */
+export function WeightUnitIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="3" />
+      <path d="M12 12l3-3.5M12 12a4.5 4.5 0 0 0-4.5 4.5h9A4.5 4.5 0 0 0 12 12Z" />
+    </Svg>
+  )
+}

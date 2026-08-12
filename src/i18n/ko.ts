@@ -7,6 +7,13 @@ export const ko = {
   'common.back': '뒤로',
   'test.hello': '안녕, {name}', // i18n.test 전용 — 스윕 끝나도 지우지 말 것
   'test.sets': '{n}세트',
+  'settings.language': '언어 / Language',
+  'settings.language.confirm': 'English로 바꿀까요?',
+  'settings.language.confirmMsg': '앱을 다시 불러와요. 기록은 그대로예요.',
+  'settings.unit': '무게 단위',
+  'settings.unit.confirm': '{unit}(으)로 바꿀까요?',
+  'settings.unit.confirmMsg': '표시만 바뀌어요. 저장된 기록은 그대로예요.',
+  'settings.change': '바꾸기',
 } as const
 
 export type MsgKey = keyof typeof ko

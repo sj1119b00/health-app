@@ -6,11 +6,13 @@ import { getSettings, saveSettings, exportAllJson, mergeBackupSafely, undoLastIm
 import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { Capacitor } from '@capacitor/core'
-import { hardRefresh } from '../lib/refresh'
+import { hardRefresh, reloadApp } from '../lib/refresh'
 import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
-import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon, CloudIcon } from '../components/icons'
+import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon, CloudIcon, GlobeIcon, WeightUnitIcon } from '../components/icons'
+import { getLang, chooseLang, t } from '../i18n'
+import { getUnit, saveUnit } from '../lib/weight'
 import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt, getDriveBackupAt, getDriveIssue } from '../lib/backupStatus'
 import { isLocalSnapshotSupported } from '../lib/localSnapshot'
@@ -181,6 +183,19 @@ export default function Settings() {
     await disconnectDrive()
     setDriveAccountState(null)
     setDriveBackups(null)
+  }
+
+  async function changeLang() {
+    const target = getLang() === 'ko' ? 'en' : 'ko'
+    if (!(await appConfirm(t('settings.language.confirm'), { message: t('settings.language.confirmMsg'), confirmText: t('settings.change') }))) return
+    chooseLang(target)
+    reloadApp()
+  }
+  async function changeUnit() {
+    const target = getUnit() === 'kg' ? 'lb' : 'kg'
+    if (!(await appConfirm(t('settings.unit.confirm', { unit: target }), { message: t('settings.unit.confirmMsg'), confirmText: t('settings.change') }))) return
+    saveUnit(target)
+    reloadApp()
   }
 
   return (
@@ -396,6 +411,16 @@ export default function Settings() {
       {/* ── 앱 ───────────────────────────────────────────── */}
       <div className="section-title">앱</div>
       <div className="menu-group">
+        <button className="menurow" onClick={() => void changeLang()}>
+          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><GlobeIcon /></span>
+          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.language')}</span>
+          <span className="mr-val">{getLang() === 'ko' ? '한국어' : 'English'}</span>
+        </button>
+        <button className="menurow" onClick={() => void changeUnit()}>
+          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><WeightUnitIcon /></span>
+          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.unit')}</span>
+          <span className="mr-val">{getUnit()}</span>
+        </button>
         <button className="menurow" onClick={() => void hardRefresh()}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><RefreshIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>

@@ -17,3 +17,8 @@ export async function hardRefresh(): Promise<void> {
     window.location.reload()
   }
 }
+
+/** 언어·단위 변경 후 전체 반영용 새로고침. location.reload를 직접 부르면 테스트에서 막을 수 없어 래핑. */
+export function reloadApp(): void {
+  location.reload()
+}

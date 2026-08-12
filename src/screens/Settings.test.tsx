@@ -6,6 +6,7 @@ import { ensureSettings, ensureDefaultExercises } from '../repo'
 import Settings from './Settings'
 import AppDialog from '../components/AppDialog'
 import { clearDialogs } from '../lib/dialog'
+import * as refresh from '../lib/refresh'
 
 vi.mock('../lib/googleAuth', () => ({
   isDriveAvailable: vi.fn(() => false),
@@ -269,5 +270,39 @@ describe('Settings 구글 드라이브 백업 행', () => {
     renderSettings()
     await screen.findByText('데이터 내보내기')
     expect(screen.queryByText('구글 드라이브 백업')).not.toBeInTheDocument()
+  })
+})
+
+// 언어·단위 변경: 확인창 승인 시에만 저장 + 새로고침(취소는 아무 일도 안 함)
+describe('Settings 앱 섹션 - 언어·단위', () => {
+  it('언어 행: 확인창 승인 → en 저장 + 새로고침', async () => {
+    const reload = vi.spyOn(refresh, 'reloadApp').mockImplementation(() => {})
+    reload.mockClear() // 이전 테스트의 호출 기록이 같은 spy에 남아있을 수 있어 비운다
+    renderSettings()
+    fireEvent.click(await screen.findByText('언어 / Language'))
+    fireEvent.click(await screen.findByText('바꾸기'))
+    await waitFor(() => expect(localStorage.getItem('health:lang')).toBe('en'))
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('단위 행: 확인창 승인 → lb 저장 + 새로고침', async () => {
+    const reload = vi.spyOn(refresh, 'reloadApp').mockImplementation(() => {})
+    reload.mockClear()
+    renderSettings()
+    fireEvent.click(await screen.findByText('무게 단위'))
+    fireEvent.click(await screen.findByText('바꾸기'))
+    await waitFor(() => expect(localStorage.getItem('health:unit')).toBe('lb'))
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('확인창 취소 → 저장·새로고침 없음', async () => {
+    const reload = vi.spyOn(refresh, 'reloadApp').mockImplementation(() => {})
+    reload.mockClear()
+    renderSettings()
+    fireEvent.click(await screen.findByText('언어 / Language'))
+    fireEvent.click(await screen.findByText('취소'))
+    await waitFor(() => expect(screen.queryByText('바꾸기')).toBeNull())
+    expect(localStorage.getItem('health:lang')).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
   })
 })
