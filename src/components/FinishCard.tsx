@@ -1,5 +1,5 @@
 import { formatElapsed } from '../lib/duration'
-import { gritTier } from '../logic/grit'
+import { gritTier, gritTierLabel } from '../logic/grit'
 import { t } from '../i18n'
 import { kgToDisplay, unitLabel } from '../lib/weight'
 
@@ -43,7 +43,7 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
         // 그릿은 엠버 주황 불 정체성(그릿 상세·홈 불꽃·상승 연출과 동일 팔레트) — 파랑 액센트와 구분한다.
         <div style={{ width: '100%', marginTop: 18, padding: '14px 16px', borderRadius: 16, background: '#fff2e0', border: '1px solid #fed7aa', textAlign: 'center' }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#c2410c' }}>
-            {tierUp ? t('grit.tierUp', { tier: tier!.name }) : t('grit.tierLabel', { tier: tier!.name })}
+            {tierUp ? t('grit.tierUp', { tier: gritTierLabel(tier!.name) }) : t('grit.tierLabel', { tier: gritTierLabel(tier!.name) })}
           </div>
           <div className="num-font" style={{ fontSize: 30, fontWeight: 900, color: '#ea580c', lineHeight: 1.1, marginTop: 4 }}>
             {gritScore!.toLocaleString()} <span style={{ fontSize: 15 }}>GRIT</span>

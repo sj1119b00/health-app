@@ -19,4 +19,16 @@ describe('FinishCard 그릿 연출', () => {
     render(<FinishCard {...base} />)
     expect(screen.queryByText(/GRIT/)).toBeNull()
   })
+
+  it('en 모드에서는 칭호가 영어로 표시된다(한글 누수 없음, 회귀 방지)', () => {
+    localStorage.setItem('health:lang', 'en')
+    try {
+      // 150(성실 진입)·gain 6 → 이전 144(꾸준) → 칭호 상승(grit.tierUp) 분기
+      render(<FinishCard {...base} title="Chest" gritGain={6} gritScore={150} />)
+      expect(screen.getByText(/Committed/)).toBeTruthy()
+      expect(screen.queryByText(/[가-힣]/)).toBeNull()
+    } finally {
+      localStorage.removeItem('health:lang')
+    }
+  })
 })

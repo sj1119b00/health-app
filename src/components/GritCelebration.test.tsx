@@ -40,6 +40,18 @@ describe('GritCelebration (운동 종료 그릿 상승 연출)', () => {
     }
   })
 
+  it('en 모드에서는 여운 문구가 영어로 표시된다(한글 누수 없음, 회귀 방지)', () => {
+    localStorage.setItem('health:lang', 'en')
+    try {
+      // 200→210: 둘 다 성실 구간(150~299) → 칭호 유지(grit.celebrate.afterLine) 분기
+      render(<GritCelebration from={200} to={210} onDone={() => {}} />)
+      expect(screen.getByText(/Committed/)).toBeTruthy()
+      expect(screen.queryByText(/[가-힣]/)).toBeNull()
+    } finally {
+      localStorage.removeItem('health:lang')
+    }
+  })
+
   it('reduced-motion이면 아무것도 안 그리고 즉시 onDone', () => {
     const orig = window.matchMedia
     // jsdom엔 matchMedia가 없어 스텁으로 reduce 선호를 흉내낸다

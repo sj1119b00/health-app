@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { gritTier } from '../logic/grit'
+import { gritTier, gritTierLabel } from '../logic/grit'
 import { t } from '../i18n'
 
 interface Props {
@@ -81,8 +81,8 @@ export default function GritCelebration({ from, to, onDone }: Props) {
 
   // 여운 문구: 칭호가 올랐으면 그걸 최우선으로. 아니면 연속제 규칙을 그 순간에 알린다.
   const afterLine = tierUp
-    ? t('grit.tierUp', { tier: tier.name })
-    : t('grit.celebrate.afterLine', { tier: tier.name })
+    ? t('grit.tierUp', { tier: gritTierLabel(tier.name) })
+    : t('grit.celebrate.afterLine', { tier: gritTierLabel(tier.name) })
 
   return createPortal(
     // document.body로 포털 → 화면 전환 transform의 영향 없이 항상 뷰포트 전체를 덮는다(코치마크와 동일 이유).
