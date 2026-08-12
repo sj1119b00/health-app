@@ -1,15 +1,17 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { t } from '../i18n'
+import { t, getLang } from '../i18n'
 
 // "다른 앱 루틴 가져오기" 사용 설명서. 사진 → AI 프롬프트 → 붙여넣기 흐름을
 // 단계별 그림으로 안내한다. 앱 조작 단계는 실제 스크린샷, 외부(사진·챗봇) 단계는 일러스트.
 
-/** 가이드 스크린샷 경로. 지금은 언어 무관하게 ko 파일을 반환(en 파일이 아직 없음). */
+// en 스크린샷 파일이 실제로 있는 base만 여기 등재. 없는 base는 ko 경로로 안전하게 폴백
+// (새 Shot을 추가해도 en 파일을 안 만들었으면 자동으로 깨진 이미지가 되지 않는다).
+const EN_SHOTS = new Set(['import-copy', 'import-paste'])
+
+/** 가이드 스크린샷 경로. en 모드 + en 파일이 있는 이미지만 -en 경로, 그 외엔 ko 경로. */
 function guideImg(base: string): string {
-  // TODO(Task 16): en 스크린샷 준비되면 아래로 교체
-  // return getLang() === 'en' ? `/images/guide/${base}-en.png` : `/images/guide/${base}.png`
-  return `/images/guide/${base}.png`
+  return getLang() === 'en' && EN_SHOTS.has(base) ? `/images/guide/${base}-en.png` : `/images/guide/${base}.png`
 }
 
 const panel: CSSProperties = {
