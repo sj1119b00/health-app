@@ -51,7 +51,7 @@ FitMate는 당신의 모든 세트를 방해 없이 기록하는 운동 일지�
 **Full description:**
 The fastest way to log your workouts. Pick an exercise, tap ✓ after each set — done. No account, no ads, and every feature is free.
 
-■ Log in seconds
+■ Log a set in seconds
 Weight, reps, sets — with a rest timer that keeps counting even on your lock screen.
 
 ■ Your data stays yours

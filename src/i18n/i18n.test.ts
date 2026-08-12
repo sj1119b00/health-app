@@ -58,6 +58,11 @@ describe('i18n 코어', () => {
     vi.restoreAllMocks()
   })
 
+  it('chooseLang: document.documentElement.lang을 즉시 갱신', () => {
+    chooseLang('en')
+    expect(document.documentElement.lang).toBe('en')
+  })
+
   it('en 사전은 ko의 모든 키를 가진다(타입+런타임 이중 방어)', () => {
     for (const k of Object.keys(ko)) expect(en, `en에 '${k}' 누락`).toHaveProperty(k)
   })

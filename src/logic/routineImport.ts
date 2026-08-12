@@ -130,7 +130,7 @@ Read the exercise names, weights, reps, and set counts exactly as shown in the p
 [Rules]
 - muscle must be one of these exact Korean values: "가슴", "등", "어깨", "이두", "삼두", "하체", "복근" — copy these Korean labels exactly, do not translate them
 - equipment must be one of these English values: "freeweight" (free weights/dumbbells/barbells), "machine", "bodyweight"
-- weight is a number in kg (0 if the photo shows no weight, or it's a bodyweight exercise); reps is reps per set (default 10 if not shown); sets is the number of sets (default 3 if not shown)
+- weight is a number in kg (0 if the photo shows no weight, or it's a bodyweight exercise; if the photo shows lb, convert: divide by 2.2046 and round to 1 decimal); reps is reps per set (default 10 if not shown); sets is the number of sets (default 3 if not shown)
 - Write the exercise name exactly as it appears in the photo
 - If the photo shows more than one routine, split them into separate entries in the routines array
 

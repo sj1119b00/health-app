@@ -27,6 +27,7 @@ export function isLbRegion(tag: string): boolean {
 export function chooseLang(lang: Lang): void {
   try {
     localStorage.setItem(LANG_KEY, lang)
+    document.documentElement.lang = lang
     if (localStorage.getItem(UNIT_KEY) == null) {
       const lb = lang === 'en' && isLbRegion(navigator.language)
       localStorage.setItem(UNIT_KEY, lb ? 'lb' : 'kg')
