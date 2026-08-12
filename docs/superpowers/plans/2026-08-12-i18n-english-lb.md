@@ -980,10 +980,9 @@ export function goalHint(g: TrainingGoal): string {
     ? ({ strength: 'Heavy weight · few reps', hypertrophy: 'Moderate weight · 8–12 reps', endurance: 'Light weight · many reps' } as const)[g]
     : TRAINING_GOAL_LABELS[g].hint
 }
-export { t } // 편의 재수출 금지 — 이 줄은 넣지 말 것(각 파일이 ../i18n에서 직접 import)
 ```
 
-마지막 줄 주석대로 `export { t }`는 **작성하지 않는다**(잘못된 예시 방지용 명시).
+t 재수출은 하지 않는다 — 각 파일이 `../i18n`에서 직접 import한다.
 
 - [ ] **Step 3: `exerciseInfo.ts`에 EN 추가** — 파일을 열어 `EXERCISE_INFO`의 모든 키를 그대로 복제한 `EXERCISE_INFO_EN: Record<string, string>`을 만들고 각 한국어 보조설명을 자연스러운 영어 한 줄로 번역한다(예: 자극 부위·팁 설명체 유지). 같은 파일에 조회 헬퍼 추가:
 
@@ -1148,7 +1147,7 @@ export function monthTitle(year: number, month0: number): string {
 
 ### Task 12: 스윕 — 설정·백업·다이얼로그
 
-**Files (Modify):** `src/screens/Settings.tsx` 잔여 전체(93줄), `src/lib/dialog.ts`(기본 버튼 '확인'·'취소'), `src/components/AppDialog.tsx`, `src/components/BackupNudge.tsx`, `src/logic/backup.ts`, `src/logic/backupPolicy.ts`, `src/logic/backupEnvelope.ts`, `src/lib/backupStatus.ts`, `src/lib/backupRun.ts`, `src/lib/driveBackup.ts`, `src/lib/driveApi.ts`, `src/lib/googleAuth.ts`, `src/lib/exportFile.ts`, `src/lib/localSnapshot.ts`, `src/lib/importSnapshot.ts`, `src/lib/refresh.ts`, `src/screens/Guide.tsx`의 초기설정 토글 공용 컴포넌트가 아닌 Settings 소속 문구 + 사전
+**Files (Modify):** `src/screens/Settings.tsx` 잔여 전체(93줄), `src/lib/dialog.ts`(기본 버튼 '확인'·'취소'), `src/components/AppDialog.tsx`, `src/components/BackupNudge.tsx`, `src/logic/backup.ts`, `src/logic/backupPolicy.ts`, `src/logic/backupEnvelope.ts`, `src/lib/backupStatus.ts`, `src/lib/backupRun.ts`, `src/lib/driveBackup.ts`, `src/lib/driveApi.ts`, `src/lib/googleAuth.ts`, `src/lib/exportFile.ts`, `src/lib/localSnapshot.ts`, `src/lib/importSnapshot.ts`, `src/lib/refresh.ts` + 사전 (공용 토글 컴포넌트 RecommendBodyLogToggles는 Task 9에서 처리)
 
 - [ ] **Step 1**: 레시피 적용. 특이사항:
   - `dialog.ts`의 기본 버튼 라벨은 **호출 시점** `t('common.confirm')`/`t('common.cancel')`(Global Constraint 5 — 모듈 상수 금지).
