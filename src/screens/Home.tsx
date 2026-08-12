@@ -4,12 +4,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, countSessions, listAllSessions, listExercises } from '../repo'
 import { FREE_ROUTINE_ID, type Session } from '../types'
 import { computeHomeStats } from '../logic/homeStats'
-import { sessionDateKey } from '../logic/calendar'
+import { sessionDateKey, dateKey } from '../logic/calendar'
 import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { isTourSeen } from '../lib/tour'
-import { hasChosenLang } from '../i18n'
+import { t, tn, hasChosenLang } from '../i18n'
+import { fmtWeight } from '../lib/weight'
+import { dowLabel, monthDayLabel } from '../lib/dateFmt'
+import { exName } from '../data/exerciseNamesEn'
 import { GUIDE_TOUR_ID } from './Guide'
 import GritCard from '../components/GritCard'
 import BackupNudge from '../components/BackupNudge'
@@ -17,21 +20,23 @@ import BackupNudge from '../components/BackupNudge'
 // 홈 화면 안내는 종합 사용 설명서(Guide, /guide)로 일원화했다. 별도 홈 코치마크는 없다.
 
 // 체험 마무리: 운동을 끝내고 돌아오면 기록 저장 원리를 정리하고 체험 데이터를 지운다.
-const DEMO_END_TOUR: CoachStep[] = [
-  {
-    target: 'history',
-    title: '기록이 저장됐어요 ✅',
-    body: '방금 끝낸 운동이 기록 화면에 저장됐어요. 앞으로 모든 운동이 이렇게 자동으로 기록돼요.',
-  },
-  {
-    title: '핵심은 기록이에요 📒',
-    body: '운동할 때마다 이렇게 자동으로 기록돼요. 기록이 쌓이면, 다음에 운동을 시작할 때 앱이 알맞은 무게를 먼저 제안해줘요. 그대로 시작할지 원래 무게로 할지는 그때 고르면 돼요.',
-  },
-  {
-    title: '체험 끝! 🎉',
-    body: '완료를 누르면 체험용 루틴과 기록은 깨끗이 삭제돼요. 이제 진짜 내 루틴으로 시작해 보세요!',
-  },
-]
+function demoEndTour(): CoachStep[] {
+  return [
+    {
+      target: 'history',
+      title: t('home.demoEnd.savedTitle'),
+      body: t('home.demoEnd.savedBody'),
+    },
+    {
+      title: t('home.demoEnd.coreTitle'),
+      body: t('home.demoEnd.coreBody'),
+    },
+    {
+      title: t('home.demoEnd.doneTitle'),
+      body: t('home.demoEnd.doneBody'),
+    },
+  ]
+}
 
 export default function Home() {
   const routines = useLiveQuery(listRoutines, [], [])
@@ -72,8 +77,8 @@ export default function Home() {
   }, [])
 
   const now = new Date()
-  const exNameById = (eid: number) => exercises.find((e) => e.id === eid)?.name ?? '운동'
-  const routineNameById = (rid: number) => (rid === FREE_ROUTINE_ID ? '자유 운동' : routines.find((r) => r.id === rid)?.name ?? '운동')
+  const exNameById = (eid: number) => exName(exercises.find((e) => e.id === eid)?.name ?? t('history.exercise.fallback'))
+  const routineNameById = (rid: number) => (rid === FREE_ROUTINE_ID ? t('workout.freeTitle') : routines.find((r) => r.id === rid)?.name ?? t('workout.finishTitleFallback'))
   const stats = computeHomeStats(sessions.filter((s) => !demoRoutineIds.has(s.routineId)), routineNameById, exNameById, now)
   const { daysWorked, sets, days } = stats
   const deltaLabel = (cur: number, prev: number) => (cur === prev ? '±0' : cur > prev ? `+${cur - prev}` : `${cur - prev}`)
@@ -85,9 +90,8 @@ export default function Home() {
   if (needLang) return <Navigate to="/language" replace />
   if (needGuide) return <Navigate to="/guide" replace />
 
-  const WD = ['일', '월', '화', '수', '목', '금', '토']
-  const dateLabel = `${now.getMonth() + 1}월 ${now.getDate()}일`
-  const todayWd = WD[now.getDay()]
+  const dateLabel = monthDayLabel(dateKey(now))
+  const todayWd = dowLabel(now.getDay())
   // 최근 기록: 데모 제외, 최신순 3개
   const recent = sessions
     .filter((s) => !demoRoutineIds.has(s.routineId))
@@ -116,9 +120,9 @@ export default function Home() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <span style={{ fontSize: 18 }}>🧪</span>
           <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--slate-600)' }}>
-            남아있던 체험용 루틴과 기록을 정리했어요.
+            {t('home.demoCleaned.msg')}
           </span>
-          <button className="hchip muted-chip" onClick={() => setDemoCleaned(false)}>확인</button>
+          <button className="hchip muted-chip" onClick={() => setDemoCleaned(false)}>{t('common.confirm')}</button>
         </div>
       )}
 
@@ -132,10 +136,10 @@ export default function Home() {
           <button className="routine-row" onClick={() => navigate('/workout')}
             style={{ marginBottom: 14, borderColor: 'var(--accent)' }}>
             <span>
-              <span className="rr-name" style={{ display: 'block' }}>진행 중인 운동</span>
-              <span className="rr-sub" style={{ display: 'block' }}>{s.title} · {s.doneSets}/{s.totalSets} 세트</span>
+              <span className="rr-name" style={{ display: 'block' }}>{t('home.activeWorkout.title')}</span>
+              <span className="rr-sub" style={{ display: 'block' }}>{t('home.activeWorkout.summary', { title: s.title, done: s.doneSets, total: s.totalSets })}</span>
             </span>
-            <span className="rr-go">이어하기 ▶</span>
+            <span className="rr-go">{t('home.activeWorkout.resumeArrow')}</span>
           </button>
         )
       })()}
@@ -149,25 +153,25 @@ export default function Home() {
           <span style={{ width: 0, height: 0, borderLeft: '20px solid #fff', borderTop: '12px solid transparent', borderBottom: '12px solid transparent', marginLeft: 5 }} />
         </span>
         <span>
-          <span className="bs-title" style={{ display: 'block' }}>운동 시작</span>
-          <span className="bs-sub" style={{ display: 'block' }}>루틴을 고르거나 그때그때 기록해요</span>
+          <span className="bs-title" style={{ display: 'block' }}>{t('workout.start.title')}</span>
+          <span className="bs-sub" style={{ display: 'block' }}>{t('home.bigStart.sub')}</span>
         </span>
       </button>
 
       {/* 이번 주 요약(밝은 카드) */}
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="between">
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>이번 주</span>
-          <Link to="/stats" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>추이 보기 ›</Link>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{t('stats.period.week')}</span>
+          <Link to="/stats" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>{t('home.stats.viewTrend')}</Link>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 28, margin: '12px 0 16px' }}>
           <div>
             <div className="num-font" style={{ fontSize: 34, fontWeight: 900, color: 'var(--ink)', lineHeight: 1 }}>{daysWorked}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 3 }}>운동한 날{hasPrev && <span className="faint"> · {deltaLabel(daysWorked, stats.prevDaysWorked)}</span>}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 3 }}>{t('stats.daysWorked')}{hasPrev && <span className="faint"> · {deltaLabel(daysWorked, stats.prevDaysWorked)}</span>}</div>
           </div>
           <div>
             <div className="num-font" style={{ fontSize: 34, fontWeight: 900, color: 'var(--accent)', lineHeight: 1 }}>{sets}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 3 }}>기록 세트{hasPrev && <span className="faint"> · {deltaLabel(sets, stats.prevSets)}</span>}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginTop: 3 }}>{t('home.week.loggedSets')}{hasPrev && <span className="faint"> · {deltaLabel(sets, stats.prevSets)}</span>}</div>
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -184,8 +188,8 @@ export default function Home() {
       {recent.length > 0 && (
         <div style={{ marginBottom: 14 }}>
           <div className="between" style={{ margin: '4px 2px 10px' }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>최근 기록</span>
-            <Link to="/history" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>전체 보기 ›</Link>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{t('home.recent.title')}</span>
+            <Link to="/history" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>{t('home.recent.viewAll')}</Link>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             {recent.map((s) => {
@@ -195,11 +199,11 @@ export default function Home() {
                   <span style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
                     <span style={{ textAlign: 'center', flex: '0 0 auto', width: 26 }}>
                       <span className="num-font" style={{ display: 'block', fontSize: 19, fontWeight: 800, color: 'var(--ink)', lineHeight: 1 }}>{dt.getDate()}</span>
-                      <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--slate-400)' }}>{WD[dt.getDay()]}</span>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--slate-400)' }}>{dowLabel(dt.getDay())}</span>
                     </span>
                     <span style={{ minWidth: 0 }}>
                       <span className="rr-name" style={{ display: 'block' }}>{routineNameById(s.routineId)}</span>
-                      <span className="rr-sub" style={{ display: 'block' }}>{s.entries.length}개 운동 · {doneSetCount(s)}세트</span>
+                      <span className="rr-sub" style={{ display: 'block' }}>{tn('workout.start.exerciseCount', s.entries.length)} · {tn('unit.setsN', doneSetCount(s))}</span>
                     </span>
                   </span>
                   <span style={{ color: 'var(--faint)', fontWeight: 700, fontSize: 18, flex: '0 0 auto' }}>›</span>
@@ -213,12 +217,12 @@ export default function Home() {
       {/* 지난주 대비 무게 변화(중립 데이터, 확정 기능이라 홈 유지) */}
       {exercises.length > 0 && stats.exerciseChanges.length > 0 && (
         <div className="card" style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 8 }}>지난주 대비 무게 변화</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 8 }}>{t('home.weightChange.title')}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {stats.exerciseChanges.slice(0, 5).map((c, i) => (
               <div className="between" key={`${c.name}-${i}`}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--slate-700)' }}>{c.name}</span>
-                <span className="num-font" style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-500)' }}>{c.prev}kg → {c.cur}kg</span>
+                <span className="num-font" style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-500)' }}>{fmtWeight(c.prev)} → {fmtWeight(c.cur)}</span>
               </div>
             ))}
           </div>
@@ -228,12 +232,12 @@ export default function Home() {
       {/* 체험 진행 중 */}
       {demoRoutine && !demoDone && (
         <div className="card">
-          <div className="title-lg">🧪 사용법 체험 진행 중</div>
-          <div className="small-muted">체험 루틴으로 운동을 끝까지 진행해 보세요. 끝나면 자동으로 정리돼요.</div>
+          <div className="title-lg">{t('home.demo.title')}</div>
+          <div className="small-muted">{t('home.demo.desc')}</div>
           <div className="spacer" />
           <div className="row">
-            <button className="primary grow" onClick={() => navigate(`/session/${demoRoutine.id}`)}>이어하기</button>
-            <button onClick={() => void endDemo()}>체험 그만두기</button>
+            <button className="primary grow" onClick={() => navigate(`/session/${demoRoutine.id}`)}>{t('home.resume')}</button>
+            <button onClick={() => void endDemo()}>{t('home.demo.quit')}</button>
           </div>
         </div>
       )}
@@ -243,19 +247,19 @@ export default function Home() {
         <div className="sheet-backdrop" onClick={() => setResumeTo(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-handle" />
-            <div className="title-lg" style={{ marginBottom: 6 }}>진행 중인 운동이 있습니다</div>
-            <p className="muted" style={{ margin: '0 0 16px' }}>이어서 할까요, 아니면 지우고 새로 시작할까요?</p>
-            <button className="primary block" onClick={() => navigate('/workout')}>이어하기</button>
+            <div className="title-lg" style={{ marginBottom: 6 }}>{t('home.resumeSheet.title')}</div>
+            <p className="muted" style={{ margin: '0 0 16px' }}>{t('home.resumeSheet.desc')}</p>
+            <button className="primary block" onClick={() => navigate('/workout')}>{t('home.resume')}</button>
             <button className="ghost block" style={{ marginTop: 6, color: 'var(--amber)', fontWeight: 700 }}
               onClick={() => { clearActiveWorkout(); navigate(resumeTo) }}>
-              진행 중 운동 삭제 후 새로 시작
+              {t('home.resumeSheet.deleteAndStart')}
             </button>
           </div>
         </div>
       )}
 
       {/* 체험 완료 시에만 마무리 안내(항상 표시). 일반 홈 안내는 종합 설명서(/guide)가 담당. */}
-      {demoDone && <CoachMarks key="demo-end" always tourId="demo-end" steps={DEMO_END_TOUR} onFinish={() => void endDemo()} />}
+      {demoDone && <CoachMarks key="demo-end" always tourId="demo-end" steps={demoEndTour()} onFinish={() => void endDemo()} />}
     </div>
   )
 }

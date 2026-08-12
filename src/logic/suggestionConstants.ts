@@ -4,7 +4,7 @@ import type { TrainingGoal, Muscle, SexKey } from '../types'
 export const EPLEY_COEF = 0.0333 // 1RM = w × (1 + 0.0333 × r)
 export const ONE_RM_MAX_REPS = 10 // 이 횟수 이하 세트만 1RM 추정에 사용
 export const DEADLIFT_CORRECTION = 1.1 // 데드리프트 과소추정 +10% 보정
-export const ISOLATION_MUSCLES: Muscle[] = ['이두', '삼두', '복근'] // 1RM 추정 신뢰도 낮음
+export const ISOLATION_MUSCLES: Muscle[] = ['이두', '삼두', '복근'] // 1RM 추정 신뢰도 낮음 · i18n-ok
 
 // ── 목표별 처방 (검증됨: 보고서 B장) ──────────────────────
 export const PRESCRIPTION: Record<TrainingGoal, { pct: number; reps: number }> = {
@@ -47,14 +47,14 @@ export const DETRAIN_MAX = 0.2 // 최대 감량 캡(−20%)
 // ── 신체정보 기반 거친 추정 (스펙 외 확장, 미검증 휴리스틱) ──
 // 부위별 1RM ≈ 체중 × 배수. 성별 구분, '선택안함'=neutral(보수적).
 export const BODY_MULT: Record<Muscle, Record<SexKey, number>> = {
-  가슴: { male: 0.75, female: 0.45, neutral: 0.55 },
-  등: { male: 0.7, female: 0.42, neutral: 0.52 },
-  어깨: { male: 0.5, female: 0.3, neutral: 0.38 },
-  이두: { male: 0.3, female: 0.18, neutral: 0.22 },
-  삼두: { male: 0.35, female: 0.2, neutral: 0.26 },
-  하체: { male: 1.1, female: 0.7, neutral: 0.85 },
+  가슴: { male: 0.75, female: 0.45, neutral: 0.55 }, // i18n-ok
+  등: { male: 0.7, female: 0.42, neutral: 0.52 }, // i18n-ok
+  어깨: { male: 0.5, female: 0.3, neutral: 0.38 }, // i18n-ok
+  이두: { male: 0.3, female: 0.18, neutral: 0.22 }, // i18n-ok
+  삼두: { male: 0.35, female: 0.2, neutral: 0.26 }, // i18n-ok
+  하체: { male: 1.1, female: 0.7, neutral: 0.85 }, // i18n-ok
   // 복근은 대부분 맨몸이라 무게 추정을 거의 안 탐(케이블 크런치 등 예외용 보수값)
-  복근: { male: 0.3, female: 0.18, neutral: 0.22 },
+  복근: { male: 0.3, female: 0.18, neutral: 0.22 }, // i18n-ok
 }
 // 골격근량 보정: (골격근/체중) 비율이 기준보다 높으면 약간 상향(±SMM_MAX_ADJ 캡)
 export const SMM_REF_RATIO: Record<SexKey, number> = { male: 0.45, female: 0.36, neutral: 0.4 }

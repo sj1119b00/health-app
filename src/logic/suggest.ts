@@ -4,6 +4,9 @@ import { prescribe } from './prescription'
 import { workingWeight, decideProgression } from './progression'
 import { elapsedDays, detrainFactor } from './detraining'
 import { REP_RANGE, DETRAIN_GRACE_DAYS } from './suggestionConstants'
+import { t } from '../i18n'
+import { fmtWeight } from '../lib/weight'
+import { muscleLabel } from '../i18n/labels'
 
 export interface Suggestion {
   exerciseId: number
@@ -48,7 +51,7 @@ function exerciseSessions(exerciseId: number, all: Session[]): { date: string; i
 
 function oneRmSuffix(exercise: Exercise, sessions: Session[], settings: Settings): string {
   const r = resolveOneRm(exercise, sessions, settings)
-  return r ? ` (추정 1RM ~${Math.round(r.value)}kg)` : ''
+  return r ? t('suggest.oneRmSuffix', { label: t('trend.oneRmLabel'), value: fmtWeight(Math.round(r.value)) }) : ''
 }
 
 /** 이 부위를 (어떤 종목으로든) 마지막으로 훈련한 세션 날짜. 기록 없으면 null. */
@@ -81,7 +84,7 @@ export function suggestNextTargets(
 
     // 1) 맨몸 운동: 무게 제안 없음
     if (!ex || ex.equipment === 'bodyweight') {
-      return { ...blank, suggestedWeight: 0, reason: '맨몸 운동이라 무게 제안이 없어요.' }
+      return { ...blank, suggestedWeight: 0, reason: t('suggest.reason.bodyweight') }
     }
 
     const history = exerciseSessions(re.exerciseId, allSessions)
@@ -108,7 +111,7 @@ export function suggestNextTargets(
           return {
             ...blank, suggestedWeight: base, basis: 'progression', lowConfidence: true,
             lastSets, lastTargetWeight,
-            contextNote: `${ex.muscle} 계속 훈련 중 · 지난 ${base}kg 유지`,
+            contextNote: t('suggest.contextNote.muscleActive', { muscle: muscleLabel(ex.muscle), weight: fmtWeight(base) }),
           }
         }
         // 감량은 제안하지 않는다(무게를 내릴지는 사용자가 정한다) — 지난 무게 그대로.
@@ -116,7 +119,7 @@ export function suggestNextTargets(
         return {
           ...blank, suggestedWeight: base, basis: 'detraining', lastSets, lastTargetWeight,
           targetReps: range.lo, // 복귀는 목표범위 바닥부터 재빌드(P2-7)
-          reason: `${days}일 쉬었어요 → 무게는 지난번 그대로, 가볍게 몸 풀고 시작해요.`,
+          reason: t('suggest.reason.detrain', { days }),
         }
       }
 
@@ -127,7 +130,10 @@ export function suggestNextTargets(
         return {
           ...blank, suggestedWeight: d.weight, raised: true, targetReps: d.repsReset, basis: 'progression',
           lowConfidence: d.lowConfidence, lastSets, lastTargetWeight,
-          reason: `${base}kg에서 ${d.lastReps}회로 정체됐어요(당신의 증량 기준 약 ${d.ceiling}회) → ${ex.incrementKg}kg 올려요. 이 무게에 익숙해지면 또 올려드릴게요.${oneRmSuffix(ex, allSessions, settings)}`,
+          reason: t('suggest.reason.bump', {
+            base: fmtWeight(base), lastReps: d.lastReps, ceiling: d.ceiling,
+            inc: fmtWeight(ex.incrementKg), suffix: oneRmSuffix(ex, allSessions, settings),
+          }),
         }
       }
       // build/hold — 천장 전이거나 같은무게 기록 부족: 반복수부터 쌓기.
@@ -135,8 +141,8 @@ export function suggestNextTargets(
         ...blank, suggestedWeight: base, basis: 'progression', targetReps: d.ceiling,
         lowConfidence: d.lowConfidence, lastSets, lastTargetWeight,
         reason: d.lastReps == null
-          ? `이 무게 기록이 더 쌓이면 정확해져요 — 우선 반복수를 늘려봐요(목표 ${d.ceiling}회).`
-          : `아직 증량 기준(${d.ceiling}회)엔 못 미쳤어요 → 무게는 그대로, 반복수를 더 늘려봐요.`,
+          ? t('suggest.reason.buildCold', { ceiling: d.ceiling })
+          : t('suggest.reason.buildStuck', { ceiling: d.ceiling }),
       }
     }
 
@@ -146,15 +152,17 @@ export function suggestNextTargets(
       const { weight, reps } = prescribe(settings.goal, oneRm.value, ex.incrementKg)
       return {
         ...blank, suggestedWeight: weight, targetReps: reps, basis: 'prescription', lowConfidence: oneRm.lowConfidence,
-        reason: `추정 1RM ~${Math.round(oneRm.value)}kg · ${pctLabel(settings.goal)}로 계산했어요. 신체정보 기반 대략적인 출발점이에요(기록이 쌓이면 더 정확해져요).`,
+        reason: t('suggest.reason.prescription', {
+          oneRmLabel: t('trend.oneRmLabel'), value: fmtWeight(Math.round(oneRm.value)), pct: pctLabel(settings.goal),
+        }),
       }
     }
 
     // 4) 아무 신호 없음
-    return { ...blank, suggestedWeight: 0, reason: '기록이 쌓이면 제안할 수 있어요.' }
+    return { ...blank, suggestedWeight: 0, reason: t('suggest.reason.none') }
   })
 }
 
 function pctLabel(goal: Settings['goal']): string {
-  return goal === 'strength' ? '근력 85%' : goal === 'endurance' ? '근지구력 60%' : '근비대 72%'
+  return goal === 'strength' ? t('suggest.pctLabel.strength') : goal === 'endurance' ? t('suggest.pctLabel.endurance') : t('suggest.pctLabel.hypertrophy')
 }

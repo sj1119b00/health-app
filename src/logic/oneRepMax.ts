@@ -27,7 +27,7 @@ function performedSets(exercise: Exercise, sessions: Session[]): SetRecord[] {
  */
 export function resolveOneRm(exercise: Exercise, exerciseSessions: Session[], settings: Settings): OneRmResult | null {
   const isolation = ISOLATION_MUSCLES.includes(exercise.muscle)
-  const isDeadlift = exercise.name.includes('데드리프트')
+  const isDeadlift = exercise.name.includes('데드리프트') // i18n-ok — DB 캐논명 비교, 표시 아님
   const sets = performedSets(exercise, exerciseSessions)
 
   if (sets.length > 0) {

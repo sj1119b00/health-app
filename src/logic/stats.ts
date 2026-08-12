@@ -1,6 +1,7 @@
 import type { Session, Exercise, Muscle } from '../types'
 import { setVolume } from '../types'
 import { dateKey, sessionDateKey } from './calendar'
+import { t, tn } from '../i18n'
 
 // 진행 통계·운동별 추이 계산. 모두 기기 로컬 시간대 기준, 주는 월요일 시작.
 
@@ -97,7 +98,7 @@ export function computeProgressStats(
       if (!inRange(s.date, ws, we)) continue
       for (const e of s.entries) for (const x of e.sets) if (x.status !== 'skipped') vol += setVolume(x)
     }
-    weeklyVolumes.push({ label: w === 0 ? '이번주' : `${w}주전`, volume: vol })
+    weeklyVolumes.push({ label: w === 0 ? t('stats.weekly.thisWeek') : tn('stats.weekly.weeksAgo', w), volume: vol })
   }
 
   const muscleShare: MuscleShare[] = [...muscleVol.entries()]

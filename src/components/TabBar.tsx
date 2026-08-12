@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { t } from '../i18n'
 
 // 하단 탭바: 모든 화면에서 항상 하단에 고정 표시(홈·루틴·기록·설정).
 // 상세/흐름 화면도 소속 섹션 탭이 활성으로 표시된다.
@@ -38,12 +39,14 @@ function SettingsIcon() {
   )
 }
 
-const TABS: { to: string; label: string; Icon: () => ReactElement }[] = [
-  { to: '/', label: '홈', Icon: HomeIcon },
-  { to: '/routines', label: '루틴', Icon: DumbbellIcon },
-  { to: '/history', label: '기록', Icon: CalendarIcon },
-  { to: '/settings', label: '설정', Icon: SettingsIcon },
-]
+function tabs(): { to: string; label: string; Icon: () => ReactElement }[] {
+  return [
+    { to: '/', label: t('tabbar.home'), Icon: HomeIcon },
+    { to: '/routines', label: t('tabbar.routines'), Icon: DumbbellIcon },
+    { to: '/history', label: t('tabbar.history'), Icon: CalendarIcon },
+    { to: '/settings', label: t('tabbar.settings'), Icon: SettingsIcon },
+  ]
+}
 
 /** 현재 경로가 속한 탭(상세 화면도 소속 섹션을 활성으로). */
 function activeTab(p: string): string {
@@ -60,8 +63,8 @@ export function TabBar() {
   if (pathname === '/guide' || pathname === '/workout' || pathname === '/language') return null
   const active = activeTab(pathname)
   return (
-    <nav className="tabbar" aria-label="주요 메뉴">
-      {TABS.map(({ to, label, Icon }) => {
+    <nav className="tabbar" aria-label={t('tabbar.aria')}>
+      {tabs().map(({ to, label, Icon }) => {
         const on = active === to
         return (
           <Link key={to} to={to} className={`tab-item${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>

@@ -1,5 +1,5 @@
 import type { Session } from '../types'
-import { gritToday, gritTier, gritStateLine, gritSeries, daysSinceLastWorkout, GRIT_GRACE_DAYS } from '../logic/grit'
+import { gritToday, gritTier, gritStateLine, gritSeries, daysSinceLastWorkout, GRIT_GRACE_DAYS, gritTierLabel } from '../logic/grit'
 
 interface Props { sessions: Session[]; now: Date; onOpen: () => void }
 
@@ -43,7 +43,7 @@ export default function GritCard({ sessions, now, onOpen }: Props) {
       )}
       <span className="grit-hero-top">
         <span className="grit-tierline" style={{ color: rising ? '#c2410c' : 'var(--accent)' }}>
-          {rising && <span className="grit-flame" data-testid="grit-flame" aria-hidden />}GRIT · {name}
+          {rising && <span className="grit-flame" data-testid="grit-flame" aria-hidden />}GRIT · {gritTierLabel(name)}
         </span>
         <span className="grit-desc">{line}</span>
       </span>

@@ -1,5 +1,6 @@
 import type { Session } from '../types'
 import { dateKey } from './calendar'
+import { t, type MsgKey } from '../i18n'
 
 // 그릿 지수 규칙 상수 (설계: docs/superpowers/specs/2026-07-04-grit-index-design.md)
 export const GRIT_GAIN = 6            // 하루 최대 상승치. 연속제 도입 전 날들은 고정 +6
@@ -19,12 +20,12 @@ export interface GritTier { name: string; min: number }
 
 // 칭호 구간. 내려가면 강등된다.
 export const GRIT_TIERS: GritTier[] = [
-  { name: '시동', min: 0 },
-  { name: '꾸준', min: 50 },
-  { name: '성실', min: 150 },
-  { name: '독종', min: 300 },
-  { name: '강철', min: 600 },
-  { name: '괴물', min: 1000 },
+  { name: '시동', min: 0 },      // i18n-ok — 비교값, 표시는 gritTierLabel()
+  { name: '꾸준', min: 50 },     // i18n-ok — 위와 동일
+  { name: '성실', min: 150 },    // i18n-ok — 위와 동일
+  { name: '독종', min: 300 },    // i18n-ok — 위와 동일
+  { name: '강철', min: 600 },    // i18n-ok — 위와 동일
+  { name: '괴물', min: 1000 },   // i18n-ok — 위와 동일
 ]
 
 /** 점수 → 현재 칭호 + 다음 칭호(최고면 null). */
@@ -36,6 +37,19 @@ export function gritTier(score: number): { name: string; next: GritTier | null }
     else { next = GRIT_TIERS[i]; break }
   }
   return { name: cur.name, next }
+}
+
+const GRIT_TIER_KEY: Record<string, MsgKey> = {
+  '시동': 'grit.tier.ignition', // i18n-ok
+  '꾸준': 'grit.tier.steady', // i18n-ok
+  '성실': 'grit.tier.committed', // i18n-ok
+  '독종': 'grit.tier.relentless', // i18n-ok
+  '강철': 'grit.tier.steel', // i18n-ok
+  '괴물': 'grit.tier.beast', // i18n-ok
+}
+/** 칭호(캐논 한국어) → 표시 문자열. gritTier()가 돌려주는 name은 저장·비교값이라 그대로 두고, 화면에 보일 때만 여기를 거친다. */
+export function gritTierLabel(name: string): string {
+  return t(GRIT_TIER_KEY[name] ?? 'grit.tier.ignition')
 }
 
 export interface GritPoint { date: string; score: number }
@@ -132,11 +146,11 @@ export function daysSinceLastWorkout(sessions: Session[], today: Date): number |
 /** 홈/상세 상태 문구. 감소는 은은하게 안내(비난 없음). */
 export function gritStateLine(sessions: Session[], today: Date): string {
   const d = daysSinceLastWorkout(sessions, today)
-  if (d === null) return '오늘 운동하면 그릿이 쌓여요'
-  if (d === 0) return '오늘 운동 완료! 내일도 이어가요'
-  if (d < GRIT_GRACE_DAYS) return `휴식 ${d}일째 — 아직 그대로예요 · 오늘 운동하면 올라요`
+  if (d === null) return t('grit.state.startPrompt')
+  if (d === 0) return t('grit.state.doneToday')
+  if (d < GRIT_GRACE_DAYS) return t('grit.state.graceEarly', { d })
   // 유예 마지막 날: 오늘 쉬면 내일부터 감소 + 상승폭 리셋. 수치는 숨기고 강하게 오늘 운동만 유도.
-  if (d === GRIT_GRACE_DAYS) return '오늘 운동 안 하면 그릿이 떨어져요 · 오늘 꼭 운동하세요'
-  if (d <= GRIT_LATE_AFTER_DAYS) return `휴식 ${d}일째 — 그릿이 천천히 내려가고 있어요`
-  return `휴식 ${d}일째 — 감소가 빨라졌어요`
+  if (d === GRIT_GRACE_DAYS) return t('grit.state.graceLast')
+  if (d <= GRIT_LATE_AFTER_DAYS) return t('grit.state.declining', { d })
+  return t('grit.state.decliningFast', { d })
 }

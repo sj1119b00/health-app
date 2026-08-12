@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllSessions } from '../repo'
 import type { Session } from '../types'
-import { gritSeries, gritToday, gritTier, gritStateLine } from '../logic/grit'
+import { gritSeries, gritToday, gritTier, gritStateLine, gritTierLabel } from '../logic/grit'
+import { t } from '../i18n'
 
 type Range = 'week' | 'month' | 'all'
 const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, all: 3650 }
@@ -57,34 +58,34 @@ export default function Grit() {
   return (
     <div>
       <div className="topbar" style={{ marginBottom: 6 }}>
-        <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/')}>‹</button>
-        <h1 style={{ margin: 0 }}>그릿 지수</h1>
+        <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/')}>‹</button>
+        <h1 style={{ margin: 0 }}>{t('grit.pageTitle')}</h1>
       </div>
 
       {/* 단련로 히어로 */}
       <div className="card" style={{ position: 'relative', textAlign: 'center', padding: '26px 16px 20px', overflow: 'hidden' }}>
         <canvas ref={cvRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden />
         <div style={{ position: 'relative' }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#c2410c', background: '#fff2e0', border: '1px solid #fed7aa', borderRadius: 999, padding: '4px 12px' }}>{name}</span>
+          <span style={{ fontSize: 13, fontWeight: 800, color: '#c2410c', background: '#fff2e0', border: '1px solid #fed7aa', borderRadius: 999, padding: '4px 12px' }}>{gritTierLabel(name)}</span>
           <div className="num-font" style={{ fontSize: 56, fontWeight: 900, lineHeight: 1, marginTop: 10, color: '#ea580c', textShadow: '0 0 18px rgba(255,120,30,.55), 0 0 40px rgba(255,60,0,.3)' }}>
             {score.toLocaleString()}<span style={{ fontSize: 18, color: 'var(--muted)', textShadow: 'none' }}> GRIT</span>
           </div>
           <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{line}</div>
-          {next && <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}>{next.name}까지 {next.min - score}</div>}
+          {next && <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}>{t('grit.nextTierGap', { tier: gritTierLabel(next.name), n: next.min - score })}</div>}
         </div>
       </div>
 
       {/* 추이 그래프 */}
       <div className="card" style={{ marginTop: 12 }}>
         <div className="between" style={{ marginBottom: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>그릿 변화</span>
+          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>{t('grit.trend.title')}</span>
           <span style={{ display: 'flex', gap: 6 }}>
             {(['week', 'month', 'all'] as Range[]).map((r) => (
               <button key={r} onClick={() => setRange(r)} aria-pressed={range === r}
                 style={{ padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, minHeight: 0, boxShadow: 'none',
                   border: '1px solid ' + (range === r ? 'var(--accent)' : 'var(--border)'),
                   background: range === r ? 'var(--accent)' : '#fff', color: range === r ? '#fff' : 'var(--muted)' }}>
-                {r === 'week' ? '주' : r === 'month' ? '월' : '전체'}
+                {r === 'week' ? t('grit.range.week') : r === 'month' ? t('grit.range.month') : t('grit.range.all')}
               </button>
             ))}
           </span>
@@ -101,19 +102,19 @@ export default function Grit() {
         ) : (
           <p className="small-muted" style={{ margin: '6px 0' }}>
             {/* 첫 운동 당일은 점이 하나뿐이라 선을 못 그림 — 기록이 있는데 "기록하면"이라 하지 않는다 */}
-            {view.length === 1 ? '내일부터 그릿 변화가 여기에 그려져요.' : '운동을 기록하면 여기에 그릿 변화가 그려져요.'}
+            {view.length === 1 ? t('grit.trend.emptyFirstDay') : t('grit.trend.empty')}
           </p>
         )}
       </div>
 
       {/* 그릿 지수란? (간단 설명 — 수치·규칙 디테일 비노출, 어떻게 오르는지는 쓰면서 발견하게) */}
       <div className="card" style={{ marginTop: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)', marginBottom: 8 }}>그릿 지수란?</div>
-        <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>꾸준히 운동한 나의 근성을 숫자로 보여줘요.</p>
+        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)', marginBottom: 8 }}>{t('grit.about.title')}</div>
+        <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>{t('grit.about.intro')}</p>
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
-          <li>운동을 완료하면 지수가 올라가요</li>
-          <li>운동을 오래 안 하면 조금씩 내려가요</li>
-          <li>운동이 지속될수록 <b style={{ color: 'var(--ink)' }}>점점 더 많이</b> 올라가요</li>
+          <li>{t('grit.about.li1')}</li>
+          <li>{t('grit.about.li2')}</li>
+          <li>{t('grit.about.li3Pre')}<b style={{ color: 'var(--ink)' }}>{t('grit.about.li3Bold')}</b>{t('grit.about.li3Post')}</li>
         </ul>
       </div>
     </div>
