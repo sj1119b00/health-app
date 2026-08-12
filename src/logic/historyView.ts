@@ -88,7 +88,7 @@ export function sessionSummary(session: Session): SessionSummary {
 }
 
 export function periodCutoff(period: Period, now: Date): Date | null {
-  const months = period === '1개월' ? 1 : period === '3개월' ? 3 : period === '6개월' ? 6 : 0
+  const months = period === '1개월' ? 1 : period === '3개월' ? 3 : period === '6개월' ? 6 : 0 // i18n-ok — 비교값(위 Period 정의와 동일)
   if (months === 0) return null
   // 대상 월에 now의 일자가 없으면(예: 5/31의 한 달 전=4/31) JS Date가 다음 달로 넘치므로
   // 그 달 마지막 날로 클램프한다.

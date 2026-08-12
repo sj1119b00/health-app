@@ -13,7 +13,7 @@ export const en: Record<MsgKey, Entry> = {
   'test.hello': 'Hi, {name}',
   'test.sets': { one: '{n} set', other: '{n} sets' },
   'settings.language': 'Language',
-  'settings.language.confirm': 'Switch to 한국어?',
+  'settings.language.confirm': 'Switch to 한국어?', // i18n-ok — 언어명은 자기 언어로 표기(Settings.tsx 기존 결정과 동일)
   'settings.language.confirmMsg': 'The app will reload. Your data is untouched.',
   'settings.unit': 'Weight unit',
   'settings.unit.confirm': 'Switch to {unit}?',

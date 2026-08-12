@@ -43,7 +43,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
   // 직접 추가 폼
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
-  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴')
+  const [newMuscle, setNewMuscle] = useState<Muscle>('가슴') // i18n-ok — canonical 기본값, 표시는 <option>의 muscleLabel()
   const [newEquip, setNewEquip] = useState<Equipment>('freeweight')
 
   const results = useMemo(() => {

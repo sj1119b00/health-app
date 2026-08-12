@@ -4,7 +4,7 @@ import type { TrainingGoal, Muscle, SexKey } from '../types'
 export const EPLEY_COEF = 0.0333 // 1RM = w × (1 + 0.0333 × r)
 export const ONE_RM_MAX_REPS = 10 // 이 횟수 이하 세트만 1RM 추정에 사용
 export const DEADLIFT_CORRECTION = 1.1 // 데드리프트 과소추정 +10% 보정
-export const ISOLATION_MUSCLES: Muscle[] = ['이두', '삼두', '복근'] // 1RM 추정 신뢰도 낮음 · i18n-ok
+export const ISOLATION_MUSCLES: Muscle[] = ['이두', '삼두', '복근'] // i18n-ok — 1RM 추정 신뢰도 낮음
 
 // ── 목표별 처방 (검증됨: 보고서 B장) ──────────────────────
 export const PRESCRIPTION: Record<TrainingGoal, { pct: number; reps: number }> = {

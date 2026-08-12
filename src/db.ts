@@ -33,7 +33,7 @@ export class HealthDB extends Dexie {
               ex.equipment = ex.kind === 'bodyweight' ? 'bodyweight' : 'freeweight'
             }
             if (ex.muscle === undefined) {
-              ex.muscle = ex.bodyPart === 'lower' ? '하체' : '가슴'
+              ex.muscle = ex.bodyPart === 'lower' ? '하체' : '가슴' // i18n-ok — DB 마이그레이션 canonical 값
             }
             delete ex.kind
             delete ex.bodyPart
