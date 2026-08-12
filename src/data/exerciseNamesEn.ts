@@ -142,6 +142,7 @@ export const EXERCISE_NAMES_EN: Record<string, string> = {
   'JM 프레스': 'JM Press',
   '링 딥스': 'Ring Dips',
   // 하체
+  '스쿼트': 'Squat',
   '백스쿼트': 'Back Squat',
   '프론트 스쿼트': 'Front Squat',
   '고블릿 스쿼트': 'Goblet Squat',
