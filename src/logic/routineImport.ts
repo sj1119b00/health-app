@@ -1,5 +1,6 @@
 import type { Equipment, Muscle } from '../types'
 import { MUSCLES, EQUIPMENTS } from '../types'
+import { t } from '../i18n'
 
 export interface ImportExercise {
   name: string
@@ -54,7 +55,7 @@ export function parseRoutineImport(json: string): ImportRoutine[] {
   try {
     parsed = JSON.parse(extractJson(json))
   } catch {
-    throw new Error('JSON 형식이 올바르지 않습니다. AI가 준 내용을 그대로(코드블록 포함 가능) 붙여넣어 보세요')
+    throw new Error(t('import.error.badJson'))
   }
   // { routines: [...] } 또는 최상위가 배열인 경우 모두 허용
   const list = Array.isArray(parsed)
@@ -62,17 +63,18 @@ export function parseRoutineImport(json: string): ImportRoutine[] {
     : parsed && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>).routines)
       ? ((parsed as Record<string, unknown>).routines as unknown[])
       : null
-  if (!list) throw new Error('routines 배열이 없습니다')
+  if (!list) throw new Error(t('import.error.noRoutines'))
   return list.map((r, i) => {
     const ro = r as Record<string, unknown>
-    if (typeof ro.name !== 'string' || !ro.name.trim()) throw new Error(`${i + 1}번째 루틴에 이름이 없습니다`)
+    if (typeof ro.name !== 'string' || !ro.name.trim()) throw new Error(t('import.error.routineNoName', { n: i + 1 }))
+    const routineName = ro.name // 닫힘(closure) 안에서도 string으로 좁혀진 채 쓰기 위해 별도 변수로
     if (!Array.isArray(ro.exercises) || ro.exercises.length === 0) {
-      throw new Error(`루틴 "${ro.name}"에 운동이 없습니다`)
+      throw new Error(t('import.error.noExercises', { name: routineName }))
     }
     const exercises: ImportExercise[] = (ro.exercises as unknown[]).map((e, j) => {
       const eo = e as Record<string, unknown>
       if (typeof eo.name !== 'string' || !eo.name.trim()) {
-        throw new Error(`루틴 "${ro.name}"의 ${j + 1}번째 운동에 이름이 없습니다`)
+        throw new Error(t('import.error.exerciseNoName', { name: routineName, n: j + 1 }))
       }
       const muscle = (MUSCLES as string[]).includes(eo.muscle as string) ? (eo.muscle as Muscle) : '가슴'
       const equipment = (EQUIPMENTS as string[]).includes(eo.equipment as string)
@@ -118,4 +120,33 @@ export const ROUTINE_IMPORT_PROMPT = `너는 내 헬스 루틴을 JSON으로 바
 }
 
 이제 첨부한 사진을 보고 위 형식의 JSON만 출력해줘:
+` // i18n-ok — ko 전용 프롬프트. en은 아래 ROUTINE_IMPORT_PROMPT_EN(Task 15 스캔 allowlist 대상)
+
+/** 위 ROUTINE_IMPORT_PROMPT의 영어판. 규칙·형식 구조는 1:1 동일(파서 공용) — muscle 값만 한국어 유지(카탈로그 매칭 기준). */
+export const ROUTINE_IMPORT_PROMPT_EN = `You are my assistant for turning a workout routine into JSON.
+I'll attach a photo (screenshot) of a routine screen from another workout app. (If I don't have a photo, I'll describe it in words instead.)
+Read the exercise names, weights, reps, and set counts exactly as shown in the photo, then output ONLY JSON that follows the "Rules" and "Format" below exactly — no code fences (\`\`\`), no explanatory text, pure JSON only.
+
+[Rules]
+- muscle must be one of these exact Korean values: "가슴", "등", "어깨", "이두", "삼두", "하체", "복근" — copy these Korean labels exactly, do not translate them
+- equipment must be one of these English values: "freeweight" (free weights/dumbbells/barbells), "machine", "bodyweight"
+- weight is a number in kg (0 if the photo shows no weight, or it's a bodyweight exercise); reps is reps per set (default 10 if not shown); sets is the number of sets (default 3 if not shown)
+- Write the exercise name exactly as it appears in the photo
+- If the photo shows more than one routine, split them into separate entries in the routines array
+
+[Format]
+{
+  "routines": [
+    {
+      "name": "Chest",
+      "exercises": [
+        { "name": "Bench Press", "muscle": "가슴", "equipment": "freeweight", "weight": 60, "reps": 12, "sets": 4 },
+        { "name": "Incline Dumbbell Press", "muscle": "가슴", "equipment": "freeweight", "weight": 22.5, "reps": 12, "sets": 3 },
+        { "name": "Dips", "muscle": "가슴", "equipment": "bodyweight", "weight": 0, "reps": 12, "sets": 3 }
+      ]
+    }
+  ]
+}
+
+Now look at the attached photo and output only the JSON in the format above:
 `

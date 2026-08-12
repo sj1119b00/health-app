@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { hasExactAlarmPermission, requestExactAlarmPermission } from '../lib/restTimerNative'
 import OverlayPermissionBanner from './OverlayPermissionBanner'
+import { t } from '../i18n'
 
 /**
  * 휴식 중에 앱을 떠나도 괜찮게 해주는 권한 안내 — 한 번에 하나만.
@@ -28,12 +29,12 @@ export default function RestPermissionBanner() {
     <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, background: 'var(--accent-tint)' }}>
       <span aria-hidden style={{ fontSize: 18 }}>⏰</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>휴식 끝나면 제때 알려드릴까요</div>
-        <div className="small-muted" style={{ fontSize: 11 }}>지금은 알림이 조금 늦게 올 수 있어요.</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{t('banner.restAlarm.title')}</div>
+        <div className="small-muted" style={{ fontSize: 11 }}>{t('banner.restAlarm.desc')}</div>
       </div>
       <button className="hchip" style={{ background: 'var(--accent)', color: '#fff' }}
-        onClick={() => void requestExactAlarmPermission()}>켜기</button>
-      <button className="hchip muted-chip" aria-label="안내 닫기" onClick={() => setDismissed(true)}>✕</button>
+        onClick={() => void requestExactAlarmPermission()}>{t('banner.turnOn')}</button>
+      <button className="hchip muted-chip" aria-label={t('common.dismissGuide')} onClick={() => setDismissed(true)}>✕</button>
     </div>
   )
 }

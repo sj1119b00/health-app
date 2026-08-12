@@ -2,10 +2,11 @@ import { useEffect } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
+import { t } from '../i18n'
 
 const REST_NOTIF_ID = 1
-const REST_NOTIF_TITLE = '휴식 끝! 💪'
-const REST_NOTIF_BODY = '다음 세트를 시작하세요.'
+const restNotifTitle = () => t('notif.restDone.title')
+const restNotifBody = () => t('notif.restDone.body')
 
 /** 휴식 끝 알림을 언제 띄울지 결정(순수). 미래면 {at}, 과거/무효면 null. */
 export function restNotificationSchedule(
@@ -29,8 +30,8 @@ export async function scheduleRestEndNotification(endsAt: number): Promise<void>
   await LocalNotifications.schedule({
     notifications: [{
       id: REST_NOTIF_ID,
-      title: REST_NOTIF_TITLE,
-      body: REST_NOTIF_BODY,
+      title: restNotifTitle(),
+      body: restNotifBody(),
       schedule: { at: sched.at, allowWhileIdle: true },
     }],
   })
@@ -53,7 +54,7 @@ export async function clearDeliveredRestNotification(): Promise<void> {
   // 휴식 오버레이 포그라운드 서비스 알림까지 건드린다.
   // (title/body는 타입상 필수일 뿐, 안드로이드 구현은 id/tag만 본다)
   await LocalNotifications.removeDeliveredNotifications({
-    notifications: [{ id: REST_NOTIF_ID, title: REST_NOTIF_TITLE, body: REST_NOTIF_BODY }],
+    notifications: [{ id: REST_NOTIF_ID, title: restNotifTitle(), body: restNotifBody() }],
   })
 }
 

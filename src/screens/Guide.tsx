@@ -4,6 +4,7 @@ import { markTourSeen } from '../lib/tour'
 import { startDemo } from '../lib/demo'
 import { getSettings, saveSettings } from '../repo'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
+import { t } from '../i18n'
 import type { Settings } from '../types'
 
 /** 첫 실행 때 한 번만 자동으로 뜨는 온보딩(재열람 메뉴 없음). 화면별 사용법은 코치마크가 담당. */
@@ -11,14 +12,16 @@ export const GUIDE_TOUR_ID = 'app-guide'
 
 const TOTAL = 4 // 소개 → 3단계 → 저장 → 초기설정
 
-const FLOW: { badge: string; title: string; sub: string; done?: boolean }[] = [
-  { badge: '1', title: '운동 시작', sub: '루틴을 고르거나 그냥 시작해요' },
-  { badge: '2', title: '세트 체크', sub: '무게·횟수만 맞추고 ✓ 한 번' },
-  { badge: '✓', title: '종료 · 자동 저장', sub: '기록은 알아서 달력에 쌓여요', done: true },
-]
+function flowSteps(): { badge: string; title: string; sub: string; done?: boolean }[] {
+  return [
+    { badge: '1', title: t('guide.flow1.title'), sub: t('guide.flow1.sub') },
+    { badge: '2', title: t('guide.flow2.title'), sub: t('guide.flow2.sub') },
+    { badge: '✓', title: t('guide.flow3.title'), sub: t('guide.flow3.sub'), done: true },
+  ]
+}
 
-const headline: React.CSSProperties = { margin: 0, fontWeight: 900, color: 'var(--ink)', letterSpacing: '-.02em' }
-const sub: React.CSSProperties = { fontSize: 14, fontWeight: 500, color: 'var(--muted)', lineHeight: 1.6 }
+const headline: React.CSSProperties = { margin: 0, fontWeight: 900, color: 'var(--ink)', letterSpacing: '-.02em', whiteSpace: 'pre-line' }
+const sub: React.CSSProperties = { fontSize: 14, fontWeight: 500, color: 'var(--muted)', lineHeight: 1.6, whiteSpace: 'pre-line' }
 
 export default function Guide() {
   const navigate = useNavigate()
@@ -54,7 +57,7 @@ export default function Guide() {
       <div className="between" style={{ minHeight: 30 }}>
         <span />
         {!last && (
-          <button className="ghost" onClick={finish} style={{ color: 'var(--muted)', fontWeight: 700, padding: '4px 6px' }}>건너뛰기</button>
+          <button className="ghost" onClick={finish} style={{ color: 'var(--muted)', fontWeight: 700, padding: '4px 6px' }}>{t('guide.skip')}</button>
         )}
       </div>
 
@@ -64,16 +67,16 @@ export default function Guide() {
           <div>
             <img src="/icon-192.png" alt="FitMate" width={56} height={56} style={{ borderRadius: 16, display: 'block', marginBottom: 20 }} />
             <div className="num-font" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.1em', color: 'var(--accent)', marginBottom: 9 }}>FITMATE</div>
-            <h1 style={{ ...headline, fontSize: 30, lineHeight: 1.25 }}>운동 기록,<br />설명서 없이.</h1>
-            <p style={{ ...sub, margin: '15px 0 0' }}>계정도, 설명서도 필요 없어요.<br />탭 몇 번이면 오늘 운동이 기록돼요.</p>
+            <h1 style={{ ...headline, fontSize: 30, lineHeight: 1.25 }}>{t('guide.step0.title')}</h1>
+            <p style={{ ...sub, margin: '15px 0 0' }}>{t('guide.step0.sub')}</p>
           </div>
         )}
 
         {step === 1 && (
           <div>
-            <h1 style={{ ...headline, fontSize: 26, marginBottom: 24 }}>세 번이면 끝나요</h1>
+            <h1 style={{ ...headline, fontSize: 26, marginBottom: 24 }}>{t('guide.flowTitle')}</h1>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {FLOW.map((it) => (
+              {flowSteps().map((it) => (
                 <div key={it.title} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <span aria-hidden style={{
                     width: 34, height: 34, borderRadius: 11, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -98,10 +101,10 @@ export default function Guide() {
                 <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
               </svg>
             </span>
-            <h1 style={{ ...headline, fontSize: 26, lineHeight: 1.3 }}>기록은 이 폰에만<br />저장돼요</h1>
-            <p style={{ ...sub, margin: '15px 0 18px' }}>서버도 계정도 없어요. 폰을 바꿀 땐<br />설정에서 내보내 그대로 옮길 수 있어요.</p>
+            <h1 style={{ ...headline, fontSize: 26, lineHeight: 1.3 }}>{t('guide.step2.title')}</h1>
+            <p style={{ ...sub, margin: '15px 0 18px' }}>{t('guide.step2.sub')}</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {['계정 없음', '광고 없음', '완전 무료'].map((c) => (
+              {[t('guide.step2.chip1'), t('guide.step2.chip2'), t('guide.step2.chip3')].map((c) => (
                 <span key={c} style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', borderRadius: 9, padding: '7px 13px' }}>{c}</span>
               ))}
             </div>
@@ -110,8 +113,8 @@ export default function Guide() {
 
         {step === 3 && (
           <div>
-            <h1 style={{ ...headline, fontSize: 26, marginBottom: 6 }}>시작 전, 두 가지만</h1>
-            <p style={{ ...sub, margin: '0 0 18px' }}>나중에 설정에서 언제든 바꿀 수 있어요.</p>
+            <h1 style={{ ...headline, fontSize: 26, marginBottom: 6 }}>{t('guide.step3.title')}</h1>
+            <p style={{ ...sub, margin: '0 0 18px' }}>{t('guide.step3.sub')}</p>
             {settings && (
               <div className="menu-group" style={{ marginBottom: 0 }}>
                 <RecommendBodyLogToggles settings={settings} onPatch={patchSettings} />
@@ -124,7 +127,7 @@ export default function Guide() {
       {/* 페이지 점 */}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 0, marginBottom: 8 }}>
         {Array.from({ length: TOTAL }, (_, i) => (
-          <button key={i} aria-label={`${i + 1}단계`} onClick={() => setStep(i)} style={{
+          <button key={i} aria-label={t('guide.dotAria', { n: i + 1 })} onClick={() => setStep(i)} style={{
             padding: '12px 6px', minHeight: 0, border: 'none', boxShadow: 'none', background: 'transparent',
           }}>
             <span style={{
@@ -136,11 +139,11 @@ export default function Guide() {
       </div>
 
       <button className="primary block" style={{ minHeight: 54, fontSize: 16, fontWeight: 800 }} onClick={advance}>
-        {last ? '시작하기' : '다음'}
+        {last ? t('guide.start') : t('guide.next')}
       </button>
       {last && (
         <button className="ghost block" onClick={() => void tryDemo()} style={{ marginTop: 6, color: 'var(--muted)', fontWeight: 600 }}>
-          또는 1분 데모로 먼저 해보기
+          {t('guide.tryDemo')}
         </button>
       )}
     </div>

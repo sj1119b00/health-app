@@ -1,8 +1,16 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { t } from '../i18n'
 
 // "다른 앱 루틴 가져오기" 사용 설명서. 사진 → AI 프롬프트 → 붙여넣기 흐름을
 // 단계별 그림으로 안내한다. 앱 조작 단계는 실제 스크린샷, 외부(사진·챗봇) 단계는 일러스트.
+
+/** 가이드 스크린샷 경로. 지금은 언어 무관하게 ko 파일을 반환(en 파일이 아직 없음). */
+function guideImg(base: string): string {
+  // TODO(Task 16): en 스크린샷 준비되면 아래로 교체
+  // return getLang() === 'en' ? `/images/guide/${base}-en.png` : `/images/guide/${base}.png`
+  return `/images/guide/${base}.png`
+}
 
 const panel: CSSProperties = {
   border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden',
@@ -35,12 +43,16 @@ function Step({ n, title, desc, children }: { n: number; title: string; desc: Re
 
 // 다른 앱의 루틴 화면처럼 보이는 일러스트(사진 찍을 대상 예시)
 function OtherAppMock() {
-  const rows = [['벤치프레스', '60kg × 12 · 4세트'], ['인클라인 덤벨', '22.5kg × 12 · 3세트'], ['딥스', '맨몸 × 12 · 3세트']]
+  const rows = [
+    [t('import.guide.mock.row1Name'), t('import.guide.mock.row1Desc')],
+    [t('import.guide.mock.row2Name'), t('import.guide.mock.row2Desc')],
+    [t('import.guide.mock.row3Name'), t('import.guide.mock.row3Desc')],
+  ]
   return (
     <div style={{ ...panel, maxWidth: 230 }}>
       <div style={phoneTop}><span style={dot('#f87171')} /><span style={dot('#fbbf24')} /><span style={dot('#34d399')} /></div>
       <div style={{ padding: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8, color: 'var(--slate-600)' }}>오늘의 가슴 루틴</div>
+        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8, color: 'var(--slate-600)' }}>{t('import.guide.mock.otherAppTitle')}</div>
         {rows.map(([n, s]) => (
           <div key={n} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '7px 9px', marginBottom: 6, borderRadius: 9, background: 'var(--surface-50)' }}>
             <span style={{ fontSize: 12, fontWeight: 700 }}>{n}</span>
@@ -63,10 +75,11 @@ function ChatMock() {
           <div style={{ width: 92, height: 58, borderRadius: 10, background: 'var(--surface-50)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>🖼️</div>
           {/* 붙여넣은 프롬프트 */}
           <div style={{ background: 'var(--accent)', color: '#fff', borderRadius: '12px 12px 4px 12px', padding: '8px 11px', fontSize: 11, fontWeight: 600, lineHeight: 1.5 }}>
-            너는 내 헬스 루틴을 JSON으로… (복사한 프롬프트)
+            {t('import.guide.mock.promptPreview')}
           </div>
         </div>
         <div style={{ alignSelf: 'flex-start', maxWidth: '85%', background: 'var(--surface-50)', borderRadius: '12px 12px 12px 4px', padding: '8px 11px', fontFamily: 'var(--font-num)', fontSize: 10.5, color: 'var(--slate-600)', lineHeight: 1.5 }}>
+          {/* i18n-ok — 실제 AI 출력 예시(muscle은 언어와 무관하게 한국어 고정) */}
           {'{ "routines": [ { "name": "가슴", "exercises": [ … ] } ] }'}
         </div>
       </div>
@@ -78,14 +91,15 @@ function ChatMock() {
 function CopyAnswerMock() {
   return (
     <div style={{ ...panel, maxWidth: 250 }}>
-      <div style={phoneTop}><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--slate-400)' }}>AI 답변</span></div>
+      <div style={phoneTop}><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--slate-400)' }}>{t('import.guide.mock.aiAnswerLabel')}</span></div>
       <div style={{ padding: 12 }}>
         <div style={{ position: 'relative', background: 'var(--surface-50)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 11px', fontFamily: 'var(--font-num)', fontSize: 10.5, color: 'var(--slate-600)', lineHeight: 1.6 }}>
+          {/* i18n-ok — 실제 AI 출력 예시(muscle은 언어와 무관하게 한국어 고정) */}
           {'{ "routines": ['}<br />
           {'  { "name": "가슴", "exercises": ['}<br />
           {'    { "name": "벤치프레스", … }'}<br />
           {'  ] } ] }'}
-          <span style={{ position: 'absolute', right: 8, top: 8, background: 'var(--accent)', color: '#fff', borderRadius: 8, padding: '4px 9px', fontSize: 10, fontWeight: 800, fontFamily: 'Noto Sans KR' }}>복사 ⧉</span>
+          <span style={{ position: 'absolute', right: 8, top: 8, background: 'var(--accent)', color: '#fff', borderRadius: 8, padding: '4px 9px', fontSize: 10, fontWeight: 800, fontFamily: 'Noto Sans KR' }}>{t('import.guide.mock.copyBadge')}</span>
         </div>
       </div>
     </div>
@@ -105,49 +119,48 @@ export default function ImportRoutineGuide() {
   return (
     <div>
       <div className="topbar" style={{ marginBottom: 4 }}>
-        <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/import')}>‹</button>
-        <h1 className="title-lg">다른 앱 루틴 가져오기 · 사용법</h1>
+        <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/import')}>‹</button>
+        <h1 className="title-lg">{t('import.guide.pageTitle')}</h1>
       </div>
       <p className="small-muted" style={{ margin: '0 0 20px', lineHeight: 1.7 }}>
-        다른 운동앱에 있는 루틴을 <b>사진 한 장</b>으로 옮겨올 수 있어요. AI(챗GPT·Claude·Gemini)가 사진을 읽어 정리해 주고,
-        그 결과를 여기에 붙여넣기만 하면 끝이에요. 아래 순서대로 따라 해 보세요.
+        {t('import.guide.intro.pre')}<b>{t('import.guide.intro.bold')}</b>{t('import.guide.intro.post')}
       </p>
 
-      <Step n={1} title="다른 앱의 루틴을 사진으로 찍기"
-        desc={<>쓰던 운동앱에서 옮기고 싶은 루틴 화면을 <b>스크린샷</b>하거나 사진으로 찍어요. 운동 이름·무게·횟수·세트가 보이면 돼요.</>}>
+      <Step n={1} title={t('import.guide.step1.title')}
+        desc={<>{t('import.guide.step1.pre')}<b>{t('import.guide.step1.bold')}</b>{t('import.guide.step1.post')}</>}>
         <OtherAppMock />
       </Step>
 
-      <Step n={2} title="이 앱에서 ‘AI 프롬프트 복사’ 누르기"
-        desc={<>‘다른 앱 루틴 가져오기’ 화면에서 <b>① AI 프롬프트 복사</b> 버튼을 누르면, AI에게 줄 안내문이 통째로 복사돼요.</>}>
-        <Shot src="/images/guide/import-copy.png" alt="AI 프롬프트 복사 버튼 화면" />
+      <Step n={2} title={t('import.guide.step2.title')}
+        desc={<>{t('import.guide.step2.pre')}<b>{t('import.guide.step2.bold')}</b>{t('import.guide.step2.post')}</>}>
+        <Shot src={guideImg('import-copy')} alt={t('import.guide.step2.shotAlt')} />
       </Step>
 
-      <Step n={3} title="챗GPT·Claude·Gemini에 사진 + 프롬프트 보내기"
-        desc={<>AI 앱(또는 사이트)을 열고, <b>1번에서 찍은 사진</b>을 첨부한 뒤 <b>방금 복사한 프롬프트</b>를 붙여넣어 함께 보내요.</>}>
+      <Step n={3} title={t('import.guide.step3.title')}
+        desc={<>{t('import.guide.step3.pre')}<b>{t('import.guide.step3.bold1')}</b>{t('import.guide.step3.mid')}<b>{t('import.guide.step3.bold2')}</b>{t('import.guide.step3.post')}</>}>
         <ChatMock />
       </Step>
 
-      <Step n={4} title="AI가 준 답(JSON)을 전체 복사"
-        desc={<>AI가 <span className="num-font">{'{ "routines": … }'}</span> 같은 글을 줄 거예요. 그걸 <b>전체 선택해서 복사</b>해요. (코드블록 ``` 째로 복사해도 괜찮아요.)</>}>
+      <Step n={4} title={t('import.guide.step4.title')}
+        desc={<>{t('import.guide.step4.pre')}<span className="num-font">{'{ "routines": … }'}</span>{t('import.guide.step4.mid')}<b>{t('import.guide.step4.bold')}</b>{t('import.guide.step4.post')}</>}>
         <CopyAnswerMock />
       </Step>
 
-      <Step n={5} title="이 앱에 붙여넣고 ‘루틴 추가’"
-        desc={<>다시 이 앱으로 돌아와 칸에 <b>붙여넣기</b> 하고 <b>‘JSON으로 루틴 추가’</b>를 누르면, 루틴이 자동으로 만들어져요. 없는 운동은 새로 등록돼요.</>}>
-        <Shot src="/images/guide/import-paste.png" alt="JSON 붙여넣고 루틴 추가하는 화면" />
+      <Step n={5} title={t('import.guide.step5.title')}
+        desc={<>{t('import.guide.step5.pre')}<b>{t('import.guide.step5.bold1')}</b>{t('import.guide.step5.mid')}<b>{t('import.guide.step5.bold2')}</b>{t('import.guide.step5.post')}</>}>
+        <Shot src={guideImg('import-paste')} alt={t('import.guide.step5.shotAlt')} />
       </Step>
 
       <div style={{ background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', borderRadius: 14, padding: 14, marginTop: 4 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-press)', marginBottom: 6 }}>잘 안 될 때</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-press)', marginBottom: 6 }}>{t('import.guide.troubleTitle')}</div>
         <ul className="small-muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-          <li>AI가 설명을 길게 붙이면 “<b>설명 빼고 순수 JSON만 줘</b>”라고 다시 보내요.</li>
-          <li>무게·세트가 사진에 안 보이면 AI가 적당히 0·3으로 넣어요. 가져온 뒤 루틴 편집에서 고치면 돼요.</li>
+          <li>{t('import.guide.trouble1.pre')}<b>{t('import.guide.trouble1.bold')}</b>{t('import.guide.trouble1.post')}</li>
+          <li>{t('import.guide.trouble2')}</li>
         </ul>
       </div>
 
       <div className="spacer" />
-      <button className="primary block" onClick={() => navigate('/import')}>가져오기 화면으로</button>
+      <button className="primary block" onClick={() => navigate('/import')}>{t('import.guide.backCta')}</button>
     </div>
   )
 }

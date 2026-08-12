@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { isTourSeen, markTourSeen } from '../lib/tour'
+import { t } from '../i18n'
 
 export interface CoachStep {
   /** 강조할 요소의 data-tour 속성값. 없으면 화면 중앙 환영 카드. */
@@ -115,7 +116,7 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
 
   // document.body로 포털 → 화면 전환 중 변형된 조상의 영향 없이 항상 뷰포트 기준으로 고정된다.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="사용 안내">
+    <div role="dialog" aria-modal="true" aria-label={t('coach.aria')}>
       <div className={`coach-dim${spot ? '' : ' shade'}`} onClick={next} />
       {spot && <div className="coach-spot" style={spot} />}
       <div className={`coach-tip ${tipClass}`} style={tipStyle}>
@@ -124,8 +125,8 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
         <div className="coach-body">{step.body}</div>
         <div className="coach-foot">
           <span className="coach-count">{idx + 1}/{steps.length}</span>
-          <button className="ghost" onClick={finish}>안내 닫기</button>
-          <button className="primary" ref={nextBtnRef} onClick={next}>{isLast ? '완료' : '다음'}</button>
+          <button className="ghost" onClick={finish}>{t('common.dismissGuide')}</button>
+          <button className="primary" ref={nextBtnRef} onClick={next}>{isLast ? t('coach.done') : t('coach.next')}</button>
         </div>
       </div>
     </div>,

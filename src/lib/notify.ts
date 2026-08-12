@@ -1,6 +1,8 @@
 // 휴식 타이머 종료를 다른 앱을 보는 중에도 알리기 위한 시스템 알림.
 // 알림 탭 → 앱 복귀는 public/sw-notify.js(서비스워커)에서 처리한다.
 
+import { t } from '../i18n'
+
 const TAG = 'rest-timer'
 
 /** 사용자 제스처(운동 시작 탭)에서 호출. 아직 묻지 않았을 때만 권한을 요청한다. */
@@ -28,8 +30,8 @@ export async function notifyRestDone(): Promise<void> {
     const reg = await swReady()
     if (!reg) return
     if (document.visibilityState === 'visible') return // 기다리는 사이 이미 돌아왔으면 띡 소리로 충분
-    await reg.showNotification('휴식 끝! 💪', {
-      body: '다음 세트를 시작하세요. 누르면 앱으로 돌아가요.',
+    await reg.showNotification(t('notif.restDone.title'), {
+      body: t('notif.restDone.webBody'),
       tag: TAG, // 같은 태그면 알림이 쌓이지 않고 교체된다
       renotify: true, // 교체될 때도 소리/진동을 다시 울린다 (없으면 두 번째부터 무음)
       icon: 'icon-192.png',

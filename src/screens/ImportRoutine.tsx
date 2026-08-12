@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { importRoutinesJson } from '../repo'
-import { ROUTINE_IMPORT_PROMPT } from '../logic/routineImport'
+import { ROUTINE_IMPORT_PROMPT, ROUTINE_IMPORT_PROMPT_EN } from '../logic/routineImport'
+import { t, tn, getLang } from '../i18n'
 
 type Msg = { kind: 'ok' | 'err'; text: string; recover?: boolean }
 
@@ -10,23 +11,24 @@ export default function ImportRoutine() {
   const navigate = useNavigate()
   const [routineJson, setRoutineJson] = useState('')
   const [msg, setMsg] = useState<Msg | null>(null)
+  const prompt = getLang() === 'en' ? ROUTINE_IMPORT_PROMPT_EN : ROUTINE_IMPORT_PROMPT
 
   async function copyPrompt() {
     try {
-      await navigator.clipboard.writeText(ROUTINE_IMPORT_PROMPT)
-      setMsg({ kind: 'ok', text: '프롬프트를 복사했어요. 쓰던 AI에 붙여넣고 원하는 루틴을 말한 뒤, 받은 JSON을 아래 칸에 붙여넣으세요.' })
+      await navigator.clipboard.writeText(prompt)
+      setMsg({ kind: 'ok', text: t('import.copyOkMsg') })
     } catch {
-      setMsg({ kind: 'err', text: '복사에 실패했어요. 아래 "프롬프트 보기"를 펼쳐 직접 복사하세요.' })
+      setMsg({ kind: 'err', text: t('import.copyFailMsg') })
     }
   }
 
   async function importRoutines(text: string) {
     const json = text.trim()
-    if (!json) { setMsg({ kind: 'err', text: 'JSON을 붙여넣거나 파일을 선택하세요.' }); return }
+    if (!json) { setMsg({ kind: 'err', text: t('import.needJsonMsg') }); return }
     try {
       const n = await importRoutinesJson(json)
       setRoutineJson('')
-      setMsg({ kind: 'ok', text: `루틴 ${n}개를 가져왔어요.` })
+      setMsg({ kind: 'ok', text: tn('import.importedMsg', n) })
       navigate('/routines')
     } catch (err) {
       // 실패 시 "다음에 뭘 하면 되는지" 복구 안내까지 보여준다(JSON을 모르는 사용자 배려).
@@ -37,29 +39,28 @@ export default function ImportRoutine() {
   return (
     <div>
       <div className="topbar">
-        <button className="backbtn" aria-label="뒤로" onClick={() => navigate('/routines')}>‹</button>
-        <h1 className="title-lg">다른 앱 루틴 가져오기</h1>
+        <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/routines')}>‹</button>
+        <h1 className="title-lg">{t('import.pageTitle')}</h1>
       </div>
       <p className="small-muted" style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
-        다른 운동앱 루틴을 <b>사진으로 찍어</b> AI(챗GPT·Claude·Gemini)에게 주면, AI가 정리해 줘요.
-        그 결과를 아래에 붙여넣으면 루틴이 자동으로 만들어져요.
+        {t('import.intro.pre')}<b>{t('import.intro.bold')}</b>{t('import.intro.post')}
       </p>
       <button className="block" style={{ marginBottom: 14, background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', color: 'var(--accent-press)', fontWeight: 700 }}
-        onClick={() => navigate('/import/guide')}>📖 처음이라면? 사진으로 가져오는 법 보기</button>
-      <button className="block" onClick={() => void copyPrompt()}>① AI 프롬프트 복사</button>
+        onClick={() => navigate('/import/guide')}>{t('import.guideCta')}</button>
+      <button className="block" onClick={() => void copyPrompt()}>{t('import.copyPromptCta')}</button>
       <details style={{ marginTop: 8 }}>
-        <summary className="small-muted">프롬프트 보기</summary>
-        <pre style={{ whiteSpace: 'pre-wrap', fontSize: '.75rem', background: 'var(--surface-50)', padding: 10, borderRadius: 10, border: '1px solid var(--border)' }}>{ROUTINE_IMPORT_PROMPT}</pre>
+        <summary className="small-muted">{t('import.showPromptSummary')}</summary>
+        <pre style={{ whiteSpace: 'pre-wrap', fontSize: '.75rem', background: 'var(--surface-50)', padding: 10, borderRadius: 10, border: '1px solid var(--border)' }}>{prompt}</pre>
       </details>
       <div className="spacer" />
-      <textarea placeholder="② 여기에 AI가 준 JSON 붙여넣기 (```코드블록 그대로 붙여넣어도 돼요)" value={routineJson}
+      <textarea placeholder={t('import.jsonPlaceholder')} value={routineJson}
         onChange={(e) => setRoutineJson(e.target.value)}
         style={{ width: '100%', minHeight: 120, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--border)', fontFamily: 'inherit', boxSizing: 'border-box' }} />
       <div className="spacer" />
-      <button className="primary block" onClick={() => void importRoutines(routineJson)}>JSON으로 루틴 추가</button>
+      <button className="primary block" onClick={() => void importRoutines(routineJson)}>{t('import.addCta')}</button>
       <div className="spacer" />
       <label className="block" style={{ display: 'block' }}>
-        <span className="small-muted">또는 JSON 파일 선택</span>
+        <span className="small-muted">{t('import.orFileLabel')}</span>
         <input type="file" accept="application/json" style={{ marginTop: 6 }}
           onChange={async (e) => { const f = e.target.files?.[0]; if (f) await importRoutines(await f.text()) }} />
       </label>
@@ -74,9 +75,9 @@ export default function ImportRoutine() {
           <div>{msg.kind === 'ok' ? '✓ ' : '⚠ '}{msg.text}</div>
           {msg.recover && (
             <div style={{ marginTop: 8, color: 'var(--slate-600)', fontWeight: 500 }}>
-              <div>AI가 준 게 JSON 형식이 아닐 수 있어요. AI에게 <b>"설명 빼고 순수 JSON만 줘"</b>라고 다시 요청한 뒤 그 결과만 붙여넣어 보세요.</div>
+              <div>{t('import.recoverPre')}<b>{t('import.recoverBold')}</b>{t('import.recoverPost')}</div>
               <button className="block" style={{ marginTop: 9, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--accent)' }}
-                onClick={() => void copyPrompt()}>프롬프트 다시 복사</button>
+                onClick={() => void copyPrompt()}>{t('import.recopyCta')}</button>
             </div>
           )}
         </div>

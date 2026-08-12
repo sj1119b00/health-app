@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { hasOverlayPermission, requestOverlayPermission } from '../lib/restOverlayNative'
+import { t } from '../i18n'
 
 /**
  * '다른 앱 위에 표시'(오버레이) 권한이 없을 때만, 운동 화면에 켜기 안내를 띄운다.
@@ -28,12 +29,12 @@ export default function OverlayPermissionBanner() {
     <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, background: 'var(--accent-tint)' }}>
       <span aria-hidden style={{ fontSize: 18 }}>📌</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>쉬는 동안 타이머를 화면 위에</div>
-        <div className="small-muted" style={{ fontSize: 11 }}>유튜브·릴스를 봐도 휴식 초가 떠 있어요.</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{t('banner.overlay.title')}</div>
+        <div className="small-muted" style={{ fontSize: 11 }}>{t('banner.overlay.desc')}</div>
       </div>
       <button className="hchip" style={{ background: 'var(--accent)', color: '#fff' }}
-        onClick={() => void requestOverlayPermission()}>켜기</button>
-      <button className="hchip muted-chip" aria-label="안내 닫기" onClick={() => setDismissed(true)}>✕</button>
+        onClick={() => void requestOverlayPermission()}>{t('banner.turnOn')}</button>
+      <button className="hchip muted-chip" aria-label={t('common.dismissGuide')} onClick={() => setDismissed(true)}>✕</button>
     </div>
   )
 }
