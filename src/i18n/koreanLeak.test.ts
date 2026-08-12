@@ -44,16 +44,22 @@ function isStandaloneMarkerLine(line: string): boolean {
   return /^\s*(\{\s*)?\/\* i18n-ok|^\s*\/\/ i18n-ok/.test(line)
 }
 
+/** 마커 다음 면제를 최대 몇 줄까지 이어줄지 — 실사용 최대 블록(ImportRoutineGuide.tsx, 4줄)의 2배로 여유를 두되,
+ *  상한이 없으면 "{"로 시작하는 줄이 우연히 쭉 이어질 때(극단적으로는 파일 끝까지) 무관한 실제 누출까지
+ *  면제해버릴 수 있어 고정 상한으로 구조적으로 막는다. */
+const MARKER_CHAIN_MAX_LINES = 8
+
 /**
  * 단독 마커 줄 다음에 이어지는 "{...}" 형태의 JSX 표현식 줄들을 전부 면제 대상으로 모은다.
  * (ImportRoutineGuide.tsx의 AI 출력 예시처럼 마커 하나가 여러 줄의 데이터 블록을 커버하는 경우)
- * 첫 비-{ 줄에서 멈추므로 실제 태그·문구 줄로는 절대 번지지 않는다.
+ * 첫 비-{ 줄에서 멈추거나 MARKER_CHAIN_MAX_LINES에 닿으면 멈추므로 실제 태그·문구 줄로는 번지지 않는다.
  */
 function markerChainExemptLines(rawLines: string[], noBlockLines: string[]): Set<number> {
   const exempt = new Set<number>()
   for (let m = 0; m < rawLines.length; m++) {
     if (!isStandaloneMarkerLine(rawLines[m])) continue
-    for (let k = m + 1; k < noBlockLines.length && /^\s*\{/.test(noBlockLines[k]); k++) {
+    const limit = Math.min(noBlockLines.length, m + 1 + MARKER_CHAIN_MAX_LINES)
+    for (let k = m + 1; k < limit && /^\s*\{/.test(noBlockLines[k]); k++) {
       exempt.add(k)
     }
   }

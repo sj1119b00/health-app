@@ -40,6 +40,7 @@ vi.mock('@capacitor/core', () => ({
 // (정적 스캔이 소스를 지키고, 이건 렌더 결과를 지킨다 — 이중 방어)
 async function assertNoKorean(container: HTMLElement) {
   await new Promise((r) => setTimeout(r, 50)) // getSettings 등 초기 비동기 로드 대기
+  expect(container.textContent!.length).toBeGreaterThan(20) // 빈 렌더 공허 통과 방지 하한
   expect(container.textContent).not.toMatch(/[가-힣]/)
 }
 
