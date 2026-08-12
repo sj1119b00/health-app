@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import ExercisePicker from './ExercisePicker'
 import type { Exercise } from '../types'
 
+beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 const catalog: Exercise[] = [
@@ -141,5 +142,23 @@ describe('ExercisePicker', () => {
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({ name: '컨센트레이션 컬', muscle: '이두' }),
     )
+  })
+
+  it('en 모드: 영어 검색어로 영어 이름을 찾는다', () => {
+    localStorage.setItem('health:lang', 'en')
+    setup()
+    fireEvent.change(screen.getByLabelText('Search exercises'), { target: { value: 'bench' } })
+    expect(name('Bench Press')).toBeInTheDocument()
+    expect(name('Incline Bench Press')).toBeInTheDocument()
+    expect(name('Barbell Curl')).not.toBeInTheDocument()
+  })
+
+  it('ko 모드: 영어 검색 추가 후에도 초성(ㅂㅊ) 검색은 그대로 동작한다', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: 'ㅂㅊ' } })
+    expect(name('벤치프레스')).toBeInTheDocument()
+    expect(name('인클라인 벤치프레스')).toBeInTheDocument()
+    expect(name('바벨 컬')).not.toBeInTheDocument()
+    expect(name('백스쿼트')).not.toBeInTheDocument()
   })
 })

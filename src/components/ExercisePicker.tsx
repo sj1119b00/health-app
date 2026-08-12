@@ -1,8 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Exercise, Muscle, Equipment } from '../types'
-import { MUSCLES, EQUIPMENTS, EQUIPMENT_LABELS } from '../types'
-import { EXERCISE_INFO } from '../data/exerciseInfo'
+import { MUSCLES, EQUIPMENTS } from '../types'
+import { exInfo } from '../data/exerciseInfo'
+import { exName } from '../data/exerciseNamesEn'
 import { matchesQuery } from '../logic/chosung'
+import { t } from '../i18n'
+import { muscleLabel, equipLabel } from '../i18n/labels'
 
 interface Props {
   catalog: Exercise[]
@@ -32,7 +35,7 @@ function PickerSheet({ children, onClose }: { children: ReactNode; onClose: () =
 }
 
 /** 검색바 + 부위 칩으로 운동을 찾아 고르는 바텀시트. 없으면 그 자리에서 직접 추가까지. 추가·종목 변경 공용. */
-export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title = '운동 고르기', onCreate }: Props) {
+export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, title, onCreate }: Props) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | null>(null)
   const [equip, setEquip] = useState<Equipment | null>(null)
@@ -49,7 +52,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
       !excludeIds.has(e.id!)
       && (muscle === null || e.muscle === muscle)
       && (equip === null || e.equipment === equip)
-      && matchesQuery(e.name, q),
+      && (matchesQuery(e.name, q) || exName(e.name).toLowerCase().includes(q.trim().toLowerCase())),
     )
   }, [catalog, excludeIds, query, muscle, equip])
 
@@ -75,28 +78,28 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
       <PickerSheet onClose={onClose}>
       <div className="card" style={cardStyle}>
         <div className="between" style={{ marginBottom: 13 }}>
-          <span className="title-lg">직접 추가</span>
-          <button className="hchip muted-chip" onClick={() => setCreating(false)}>뒤로</button>
+          <span className="title-lg">{t('picker.create.title')}</span>
+          <button className="hchip muted-chip" onClick={() => setCreating(false)}>{t('common.back')}</button>
         </div>
-        <label className="field">운동 이름
-          <input autoFocus placeholder="예: 케이블 플라이" value={newName}
+        <label className="field">{t('picker.create.name')}
+          <input autoFocus placeholder={t('picker.create.namePh')} value={newName}
             onChange={(e) => setNewName(e.target.value)} />
         </label>
         <div className="spacer" />
         <div className="row">
-          <label className="field">부위
+          <label className="field">{t('picker.create.muscle')}
             <select value={newMuscle} onChange={(e) => setNewMuscle(e.target.value as Muscle)}>
-              {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
+              {MUSCLES.map((m) => <option key={m} value={m}>{muscleLabel(m)}</option>)}
             </select>
           </label>
-          <label className="field">장비
+          <label className="field">{t('picker.create.equip')}
             <select value={newEquip} onChange={(e) => setNewEquip(e.target.value as Equipment)}>
-              {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+              {EQUIPMENTS.map((eq) => <option key={eq} value={eq}>{equipLabel(eq)}</option>)}
             </select>
           </label>
         </div>
         <div className="spacer" />
-        <button className="primary block" onClick={submitCreate}>추가하고 담기</button>
+        <button className="primary block" onClick={submitCreate}>{t('picker.create.submit')}</button>
       </div>
       </PickerSheet>
     )
@@ -106,30 +109,30 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
     <PickerSheet onClose={onClose}>
     <div className="card" style={cardStyle}>
       <div className="between" style={{ marginBottom: 13 }}>
-        <span className="title-lg">{title}</span>
-        <button className="hchip muted-chip" onClick={onClose}>닫기</button>
+        <span className="title-lg">{title ?? t('picker.title')}</span>
+        <button className="hchip muted-chip" onClick={onClose}>{t('common.close')}</button>
       </div>
       <input
-        aria-label="운동 검색"
-        placeholder="운동 이름 검색 (예: 벤치, ㅂㅊ)"
+        aria-label={t('picker.aria.search')}
+        placeholder={t('picker.search.placeholder')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         style={{ width: '100%', marginBottom: 2 }}
       />
-      <div className="chips" role="group" aria-label="부위 필터">
+      <div className="chips" role="group" aria-label={t('picker.aria.muscleFilter')}>
         <button type="button" className={`chip${muscle === null ? ' on' : ''}`}
-          aria-pressed={muscle === null} onClick={() => setMuscle(null)}>전체</button>
+          aria-pressed={muscle === null} onClick={() => setMuscle(null)}>{t('picker.all')}</button>
         {MUSCLES.map((m) => (
           <button key={m} type="button" className={`chip${muscle === m ? ' on' : ''}`}
-            aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? null : m)}>{m}</button>
+            aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? null : m)}>{muscleLabel(m)}</button>
         ))}
       </div>
-      <div className="chips" role="group" aria-label="장비 필터">
+      <div className="chips" role="group" aria-label={t('picker.aria.equipFilter')}>
         <button type="button" className={`chip${equip === null ? ' on' : ''}`}
-          aria-pressed={equip === null} onClick={() => setEquip(null)}>전체 장비</button>
+          aria-pressed={equip === null} onClick={() => setEquip(null)}>{t('picker.allEquip')}</button>
         {EQUIPMENTS.map((eq) => (
           <button key={eq} type="button" className={`chip${equip === eq ? ' on' : ''}`}
-            aria-pressed={equip === eq} onClick={() => setEquip(equip === eq ? null : eq)}>{EQUIPMENT_LABELS[eq]}</button>
+            aria-pressed={equip === eq} onClick={() => setEquip(equip === eq ? null : eq)}>{equipLabel(eq)}</button>
         ))}
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -140,10 +143,10 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
               <button type="button" className="picker-item" onClick={() => onPick(e)}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-                  <span className="picker-name">{e.name}</span>
-                  <span className="small-muted">{e.muscle} · {EQUIPMENT_LABELS[e.equipment]}</span>
-                  {EXERCISE_INFO[e.name] && (
-                    <span className="small-muted" style={{ color: 'var(--slate-400)', fontWeight: 500 }}>{EXERCISE_INFO[e.name]}</span>
+                  <span className="picker-name">{exName(e.name)}</span>
+                  <span className="small-muted">{muscleLabel(e.muscle)} · {equipLabel(e.equipment)}</span>
+                  {exInfo(e.name) && (
+                    <span className="small-muted" style={{ color: 'var(--slate-400)', fontWeight: 500 }}>{exInfo(e.name)}</span>
                   )}
                 </span>
                 <span aria-hidden style={{ fontWeight: 700, fontSize: 19, color: 'var(--accent)', lineHeight: 1 }}>＋</span>
@@ -154,10 +157,10 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
       ) : (
         <p className="small-muted" style={{ margin: '12px 0 0' }}>
           {(muscle || equip)
-            ? '이 조건에 맞는 운동이 없어요. 필터를 바꿔보세요.'
+            ? t('picker.empty.filtered')
             : query.trim()
-              ? '찾는 운동이 없어요.'
-              : '검색하거나 부위로 골라보세요.'}
+              ? t('picker.empty.query')
+              : t('picker.empty.initial')}
         </p>
       )}
       </div>
@@ -170,7 +173,7 @@ export default function ExercisePicker({ catalog, excludeIds, onPick, onClose, t
           }}
           onClick={openCreate}
         >
-          {query.trim() ? `+ "${query.trim()}" 직접 추가` : '+ 목록에 없는 운동 직접 추가'}
+          {query.trim() ? t('picker.create.cta', { q: query.trim() }) : t('picker.create.ctaEmpty')}
         </button>
       )}
     </div>

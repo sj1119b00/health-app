@@ -1,3 +1,5 @@
+import { getLang } from '../i18n'
+
 // 운동별 한 줄 설명. 운동 고르기에서 비슷한 운동을 구분하도록 보여준다.
 // 카탈로그의 정확한 이름을 키로 쓴다(없는 운동은 부위·장비만 표시). 확실한 것만 적었고 점차 보강 가능.
 export const EXERCISE_INFO: Record<string, string> = {
@@ -65,4 +67,78 @@ export const EXERCISE_INFO: Record<string, string> = {
   '행잉 레그 레이즈': '매달려 다리를 올려 아랫배 강하게 자극',
   '러시안 트위스트': '좌우로 비틀어 옆구리(복사근) 자극',
   '케이블 크런치': '케이블 무게로 윗배를 강하게 자극',
+}
+
+// EXERCISE_INFO의 영어 번역. 키 집합은 EXERCISE_INFO와 동일해야 한다(completeness 테스트 참고).
+export const EXERCISE_INFO_EN: Record<string, string> = {
+  // 가슴
+  '벤치프레스': 'The classic chest press — a barbell push that works the whole chest',
+  '인클라인 벤치프레스': 'An incline press that emphasizes the upper chest',
+  '디클라인 벤치프레스': 'A decline press that emphasizes the lower chest',
+  '덤벨 벤치프레스': 'A dumbbell press with a deeper range of motion for the chest',
+  '인클라인 덤벨 프레스': 'Dumbbell press on an incline to target the upper chest',
+  '체스트 프레스 머신': 'A seated machine press for the chest (stable for beginners)',
+  '덤벨 플라이': 'Open and close the arms to stretch and target the outer chest',
+  '펙덱 플라이': 'Machine fly that brings the arms together for the inner chest (beginner-friendly)',
+  '케이블 크로스오버': 'Cross cables toward the center to hit the inner and lower chest',
+  '딥스': 'Lower and press back up to target the lower chest and triceps (bodyweight)',
+  '푸쉬업': 'The classic bodyweight chest press from the floor',
+  // 등
+  '데드리프트': 'Lift a barbell from the floor — a full posterior-chain move for back and legs',
+  '바벨 로우': 'Hinge forward and row a barbell to build back thickness',
+  '덤벨 로우': 'Row a dumbbell one arm at a time to target the back',
+  '랫풀다운': 'Pull a bar down from overhead to target back width (lats)',
+  '와이드 그립 랫풀다운': 'A wide grip that emphasizes the outer lats',
+  '시티드 케이블 로우': 'Seated cable row that targets the mid-back',
+  '풀업': 'Hang and pull yourself up — a bodyweight back staple',
+  '친업': 'A pull-up with palms facing you (more biceps involvement)',
+  '바벨 슈러그': 'Shrug the shoulders up to target the traps',
+  // 어깨
+  '오버헤드 프레스(바벨)': 'The classic shoulder press — pressing a barbell overhead',
+  '덤벨 숄더 프레스': 'Press dumbbells overhead for the shoulders',
+  '아놀드 프레스': 'A rotating press that hits the front and side delts',
+  '사이드 레터럴 레이즈': 'Raise the arms out to the side to target the side delts (width)',
+  '프론트 레이즈': 'Raise the arms forward to target the front delts',
+  '벤트오버 리어 델트 레이즈': 'Hinge forward and raise the arms out to target the rear delts',
+  '페이스풀': 'Pull toward the face to hit the rear delts and improve posture',
+  // 이두
+  '바벨 컬': 'Curl a barbell to target the whole biceps',
+  '덤벨 컬': 'Curl dumbbells to target the biceps',
+  '해머 컬': 'A neutral-grip curl that targets the biceps and forearms',
+  '프리처 컬': 'Arm braced on a pad to isolate the lower biceps',
+  '컨센트레이션 컬': 'A focused one-arm curl for the biceps peak',
+  // 삼두
+  '클로즈그립 벤치프레스': 'A close-grip bench press that targets the triceps',
+  '라잉 트라이셉스 익스텐션': 'Lying extension that targets the triceps (skull crusher)',
+  '오버헤드 덤벨 익스텐션': 'Extend overhead to target the long head of the triceps',
+  '케이블 푸쉬다운': 'Push a cable down to target the triceps',
+  '로프 푸쉬다운': 'Spread the rope apart while pushing down to hit the outer triceps',
+  '벤치 딥스': 'Lower yourself between benches to target the triceps (bodyweight)',
+  // 하체
+  '백스쿼트': 'The classic squat — bar on your back, sit down and stand up',
+  '프론트 스쿼트': 'Bar racked in front to emphasize the quads',
+  '고블릿 스쿼트': 'A beginner-friendly squat holding a single dumbbell',
+  '루마니안 데드리프트': 'Hips back with a soft knee bend to target hamstrings and glutes',
+  '런지': 'Step forward to target the thighs and glutes',
+  '불가리안 스플릿 스쿼트': 'Rear foot elevated to focus the work on one leg',
+  '힙 쓰러스트': 'Drive the hips up to isolate the glutes',
+  '레그 프레스': 'A seated machine leg press (stable)',
+  '핵 스쿼트': 'A stable machine squat that targets the quads',
+  '레그 익스텐션': 'Seated knee extension that targets the quads',
+  '레그 컬': 'Curl the knee to target the hamstrings',
+  '카프 레이즈': 'Raise the heels to target the calves',
+  '맨몸 스쿼트': 'The basic bodyweight squat',
+  // 복근
+  '플랭크': 'Hold a plank to brace the whole core (bodyweight)',
+  '크런치': 'Curl the torso to target the upper abs',
+  '레그 레이즈': 'Raise the legs to target the lower abs',
+  '행잉 레그 레이즈': 'Hang and raise the legs for intense lower-ab work',
+  '러시안 트위스트': 'Twist side to side to target the obliques',
+  '케이블 크런치': 'Cable-loaded crunch for intense upper-ab work',
+}
+
+/** 픽커 보조설명. en 번역이 없으면 숨기는 대신 ko를 보여준다(정보 손실 방지). */
+export function exInfo(name: string): string | undefined {
+  if (getLang() === 'en') return EXERCISE_INFO_EN[name] ?? EXERCISE_INFO[name]
+  return EXERCISE_INFO[name]
 }
