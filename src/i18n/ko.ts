@@ -5,6 +5,7 @@ export const ko = {
   'common.cancel': '취소',
   'common.close': '닫기',
   'common.back': '뒤로',
+  'common.bodyweight': '맨몸',
   'test.hello': '안녕, {name}', // i18n.test 전용 — 스윕 끝나도 지우지 말 것
   'test.sets': '{n}세트',
   'settings.language': '언어 / Language',
@@ -32,6 +33,16 @@ export const ko = {
   'picker.create.submit': '추가하고 담기',
   'picker.create.cta': '+ "{q}" 직접 추가',
   'picker.create.ctaEmpty': '+ 목록에 없는 운동 직접 추가',
+  'history.title.fallback': '운동 기록',
+  'history.exercise.fallback': '운동',
+  'history.title.more': '{name} 외 {n}건',
+  'history.delta.first': '첫 기록',
+  'history.delta.flat': '유지',
+  'history.period.1m': '1개월',
+  'history.period.3m': '3개월',
+  'history.period.6m': '6개월',
+  'history.period.all': '전체',
+  'unit.repsN': '{n}회',
 } as const
 
 export type MsgKey = keyof typeof ko

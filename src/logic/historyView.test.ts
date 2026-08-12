@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import {
   dowKr, monthDayLabel, shortMonthDay, sessionTitle, sessionSummary,
-  periodCutoff, filterByPeriod,
+  periodCutoff, filterByPeriod, periodLabel,
   topWeightOf, buildExerciseGroups, lineChartGeometry,
   buildPartGroups, buildBodySeries, bodyChartGeometry,
 } from './historyView'
@@ -194,5 +194,40 @@ describe('buildPartGroups', () => {
     expect(chest.sessions[0].dateMini).toBe('6/2')
     // 부위 순서: 최근 수행 먼저(가슴 6/16 > 하체 6/14)
     expect(g[0].muscle).toBe('가슴')
+  })
+})
+
+describe('en/lb 표시 문자열', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('periodLabel: ko는 원문 그대로, en은 축약형', () => {
+    expect(periodLabel('1개월')).toBe('1개월')
+    localStorage.setItem('health:lang', 'en')
+    expect(periodLabel('1개월')).toBe('1M')
+    expect(periodLabel('전체')).toBe('All')
+  })
+
+  it('sessionTitle: en에서도 이름은 ko 캐논 유지, 개수만 영문', () => {
+    localStorage.setItem('health:lang', 'en')
+    const s = sess({ entries: [
+      { exerciseId: 1, targetWeight: 60, targetReps: 10, targetSets: 3, sets: [] },
+      { exerciseId: 2, targetWeight: 90, targetReps: 8, targetSets: 4, sets: [] },
+      { exerciseId: 2, targetWeight: 90, targetReps: 8, targetSets: 4, sets: [] },
+    ] })
+    expect(sessionTitle(s, routines, ex)).toBe('벤치프레스 +2 more')
+  })
+
+  it('buildExerciseGroups: en+lb에서 delta·chips가 lb 변환+영문 단위', () => {
+    localStorage.setItem('health:lang', 'en')
+    localStorage.setItem('health:unit', 'lb')
+    const exs: Exercise[] = [{ id: 1, name: '벤치프레스', equipment: 'freeweight', muscle: '가슴', incrementKg: 2.5 }]
+    const mk = (id: number, date: string, sets: SetRecord[]): Session =>
+      ({ id, routineId: 0, date, note: '', entries: [{ exerciseId: 1, targetWeight: 60, targetReps: 10, targetSets: sets.length, sets }] })
+    const g = buildExerciseGroups([
+      mk(2, '2026-06-16T09:00', [{ status: 'done', weight: 62.5, reps: 9 }]),
+      mk(1, '2026-06-05T09:00', [{ status: 'done', weight: 60, reps: 10 }]),
+    ], exs)
+    expect(g[0].delta).toBe('▲ +5.5lb')
+    expect(g[0].sessions[1].chips[0].w).toBe('132.3lb')
   })
 })

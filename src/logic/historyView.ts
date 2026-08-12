@@ -1,10 +1,24 @@
 import { FREE_ROUTINE_ID, setVolume, type Session, type Exercise, type Routine, type SetRecord, type Muscle, type BodyMetric } from '../types'
 import { sessionDateKey } from './calendar'
+import { t, tn, type MsgKey } from '../i18n'
+import { fmtWeight, kgToDisplay } from '../lib/weight'
+import { dowLabel, monthDayLabel, shortMonthDay } from '../lib/dateFmt'
 
 // 기록 화면(날짜별/운동별/부위별/신체) 표시용 순수 계산. 모두 기기 로컬 시간대 기준.
 
-export type Period = '1개월' | '3개월' | '6개월' | '전체'
-export const PERIODS: Period[] = ['1개월', '3개월', '6개월', '전체']
+export type Period = '1개월' | '3개월' | '6개월' | '전체' // i18n-ok — 저장·비교값, 표시는 periodLabel()
+export const PERIODS: Period[] = ['1개월', '3개월', '6개월', '전체'] // i18n-ok — 위와 동일
+
+const PERIOD_KEY: Record<Period, MsgKey> = {
+  '1개월': 'history.period.1m', // i18n-ok
+  '3개월': 'history.period.3m', // i18n-ok
+  '6개월': 'history.period.6m', // i18n-ok
+  '전체': 'history.period.all', // i18n-ok
+}
+/** 기간 선택값의 표시 문자열(ko: 1개월/3개월/6개월/전체, en: 1M/3M/6M/All). */
+export function periodLabel(p: Period): string {
+  return t(PERIOD_KEY[p])
+}
 
 export interface SessionSummary { sets: number; volume: number }
 
@@ -40,15 +54,13 @@ export interface ChartPoint {
 }
 export interface ChartGeometry { wLine: string; rLine: string; pts: ChartPoint[] }
 
-const DOW = ['일', '월', '화', '수', '목', '금', '토']
+export { monthDayLabel, shortMonthDay }
 
 /** 'YYYY-MM-DD' → 로컬 Date(자정) */
 function parseKey(k: string): Date {
   return new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10))
 }
-export function dowKr(dateKey: string): string { return DOW[parseKey(dateKey).getDay()] }
-export function monthDayLabel(dateKey: string): string { return `${+dateKey.slice(5, 7)}월 ${+dateKey.slice(8, 10)}일` }
-export function shortMonthDay(dateKey: string): string { return `${+dateKey.slice(5, 7)}/${+dateKey.slice(8, 10)}` }
+export function dowKr(dateKey: string): string { return dowLabel(parseKey(dateKey).getDay()) }
 
 /** 요약 카드 제목: 루틴 있으면 루틴명, 없으면(자유운동·삭제된 루틴) "첫 운동 외 N건". */
 export function sessionTitle(session: Session, routines: Routine[], exercises: Exercise[]): string {
@@ -57,10 +69,10 @@ export function sessionTitle(session: Session, routines: Routine[], exercises: E
     if (r) return r.name
   }
   const first = session.entries[0]
-  if (!first) return '운동 기록'
-  const name = exercises.find((e) => e.id === first.exerciseId)?.name ?? '운동'
+  if (!first) return t('history.title.fallback')
+  const name = exercises.find((e) => e.id === first.exerciseId)?.name ?? t('history.exercise.fallback')
   const more = session.entries.length - 1
-  return more > 0 ? `${name} 외 ${more}건` : name
+  return more > 0 ? tn('history.title.more', more, { name }) : name
 }
 
 /** 그날 세션의 총 세트·총 볼륨(건너뛴 세트 제외, 드롭세트는 합산). */
@@ -124,25 +136,27 @@ export function buildExerciseGroups(sessions: Session[], exercises: Exercise[]):
   }
   const groups: (ExGroup & { lastKey: string })[] = []
   for (const [exerciseId, recs] of map) {
+    // name은 저장된 한국어 원본을 그대로 둔다(exName 미적용) — 정렬·검색 로직과 화면 표시를 분리하기 위해서다.
+    // en 화면에서의 영어 표시 변환은 화면 렌더 쪽(Task 9)이 exName()으로 처리한다.
     const name = exercises.find((e) => e.id === exerciseId)?.name ?? '운동'
     const tops = recs.map((r) => topSet(r.sets))
     // 맨몸 운동(무게 0)은 무게로 증감을 낼 수 없으니 횟수 기준으로 증감·최고를 표시한다.
     const allBw = tops.every((t) => t.weight <= 0)
     const maxW = Math.max(0, ...tops.map((t) => t.weight))
     const maxR = Math.max(0, ...tops.map((t) => t.reps))
-    let delta = '첫 기록'
+    let delta = t('history.delta.first')
     let deltaKind: DeltaKind = 'first'
     if (recs.length > 1) {
       if (allBw) {
         const dr = tops[tops.length - 1].reps - tops[0].reps
-        if (dr > 0) { delta = `▲ +${dr}회`; deltaKind = 'up' }
-        else if (dr < 0) { delta = `▼ ${dr}회`; deltaKind = 'down' }
-        else { delta = '유지'; deltaKind = 'flat' }
+        if (dr > 0) { delta = `▲ +${tn('unit.repsN', dr)}`; deltaKind = 'up' }
+        else if (dr < 0) { delta = `▼ ${tn('unit.repsN', dr)}`; deltaKind = 'down' }
+        else { delta = t('history.delta.flat'); deltaKind = 'flat' }
       } else {
         const diff = Math.round((tops[tops.length - 1].weight - tops[0].weight) * 10) / 10
-        if (diff > 0) { delta = `▲ +${diff}kg`; deltaKind = 'up' }
-        else if (diff < 0) { delta = `▼ ${diff}kg`; deltaKind = 'down' }
-        else { delta = '유지'; deltaKind = 'flat' }
+        if (diff > 0) { delta = `▲ +${fmtWeight(diff)}`; deltaKind = 'up' }
+        else if (diff < 0) { delta = `▼ ${fmtWeight(diff)}`; deltaKind = 'down' }
+        else { delta = t('history.delta.flat'); deltaKind = 'flat' }
       }
     }
     const points: ExTrendPoint[] = recs.map((r, i) => ({
@@ -157,8 +171,8 @@ export function buildExerciseGroups(sessions: Session[], exercises: Exercise[]):
         dateShort: monthDayLabel(sessionDateKey(r.date)),
         dow: dowKr(sessionDateKey(r.date)),
         chips: r.sets.filter((x) => x.status !== 'skipped').map((x) => ({
-          w: x.weight > 0 ? `${x.weight}kg` : '맨몸',
-          r: `${x.reps}회`,
+          w: x.weight > 0 ? fmtWeight(x.weight) : t('common.bodyweight'),
+          r: tn('unit.repsN', x.reps),
           top: x.weight > 0 && x.weight === tw,
           skipped: false,
         })),
@@ -166,7 +180,7 @@ export function buildExerciseGroups(sessions: Session[], exercises: Exercise[]):
     })
     groups.push({
       exerciseId, name, count: recs.length,
-      best: allBw ? `${maxR}회` : `${maxW}kg`,
+      best: allBw ? tn('unit.repsN', maxR) : fmtWeight(maxW),
       delta, deltaKind, points, sessions: sessionRows,
       lastKey: sessionDateKey(recs[recs.length - 1].date),
     })
@@ -191,7 +205,7 @@ export function lineChartGeometry(points: ExTrendPoint[]): ChartGeometry {
     const x = n > 1 ? Math.round(padL + (i * span) / (n - 1)) : Math.round(W / 2)
     const wy = mapY(p.weight, wMin, wMax, 28, 60)
     const ry = mapY(p.reps, rMin, rMax, 104, 136)
-    return { x, wy, ry, wyLabel: wy - 9, ryLabel: ry + 16, wLabel: p.bw ? '맨몸' : `${p.weight}`, rLabel: `${p.reps}`, dateLabel: p.dateLabel }
+    return { x, wy, ry, wyLabel: wy - 9, ryLabel: ry + 16, wLabel: p.bw ? t('common.bodyweight') : String(kgToDisplay(p.weight)), rLabel: `${p.reps}`, dateLabel: p.dateLabel }
   })
   return {
     wLine: pts.map((p) => `${p.x},${p.wy}`).join(' '),
