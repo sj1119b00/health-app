@@ -3,6 +3,8 @@
 // App에 마운트된 <AppDialog />가 큐의 맨 앞 요청을 시트로 렌더한다.
 // 연속 호출(확인 → 결과 알림 등)을 위해 큐로 순서 보장.
 
+import { t } from '../i18n'
+
 export interface AppDialogRequest {
   kind: 'confirm' | 'alert'
   /** 시트 제목(질문/핵심 한 줄). 항상 호출부에서 채운다. */
@@ -36,7 +38,7 @@ export function appConfirm(title: string, opts: ConfirmOptions = {}): Promise<bo
   return new Promise((resolve) =>
     push({
       kind: 'confirm', title, message: opts.message,
-      confirmText: opts.confirmText ?? '확인', cancelText: opts.cancelText ?? '취소',
+      confirmText: opts.confirmText ?? t('common.confirm'), cancelText: opts.cancelText ?? t('common.cancel'),
       danger: opts.danger ?? false, resolve,
     }))
 }
@@ -46,7 +48,7 @@ export function appAlert(title: string, opts: { message?: string; confirmText?: 
   return new Promise((resolve) =>
     push({
       kind: 'alert', title, message: opts.message,
-      confirmText: opts.confirmText ?? '확인', cancelText: '',
+      confirmText: opts.confirmText ?? t('common.confirm'), cancelText: '',
       danger: false, resolve: () => resolve(),
     }))
 }

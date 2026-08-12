@@ -21,7 +21,7 @@ export function snapshotFileName(now: Date): string {
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')
   const d = String(now.getDate()).padStart(2, '0')
-  return `FitMate-백업-${y}-${m}-${d}.json`
+  return `FitMate-백업-${y}-${m}-${d}.json` // i18n-ok: 폰 파일명 규칙 고정(복원 호환성, 이관 금지)
 }
 
 export type DriveIssue = 'pending' | 'reauth' | 'quota'

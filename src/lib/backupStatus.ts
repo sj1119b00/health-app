@@ -1,4 +1,5 @@
 import type { BackupTimes, DriveIssue } from '../logic/backupPolicy'
+import { t, tn } from '../i18n'
 
 const KEY = 'health:lastBackupAt'
 
@@ -13,11 +14,11 @@ export function getLastBackupAt(): string | null {
 
 /** 백업 섹션에 작게 표시할 라벨. */
 export function backupAgeLabel(lastIso: string | null, now: Date = new Date()): string {
-  if (!lastIso) return '아직 안 함'
-  const t = new Date(lastIso).getTime()
-  if (Number.isNaN(t)) return '아직 안 함'
-  const days = Math.floor((now.getTime() - t) / 86_400_000)
-  return days <= 0 ? '오늘' : `${days}일 전`
+  if (!lastIso) return t('backup.age.never')
+  const at = new Date(lastIso).getTime()
+  if (Number.isNaN(at)) return t('backup.age.never')
+  const days = Math.floor((now.getTime() - at) / 86_400_000)
+  return days <= 0 ? t('backup.age.today') : tn('backup.age.daysAgo', days)
 }
 
 const KEY_SNAPSHOT = 'health:lastSnapshotAt'

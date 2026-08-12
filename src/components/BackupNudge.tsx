@@ -11,6 +11,7 @@ import { connectDrive, isDriveAvailable, isDriveConnected } from '../lib/googleA
 import { exportAll } from '../repo'
 import { uploadDriveBackup } from '../lib/driveBackup'
 import { appAlert } from '../lib/dialog'
+import { t } from '../i18n'
 
 /** 홈 백업 안내 카드: 첫 자동저장 안내, 드라이브 이슈, 또는 "백업 7일 경과" 넛지. 조건이 아니면 null. */
 export default function BackupNudge({ sessions, now }: { sessions: Session[]; now: Date }) {
@@ -23,7 +24,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
     const outcome = await downloadBackupFile(now)
     rerender() // 성공했으면 넛지가 사라지고, 아니면 그대로 남는다
     // 취소는 사용자가 알고 한 일이라 조용히. 오류는 알려야 백업했다고 오해하지 않는다.
-    if (outcome === 'failed') await appAlert('내보내기를 못 했어요', { message: '설정 > 데이터 내보내기의 "복사하기"로 옮겨 주세요.' })
+    if (outcome === 'failed') await appAlert(t('backup.exportFailTitle'), { message: t('backup.nudgeExportFailMsg') })
   }
 
   const firstSessionAt = sessions.length
@@ -45,9 +46,9 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
   if (notice.startsWith('drive-') && snoozedUntil != null && now.getTime() < new Date(snoozedUntil).getTime()) return null
 
   if (notice === 'drive-pending' || notice === 'drive-reauth' || notice === 'drive-quota') {
-    const text = notice === 'drive-pending' ? '드라이브 백업이 밀려 있어요'
-      : notice === 'drive-reauth' ? '드라이브 연결이 풀렸어요'
-      : '드라이브 용량이 부족해요 — 공간을 비워 주세요'
+    const text = notice === 'drive-pending' ? t('drive.notice.pending')
+      : notice === 'drive-reauth' ? t('drive.notice.reauth')
+      : t('drive.notice.quota')
     const action = async () => {
       if (busy) return
       setBusy(true)
@@ -55,7 +56,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
         if (notice === 'drive-reauth') {
           const acct = await connectDrive()
           if (acct) { clearDriveIssue(); rerender() }
-          else await appAlert('연결에 실패했어요', { message: '팝업이 차단됐는지 확인해 주세요.' })
+          else await appAlert(t('drive.connectFailTitle'), { message: t('drive.connectFailMsg') })
         } else {  // drive-pending (quota has no button)
           const json = JSON.stringify(await exportAll())
           await uploadDriveBackup(json, new Date(), true)
@@ -69,10 +70,10 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
         <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--slate-600)' }}>{text}</span>
         {notice !== 'drive-quota' && (
           <button className="hchip" style={{ background: 'var(--accent)', color: '#fff' }} onClick={() => void action()} disabled={busy}>
-            {notice === 'drive-reauth' ? '다시 연결' : '지금 백업'}
+            {notice === 'drive-reauth' ? t('drive.reconnectCta') : t('drive.backupNowCta')}
           </button>
         )}
-        <button aria-label="닫기" className="hchip muted-chip" onClick={() => { snoozeNudge(now, 1); rerender() }}>✕</button>
+        <button aria-label={t('common.close')} className="hchip muted-chip" onClick={() => { snoozeNudge(now, 1); rerender() }}>✕</button>
       </div>
     )
   }
@@ -82,9 +83,9 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
       <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
         <span style={{ fontSize: 18 }}>✅</span>
         <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--slate-600)' }}>
-          이제 운동을 끝낼 때마다 기록이 폰에 자동 백업돼요. 설정 › 데이터에서 확인할 수 있어요.
+          {t('backup.firstSnapshotMsg')}
         </span>
-        <button className="hchip muted-chip" onClick={() => { markSnapshotNoticeShown(); rerender() }}>확인</button>
+        <button className="hchip muted-chip" onClick={() => { markSnapshotNoticeShown(); rerender() }}>{t('common.confirm')}</button>
       </div>
     )
   }
@@ -92,20 +93,20 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <div className="between" style={{ alignItems: 'flex-start' }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>백업한 지 7일이 지났어요</span>
-        <button aria-label="닫기" onClick={() => { snoozeNudge(now); rerender() }}
+        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{t('backup.staleTitle')}</span>
+        <button aria-label={t('common.close')} onClick={() => { snoozeNudge(now); rerender() }}
           style={{ background: 'none', border: 'none', padding: '4px 6px', margin: '-4px -6px', fontSize: 15, fontWeight: 700, color: 'var(--slate-400)' }}>✕</button>
       </div>
       <p className="small-muted" style={{ margin: '4px 0 10px' }}>
-        폰이 바뀌거나 문제가 생겨도 기록을 지키려면 백업해 두세요.
+        {t('backup.staleHint')}
       </p>
       <button className="primary block" onClick={() => { void doExport() }}>
-        지금 내보내기
+        {t('backup.exportNowCta')}
       </button>
       {isDriveAvailable() && !isDriveConnected() && (
         <button className="block" onClick={() => navigate('/settings')}
           style={{ marginTop: 6, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--accent)' }}>
-          ☁️ 드라이브 연동하면 자동으로 백업돼요
+          {t('drive.linkPitch')}
         </button>
       )}
     </div>

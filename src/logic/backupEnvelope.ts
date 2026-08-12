@@ -1,4 +1,5 @@
 import { CURRENT_BACKUP_VERSION } from './backup'
+import { t } from '../i18n'
 
 export const ENVELOPE_FORMAT = 'fitmate-drive-backup'
 export const ENVELOPE_VERSION = 1
@@ -68,11 +69,11 @@ export async function sealBackup(plainJson: string, key: Uint8Array, now: Date =
 /** 봉투 JSON을 열어 평문 백업 JSON을 돌려준다. 실패는 kind로 구분된 EnvelopeError. */
 export async function openBackup(envelopeJson: string, key: Uint8Array): Promise<string> {
   let env: Record<string, unknown>
-  try { env = JSON.parse(envelopeJson) } catch { throw new EnvelopeError('format', '백업 파일이 아니에요') }
+  try { env = JSON.parse(envelopeJson) } catch { throw new EnvelopeError('format', t('backup.envelope.notBackupFile')) }
   if (env == null || typeof env !== 'object' || env.format !== ENVELOPE_FORMAT)
-    throw new EnvelopeError('format', '백업 파일이 아니에요')
+    throw new EnvelopeError('format', t('backup.envelope.notBackupFile'))
   if (typeof env.envelopeVersion !== 'number' || env.envelopeVersion > ENVELOPE_VERSION)
-    throw new EnvelopeError('newer', '더 최신 버전 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.')
+    throw new EnvelopeError('newer', t('backup.envelope.tooNew'))
   try {
     const plain = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: fromB64(String(env.iv)) as BufferSource },
@@ -82,6 +83,6 @@ export async function openBackup(envelopeJson: string, key: Uint8Array): Promise
     const bytes = await decompress(new Uint8Array(plain), env.compressed === 'gzip' ? 'gzip' : 'none')
     return new TextDecoder().decode(bytes)
   } catch {
-    throw new EnvelopeError('decrypt', '백업 파일을 열 수 없어요 (손상되었거나 형식이 달라요)')
+    throw new EnvelopeError('decrypt', t('backup.envelope.decryptFail'))
   }
 }

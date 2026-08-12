@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { getDriveUser } from './driveApi'
 import { clearDriveIssue } from './backupStatus'
+import { t } from '../i18n'
 
 // 구글 드라이브 백업용 OAuth 웹 클라이언트 ID.
 // 공개값이고 승인된 도메인(health-app-coral-six.vercel.app / localhost)에서만 동작하도록
@@ -31,7 +32,7 @@ function loadGis(): Promise<void> {
     s.src = 'https://accounts.google.com/gsi/client'
     s.async = true
     s.onload = () => resolve()
-    s.onerror = () => { gisLoading = null; reject(new Error('GIS 로드 실패')) }
+    s.onerror = () => { gisLoading = null; reject(new Error(t('drive.gisLoadError'))) }
     document.head.appendChild(s)
   })
   return gisLoading

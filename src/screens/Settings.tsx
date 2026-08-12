@@ -11,7 +11,8 @@ import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
 import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon, CloudIcon, GlobeIcon, WeightUnitIcon } from '../components/icons'
-import { getLang, chooseLang, t } from '../i18n'
+import { getLang, chooseLang, t, tn } from '../i18n'
+import { goalLabel } from '../i18n/labels'
 import { getUnit, saveUnit } from '../lib/weight'
 import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt, getDriveBackupAt, getDriveIssue } from '../lib/backupStatus'
@@ -22,10 +23,10 @@ import { uploadDriveBackup, listDriveBackups, downloadDriveBackup, getLastDriveE
 import type { DriveFile } from '../lib/driveApi'
 
 // 목표별 보조 라벨(예: "72% · 10회") — 세그먼트 컨트롤의 작은 설명줄.
-const GOAL_DETAIL: Record<TrainingGoal, string> = {
-  hypertrophy: '72% · 10회',
-  strength: '85% · 5회',
-  endurance: '60% · 15회',
+function goalDetailText(g: TrainingGoal): string {
+  if (g === 'strength') return t('settings.goalDetail.strength')
+  if (g === 'endurance') return t('settings.goalDetail.endurance')
+  return t('settings.goalDetail.hypertrophy')
 }
 
 // 펼쳐지는 데이터 패널의 공통 박스
@@ -36,9 +37,9 @@ const panelBox: CSSProperties = {
 
 // 드라이브 백업 실패 사유를 사용자 문구로. issue가 null이면(성공/미시도) 호출부에서 부르지 않는다.
 function driveIssueMessage(issue: ReturnType<typeof getDriveIssue>): string {
-  if (issue === 'quota') return '드라이브 용량이 부족해요. 드라이브 공간을 비우고 다시 시도해 주세요.'
-  if (issue === 'reauth') return '드라이브 연결이 풀렸어요. 다시 연결해 주세요.'
-  return '백업하지 못했어요. 잠시 후 다시 시도해 주세요.'
+  if (issue === 'quota') return t('drive.issue.quota')
+  if (issue === 'reauth') return t('drive.issue.reauth')
+  return t('drive.issue.default')
 }
 
 // 설정 = 진짜 환경설정만. 기능 진입점은 각 소속 화면(루틴 탭·기록 신체 탭)으로 옮겼다.
@@ -78,7 +79,7 @@ export default function Settings() {
     const outcome = await downloadBackupFile()
     setLastBackup(getLastBackupAt())
     // 취소는 사용자가 알고 한 일이라 조용히. 오류는 알려야 백업했다고 오해하지 않는다.
-    if (outcome === 'failed') await appAlert('내보내기를 못 했어요', { message: '"복사하기"로 옮겨 주세요.' })
+    if (outcome === 'failed') await appAlert(t('backup.exportFailTitle'), { message: t('backup.exportFailMsg') })
   }
 
   async function doCopyExport() {
@@ -87,9 +88,9 @@ export default function Settings() {
       await navigator.clipboard.writeText(json)
       markBackedUp()
       setLastBackup(getLastBackupAt())
-      await appAlert('기록을 복사했어요', { message: '새 폰 앱의 "붙여넣기"에 넣으면 그대로 옮겨져요.' })
+      await appAlert(t('backup.copyOkTitle'), { message: t('backup.copyOkMsg') })
     } catch {
-      await appAlert('복사를 못 했어요', { message: '아래 "파일로 내보내기"를 써 주세요.' })
+      await appAlert(t('backup.copyFailTitle'), { message: t('backup.copyFailMsg') })
     }
   }
 
@@ -100,35 +101,35 @@ export default function Settings() {
     try {
       data = parseBackup(json)
     } catch (err) {
-      await appAlert('불러올 수 없어요', { message: (err as Error).message })
+      await appAlert(t('backup.loadFailTitle'), { message: (err as Error).message })
       return
     }
     const sum = summarizeBackup(data)
-    const last = sum.lastSessionDate ? new Date(sum.lastSessionDate).toLocaleDateString() : '없음'
-    if (!(await appConfirm('이 백업을 기록에 합칠까요?', { message: [`· 백업: 기록 ${sum.sessions}개 · 루틴 ${sum.routines}개`, `· 마지막 기록: ${last}`, '', '폰에 있는 기록은 그대로 두고,', '백업에만 있는 기록을 가져와요.'].join('\n'), confirmText: '합치기' }))) return
+    const last = sum.lastSessionDate ? new Date(sum.lastSessionDate).toLocaleDateString() : t('backup.noneLabel')
+    if (!(await appConfirm(t('backup.mergeConfirmTitle'), { message: t('backup.mergeConfirmMsg', { sessions: sum.sessions, routines: sum.routines, last }), confirmText: t('backup.mergeConfirmCta') }))) return
     try {
       await endDemo()
       const r = await mergeBackupSafely(data)
       setCanUndo(true)
       onDone?.()
-      if (r.sessions > 0) await appAlert(`기록 ${r.sessions}개를 가져왔어요`, { message: '폰에 있던 기록은 그대로예요.' })
-      else await appAlert('가져올 새 기록이 없어요', { message: '폰 기록이 이미 백업을 다 담고 있어요.' })
+      if (r.sessions > 0) await appAlert(tn('backup.mergeDoneTitle', r.sessions), { message: t('backup.mergeDoneMsg') })
+      else await appAlert(t('backup.mergeNoneTitle'), { message: t('backup.mergeNoneMsg') })
     } catch (err) {
-      await appAlert('불러오기 실패', { message: (err as Error).message })
+      await appAlert(t('backup.mergeFailTitle'), { message: (err as Error).message })
     }
   }
 
   async function undoImport() {
-    if (!(await appConfirm('불러오기 직전 상태로 되돌릴까요?', { message: '방금 불러온 내용은 사라져요.', confirmText: '되돌리기', danger: true }))) return
+    if (!(await appConfirm(t('backup.undoConfirmTitle'), { message: t('backup.undoConfirmMsg'), confirmText: t('backup.undoConfirmCta'), danger: true }))) return
     try {
       if (await undoLastImport()) {
         setCanUndo(false)
-        await appAlert('직전 상태로 되돌렸어요.')
+        await appAlert(t('backup.undoDoneTitle'))
       } else {
-        await appAlert('되돌릴 직전 상태가 없어요.')
+        await appAlert(t('backup.undoNoneTitle'))
       }
     } catch (err) {
-      await appAlert('되돌리기 실패', { message: (err as Error).message })
+      await appAlert(t('backup.undoFailTitle'), { message: (err as Error).message })
     }
   }
 
@@ -137,14 +138,14 @@ export default function Settings() {
     setDriveBusy(true)
     try {
       const acct = await connectDrive()
-      if (!acct) { await appAlert('연결에 실패했어요', { message: '팝업이 차단됐는지 확인해 주세요.' }); return }
+      if (!acct) { await appAlert(t('drive.connectFailTitle'), { message: t('drive.connectFailMsg') }); return }
       setDriveAccountState(acct.email)
       const sessions = await listAllSessions()
       if (sessions.length === 0) {
         const backups = await listDriveBackups().catch(() => [])
         if (backups.length > 0) {
           const when = backups[0].createdTime ? new Date(backups[0].createdTime).toLocaleDateString() : backups[0].name
-          if (await appConfirm(`이 계정에 ${when} 백업이 있어요`, { message: '복원할까요?', confirmText: '복원' })) {
+          if (await appConfirm(t('drive.foundBackupTitle', { when }), { message: t('drive.foundBackupMsg'), confirmText: t('drive.restoreCta') })) {
             const json = await downloadDriveBackup(backups[0].id)
             await runMerge(json)
           }
@@ -157,8 +158,8 @@ export default function Settings() {
     setDriveBusy(true)
     try {
       const json = JSON.stringify(await exportAll())
-      if (await uploadDriveBackup(json, new Date(), true)) await appAlert('드라이브에 백업했어요.')
-      else await appAlert(driveIssueMessage(getDriveIssue()), { message: '[진단] ' + getLastDriveErrorDetail() })
+      if (await uploadDriveBackup(json, new Date(), true)) await appAlert(t('drive.backupDoneTitle'))
+      else await appAlert(driveIssueMessage(getDriveIssue()), { message: t('drive.diagPrefix') + getLastDriveErrorDetail() })
     } finally { setDriveBusy(false) }
   }
 
@@ -173,13 +174,13 @@ export default function Settings() {
   async function doRestoreDrive(f: DriveFile) {
     setDriveBusy(true)
     try { await runMerge(await downloadDriveBackup(f.id)) }
-    catch (e) { await appAlert('불러올 수 없어요', { message: (e as Error).message }) }
+    catch (e) { await appAlert(t('backup.loadFailTitle'), { message: (e as Error).message }) }
     finally { setDriveBusy(false) }
   }
 
   async function doDisconnectDrive() {
     // 스펙: 숨김 데이터 소실 경로(드라이브 설정에서 직접 삭제)를 여기서 한 줄 안내
-    if (!(await appConfirm('드라이브 연결을 해제할까요?', { message: '드라이브에 있는 기존 백업은 지워지지 않아요.\n(백업 삭제는 구글 드라이브 설정 › 앱 관리에서만 할 수 있어요)', confirmText: '해제' }))) return
+    if (!(await appConfirm(t('drive.disconnectConfirmTitle'), { message: t('drive.disconnectConfirmMsg'), confirmText: t('drive.disconnectConfirmCta') }))) return
     await disconnectDrive()
     setDriveAccountState(null)
     setDriveBackups(null)
@@ -200,16 +201,16 @@ export default function Settings() {
 
   return (
     <div>
-      <h1>설정</h1>
+      <h1>{t('settings.pageTitle')}</h1>
 
       {/* ── 운동 ─────────────────────────────────────────── */}
-      <div className="section-title">운동</div>
+      <div className="section-title">{t('settings.section.workout')}</div>
       <div className="menu-group">
         {/* 훈련 목표 (펼침) */}
         <button className="menurow" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen}>
           <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><TargetIcon /></span>
-          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>훈련 목표</span>
-          <span className="mr-val">{TRAINING_GOAL_LABELS[s.goal].label} {goalOpen ? '▴' : '▾'}</span>
+          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.goal.label')}</span>
+          <span className="mr-val">{goalLabel(s.goal)} {goalOpen ? '▴' : '▾'}</span>
         </button>
         {goalOpen && (
           <div>
@@ -223,26 +224,26 @@ export default function Settings() {
                   onClick={() => void selectGoal(g)}
                   style={{ boxShadow: 'none' }}
                 >
-                  <span className="t">{TRAINING_GOAL_LABELS[g].label}</span>
-                  <span className="s">{GOAL_DETAIL[g]}</span>
+                  <span className="t">{goalLabel(g)}</span>
+                  <span className="s">{goalDetailText(g)}</span>
                 </button>
               ))}
             </div>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', margin: '8px 2px 0' }}>
-              무게 제안을 이 목표에 맞춰 계산해요.
+              {t('settings.goal.hint')}
             </div>
           </div>
         )}
 
         <div className="menurow">
           <span className="mr-icon" style={{ background: 'var(--warn-bg)', color: 'var(--amber)' }}><StopwatchIcon /></span>
-          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>기본 휴식 시간</span>
+          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.restTime.label')}</span>
           <Stepper
             value={s.defaultRestSeconds}
             onChange={(n) => { const next = { ...s, defaultRestSeconds: n }; setS(next); void saveSettings(next) }}
             step={5}
-            unit="초"
-            ariaLabel="기본 휴식 시간"
+            unit={t('unit.seconds')}
+            ariaLabel={t('settings.restTime.label')}
           />
         </div>
 
@@ -250,22 +251,22 @@ export default function Settings() {
       </div>
 
       {/* ── 프로필 ───────────────────────────────────────── */}
-      <div className="section-title">프로필</div>
+      <div className="section-title">{t('settings.section.profile')}</div>
       <div className="menu-group">
         <button className="menurow" onClick={() => navigate('/body')}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><PersonIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">신체정보</span>
-            <span className="mr-sub" style={{ display: 'block' }}>선택 · 시작 무게 추정용</span>
+            <span className="mr-label">{t('settings.body.label')}</span>
+            <span className="mr-sub" style={{ display: 'block' }}>{t('settings.body.hint')}</span>
           </span>
           <span className="mr-chev">›</span>
         </button>
       </div>
 
       {/* ── 데이터 ───────────────────────────────────────── */}
-      <div className="section-title">데이터</div>
+      <div className="section-title">{t('settings.section.data')}</div>
       <p className="small-muted" style={{ margin: '0 2px 10px', lineHeight: 1.6 }}>
-        기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.
+        {t('settings.data.intro')}
       </p>
       <div className="menu-group">
         {/* 구글 드라이브 백업 (웹 전용 v1) */}
@@ -274,9 +275,9 @@ export default function Settings() {
             <button className="menurow" onClick={() => setDataPanel((p) => (p === 'drive' ? null : 'drive'))} aria-expanded={dataPanel === 'drive'}>
               <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><CloudIcon /></span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="mr-label">구글 드라이브 백업</span>
+                <span className="mr-label">{t('drive.label')}</span>
                 <span className="mr-sub" style={{ display: 'block' }}>
-                  {driveAccount ? `마지막 백업: ${backupAgeLabel(getDriveBackupAt())}` : '폰을 잃어버려도 기록 지키기'}
+                  {driveAccount ? t('backup.lastBackupLabel', { age: backupAgeLabel(getDriveBackupAt()) }) : t('drive.pitch')}
                 </span>
               </span>
               <span className="mr-chev">{dataPanel === 'drive' ? '▴' : '▾'}</span>
@@ -286,26 +287,25 @@ export default function Settings() {
                 {!driveAccount ? (
                   <>
                     <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
-                      운동을 끝낼 때마다 기록을 암호화해 내 구글 드라이브에 자동 백업해요.
-                      이 앱이 만든 백업만 접근하는 권한이라 드라이브의 다른 파일은 볼 수 없어요.
+                      {t('drive.explainer')}
                     </p>
-                    <button className="primary block" disabled={driveBusy} onClick={() => void doConnectDrive()}>구글 계정 연결</button>
+                    <button className="primary block" disabled={driveBusy} onClick={() => void doConnectDrive()}>{t('drive.connectCta')}</button>
                   </>
                 ) : (
                   <>
                     <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
-                      연결됨 · {driveAccount}
+                      {t('drive.connectedLabel', { email: driveAccount })}
                       {getDriveIssue() && <><br />⚠ {driveIssueMessage(getDriveIssue())}</>}
                     </p>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button disabled={driveBusy} onClick={() => void doDriveBackupNow()}
-                        style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}>지금 백업</button>
+                        style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}>{t('drive.backupNowCta')}</button>
                       <button disabled={driveBusy} onClick={() => void doLoadDriveBackups()}
-                        style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}>백업에서 복원</button>
+                        style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}>{t('drive.restoreFromBackupCta')}</button>
                     </div>
                     {driveBackups != null && (
                       <div style={{ marginTop: 10 }}>
-                        {driveBackups.length === 0 && <p className="small-muted" style={{ margin: 0 }}>아직 백업이 없어요.</p>}
+                        {driveBackups.length === 0 && <p className="small-muted" style={{ margin: 0 }}>{t('drive.emptyList')}</p>}
                         {driveBackups.map((f) => (
                           <button key={f.id} className="block" disabled={driveBusy} onClick={() => void doRestoreDrive(f)}
                             style={{ marginTop: 6, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)', textAlign: 'left' }}>
@@ -316,7 +316,7 @@ export default function Settings() {
                     )}
                     <button className="block" disabled={driveBusy} onClick={() => void doDisconnectDrive()}
                       style={{ marginTop: 10, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-500)' }}>
-                      연결 해제
+                      {t('drive.disconnectButton')}
                     </button>
                   </>
                 )}
@@ -331,16 +331,15 @@ export default function Settings() {
             <button className="menurow" onClick={() => setDataPanel((p) => (p === 'snapshot' ? null : 'snapshot'))} aria-expanded={dataPanel === 'snapshot'}>
               <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ShieldIcon /></span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="mr-label">자동 저장</span>
-                <span className="mr-sub" style={{ display: 'block' }}>마지막 자동 저장: {backupAgeLabel(getSnapshotAt())}</span>
+                <span className="mr-label">{t('settings.snapshot.label')}</span>
+                <span className="mr-sub" style={{ display: 'block' }}>{t('settings.snapshot.lastLabel', { age: backupAgeLabel(getSnapshotAt()) })}</span>
               </span>
               <span className="mr-chev">{dataPanel === 'snapshot' ? '▴' : '▾'}</span>
             </button>
             {dataPanel === 'snapshot' && (
               <div style={panelBox}>
                 <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: 0 }}>
-                  운동을 끝낼 때마다 기록 전체가 폰의 Documents/FitMate 폴더에 자동 저장돼요.
-                  최근 5개를 보관해요. 복원은 "데이터 불러오기 → 파일로 불러오기"에서 하면 돼요.
+                  {t('settings.snapshot.explainer')}
                 </p>
               </div>
             )}
@@ -351,25 +350,25 @@ export default function Settings() {
         <button className="menurow" onClick={() => setDataPanel((p) => (p === 'export' ? null : 'export'))} aria-expanded={dataPanel === 'export'}>
           <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ExportIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">데이터 내보내기</span>
-            <span className="mr-sub" style={{ display: 'block' }}>마지막 백업: {backupAgeLabel(lastBackup)}</span>
+            <span className="mr-label">{t('settings.export.label')}</span>
+            <span className="mr-sub" style={{ display: 'block' }}>{t('backup.lastBackupLabel', { age: backupAgeLabel(lastBackup) })}</span>
           </span>
           <span className="mr-chev">{dataPanel === 'export' ? '▴' : '▾'}</span>
         </button>
         {dataPanel === 'export' && (
           <div style={panelBox}>
             <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
-              내 정보·기록·루틴, 진행 중인 운동까지 통째로 내보내요.
+              {t('settings.export.explainer')}
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 onClick={() => void doCopyExport()}
                 style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}
-              >복사하기</button>
+              >{t('settings.export.copyCta')}</button>
               <button
                 onClick={() => void doExport()}
                 style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}
-              >파일 내보내기</button>
+              >{t('settings.export.fileCta')}</button>
             </div>
           </div>
         )}
@@ -378,30 +377,30 @@ export default function Settings() {
         <button className="menurow" onClick={() => setDataPanel((p) => (p === 'import' ? null : 'import'))} aria-expanded={dataPanel === 'import'}>
           <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ImportIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">데이터 불러오기</span>
-            <span className="mr-sub" style={{ display: 'block' }}>백업 합치기 · 되돌리기 가능</span>
+            <span className="mr-label">{t('settings.import.label')}</span>
+            <span className="mr-sub" style={{ display: 'block' }}>{t('settings.import.subLabel')}</span>
           </span>
           <span className="mr-chev">{dataPanel === 'import' ? '▴' : '▾'}</span>
         </button>
         {dataPanel === 'import' && (
           <div style={panelBox}>
             <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
-              폰에 있는 기록은 그대로 두고, 백업에만 있는 기록을 가져와요. 옛 백업을 불러와도 그 사이에 한 운동은 사라지지 않아요. 잘못됐으면 "되돌리기"로 복구할 수 있어요.
+              {t('settings.import.explainer')}
             </p>
-            <textarea placeholder="백업 JSON 붙여넣기" value={backupJson}
+            <textarea placeholder={t('backup.pasteJsonPlaceholder')} value={backupJson}
               onChange={(e) => setBackupJson(e.target.value)}
               style={{ width: '100%', minHeight: 90, marginBottom: 8, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--accent-tint-border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
-            <button className="block" onClick={() => { const j = backupJson.trim(); if (!j) { void appAlert('백업 JSON을 붙여넣으세요'); return } void runMerge(j, () => setBackupJson('')) }} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>붙여넣기로 가져오기</button>
+            <button className="block" onClick={() => { const j = backupJson.trim(); if (!j) { void appAlert(t('backup.pasteEmptyAlert')); return } void runMerge(j, () => setBackupJson('')) }} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>{t('settings.import.pasteCta')}</button>
             <div className="spacer" />
             <label className="block" style={{ display: 'block' }}>
-              <span className="small-muted">또는 파일로 불러오기</span>
+              <span className="small-muted">{t('settings.import.fileLabel')}</span>
               <input type="file" accept="application/json" style={{ marginTop: 6 }}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => runMerge(t)) }} />
             </label>
             {canUndo && (
               <button className="block" onClick={() => void undoImport()}
                 style={{ marginTop: 10, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--accent)' }}>
-                ↩ 직전 상태로 되돌리기
+                {t('backup.undoButton')}
               </button>
             )}
           </div>
@@ -409,12 +408,12 @@ export default function Settings() {
       </div>
 
       {/* ── 앱 ───────────────────────────────────────────── */}
-      <div className="section-title">앱</div>
+      <div className="section-title">{t('settings.section.app')}</div>
       <div className="menu-group">
         <button className="menurow" onClick={() => void changeLang()}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><GlobeIcon /></span>
           <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.language')}</span>
-          <span className="mr-val">{getLang() === 'ko' ? '한국어' : 'English'}</span>
+          <span className="mr-val">{getLang() === 'ko' ? '한국어' : 'English'}</span> {/* i18n-ok: 언어명은 자기 언어로 표기(엔도님) — Task 4 기존 결정 */}
         </button>
         <button className="menurow" onClick={() => void changeUnit()}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><WeightUnitIcon /></span>
@@ -424,18 +423,18 @@ export default function Settings() {
         <button className="menurow" onClick={() => void hardRefresh()}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><RefreshIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">완전 새로고침</span>
+            <span className="mr-label">{t('settings.hardRefresh.label')}</span>
             {/* 네이티브는 자산이 앱에 박혀 있어 "최신 버전 받아오기"를 할 수 없다(업데이트는 스토어로). */}
             <span className="mr-sub" style={{ display: 'block' }}>
               {Capacitor.isNativePlatform()
-                ? '화면이 이상할 때 다시 불러와요 · 운동 기록은 유지돼요'
-                : '업데이트가 바로 안 보일 때 · 운동 기록은 유지돼요'}
+                ? t('settings.hardRefresh.hintNative')
+                : t('settings.hardRefresh.hintWeb')}
             </span>
           </span>
         </button>
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>버전 {__BUILD__}</div>
+      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>{t('settings.version', { build: __BUILD__ })}</div>
     </div>
   )
 }

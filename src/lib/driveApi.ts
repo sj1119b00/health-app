@@ -1,5 +1,7 @@
 // Drive v3 REST 최소 클라이언트 (appDataFolder 전용, fetch 기반 — SDK 없음)
 
+import { t } from '../i18n'
+
 export interface DriveFile { id: string; name: string; size: number; createdTime: string }
 
 export class DriveApiError extends Error {
@@ -68,5 +70,5 @@ export async function deleteAppDataFile(token: string, id: string): Promise<void
 export async function getDriveUser(token: string): Promise<{ email: string }> {
   const res = await checkOk(await fetch(`${API}/about?fields=user(emailAddress)`, { headers: auth(token) }))
   const json = (await res.json()) as { user?: { emailAddress?: string } }
-  return { email: json.user?.emailAddress ?? '(알 수 없음)' }
+  return { email: json.user?.emailAddress ?? t('drive.unknownAccount') }
 }

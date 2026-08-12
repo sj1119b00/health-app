@@ -3,6 +3,7 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { exportAllJson } from '../repo'
 import { markBackedUp } from './backupStatus'
+import { t } from '../i18n'
 
 /**
  * 'downloaded'=웹 다운로드, 'shared'=네이티브 공유 완료,
@@ -42,7 +43,7 @@ async function shareBackupFile(json: string, fileName: string, now: Date): Promi
     })
     // 시트를 그냥 닫으면 reject('Share canceled'). 대상 앱을 고른 경우엔 앱이 백그라운드로 가
     // stopped=true가 되어 resolve되므로, 이 메시지는 진짜 취소만 뜻한다(SharePlugin.activityResult).
-    await Share.share({ title: 'FitMate 운동 기록 백업', files: [uri] })
+    await Share.share({ title: t('backup.shareTitle'), files: [uri] })
     markBackedUp(now)
     return 'shared'
   } catch (e) {

@@ -1,4 +1,5 @@
 import type { Exercise, Routine, Session, Settings, BodyMetric } from '../types'
+import { t } from '../i18n'
 
 export interface BackupData {
   version: number
@@ -31,18 +32,18 @@ export function serializeBackup(data: BackupData): string {
 
 export function parseBackup(json: string): BackupData {
   const obj = JSON.parse(json) as Record<string, unknown>
-  if (typeof obj !== 'object' || obj === null) throw new Error('백업 형식이 올바르지 않습니다')
+  if (typeof obj !== 'object' || obj === null) throw new Error(t('backup.error.badFormat'))
   // 버전 검증: 멀쩡한 백업은 항상 version을 갖는다. 없거나 더 높으면 깨진/미래 파일로 보고 거부한다
   // (형태만 맞고 내용이 깨진 파일로 멀쩡한 기록을 통째 교체하는 사고를 막는다).
   const version = obj.version
   if (typeof version !== 'number' || Number.isNaN(version)) {
-    throw new Error('백업 버전 정보가 없어요. 손상되었거나 백업 파일이 아닐 수 있어요')
+    throw new Error(t('backup.error.noVersion'))
   }
   if (version > CURRENT_BACKUP_VERSION) {
-    throw new Error('더 최신 버전 앱에서 만든 백업이에요. 앱을 업데이트한 뒤 불러와 주세요')
+    throw new Error(t('backup.error.tooNew'))
   }
   for (const key of ARRAY_KEYS) {
-    if (!Array.isArray(obj[key])) throw new Error(`백업에 ${key} 배열이 없습니다`)
+    if (!Array.isArray(obj[key])) throw new Error(t('backup.error.missingArray', { key }))
   }
   return obj as unknown as BackupData
 }
