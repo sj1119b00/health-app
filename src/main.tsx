@@ -6,6 +6,7 @@ import App from './App'
 import { ensureSettings, ensureDefaultExercises } from './repo'
 import { requestPersistentStorage } from './lib/persist'
 import { backfillWorkoutOrigin } from './lib/gritBackfill'
+import { getLang } from './i18n'
 import './index.css'
 
 // 네이티브 iOS(WKWebView)는 env(safe-area-inset-top)이 0으로 잡히는 경우가 있어
@@ -13,6 +14,8 @@ import './index.css'
 if (Capacitor.getPlatform() === 'ios') {
   document.documentElement.classList.add('cap-ios')
 }
+
+document.documentElement.lang = getLang() // 부트 시 한 번 — 언어 변경은 새로고침이라 이걸로 충분
 
 void ensureSettings()
 void ensureDefaultExercises()

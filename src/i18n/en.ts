@@ -1,0 +1,14 @@
+import type { MsgKey } from './ko'
+
+// 영어 사전. ko의 모든 키를 타입으로 강제 — 누락은 컴파일 에러.
+// 값이 { one, other }면 tn()이 개수로 고른다.
+type Entry = string | { one: string; other: string }
+
+export const en: Record<MsgKey, Entry> = {
+  'common.confirm': 'OK',
+  'common.cancel': 'Cancel',
+  'common.close': 'Close',
+  'common.back': 'Back',
+  'test.hello': 'Hi, {name}',
+  'test.sets': { one: '{n} set', other: '{n} sets' },
+}
