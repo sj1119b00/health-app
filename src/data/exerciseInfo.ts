@@ -122,7 +122,7 @@ export const EXERCISE_INFO_EN: Record<string, string> = {
   '런지': 'Step forward to target the thighs and glutes',
   '불가리안 스플릿 스쿼트': 'Rear foot elevated to focus the work on one leg',
   '힙 쓰러스트': 'Drive the hips up to isolate the glutes',
-  '레그 프레스': 'A seated machine leg press (stable)',
+  '레그 프레스': 'A lying machine leg press (stable)',
   '핵 스쿼트': 'A stable machine squat that targets the quads',
   '레그 익스텐션': 'Seated knee extension that targets the quads',
   '레그 컬': 'Curl the knee to target the hamstrings',
