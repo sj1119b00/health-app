@@ -63,4 +63,38 @@ describe('Home 진행 중 운동', () => {
   })
 })
 
+function renderHomeWithGates() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/language" element={<div>lang-screen</div>} />
+        <Route path="/guide" element={<div>guide-screen</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('Home 언어/가이드 게이트', () => {
+  it('신규 설치(언어 미선택+가이드 미열람) → /language로 보낸다', () => {
+    localStorage.clear() // beforeEach가 미리 켜둔 가이드 열람 플래그를 지워 진짜 신규 설치 상태로
+    renderHomeWithGates()
+    expect(screen.getByText('lang-screen')).toBeInTheDocument()
+  })
+
+  it('기존 사용자(가이드 열람+언어 미선택) → 홈 그대로(한국어)', () => {
+    localStorage.setItem('health:tour:app-guide', '1')
+    renderHomeWithGates()
+    expect(screen.queryByText('lang-screen')).toBeNull()
+    expect(screen.queryByText('guide-screen')).toBeNull()
+  })
+
+  it('언어 선택 완료+가이드 미열람 → /guide로 보낸다', () => {
+    localStorage.clear() // 가이드 열람 플래그를 지워 '가이드 미열람' 상태로
+    localStorage.setItem('health:lang', 'en')
+    renderHomeWithGates()
+    expect(screen.getByText('guide-screen')).toBeInTheDocument()
+  })
+})
+
 // '내 루틴 행 → 편집' 동작은 루틴 탭(Routines)으로 이동했다 → Routines.test.tsx에서 검증.

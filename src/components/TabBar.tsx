@@ -57,7 +57,7 @@ function activeTab(p: string): string {
 export function TabBar() {
   const { pathname } = useLocation()
   // 사용 설명서(온보딩)·운동 중 화면에선 하단 탭바를 숨겨 집중 흐름을 만든다(디자인 B).
-  if (pathname === '/guide' || pathname === '/workout') return null
+  if (pathname === '/guide' || pathname === '/workout' || pathname === '/language') return null
   const active = activeTab(pathname)
   return (
     <nav className="tabbar" aria-label="주요 메뉴">

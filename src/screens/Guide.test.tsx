@@ -41,6 +41,7 @@ const next = () => fireEvent.click(screen.getByText('다음'))
 
 describe('첫 실행 사용 설명서 (카루셀)', () => {
   it('app-guide 미열람이면 홈에서 /guide로 보낸다', async () => {
+    localStorage.setItem('health:lang', 'ko') // 이 테스트는 가이드 게이트만 검증 — 언어 게이트(Task 3)는 우회
     renderApp('/')
     expect(await screen.findByText('건너뛰기')).toBeInTheDocument()
   })

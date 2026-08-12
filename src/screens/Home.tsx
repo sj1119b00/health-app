@@ -9,6 +9,7 @@ import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME } from
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { isTourSeen } from '../lib/tour'
+import { hasChosenLang } from '../i18n'
 import { GUIDE_TOUR_ID } from './Guide'
 import GritCard from '../components/GritCard'
 import BackupNudge from '../components/BackupNudge'
@@ -78,8 +79,10 @@ export default function Home() {
   const deltaLabel = (cur: number, prev: number) => (cur === prev ? '±0' : cur > prev ? `+${cur - prev}` : `${cur - prev}`)
   const hasPrev = stats.prevDaysWorked > 0 || stats.prevSets > 0
 
-  // 첫 실행이면 사용법 안내를 한 번 보여준다(본 뒤로는 다시 안 뜬다).
+  // 첫 실행이면 언어를 먼저 고르게 하고(언어 게이트가 먼저), 그다음 사용법 안내를 한 번 보여준다(본 뒤로는 다시 안 뜬다).
+  const [needLang] = useState(() => !hasChosenLang() && !isTourSeen(GUIDE_TOUR_ID))
   const [needGuide] = useState(() => !isTourSeen(GUIDE_TOUR_ID))
+  if (needLang) return <Navigate to="/language" replace />
   if (needGuide) return <Navigate to="/guide" replace />
 
   const WD = ['일', '월', '화', '수', '목', '금', '토']

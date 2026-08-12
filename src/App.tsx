@@ -14,6 +14,7 @@ import BodyInfo from './screens/BodyInfo'
 import ImportRoutine from './screens/ImportRoutine'
 import ImportRoutineGuide from './screens/ImportRoutineGuide'
 import Guide from './screens/Guide'
+import LanguageSelect from './screens/LanguageSelect'
 import Stats from './screens/Stats'
 import Trend from './screens/Trend'
 import Grit from './screens/Grit'
@@ -66,6 +67,7 @@ function AnimatedRoutes() {
         <Route path="/import" element={<ImportRoutine />} />
         <Route path="/import/guide" element={<ImportRoutineGuide />} />
         <Route path="/guide" element={<Guide />} />
+        <Route path="/language" element={<LanguageSelect />} />
         {/* 삭제된 옛 라우트(/one-rm·/body-log)나 깨진 URL로 복원돼도 빈 화면 대신 홈으로 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
