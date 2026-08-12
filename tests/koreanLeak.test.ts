@@ -1,5 +1,6 @@
 // @vitest-environment node
 /// <reference types="node" />
+// 이 파일은 tsconfig.app.json(include:["src"]) 밖이라 Node 타입이 앱 컴파일 단위에 누출되지 않는다
 import { expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
