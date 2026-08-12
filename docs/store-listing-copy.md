@@ -46,7 +46,7 @@ FitMate는 당신의 모든 세트를 방해 없이 기록하는 운동 일지�
 ## English (en-US)
 
 **Title (≤30):** FitMate — Gym Workout Tracker
-**Short description (≤80):** Log every set in seconds. No account, no ads, free forever.
+**Short description (≤80):** Log every set in seconds. No account, no ads, every feature free.
 
 **Full description:**
 The fastest way to log your workouts. Pick an exercise, tap ✓ after each set — done. No account, no ads, and every feature is free.
@@ -61,7 +61,7 @@ Everything is stored on your phone. No sign-up, no server. Back up to a file or 
 Build your own routines, import them from a photo of any workout plan with your favorite AI chatbot, or start from classic bodybuilder splits.
 
 ■ Watch yourself get stronger
-Calendar history, per-exercise progress charts, muscle-group volume, and the GRIT index that grows with every workout — it never resets to zero.
+Calendar history, per-exercise progress charts, muscle-group volume, and the GRIT index that climbs as you keep showing up — no daily streaks to protect.
 
 ■ Smart weight suggestions
 Evidence-based recommendations learn from your own logs. You always make the final call.
