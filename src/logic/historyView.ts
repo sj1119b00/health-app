@@ -136,9 +136,10 @@ export function buildExerciseGroups(sessions: Session[], exercises: Exercise[]):
   }
   const groups: (ExGroup & { lastKey: string })[] = []
   for (const [exerciseId, recs] of map) {
-    // name은 저장된 한국어 원본을 그대로 둔다(exName 미적용) — 정렬·검색 로직과 화면 표시를 분리하기 위해서다.
+    // 찾은 실제 운동 이름은 exName 미적용 상태(ko 캐논)로 둔다 — 정렬·검색 로직과 화면 표시를 분리하기 위해서다.
     // en 화면에서의 영어 표시 변환은 화면 렌더 쪽(Task 9)이 exName()으로 처리한다.
-    const name = exercises.find((e) => e.id === exerciseId)?.name ?? '운동'
+    // 못 찾은 경우의 폴백은 표시 문자열이므로 sessionTitle과 동일 키로 즉시 번역한다.
+    const name = exercises.find((e) => e.id === exerciseId)?.name ?? t('history.exercise.fallback')
     const tops = recs.map((r) => topSet(r.sets))
     // 맨몸 운동(무게 0)은 무게로 증감을 낼 수 없으니 횟수 기준으로 증감·최고를 표시한다.
     const allBw = tops.every((t) => t.weight <= 0)

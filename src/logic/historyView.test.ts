@@ -230,4 +230,12 @@ describe('en/lb 표시 문자열', () => {
     expect(g[0].delta).toBe('▲ +5.5lb')
     expect(g[0].sessions[1].chips[0].w).toBe('132.3lb')
   })
+
+  it('buildExerciseGroups: 운동을 못 찾으면 폴백도 en 번역(sessionTitle과 동일 키)', () => {
+    localStorage.setItem('health:lang', 'en')
+    const mk = (id: number, date: string, sets: SetRecord[]): Session =>
+      ({ id, routineId: 0, date, note: '', entries: [{ exerciseId: 99, targetWeight: 60, targetReps: 10, targetSets: sets.length, sets }] })
+    const g = buildExerciseGroups([mk(1, '2026-06-05T09:00', [{ status: 'done', weight: 60, reps: 10 }])], [])
+    expect(g[0].name).toBe('Exercise')
+  })
 })
