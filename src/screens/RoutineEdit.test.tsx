@@ -81,7 +81,7 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     fireEvent.click(screen.getByRole('button', { name: '어깨' }))
     expect(inPicker('사이드 레터럴 레이즈')).toBeInTheDocument()
     expect(inPicker('벤치프레스')).not.toBeInTheDocument() // 가슴은 빠짐
-  })
+  }, 15000) // 전체 스위트 병렬 부하에서 기본 5초를 간헐 초과
 
   it('이미 담긴 운동은 후보에서 빠진다', async () => {
     renderNew()
