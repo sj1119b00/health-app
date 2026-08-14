@@ -1,4 +1,4 @@
-// FitMate 전용 확인창(confirm)·알림창(alert) — 시스템 창 대신 앱 디자인(바텀 시트)으로 띄운다.
+// GritSet 전용 확인창(confirm)·알림창(alert) — 시스템 창 대신 앱 디자인(바텀 시트)으로 띄운다.
 // 명령형 API: 어디서든 await appConfirm(...) / await appAlert(...) 호출하면
 // App에 마운트된 <AppDialog />가 큐의 맨 앞 요청을 시트로 렌더한다.
 // 연속 호출(확인 → 결과 알림 등)을 위해 큐로 순서 보장.

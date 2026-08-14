@@ -445,7 +445,7 @@ export const ko = {
   'settings.data.intro': '기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.',
   'settings.snapshot.label': '자동 저장',
   'settings.snapshot.lastLabel': '마지막 자동 저장: {age}',
-  'settings.snapshot.explainer': '운동을 끝낼 때마다 기록 전체가 폰의 Documents/FitMate 폴더에 자동 저장돼요. 최근 5개를 보관해요. 복원은 "데이터 불러오기 → 파일로 불러오기"에서 하면 돼요.',
+  'settings.snapshot.explainer': '운동을 끝낼 때마다 기록 전체가 폰의 Documents/GritSet 폴더에 자동 저장돼요. 최근 5개를 보관해요. 복원은 "데이터 불러오기 → 파일로 불러오기"에서 하면 돼요.',
   'settings.export.label': '데이터 내보내기',
   'settings.export.explainer': '내 정보·기록·루틴, 진행 중인 운동까지 통째로 내보내요.',
   'settings.export.copyCta': '복사하기',
@@ -533,7 +533,7 @@ export const ko = {
   'backup.envelope.notBackupFile': '백업 파일이 아니에요',
   'backup.envelope.tooNew': '더 최신 버전 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.',
   'backup.envelope.decryptFail': '백업 파일을 열 수 없어요 (손상되었거나 형식이 달라요)',
-  'backup.shareTitle': 'FitMate 운동 기록 백업',
+  'backup.shareTitle': 'GritSet 운동 기록 백업',
   // Task 13: 가이드·가져오기·알림·배너
   'guide.skip': '건너뛰기',
   'guide.step0.title': '운동 기록,\n설명서 없이.',

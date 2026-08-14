@@ -5,7 +5,7 @@ import { appConfirm, appAlert, clearDialogs } from '../lib/dialog'
 
 beforeEach(() => { cleanup(); clearDialogs() })
 
-describe('AppDialog (FitMate 확인창·알림창)', () => {
+describe('AppDialog (GritSet 확인창·알림창)', () => {
   it('요청이 없으면 아무것도 렌더하지 않는다', () => {
     const { container } = render(<AppDialog />)
     expect(container).toBeEmptyDOMElement()

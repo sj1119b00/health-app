@@ -1,6 +1,6 @@
 # Play Console — 포그라운드 서비스(FGS) 심사 제출 자료
 
-FitMate(com.lumomate.fitmate)의 `FOREGROUND_SERVICE_SPECIAL_USE` 선언에 필요한
+GritSet(com.lumomate.gritset)의 `FOREGROUND_SERVICE_SPECIAL_USE` 선언에 필요한
 **데모 영상 시나리오** + **심사 제출 문구**(한/영). 2026-07-18 기준, 실제 코드에 맞춰 작성.
 
 제출 위치: Play Console → **앱 콘텐츠(App content)** → **포그라운드 서비스 권한(Foreground service permissions)**.
@@ -44,7 +44,7 @@ FitMate(com.lumomate.fitmate)의 `FOREGROUND_SERVICE_SPECIAL_USE` 선언에 필�
 ### ② Description of app functionality using this foreground service
 
 ```
-FitMate is a workout-logging app. During a workout, when the user completes a
+GritSet is a workout-logging app. During a workout, when the user completes a
 set, the app starts a rest-timer countdown. This foreground service runs ONLY
 for the duration of that rest interval (typically 1–5 minutes) so the countdown
 stays accurate and visible while the user is away from the app — for example
@@ -55,7 +55,7 @@ The service does two things:
    the rest interval.
 2. If the user has granted the "Display over other apps" permission, it draws a
    small floating countdown chip on top of other apps, so the user can see the
-   remaining rest time without switching back to FitMate.
+   remaining rest time without switching back to GritSet.
 
 The service is started the moment a set is completed and calls stopSelf() as
 soon as the rest interval ends or the user skips it. It uses START_NOT_STICKY,

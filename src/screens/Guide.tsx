@@ -65,8 +65,8 @@ export default function Guide() {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '8px 4px 16px' }}>
         {step === 0 && (
           <div>
-            <img src="/icon-192.png" alt="FitMate" width={56} height={56} style={{ borderRadius: 16, display: 'block', marginBottom: 20 }} />
-            <div className="num-font" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.1em', color: 'var(--accent)', marginBottom: 9 }}>FITMATE</div>
+            <img src="/icon-192.png" alt="GritSet" width={56} height={56} style={{ borderRadius: 16, display: 'block', marginBottom: 20 }} />
+            <div className="num-font" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.1em', color: 'var(--accent)', marginBottom: 9 }}>GRITSET</div>
             <h1 style={{ ...headline, fontSize: 30, lineHeight: 1.25 }}>{t('guide.step0.title')}</h1>
             <p style={{ ...sub, margin: '15px 0 0' }}>{t('guide.step0.sub')}</p>
           </div>

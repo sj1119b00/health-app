@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">FitMate</string>
-    <string name="title_activity_main">FitMate</string>
-    <string name="package_name">com.lumomate.fitmate</string>
-    <string name="custom_url_scheme">com.lumomate.fitmate</string>
+    <string name="app_name">GritSet</string>
+    <string name="title_activity_main">GritSet</string>
+    <string name="package_name">com.lumomate.gritset</string>
+    <string name="custom_url_scheme">com.lumomate.gritset</string>
 </resources>

@@ -1,4 +1,4 @@
-package com.lumomate.fitmate;
+package com.lumomate.gritset;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -16,10 +16,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-// 운동 기록 백업 JSON을 공용 Documents/FitMate/ 폴더에 쓴다 (MediaStore, API 29+).
+// 운동 기록 백업 JSON을 공용 Documents/GritSet/ 폴더에 쓴다 (MediaStore, API 29+).
 @CapacitorPlugin(name = "LocalBackup")
 public class LocalBackupPlugin extends Plugin {
-    static final String REL_PATH = "Documents/FitMate/";
+    static final String REL_PATH = "Documents/GritSet/";
 
     @PluginMethod
     public void write(PluginCall call) {
@@ -74,7 +74,7 @@ public class LocalBackupPlugin extends Plugin {
             String sel = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
             com.getcapacitor.JSArray files = new com.getcapacitor.JSArray();
             try (Cursor c = resolver.query(collection, new String[]{ MediaStore.MediaColumns.DISPLAY_NAME },
-                    sel, new String[]{ REL_PATH, "FitMate-백업-%" }, null)) {
+                    sel, new String[]{ REL_PATH, "GritSet-백업-%" }, null)) {
                 while (c != null && c.moveToNext()) files.put(c.getString(0));
             }
             JSObject ret = new JSObject();

@@ -19,21 +19,21 @@ describe('latestBackupAt', () => {
 
 describe('snapshotFileName', () => {
   it('로컬 날짜 기준 이름', () => {
-    expect(snapshotFileName(new Date(2026, 6, 8, 9, 30))).toBe('FitMate-백업-2026-07-08.json')
+    expect(snapshotFileName(new Date(2026, 6, 8, 9, 30))).toBe('GritSet-백업-2026-07-08.json')
   })
   it('한 자리 월·일 0 패딩', () => {
-    expect(snapshotFileName(new Date(2026, 0, 3))).toBe('FitMate-백업-2026-01-03.json')
+    expect(snapshotFileName(new Date(2026, 0, 3))).toBe('GritSet-백업-2026-01-03.json')
   })
 })
 
 describe('pruneNames', () => {
   it('사전순 내림차순으로 keep개를 남기고 나머지를 삭제 대상으로', () => {
     const names = [
-      'FitMate-백업-2026-07-01.json', 'FitMate-백업-2026-07-03.json',
-      'FitMate-백업-2026-07-02.json', 'FitMate-백업-2026-07-05.json',
-      'FitMate-백업-2026-07-04.json', 'FitMate-백업-2026-07-06.json',
+      'GritSet-백업-2026-07-01.json', 'GritSet-백업-2026-07-03.json',
+      'GritSet-백업-2026-07-02.json', 'GritSet-백업-2026-07-05.json',
+      'GritSet-백업-2026-07-04.json', 'GritSet-백업-2026-07-06.json',
     ]
-    expect(pruneNames(names, SNAPSHOT_KEEP)).toEqual(['FitMate-백업-2026-07-01.json'])
+    expect(pruneNames(names, SNAPSHOT_KEEP)).toEqual(['GritSet-백업-2026-07-01.json'])
   })
   it('keep 이하면 빈 배열', () => {
     expect(pruneNames(['a.json'], 5)).toEqual([])
@@ -112,7 +112,7 @@ describe('homeBackupNotice', () => {
 describe('driveBackupFileName', () => {
   it('ISO에서 콜론·점을 -로 바꾼 이름 (사전순=시간순)', () => {
     expect(driveBackupFileName(new Date('2026-07-08T12:30:05.123Z')))
-      .toBe('fitmate-backup-2026-07-08T12-30-05-123Z.enc')
+      .toBe('gritset-backup-2026-07-08T12-30-05-123Z.enc')
   })
 })
 

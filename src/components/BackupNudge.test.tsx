@@ -66,7 +66,7 @@ describe('BackupNudge', () => {
     renderNudge([S('2026-06-01T00:00:00Z')])
     fireEvent.click(screen.getByText('지금 내보내기'))
 
-    // 실패 알림이 FitMate 알림창(시트)으로 뜬다
+    // 실패 알림이 GritSet 알림창(시트)으로 뜬다
     expect(await screen.findByText('내보내기를 못 했어요')).toBeInTheDocument()
     fireEvent.click(screen.getByText('확인'))
     expect(screen.getByText(/백업한 지 7일이 지났어요/)).toBeInTheDocument()

@@ -449,7 +449,7 @@ export const en: Record<MsgKey, Entry> = {
   'settings.data.intro': 'Your records are stored on this phone. When you switch phones, export and import to bring everything with you.',
   'settings.snapshot.label': 'Auto Backup',
   'settings.snapshot.lastLabel': 'Last auto backup: {age}',
-  'settings.snapshot.explainer': 'Every time you finish a workout, your full record is automatically saved to the Documents/FitMate folder on your phone. The last 5 are kept. To restore, use "Import Data → Import from file."',
+  'settings.snapshot.explainer': 'Every time you finish a workout, your full record is automatically saved to the Documents/GritSet folder on your phone. The last 5 are kept. To restore, use "Import Data → Import from file."',
   'settings.export.label': 'Export Data',
   'settings.export.explainer': 'Exports everything — your info, records, routines, even a workout in progress.',
   'settings.export.copyCta': 'Copy',
@@ -537,7 +537,7 @@ export const en: Record<MsgKey, Entry> = {
   'backup.envelope.notBackupFile': 'Not a backup file',
   'backup.envelope.tooNew': 'This backup was made by a newer version of the app. Please update the app.',
   'backup.envelope.decryptFail': "Couldn't open the backup file (it may be corrupted or in a different format)",
-  'backup.shareTitle': 'FitMate Workout Backup',
+  'backup.shareTitle': 'GritSet Workout Backup',
   // Task 13: Guide · Import · Notifications · Banners
   'guide.skip': 'Skip',
   'guide.step0.title': 'Log your workouts.\nNo manual needed.',

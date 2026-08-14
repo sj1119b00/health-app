@@ -83,7 +83,7 @@ export default function App() {
       </div>
       {/* 하단 탭바: 모든 화면에 항상 고정 */}
       <TabBar />
-      {/* FitMate 확인창·알림창(시스템 confirm/alert 대체) — 전역 1개 */}
+      {/* GritSet 확인창·알림창(시스템 confirm/alert 대체) — 전역 1개 */}
       <AppDialog />
     </>
   )

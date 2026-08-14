@@ -1,4 +1,4 @@
-# FitMate 스토어 출시 전체 체크리스트 (2026)
+# GritSet 스토어 출시 전체 체크리스트 (2026)
 
 Google Play + Apple App Store, 우리 앱 상황에 맞춰 순서대로. 딥리서치(106에이전트·24개 공식 소스 교차검증) + 추가 확인.
 대상: **개인사업자(LumoMate) · D-U-N-S 696695953 · 로컬 저장 · 무광고 · Capacitor 8 PWA**.
@@ -95,7 +95,7 @@ Google Play + Apple App Store, 우리 앱 상황에 맞춰 순서대로. 딥리�
 - 출처: [등록](https://developer.apple.com/programs/enroll/) · [개발자명=법정이름](https://developer.apple.com/help/app-store-connect/create-an-app-record/set-your-developer-name)
 
 ### B-2. iOS 빌드·서명·프로비저닝 ⚠️ (미착수, 최대 작업량)
-- **해당**: Capacitor iOS 프로젝트 → Xcode에서 번들ID(com.lumomate.fitmate), 서명 인증서·프로비저닝 프로파일, 라이브액티비티(Swift) 빌드. 실기기 테스트.
+- **해당**: Capacitor iOS 프로젝트 → Xcode에서 번들ID(com.lumomate.gritset), 서명 인증서·프로비저닝 프로파일, 라이브액티비티(Swift) 빌드. 실기기 테스트.
 - **함정**: 라이브액티비티(휴식 타이머)는 iOS 네이티브 코드라 웹뷰와 별개로 동작 검증 필요. Android 오버레이와 달리 iOS는 이걸로 대체.
 
 ### B-3. App Store Connect 앱 생성 + 스크린샷
@@ -139,7 +139,7 @@ Google Play + Apple App Store, 우리 앱 상황에 맞춰 순서대로. 딥리�
 - **해당 없음**: 운동앱은 게임물 아님. 그릿 지수(게이미피케이션)가 있어도 게임물 등급분류 대상 아님.
 
 ### C-5. 상표 주의 ⚠️
-- "FitMate"/"LumoMate" 명칭이 국내외 선등록 상표와 충돌하는지 KIPRIS 등에서 한 번 확인 권장(반려·분쟁 예방). 필수는 아니나 저비용 리스크 점검.
+- "GritSet"/"LumoMate" 명칭이 국내외 선등록 상표와 충돌하는지 KIPRIS 등에서 한 번 확인 권장(반려·분쟁 예방). 필수는 아니나 저비용 리스크 점검.
 
 ### C-6. 출시 후 유지
 - **Play**: targetSdk 매년 8월 상향 의무. 정책 위반 알림 대응.

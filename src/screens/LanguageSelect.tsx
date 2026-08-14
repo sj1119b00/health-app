@@ -21,8 +21,8 @@ export default function LanguageSelect() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100dvh - 96px)', justifyContent: 'center' }}>
-      <img src="/icon-192.png" alt="FitMate" width={56} height={56} style={{ borderRadius: 16, display: 'block', margin: '0 auto 18px' }} />
-      <div className="num-font" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.1em', color: 'var(--accent)', textAlign: 'center', marginBottom: 26 }}>FITMATE</div>
+      <img src="/icon-192.png" alt="GritSet" width={56} height={56} style={{ borderRadius: 16, display: 'block', margin: '0 auto 18px' }} />
+      <div className="num-font" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.1em', color: 'var(--accent)', textAlign: 'center', marginBottom: 26 }}>GRITSET</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {OPTIONS.map((o) => (
           <button

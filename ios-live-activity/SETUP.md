@@ -29,8 +29,8 @@ Xcode 프로젝트 네비게이터에서 `App` 타깃에 아래 파일을 **드�
 ## 2. Widget Extension 타깃 생성
 
 1. `File ▸ New ▸ Target… ▸ Widget Extension`
-2. Product Name: `FitMateWidget`  ·  **"Include Live Activity" 체크**  ·  Activity Configuration 체크
-3. 생성되면 Xcode가 만든 기본 위젯 보일러플레이트(`FitMateWidget.swift`, `*Bundle.swift`, `*LiveActivity.swift`)는 **삭제**(또는 비움).
+2. Product Name: `GritSetWidget`  ·  **"Include Live Activity" 체크**  ·  Activity Configuration 체크
+3. 생성되면 Xcode가 만든 기본 위젯 보일러플레이트(`GritSetWidget.swift`, `*Bundle.swift`, `*LiveActivity.swift`)는 **삭제**(또는 비움).
 4. 이 폴더의 파일을 **Widget 타깃**에 추가:
    - `Widget/RestLiveActivityWidget.swift`  ← Widget 타깃 멤버십
    - `Shared/RestActivityAttributes.swift`  ← **Widget 타깃에도** 멤버십 체크(앱·위젯 공유)
@@ -52,7 +52,7 @@ Xcode 프로젝트 네비게이터에서 `App` 타깃에 아래 파일을 **드�
 
 - 두 타깃 모두 **iOS Deployment Target ≥ 16.1**.
 - Signing: 두 타깃 모두 같은 Team으로 서명.
-- Widget 타깃 Bundle ID는 App Bundle ID의 하위(예: `com.lumomate.fitmate.FitMateWidget`) — Xcode 기본값 그대로면 OK.
+- Widget 타깃 Bundle ID는 App Bundle ID의 하위(예: `com.lumomate.gritset.GritSetWidget`) — Xcode 기본값 그대로면 OK.
 
 ## 5. 실행 · 검증 (실기기 권장)
 

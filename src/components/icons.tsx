@@ -1,4 +1,4 @@
-// FitMate 전용 라인 아이콘 세트 — 탭바 아이콘과 같은 언어(스트로크 2, 라운드 캡, currentColor).
+// GritSet 전용 라인 아이콘 세트 — 탭바 아이콘과 같은 언어(스트로크 2, 라운드 캡, currentColor).
 // 설정 행 등에서 이모지 대신 쓴다. 색은 부모의 color로 정한다.
 
 function Svg({ children, size = 18 }: { children: React.ReactNode; size?: number }) {

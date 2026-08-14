@@ -21,14 +21,14 @@ export function snapshotFileName(now: Date): string {
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')
   const d = String(now.getDate()).padStart(2, '0')
-  return `FitMate-백업-${y}-${m}-${d}.json` // i18n-ok: 폰 파일명 규칙 고정(복원 호환성, 이관 금지)
+  return `GritSet-백업-${y}-${m}-${d}.json` // i18n-ok: 폰 파일명 규칙 고정(이관 금지). GritSet 개명 시 전환 — appId가 바뀌어 구 앱 파일은 MediaStore상 안 보이므로 신구 병행 매칭 불필요
 }
 
 export type DriveIssue = 'pending' | 'reauth' | 'quota'
 
 /** 드라이브 백업 파일명. ISO에서 파일명 금지 문자를 치환 — 사전순=시간순 유지. */
 export function driveBackupFileName(now: Date): string {
-  return `fitmate-backup-${now.toISOString().replace(/[:.]/g, '-')}.enc`
+  return `gritset-backup-${now.toISOString().replace(/[:.]/g, '-')}.enc` // 구 fitmate-backup-*도 목록·복원엔 그대로 잡힘(드라이브 목록은 프리픽스 무관), 사전순도 f<g라 프루닝 순서 유지
 }
 
 /** 보존 개수를 넘는 오래된 파일명 목록(삭제 대상). 파일명이 날짜라 사전순=시간순. */

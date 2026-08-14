@@ -106,8 +106,8 @@ export default function Home() {
       {/* 헤더: 로고 + 오늘 날짜 */}
       <div className="between" style={{ marginBottom: 18 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-          <img src="/icon-192.png" alt="FitMate" width={30} height={30} style={{ borderRadius: 8, display: 'block', flex: '0 0 auto' }} />
-          <span className="num-font" style={{ fontSize: 21, fontWeight: 900, letterSpacing: '-.01em', color: 'var(--ink)' }}>FitMate</span>
+          <img src="/icon-192.png" alt="GritSet" width={30} height={30} style={{ borderRadius: 8, display: 'block', flex: '0 0 auto' }} />
+          <span className="num-font" style={{ fontSize: 21, fontWeight: 900, letterSpacing: '-.01em', color: 'var(--ink)' }}>GritSet</span>
         </span>
         <div style={{ textAlign: 'right', lineHeight: 1.15 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{dateLabel}</div>

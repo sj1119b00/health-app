@@ -1,4 +1,4 @@
-# FitMate 업로드 키(서명) 생성 스크립트
+# GritSet 업로드 키(서명) 생성 스크립트
 # 사용자는 비밀번호만 입력하면 됩니다. 비밀번호는 이 PC 안에서만 처리됩니다.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -12,7 +12,7 @@ if (Test-Path "upload-keystore.jks") {
   exit 1
 }
 
-Write-Host "==== FitMate 업로드 키 생성 ====" -ForegroundColor Cyan
+Write-Host "==== GritSet 업로드 키 생성 ====" -ForegroundColor Cyan
 Write-Host "사용할 비밀번호를 정하세요. (절대 잊으면 안 됩니다! 6자 이상)" -ForegroundColor Cyan
 
 $p1 = Read-Host "비밀번호 입력" -AsSecureString

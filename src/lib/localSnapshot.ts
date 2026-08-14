@@ -18,7 +18,7 @@ export function isLocalSnapshotSupported(): boolean {
 }
 
 /**
- * 백업 JSON을 폰의 Documents/FitMate/에 저장한다 (안드로이드 전용, 실패는 조용히).
+ * 백업 JSON을 폰의 Documents/GritSet/에 저장한다 (안드로이드 전용, 실패는 조용히).
  * 같은 날은 덮어쓰고, 최근 SNAPSHOT_KEEP개만 남긴다.
  */
 export async function saveLocalSnapshot(json: string, now: Date = new Date()): Promise<boolean> {

@@ -1,4 +1,4 @@
-package com.lumomate.fitmate;
+package com.lumomate.gritset;
 
 import android.os.Bundle;
 

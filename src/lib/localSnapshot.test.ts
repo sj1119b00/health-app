@@ -30,18 +30,18 @@ describe('saveLocalSnapshot', () => {
   it('안드로이드: 날짜 파일명으로 쓰고 성공 시각을 기록한다', async () => {
     const ok = await saveLocalSnapshot('{"version":1}', new Date(2026, 6, 8))
     expect(ok).toBe(true)
-    expect(writeMock).toHaveBeenCalledWith({ fileName: 'FitMate-백업-2026-07-08.json', data: '{"version":1}' })
+    expect(writeMock).toHaveBeenCalledWith({ fileName: 'GritSet-백업-2026-07-08.json', data: '{"version":1}' })
     expect(getSnapshotAt()).not.toBeNull()
   })
 
   it('보존 5개 초과분을 지운다', async () => {
     listMock.mockResolvedValueOnce({
-      files: ['FitMate-백업-2026-07-01.json', 'FitMate-백업-2026-07-02.json', 'FitMate-백업-2026-07-03.json',
-              'FitMate-백업-2026-07-04.json', 'FitMate-백업-2026-07-05.json', 'FitMate-백업-2026-07-08.json'],
+      files: ['GritSet-백업-2026-07-01.json', 'GritSet-백업-2026-07-02.json', 'GritSet-백업-2026-07-03.json',
+              'GritSet-백업-2026-07-04.json', 'GritSet-백업-2026-07-05.json', 'GritSet-백업-2026-07-08.json'],
     })
     await saveLocalSnapshot('{}', new Date(2026, 6, 8))
     expect(removeMock).toHaveBeenCalledTimes(1)
-    expect(removeMock).toHaveBeenCalledWith({ fileName: 'FitMate-백업-2026-07-01.json' })
+    expect(removeMock).toHaveBeenCalledWith({ fileName: 'GritSet-백업-2026-07-01.json' })
   })
 
   it('쓰기 실패는 조용히 false (시각 미기록)', async () => {

@@ -24,7 +24,7 @@ const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 
 /** 암호화 봉투를 appDataFolder에 새 파일로 올린다 (≤5MB multipart — 우리 페이로드는 수백 KB). */
 export async function uploadAppDataFile(token: string, name: string, content: string): Promise<string> {
-  const boundary = 'fitmate-envelope'
+  const boundary = 'gritset-envelope'
   const body = [
     `--${boundary}`,
     'Content-Type: application/json; charset=UTF-8',

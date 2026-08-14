@@ -1,5 +1,5 @@
 :root {
-  /* ── 디자인 토큰 (FitMate 핸드오프) ───────────────────────── */
+  /* ── 디자인 토큰 (GritSet 핸드오프) ───────────────────────── */
   /* 잉크/텍스트 */
   --ink: #0f172a;
   --text: #0f172a;
@@ -445,7 +445,7 @@ button.cal-cell {
 .menurow .mr-sub { font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; }
 .menurow .mr-chev { font-size: 16px; font-weight: 700; color: var(--faint); flex: 0 0 auto; }
 .menurow .mr-val { font-size: 14px; font-weight: 700; color: var(--slate-600); flex: 0 0 auto; }
-/* 행 앞 아이콘 칩(이모지 대신 FitMate 라인 아이콘) — 색은 인라인 background/color로 */
+/* 행 앞 아이콘 칩(이모지 대신 GritSet 라인 아이콘) — 색은 인라인 background/color로 */
 .menurow .mr-icon {
   width: 32px; height: 32px; border-radius: 10px; flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;

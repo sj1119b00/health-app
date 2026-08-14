@@ -1,4 +1,4 @@
-# FitMate (health-app)
+# GritSet (health-app)
 
 ## Skill routing
 

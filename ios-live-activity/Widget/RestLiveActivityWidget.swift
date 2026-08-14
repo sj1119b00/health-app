@@ -52,7 +52,7 @@ struct RestLiveActivityWidget: Widget {
 /// Widget Extension 진입점. 확장 타깃에 위젯이 이것 하나뿐이면 이 파일이 @main을 갖는다.
 /// (확장에 다른 위젯이 이미 있으면, 이 번들 대신 기존 WidgetBundle body에 RestLiveActivityWidget()만 추가한다.)
 @main
-struct FitMateWidgetBundle: WidgetBundle {
+struct GritSetWidgetBundle: WidgetBundle {
     var body: some Widget {
         RestLiveActivityWidget()
     }
