@@ -9,7 +9,8 @@ export const ko = {
   'test.hello': '안녕, {name}', // i18n.test 전용 — 스윕 끝나도 지우지 말 것
   'test.sets': '{n}세트',
   'settings.language': '언어 / Language',
-  'settings.language.confirm': 'English로 바꿀까요?',
+  'settings.language.system': '시스템 기본값',
+  'settings.language.confirm': '언어를 바꿀까요?',
   'settings.language.confirmMsg': '앱을 다시 불러와요. 기록은 그대로예요.',
   'settings.unit': '무게 단위',
   'settings.unit.confirm': '{unit}(으)로 바꿀까요?',

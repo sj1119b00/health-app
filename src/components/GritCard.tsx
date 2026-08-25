@@ -1,11 +1,13 @@
 import type { Session } from '../types'
 import { gritToday, gritTier, gritStateLine, gritSeries, daysSinceLastWorkout, GRIT_GRACE_DAYS, gritTierLabel } from '../logic/grit'
+import { useLaunchCountUp } from '../hooks/useLaunchCountUp'
 
 interface Props { sessions: Session[]; now: Date; onOpen: () => void }
 
 /** 홈 최상단 그릿 히어로. 카드 박스 없이 배경에 얹힌 큰 숫자 + 칭호·설명 + 하단 옅은 추이. 탭하면 상세로. */
 export default function GritCard({ sessions, now, onOpen }: Props) {
   const score = gritToday(sessions, now)
+  const shownScore = useLaunchCountUp(score) // 앱 켤 때마다 0→점수로 굴러가는 표시값
   const { name } = gritTier(score)
   const line = gritStateLine(sessions, now)
   const series = gritSeries(sessions, now)
@@ -47,7 +49,7 @@ export default function GritCard({ sessions, now, onOpen }: Props) {
         </span>
         <span className="grit-desc">{line}</span>
       </span>
-      <span className={'grit-num num-font' + (rising ? ' grit-score-hot' : '')} style={{ color: rising ? '#ea580c' : 'var(--ink)' }}>{score.toLocaleString()}</span>
+      <span className={'grit-num num-font' + (rising ? ' grit-score-hot' : '')} style={{ color: rising ? '#ea580c' : 'var(--ink)' }}>{shownScore.toLocaleString()}</span>
     </button>
   )
 }

@@ -3,15 +3,32 @@ import { en } from './en'
 
 export type { MsgKey }
 export type Lang = 'ko' | 'en'
+/** 저장되는 선호값 — 'system'이면 기기 언어를 따라간다. */
+export type LangPref = 'system' | Lang
 
 const LANG_KEY = 'health:lang'
 const UNIT_KEY = 'health:unit'
 
-export function getLang(): Lang {
-  try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ko' } catch { return 'ko' }
+/** 기기 언어에서 ko/en만 뽑는다. 'ko'로 시작하지 않으면 전부 en. */
+function systemLang(): Lang {
+  try { return navigator.language?.toLowerCase().startsWith('ko') ? 'ko' : 'en' } catch { return 'en' }
 }
 
-/** 언어를 고른 적 있는가. 저장소 실패 시 true(선택 화면을 띄우지 않는 쪽이 안전). */
+/** 저장된 원본 선호값('system'/'ko'/'en'). 미선택 상태도 명시적으로 'system'. */
+export function getLangPref(): LangPref {
+  try {
+    const v = localStorage.getItem(LANG_KEY)
+    return v === 'ko' || v === 'en' ? v : 'system'
+  } catch { return 'system' }
+}
+
+/** 실제로 표시할 언어. 선호값이 'system'이면 기기 언어로 해석한다. */
+export function getLang(): Lang {
+  const pref = getLangPref()
+  return pref === 'system' ? systemLang() : pref
+}
+
+/** 언어를 고른 적 있는가(설정에서 'system'을 명시적으로 고른 것도 포함). 저장소 실패 시 true(선택 화면을 띄우지 않는 쪽이 안전). */
 export function hasChosenLang(): boolean {
   try { return localStorage.getItem(LANG_KEY) != null } catch { return true }
 }
@@ -24,12 +41,13 @@ export function isLbRegion(tag: string): boolean {
 }
 
 /** 언어 저장 + 단위가 미정이면 지역으로 자동 결정. 새로고침은 호출부 책임. */
-export function chooseLang(lang: Lang): void {
+export function chooseLang(pref: LangPref): void {
   try {
-    localStorage.setItem(LANG_KEY, lang)
-    document.documentElement.lang = lang
+    localStorage.setItem(LANG_KEY, pref)
+    const resolved = pref === 'system' ? systemLang() : pref
+    document.documentElement.lang = resolved
     if (localStorage.getItem(UNIT_KEY) == null) {
-      const lb = lang === 'en' && isLbRegion(navigator.language)
+      const lb = resolved === 'en' && isLbRegion(navigator.language)
       localStorage.setItem(UNIT_KEY, lb ? 'lb' : 'kg')
     }
   } catch { /* 무시 */ }

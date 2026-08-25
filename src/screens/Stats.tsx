@@ -5,7 +5,7 @@ import { listAllSessions, listExercises } from '../repo'
 import { getDemoRoutineId } from '../lib/demo'
 import { computeProgressStats, formatVolume, type StatsPeriod } from '../logic/stats'
 import { ChartBarsIcon, FlameIcon } from '../components/icons'
-import { t, tn } from '../i18n'
+import { t, tn, getLang } from '../i18n'
 import { kgToDisplay, unitLabel } from '../lib/weight'
 import { muscleLabel } from '../i18n/labels'
 
@@ -74,7 +74,8 @@ export default function Stats() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {stats.muscleShare.map((m) => (
                   <div key={m.muscle} className="row" style={{ gap: 10 }}>
-                    <span style={{ width: 30, fontSize: 13, fontWeight: 700, color: 'var(--ink)', flex: '0 0 auto' }}>{muscleLabel(m.muscle)}</span>
+                    {/* 라벨 폭: ko 2글자=30px, en 최장 'Shoulders'=70px — 고정 폭이라 행마다 막대 시작점이 맞는다 */}
+                    <span style={{ width: getLang() === 'en' ? 70 : 30, fontSize: 13, fontWeight: 700, color: 'var(--ink)', flex: '0 0 auto' }}>{muscleLabel(m.muscle)}</span>
                     <div style={{ flex: 1, height: 10, borderRadius: 99, background: 'var(--surface-50)', overflow: 'hidden' }}>
                       <div style={{ height: '100%', borderRadius: 99, background: 'var(--accent)', width: `${(m.volume / maxMuscle) * 100}%` }} />
                     </div>

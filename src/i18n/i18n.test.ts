@@ -1,17 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getLang, hasChosenLang, chooseLang, isLbRegion, t, tn } from './index'
+import { getLang, getLangPref, hasChosenLang, chooseLang, isLbRegion, t, tn } from './index'
 import { ko } from './ko'
 import { en } from './en'
 
 describe('i18n 코어', () => {
   beforeEach(() => localStorage.clear())
 
-  it('기본 언어는 ko, 저장하면 en', () => {
-    expect(getLang()).toBe('ko')
+  it('미선택 상태는 system, 저장하면 그 값', () => {
+    expect(getLangPref()).toBe('system')
     expect(hasChosenLang()).toBe(false)
     localStorage.setItem('health:lang', 'en')
+    expect(getLangPref()).toBe('en')
     expect(getLang()).toBe('en')
     expect(hasChosenLang()).toBe(true)
+  })
+
+  it('system 선호값은 기기 언어를 따른다', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ko-KR')
+    expect(getLang()).toBe('ko')
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US')
+    expect(getLang()).toBe('en')
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja-JP')
+    expect(getLang()).toBe('en') // ko가 아니면 전부 en
+    vi.restoreAllMocks()
+  })
+
+  it('chooseLang(\'system\')은 system을 저장하고 기기 언어로 즉시 표시한다', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ko-KR')
+    chooseLang('system')
+    expect(localStorage.getItem('health:lang')).toBe('system')
+    expect(getLangPref()).toBe('system')
+    expect(getLang()).toBe('ko')
+    expect(document.documentElement.lang).toBe('ko')
+    vi.restoreAllMocks()
   })
 
   it('t: ko 조회와 {x} 보간', () => {

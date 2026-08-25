@@ -16,9 +16,10 @@ describe('GritCard', () => {
     expect(screen.getByText(/GRIT/)).toBeTruthy()
     expect(screen.getByText(/시동/)).toBeTruthy()
   })
-  it('현재 그릿 점수를 보여준다', () => {
+  it('현재 그릿 점수를 보여준다', async () => {
     render(<GritCard sessions={[wk(0)]} now={NOW} onOpen={() => {}} />)
-    expect(screen.getByText('6')).toBeTruthy()
+    // 앱 첫 표시에선 카운트업으로 굴러오므로 도착값을 기다린다
+    expect(await screen.findByText('6', undefined, { timeout: 3000 })).toBeTruthy()
   })
   it('오늘 운동했으면 불꽃을 보여준다', () => {
     render(<GritCard sessions={[wk(0)]} now={NOW} onOpen={() => {}} />)

@@ -11,7 +11,8 @@ import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
 import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon, CloudIcon, GlobeIcon, WeightUnitIcon } from '../components/icons'
-import { getLang, chooseLang, t, tn } from '../i18n'
+import { getLangPref, chooseLang, t, tn, type LangPref } from '../i18n'
+import { localeTag } from '../lib/dateFmt'
 import { goalLabel } from '../i18n/labels'
 import { getUnit, saveUnit } from '../lib/weight'
 import { endDemo } from '../lib/demo'
@@ -21,6 +22,13 @@ import { isDriveAvailable, getDriveAccount, connectDrive, disconnectDrive, prelo
 import { appConfirm, appAlert } from '../lib/dialog'
 import { uploadDriveBackup, listDriveBackups, downloadDriveBackup, getLastDriveErrorDetail } from '../lib/driveBackup'
 import type { DriveFile } from '../lib/driveApi'
+
+// 언어 선호값 표시 라벨. 언어명(한국어/English)은 자기 언어로 표기(기존 결정), '시스템 기본값'만 t()로 번역.
+function langPrefLabel(pref: LangPref): string {
+  if (pref === 'ko') return '한국어' // i18n-ok: 언어명은 자기 언어로 표기
+  if (pref === 'en') return 'English' // i18n-ok: 언어명은 자기 언어로 표기
+  return t('settings.language.system')
+}
 
 // 목표별 보조 라벨(예: "72% · 10회") — 세그먼트 컨트롤의 작은 설명줄.
 function goalDetailText(g: TrainingGoal): string {
@@ -50,6 +58,7 @@ export default function Settings() {
   const [lastBackup, setLastBackup] = useState<string | null>(getLastBackupAt())
   const [backupJson, setBackupJson] = useState('')
   const [goalOpen, setGoalOpen] = useState(false)
+  const [langOpen, setLangOpen] = useState(false)
   const [dataPanel, setDataPanel] = useState<'export' | 'import' | 'snapshot' | 'drive' | null>(null)
   const [canUndo, setCanUndo] = useState(hasPreImportSnapshot)
   const [driveAccount, setDriveAccountState] = useState<string | null>(getDriveAccount())
@@ -105,7 +114,7 @@ export default function Settings() {
       return
     }
     const sum = summarizeBackup(data)
-    const last = sum.lastSessionDate ? new Date(sum.lastSessionDate).toLocaleDateString() : t('backup.noneLabel')
+    const last = sum.lastSessionDate ? new Date(sum.lastSessionDate).toLocaleDateString(localeTag()) : t('backup.noneLabel')
     if (!(await appConfirm(t('backup.mergeConfirmTitle'), { message: t('backup.mergeConfirmMsg', { sessions: sum.sessions, routines: sum.routines, last }), confirmText: t('backup.mergeConfirmCta') }))) return
     try {
       await endDemo()
@@ -144,7 +153,7 @@ export default function Settings() {
       if (sessions.length === 0) {
         const backups = await listDriveBackups().catch(() => [])
         if (backups.length > 0) {
-          const when = backups[0].createdTime ? new Date(backups[0].createdTime).toLocaleDateString() : backups[0].name
+          const when = backups[0].createdTime ? new Date(backups[0].createdTime).toLocaleDateString(localeTag()) : backups[0].name
           if (await appConfirm(t('drive.foundBackupTitle', { when }), { message: t('drive.foundBackupMsg'), confirmText: t('drive.restoreCta') })) {
             const json = await downloadDriveBackup(backups[0].id)
             await runMerge(json)
@@ -186,10 +195,10 @@ export default function Settings() {
     setDriveBackups(null)
   }
 
-  async function changeLang() {
-    const target = getLang() === 'ko' ? 'en' : 'ko'
+  async function selectLangPref(pref: LangPref) {
+    if (pref === getLangPref()) return
     if (!(await appConfirm(t('settings.language.confirm'), { message: t('settings.language.confirmMsg'), confirmText: t('settings.change') }))) return
-    chooseLang(target)
+    chooseLang(pref)
     reloadApp()
   }
   async function changeUnit() {
@@ -309,7 +318,7 @@ export default function Settings() {
                         {driveBackups.map((f) => (
                           <button key={f.id} className="block" disabled={driveBusy} onClick={() => void doRestoreDrive(f)}
                             style={{ marginTop: 6, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)', textAlign: 'left' }}>
-                            {f.createdTime ? new Date(f.createdTime).toLocaleString() : f.name} · {Math.max(1, Math.round(f.size / 1024))}KB
+                            {f.createdTime ? new Date(f.createdTime).toLocaleString(localeTag()) : f.name} · {Math.max(1, Math.round(f.size / 1024))}KB
                           </button>
                         ))}
                       </div>
@@ -410,11 +419,27 @@ export default function Settings() {
       {/* ── 앱 ───────────────────────────────────────────── */}
       <div className="section-title">{t('settings.section.app')}</div>
       <div className="menu-group">
-        <button className="menurow" onClick={() => void changeLang()}>
+        <button className="menurow" onClick={() => setLangOpen((o) => !o)} aria-expanded={langOpen}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><GlobeIcon /></span>
           <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.language')}</span>
-          <span className="mr-val">{getLang() === 'ko' ? '한국어' : 'English'}</span> {/* i18n-ok: 언어명은 자기 언어로 표기(엔도님) — Task 4 기존 결정 */}
+          <span className="mr-val">{langPrefLabel(getLangPref())} {langOpen ? '▴' : '▾'}</span>
         </button>
+        {langOpen && (
+          <div className="seg" style={{ padding: '0 2px 10px' }}>
+            {(['system', 'ko', 'en'] as LangPref[]).map((pref) => (
+              <button
+                key={pref}
+                type="button"
+                className={`seg-item${getLangPref() === pref ? ' on' : ''}`}
+                aria-pressed={getLangPref() === pref}
+                onClick={() => void selectLangPref(pref)}
+                style={{ boxShadow: 'none' }}
+              >
+                <span className="t">{langPrefLabel(pref)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <button className="menurow" onClick={() => void changeUnit()}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><WeightUnitIcon /></span>
           <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.unit')}</span>

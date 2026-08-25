@@ -19,3 +19,9 @@ export function shortMonthDay(dateKey: string): string {
 export function monthTitle(year: number, month0: number): string {
   return getLang() === 'en' ? `${MON_EN_FULL[month0]} ${year}` : `${year}년 ${month0 + 1}월`
 }
+
+/** toLocaleDateString/toLocaleString에 넘길 BCP47 태그. 인자 없이 쓰면 기기 기본 로캘을 따라가
+ *  언어 수동 전환 시 날짜 표기만 이전 언어로 남는 불일치가 생긴다 — 항상 이 값을 명시해서 쓴다. */
+export function localeTag(): string {
+  return getLang() === 'en' ? 'en-US' : 'ko-KR'
+}

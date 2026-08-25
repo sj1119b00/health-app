@@ -275,14 +275,26 @@ describe('Settings 구글 드라이브 백업 행', () => {
 
 // 언어·단위 변경: 확인창 승인 시에만 저장 + 새로고침(취소는 아무 일도 안 함)
 describe('Settings 앱 섹션 - 언어·단위', () => {
-  it('언어 행: 확인창 승인 → en 저장 + 새로고침', async () => {
+  it('언어 행: 펼쳐서 English 선택 → 확인창 승인 → en 저장 + 새로고침', async () => {
     const reload = vi.spyOn(refresh, 'reloadApp').mockImplementation(() => {})
     reload.mockClear() // 이전 테스트의 호출 기록이 같은 spy에 남아있을 수 있어 비운다
     renderSettings()
     fireEvent.click(await screen.findByText('언어 / Language'))
+    fireEvent.click(await screen.findByText('English'))
     fireEvent.click(await screen.findByText('바꾸기'))
     await waitFor(() => expect(localStorage.getItem('health:lang')).toBe('en'))
     expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('언어 행: 같은 값(시스템 기본값) 다시 선택 → 확인창 없이 아무 일도 없음', async () => {
+    const reload = vi.spyOn(refresh, 'reloadApp').mockImplementation(() => {})
+    reload.mockClear()
+    renderSettings()
+    fireEvent.click(await screen.findByText('언어 / Language'))
+    fireEvent.click(await screen.findByText('시스템 기본값'))
+    expect(screen.queryByText('바꾸기')).toBeNull()
+    expect(localStorage.getItem('health:lang')).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('단위 행: 확인창 승인 → lb 저장 + 새로고침', async () => {
@@ -300,6 +312,7 @@ describe('Settings 앱 섹션 - 언어·단위', () => {
     reload.mockClear()
     renderSettings()
     fireEvent.click(await screen.findByText('언어 / Language'))
+    fireEvent.click(await screen.findByText('English'))
     fireEvent.click(await screen.findByText('취소'))
     await waitFor(() => expect(screen.queryByText('바꾸기')).toBeNull())
     expect(localStorage.getItem('health:lang')).toBeNull()
