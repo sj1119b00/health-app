@@ -1,0 +1,1720 @@
+{
+  "version": 1,
+  "exercises": [
+    {
+      "id": 1,
+      "name": "벤치프레스",
+      "muscle": "가슴",
+      "equipment": "freeweight",
+      "incrementKg": 2.5,
+      "isolation": false
+    },
+    {
+      "id": 2,
+      "name": "인클라인 덤벨프레스",
+      "muscle": "가슴",
+      "equipment": "freeweight",
+      "incrementKg": 2.5,
+      "isolation": false
+    },
+    {
+      "id": 3,
+      "name": "케이블 푸시다운",
+      "muscle": "삼두",
+      "equipment": "machine",
+      "incrementKg": 1.25,
+      "isolation": true
+    },
+    {
+      "id": 4,
+      "name": "랫풀다운",
+      "muscle": "등",
+      "equipment": "machine",
+      "incrementKg": 2.5,
+      "isolation": false
+    },
+    {
+      "id": 5,
+      "name": "바벨로우",
+      "muscle": "등",
+      "equipment": "freeweight",
+      "incrementKg": 2.5,
+      "isolation": false
+    },
+    {
+      "id": 6,
+      "name": "바벨컬",
+      "muscle": "이두",
+      "equipment": "freeweight",
+      "incrementKg": 1.25,
+      "isolation": true
+    },
+    {
+      "id": 7,
+      "name": "스쿼트",
+      "muscle": "하체",
+      "equipment": "freeweight",
+      "incrementKg": 5,
+      "isolation": false
+    },
+    {
+      "id": 8,
+      "name": "레그프레스",
+      "muscle": "하체",
+      "equipment": "machine",
+      "incrementKg": 5,
+      "isolation": false
+    },
+    {
+      "id": 9,
+      "name": "오버헤드프레스",
+      "muscle": "어깨",
+      "equipment": "freeweight",
+      "incrementKg": 2.5,
+      "isolation": false
+    },
+    {
+      "id": 10,
+      "name": "사이드 레터럴 레이즈",
+      "muscle": "어깨",
+      "equipment": "freeweight",
+      "incrementKg": 1.25,
+      "isolation": true
+    }
+  ],
+  "routines": [
+    {
+      "id": 1,
+      "name": "가슴·삼두 (A)",
+      "order": 0,
+      "exercises": [
+        {
+          "exerciseId": 1,
+          "targetWeight": 70,
+          "targetReps": 8,
+          "targetSets": 4,
+          "restSeconds": 120
+        },
+        {
+          "exerciseId": 2,
+          "targetWeight": 24,
+          "targetReps": 10,
+          "targetSets": 3,
+          "restSeconds": 90
+        },
+        {
+          "exerciseId": 3,
+          "targetWeight": 25,
+          "targetReps": 12,
+          "targetSets": 3,
+          "restSeconds": 60
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "등·이두 (B)",
+      "order": 1,
+      "exercises": [
+        {
+          "exerciseId": 4,
+          "targetWeight": 55,
+          "targetReps": 10,
+          "targetSets": 4,
+          "restSeconds": 90
+        },
+        {
+          "exerciseId": 5,
+          "targetWeight": 60,
+          "targetReps": 10,
+          "targetSets": 3,
+          "restSeconds": 120
+        },
+        {
+          "exerciseId": 6,
+          "targetWeight": 20,
+          "targetReps": 12,
+          "targetSets": 3,
+          "restSeconds": 60
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "하체·어깨 (C)",
+      "order": 2,
+      "exercises": [
+        {
+          "exerciseId": 7,
+          "targetWeight": 90,
+          "targetReps": 5,
+          "targetSets": 5,
+          "restSeconds": 180
+        },
+        {
+          "exerciseId": 8,
+          "targetWeight": 140,
+          "targetReps": 12,
+          "targetSets": 3,
+          "restSeconds": 90
+        },
+        {
+          "exerciseId": 9,
+          "targetWeight": 40,
+          "targetReps": 8,
+          "targetSets": 3,
+          "restSeconds": 120
+        },
+        {
+          "exerciseId": 10,
+          "targetWeight": 8,
+          "targetReps": 15,
+          "targetSets": 3,
+          "restSeconds": 60
+        }
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "id": 1,
+      "routineId": 1,
+      "date": "2026-08-13T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 1,
+          "targetWeight": 72.5,
+          "targetReps": 8,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 72.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 72.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 72.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 72.5,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 2,
+          "targetWeight": 27.5,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 27.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 27.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 27.5,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 3,
+          "targetWeight": 26.25,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 26.25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 26.25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 26.25,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3000,
+      "origin": "workout"
+    },
+    {
+      "id": 2,
+      "routineId": 3,
+      "date": "2026-08-11T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 7,
+          "targetWeight": 90,
+          "targetReps": 5,
+          "targetSets": 5,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 90,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 90,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 90,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 90,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 90,
+              "reps": 4
+            }
+          ]
+        },
+        {
+          "exerciseId": 8,
+          "targetWeight": 140,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 140,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 140,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 140,
+              "reps": 11
+            }
+          ]
+        },
+        {
+          "exerciseId": 9,
+          "targetWeight": 40,
+          "targetReps": 8,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 40,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 40,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 40,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 10,
+          "targetWeight": 7.5,
+          "targetReps": 15,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 7.5,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 7.5,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 7.5,
+              "reps": 14
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3300,
+      "origin": "workout"
+    },
+    {
+      "id": 3,
+      "routineId": 2,
+      "date": "2026-08-09T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 4,
+          "targetWeight": 55,
+          "targetReps": 10,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 55,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 55,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 55,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 55,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 5,
+          "targetWeight": 60,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 60,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 60,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 60,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 6,
+          "targetWeight": 20,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3600,
+      "origin": "workout"
+    },
+    {
+      "id": 4,
+      "routineId": 1,
+      "date": "2026-08-07T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 1,
+          "targetWeight": 70,
+          "targetReps": 8,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 2,
+          "targetWeight": 25,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 25,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 25,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 25,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 3,
+          "targetWeight": 25,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 25,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3900,
+      "origin": "workout"
+    },
+    {
+      "id": 5,
+      "routineId": 3,
+      "date": "2026-08-04T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 7,
+          "targetWeight": 85,
+          "targetReps": 5,
+          "targetSets": 5,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 85,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 85,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 85,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 85,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 85,
+              "reps": 4
+            }
+          ]
+        },
+        {
+          "exerciseId": 8,
+          "targetWeight": 135,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 135,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 135,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 135,
+              "reps": 11
+            }
+          ]
+        },
+        {
+          "exerciseId": 9,
+          "targetWeight": 37.5,
+          "targetReps": 8,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 37.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 37.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 37.5,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 10,
+          "targetWeight": 6.25,
+          "targetReps": 15,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 6.25,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 6.25,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 6.25,
+              "reps": 14
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 2700,
+      "origin": "workout"
+    },
+    {
+      "id": 6,
+      "routineId": 2,
+      "date": "2026-08-02T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 4,
+          "targetWeight": 52.5,
+          "targetReps": 10,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 52.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 52.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 52.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 52.5,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 5,
+          "targetWeight": 57.5,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 57.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 57.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 57.5,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 6,
+          "targetWeight": 18.75,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 18.75,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 18.75,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 18.75,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3000,
+      "origin": "workout"
+    },
+    {
+      "id": 7,
+      "routineId": 1,
+      "date": "2026-07-31T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 1,
+          "targetWeight": 67.5,
+          "targetReps": 8,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 67.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 67.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 67.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 67.5,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 2,
+          "targetWeight": 22.5,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 22.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 22.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 22.5,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 3,
+          "targetWeight": 23.75,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 23.75,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 23.75,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 23.75,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3300,
+      "origin": "workout"
+    },
+    {
+      "id": 8,
+      "routineId": 3,
+      "date": "2026-07-28T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 7,
+          "targetWeight": 80,
+          "targetReps": 5,
+          "targetSets": 5,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 80,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 80,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 80,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 80,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 80,
+              "reps": 4
+            }
+          ]
+        },
+        {
+          "exerciseId": 8,
+          "targetWeight": 130,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 130,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 130,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 130,
+              "reps": 11
+            }
+          ]
+        },
+        {
+          "exerciseId": 9,
+          "targetWeight": 35,
+          "targetReps": 8,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 35,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 35,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 35,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 10,
+          "targetWeight": 5,
+          "targetReps": 15,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 5,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 5,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 5,
+              "reps": 14
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3600,
+      "origin": "workout"
+    },
+    {
+      "id": 9,
+      "routineId": 2,
+      "date": "2026-07-26T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 4,
+          "targetWeight": 50,
+          "targetReps": 10,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 50,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 50,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 50,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 50,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 5,
+          "targetWeight": 55,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 55,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 55,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 55,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 6,
+          "targetWeight": 17.5,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 17.5,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 17.5,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 17.5,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3900,
+      "origin": "workout"
+    },
+    {
+      "id": 10,
+      "routineId": 1,
+      "date": "2026-07-24T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 1,
+          "targetWeight": 65,
+          "targetReps": 8,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 65,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 65,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 65,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 65,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 2,
+          "targetWeight": 20,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 3,
+          "targetWeight": 22.5,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 22.5,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 22.5,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 22.5,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 2700,
+      "origin": "workout"
+    },
+    {
+      "id": 11,
+      "routineId": 3,
+      "date": "2026-07-21T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 7,
+          "targetWeight": 75,
+          "targetReps": 5,
+          "targetSets": 5,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 75,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 75,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 75,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 75,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 75,
+              "reps": 4
+            }
+          ]
+        },
+        {
+          "exerciseId": 8,
+          "targetWeight": 125,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 125,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 125,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 125,
+              "reps": 11
+            }
+          ]
+        },
+        {
+          "exerciseId": 9,
+          "targetWeight": 32.5,
+          "targetReps": 8,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 32.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 32.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 32.5,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 10,
+          "targetWeight": 3.75,
+          "targetReps": 15,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 3.75,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 3.75,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 3.75,
+              "reps": 14
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3000,
+      "origin": "workout"
+    },
+    {
+      "id": 12,
+      "routineId": 2,
+      "date": "2026-07-19T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 4,
+          "targetWeight": 47.5,
+          "targetReps": 10,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 47.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 47.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 47.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 47.5,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 5,
+          "targetWeight": 52.5,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 52.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 52.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 52.5,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 6,
+          "targetWeight": 16.25,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 16.25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 16.25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 16.25,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3300,
+      "origin": "workout"
+    },
+    {
+      "id": 13,
+      "routineId": 1,
+      "date": "2026-07-17T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 1,
+          "targetWeight": 62.5,
+          "targetReps": 8,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 62.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 62.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 62.5,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 62.5,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 2,
+          "targetWeight": 17.5,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 17.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 17.5,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 17.5,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 3,
+          "targetWeight": 21.25,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 21.25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 21.25,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 21.25,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3600,
+      "origin": "workout"
+    },
+    {
+      "id": 14,
+      "routineId": 3,
+      "date": "2026-07-14T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 7,
+          "targetWeight": 70,
+          "targetReps": 5,
+          "targetSets": 5,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 5
+            },
+            {
+              "status": "done",
+              "weight": 70,
+              "reps": 4
+            }
+          ]
+        },
+        {
+          "exerciseId": 8,
+          "targetWeight": 120,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 120,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 120,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 120,
+              "reps": 11
+            }
+          ]
+        },
+        {
+          "exerciseId": 9,
+          "targetWeight": 30,
+          "targetReps": 8,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 30,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 30,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 30,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 10,
+          "targetWeight": 2.5,
+          "targetReps": 15,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 2.5,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 2.5,
+              "reps": 15
+            },
+            {
+              "status": "done",
+              "weight": 2.5,
+              "reps": 14
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3900,
+      "origin": "workout"
+    },
+    {
+      "id": 15,
+      "routineId": 2,
+      "date": "2026-07-12T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 4,
+          "targetWeight": 45,
+          "targetReps": 10,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 45,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 45,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 45,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 45,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 5,
+          "targetWeight": 50,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 50,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 50,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 50,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 6,
+          "targetWeight": 15,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 15,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 15,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 15,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 2700,
+      "origin": "workout"
+    },
+    {
+      "id": 16,
+      "routineId": 1,
+      "date": "2026-07-10T10:30:00.000Z",
+      "entries": [
+        {
+          "exerciseId": 1,
+          "targetWeight": 60,
+          "targetReps": 8,
+          "targetSets": 4,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 60,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 60,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 60,
+              "reps": 8
+            },
+            {
+              "status": "done",
+              "weight": 60,
+              "reps": 7
+            }
+          ]
+        },
+        {
+          "exerciseId": 2,
+          "targetWeight": 15,
+          "targetReps": 10,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 15,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 15,
+              "reps": 10
+            },
+            {
+              "status": "done",
+              "weight": 15,
+              "reps": 9
+            }
+          ]
+        },
+        {
+          "exerciseId": 3,
+          "targetWeight": 20,
+          "targetReps": 12,
+          "targetSets": 3,
+          "sets": [
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 12
+            },
+            {
+              "status": "done",
+              "weight": 20,
+              "reps": 11
+            }
+          ]
+        }
+      ],
+      "note": "",
+      "durationSec": 3000,
+      "origin": "workout"
+    }
+  ],
+  "settings": [
+    {
+      "id": 1,
+      "defaultRestSeconds": 90,
+      "goal": "hypertrophy",
+      "sex": "male",
+      "heightCm": 176,
+      "bodyWeightKg": 73.7,
+      "skeletalMuscleKg": 34.8,
+      "ageYears": 25
+    }
+  ],
+  "bodyMetrics": [
+    {
+      "id": 1,
+      "date": "2026-07-10T11:00:00.000Z",
+      "weightKg": 74.8,
+      "skeletalMuscleKg": 33.1,
+      "bodyFatPct": 18.4
+    },
+    {
+      "id": 2,
+      "date": "2026-07-17T11:00:00.000Z",
+      "weightKg": 74.5,
+      "skeletalMuscleKg": 33.4,
+      "bodyFatPct": 18
+    },
+    {
+      "id": 3,
+      "date": "2026-07-24T11:00:00.000Z",
+      "weightKg": 74.2,
+      "skeletalMuscleKg": 33.8,
+      "bodyFatPct": 17.5
+    },
+    {
+      "id": 4,
+      "date": "2026-07-31T11:00:00.000Z",
+      "weightKg": 74,
+      "skeletalMuscleKg": 34.1,
+      "bodyFatPct": 17.1
+    },
+    {
+      "id": 5,
+      "date": "2026-08-07T11:00:00.000Z",
+      "weightKg": 73.9,
+      "skeletalMuscleKg": 34.5,
+      "bodyFatPct": 16.7
+    },
+    {
+      "id": 6,
+      "date": "2026-08-13T11:00:00.000Z",
+      "weightKg": 73.7,
+      "skeletalMuscleKg": 34.8,
+      "bodyFatPct": 16.3
+    }
+  ]
+}

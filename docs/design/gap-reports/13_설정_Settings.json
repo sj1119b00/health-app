@@ -1,0 +1,78 @@
+{
+  "screen": "설정 (Settings)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\Settings.tsx",
+    "C:\\health-app\\src\\App.tsx",
+    "C:\\health-app\\src\\screens\\Settings.test.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\components\\Stepper.tsx"
+  ],
+  "summary": "The current Settings is a three-section MENU HUB: `/settings` shows three rows (개인 설정 / 데이터 / 앱) that navigate to sub-routes `/settings/:section`, each rendered with a back-button detail header and a long menu list. The target `20_설정.png` is the opposite: a SINGLE FLAT main-tab screen titled \"설정\" that surfaces the actual controls inline under four section headings — 훈련 목표 (segmented control, always visible), 측정·휴식 (a \"운동별 1RM 입력\" menurow + a \"기본 휴식 시간\" stepper row), 데이터 옮기기·백업 (one explanatory card with 복사하기 / 파일 내보내기 buttons + \"마지막 백업\" line), and 도움말·기타 (완전 새로고침, 처음 사용 안내 다시 보기). So the gap is structural (collapse the 3-route hub into one scrollable screen) plus visual (section-title headings, inline segmented goal control, inline stepper, a backup card). Critically there is NO tab bar anywhere in the app yet (App.tsx renders bare Routes with no shell), so the reported \"disappearing tab bar\" must be NEWLY built and shown on this screen since 설정 is a main tab.",
+  "navigation": "MAIN TAB. Settings is one of the four bottom-tab destinations (홈 / 루틴 / 기록 / 설정) and MUST render the persistent bottom tab bar with 설정 active and NO back button. This conflicts with the current implementation where `/settings` is a hub and the inner content lives at `/settings/personal|data|app` behind a back-button detail header. The target flattens everything onto `/settings`, so the sub-route detail headers (with `‹` back buttons) for the in-page content are removed. Items that genuinely are separate screens (운동별 1RM → /one-rm, 사용 설명서 → /guide) remain push/detail screens reached from this tab. NOTE: the 20_설정.png screenshot omits the tab bar (a low-res extraction artifact) — we ADD the tab bar; do not treat its absence as the target.",
+  "changes": [
+    {
+      "what": "Flatten the 3-section hub into one screen",
+      "detail": "Replace the `if (!section)` hub (the three menurows 개인 설정/데이터/앱) and the `section === 'personal'|'data'|'app'` branches with a single scrollable layout rendered at `/settings`. Title is `설정` (h1, ~22px, weight 800). No back button, no `홈` chip on this top-level (it is a tab now). Keep the version line `버전 {__BUILD__}` at the bottom (centered, 11px slate-400)."
+    },
+    {
+      "what": "Add section headings using existing `.section-title`",
+      "detail": "Four group headers matching the PNG, styled with the existing `.section-title` token (margin 18px 4px 9px; .75rem; weight 700; letter-spacing .02em; color var(--slate-400)): 훈련 목표, 측정·휴식, 데이터 옮기기·백업, 도움말·기타."
+    },
+    {
+      "what": "훈련 목표 = always-visible segmented control",
+      "detail": "Remove the current collapsible `🎯 훈련 목표` menurow + `goalOpen` toggle. Render the `.seg` / `.seg-item` segmented control inline and always open. Three items 근비대 / 근력 / 근지구력 using TRAINING_GOAL_LABELS[g].label, each with the existing `.t` (label) and `.s` (subtitle) spans showing GOAL_DETAIL[g] (72%·10회 / 85%·5회 / 60%·15회). Selected item uses `.on` (accent fill). Keep the helper line `무게 제안을 이 목표에 맞춰 계산해요.` below it. Drop the now-unused `goalOpen` state and the `▴/▾` chevron."
+    },
+    {
+      "what": "측정·휴식 section: 1RM menurow + rest-time stepper",
+      "detail": "A `.menu-group` containing: (1) a `.menurow` `🏋️ 운동별 1RM 입력` with sub `5대 운동 · 더 정확한 무게 제안` and the `›` chevron, navigating to /one-rm; (2) a `.menurow` `⏱️ 기본 휴식 시간` with the existing <Stepper value={s.defaultRestSeconds} step={5} unit=\"초\"> on the right (the PNG shows − 90초 +). Reuse the existing menurow+Stepper markup verbatim from the current personal branch."
+    },
+    {
+      "what": "데이터 옮기기·백업 = single explanatory card (not collapsible)",
+      "detail": "Replace the two collapsible export/import menurows + `panelBox`/`dataPanel` toggles with ONE always-visible card matching the PNG: a short explanation paragraph (e.g. `기록은 이 폰에 저장돼요. 폰을 바꿀 땐 내보내서 새 폰에서 불러오면 그대로 옮겨져요.`), a row of two buttons [복사하기 (dark/ink filled) | 파일 내보내기 (tint/outline accent)], and a centered `마지막 백업: {backupAgeLabel(lastBackup)}` line. Reuse the exact button styles already in the current export panel (ink fill 복사하기, white/accent-border 파일 내보내기). The card surface should use the accent-tint panel look (var(--accent-tint) bg, var(--accent-tint-border) border, radius ~14) as in the existing `panelBox`. Wire 복사하기→doCopyExport, 파일 내보내기→doExport unchanged."
+    },
+    {
+      "what": "도움말·기타 section",
+      "detail": "A `.menu-group` with two menurows: `↻ 완전 새로고침` (onClick hardRefresh, no chevron per current app branch) and `🧭 처음 사용 안내 다시 보기` (navigate('/guide'), with `›` chevron). Note the PNG label is `처음 사용 안내 다시 보기` — use that wording rather than the current `🧪 사용법 체험`."
+    },
+    {
+      "what": "Create a BottomTabBar component + app shell",
+      "detail": "No tab bar exists. Add a `BottomTabBar` component (홈 / 루틴 / 기록 / 설정, icon + label, active = accent) rendered as a fixed bottom bar, shown ONLY on the 4 main-tab routes (`/`, `/routines`, `/history`, `/settings`). Render it from App.tsx (or a layout wrapper) and gate visibility by `useLocation().pathname`. Add bottom padding / safe-area inset so content (and the existing `.app` padding-bottom:40px) clears the bar; the bar itself should respect `env(safe-area-inset-bottom)`. This is the fix for the user's reported 'tab bar disappears on Settings' bug."
+    },
+    {
+      "what": "Decommission `/settings/:section` route",
+      "detail": "Once flattened, the `/settings/:section` route and the `section`/`useParams`/`SECTIONS`/`Navigate` redirect logic are dead. Remove the `<Route path=\"/settings/:section\">` from App.tsx and the section-branch code. Verify no other screen links to `/settings/personal|data|app` (Home/menu rows) and repoint them to the items' real destinations or to `/settings`."
+    }
+  ],
+  "preserve": [
+    "Goal selection logic: selectGoal() must keep saving immediately via saveSettings({...s, goal}) on tap.",
+    "Rest seconds: the Stepper onChange must keep doing setS + saveSettings({...s, defaultRestSeconds}) with step=5.",
+    "Backup export logic: doExport() (blob download + markBackedUp + setLastBackup) and doCopyExport() (clipboard writeText + markBackedUp + alerts) unchanged.",
+    "Import logic: runImport() parse→summarizeBackup confirm preview→endDemo→importAllSafely→setCanUndo, and undoImport()/undoLastImport with confirms and alerts. (See open question on where import UI lives after flattening.)",
+    "lastBackup state + getLastBackupAt/markBackedUp/backupAgeLabel wiring.",
+    "hardRefresh() on 완전 새로고침; navigate('/guide') for the guide/tour entry.",
+    "Navigation targets for items kept as detail screens: /one-rm (1RM), and any of /routines, /import, /body, /body-log that are retained (see open questions).",
+    "All existing settings persistence via getSettings/saveSettings and DEFAULT_SETTINGS load on mount.",
+    "__BUILD__ version label.",
+    "Existing index.css tokens and component classes (.menurow, .menu-group, .seg/.seg-item, .stepper, .section-title) — restyle by reusing these, do not introduce a parallel system."
+  ],
+  "newComponentsOrClasses": [
+    "BottomTabBar component (new file, e.g. src/components/BottomTabBar.tsx) — 4 tabs 홈/루틴/기록/설정, active state, fixed bottom, safe-area aware.",
+    "CSS: a `.tabbar` / `.tabbar-item` / `.tabbar-item.on` block in index.css (fixed bottom bar, icons+labels, accent active color).",
+    "Optional layout wrapper (or inline logic in App.tsx) to conditionally render BottomTabBar on the 4 main-tab pathnames and apply bottom padding.",
+    "No new control primitives needed — reuse existing .seg, .menurow, .stepper, .section-title, and the accent-tint panel box."
+  ],
+  "risks": [
+    "Settings.test.tsx WILL BREAK: it asserts the 3-section hub ('첫 화면은 세 섹션 메뉴', clicks '💾 데이터' then expects '데이터 내보내기'/'데이터 불러오기' to appear; '/settings/personal' shows 'AI로 루틴 가져오기'). Flattening removes the hub and (likely) the import-from-AI/personal-only items. These tests must be rewritten to the new flat layout. The copy/import behavioral tests (복사하기 writes clipboard; paste-import replaces sessions) can be preserved if the export/import UI remains on the page — but they currently click '데이터 내보내기'/'데이터 불러오기' to expand a panel that will no longer exist, so the test interaction steps must change.",
+    "Removing /settings/:section route: any in-app links to /settings/personal, /settings/data, /settings/app (and to /body, /body-log, /import, /routines that were reachable only via the personal section) could become orphaned. Must grep for these and repoint.",
+    "The current personal section contained MORE items than the PNG shows (루틴 관리, AI로 루틴 가져오기, 신체정보, 체성분 기록). The flat PNG does not show them. Dropping them from Settings could strand features (체성분 기록 /body-log, 신체정보 /body, AI 가져오기 /import) if no other entry point exists. Needs a decision (see open questions) — do NOT silently delete feature entry points.",
+    "Adding a fixed bottom tab bar changes layout on ALL four main tabs (Home/Routines/History/Settings) — must add bottom padding so existing content/buttons aren't covered; risk of overlapping sticky elements (e.g. .finish-bar) on other screens, though those are detail screens without the bar.",
+    "Behavior-only constraint: ensure no logic (save-on-change, backup, import undo) is altered while restructuring markup."
+  ],
+  "openQuestions": [
+    "The target PNG omits several features currently in Settings/personal: 루틴 관리, AI로 루틴 가져오기, 신체정보, 체성분 기록. Where do these live after flattening? Options: (a) move 루틴 관리/AI 가져오기 onto the 루틴 main tab; (b) add a 신체정보/체성분 section to Settings even though not in PNG (design language says off-map screens get same language); (c) keep a small 개인 설정 group. A human must decide so no feature entry point is lost.",
+    "Data IMPORT/불러오기 (paste JSON, file import, 직전 상태로 되돌리기) is not visible in the PNG, which shows only 복사하기 / 파일 내보내기 + 마지막 백업. Should import move behind a secondary action (e.g. a '불러오기' link/menurow under the backup card) or onto a dedicated detail screen, or stay inline? This affects whether the existing import test interactions can be preserved.",
+    "Tab bar visual spec: the 20_설정.png screenshot does not actually show the tab bar, and no other supplied PNG/proto defines its exact look (icons, height, active color, label sizes). Need the canonical tab-bar design (icon set, active styling, height) — or approval to design it in the existing accent/slate token language.",
+    "Goal subtitle source: GOAL_DETAIL hardcodes '72%·10회 / 85%·5회 / 60%·15회'. Confirm these % and rep targets are the intended copy to show inline (they match the PNG), vs deriving from a single source of truth used by the weight-suggestion logic.",
+    "Label wording: PNG shows '운동별 1RM 입력' and '처음 사용 안내 다시 보기'; current code uses '운동별 1RM' and '🧪 사용법 체험'. Confirm we adopt the PNG wording."
+  ]
+}

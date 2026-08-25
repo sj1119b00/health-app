@@ -1,0 +1,109 @@
+{
+  "screen": "진행 통계 (18) + 운동별 추이 (19) — NEW detail screens (do not exist yet)",
+  "currentFiles": [
+    "C:\\health-app\\src\\App.tsx",
+    "C:\\health-app\\src\\logic\\homeStats.ts",
+    "C:\\health-app\\src\\logic\\calendar.ts",
+    "C:\\health-app\\src\\logic\\oneRepMax.ts",
+    "C:\\health-app\\src\\logic\\suggestionConstants.ts",
+    "C:\\health-app\\src\\types.ts",
+    "C:\\health-app\\src\\screens\\Home.tsx",
+    "C:\\health-app\\src\\screens\\History.tsx",
+    "C:\\health-app\\src\\screens\\OneRmManage.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\repo.ts"
+  ],
+  "summary": "Both target screens DO NOT EXIST in the codebase today. A repo-wide grep for 통계/볼륨/추이/chart/1RM-trend finds NO 진행 통계 (progress statistics) screen and NO 운동별 추이 (per-exercise trend) screen, no routes for them in App.tsx, and no entry-point link ('추이 보기') in Home.tsx or History.tsx. The current app surfaces only a lightweight weekly summary on Home (이번 주 dark card: daysWorked/sets + 7-day worked dots + 'last-week weight change' list from computeHomeStats) and a per-month calendar with per-day session detail on History. There is NO bar chart, NO 부위별 비중 (per-muscle distribution), NO 연속 운동일 (streak), NO per-exercise weight trend chart, and NO estimated-1RM-over-time display anywhere. So this is net-new screen construction (two new route components + new stat helpers), reusing the existing computation primitives (setVolume, calendar dateKey, oneRepMax.resolveOneRm/epleyOneRm) and existing CSS atoms (.seg/.seg-item segmented control, .stat-grid/.stat tiles, .card, .topbar/.backbtn). The PNGs are the source of truth for layout; treat truncated labels (e.g. '주간 볼륨 추이' wrapping to '추 이', '운동 종') as low-res artifacts to AVOID.",
+  "navigation": "Both are detail/flow screens: back button (.backbtn '‹') in a .topbar header, NO bottom tab bar. Per confirmed IA decision #1, 진행 통계 and 운동별 추이 are explicitly in the no-tab-bar list. New routes needed in App.tsx, e.g. /stats (진행 통계) and /stats/exercise/:id (운동별 추이). Entry points must be ADDED (none exist today): per the assignment, reached from 기록/홈 via a '추이 보기' affordance — recommend adding it on Home (next to or below the 이번 주 dark summary card) and/or on History. 운동별 추이 is reached from 진행 통계 and/or from tapping an exercise in History/a list. The exact placement of the '추이 보기' entry and the 운동별 추이 entry point is an open question for a human (see openQuestions).",
+  "changes": [
+    {
+      "what": "Create 진행 통계 screen header",
+      "detail": "New screen component (e.g. src/screens/Stats.tsx). Header = .topbar with .backbtn '‹' (navigate(-1) or to '/') + h1 '진행 통계'. NO tab bar. Match 18 PNG: bold dark title, light bg (--bg #f8fafc)."
+    },
+    {
+      "what": "Segmented control 이번 주 / 이번 달",
+      "detail": "Reuse existing .seg/.seg-item. Per 18 PNG it is a 2-option pill toggle (이번 주 active = filled accent #2563eb white text; 이번 달 inactive = white/border). Note current .seg-item has a two-line .t/.s structure with 13px padding — for a simple 2-label toggle use just .t (single line). Selecting toggles the time window for all stats below (this is new state, not in homeStats which is week-only)."
+    },
+    {
+      "what": "3 stat tiles row",
+      "detail": "Reuse .stat-grid + .stat (flex:1, --surface-50 bg, radius 16, 28px num value, 12px label). Per 18 PNG: tile1 = 운동한 날 (value 2), tile2 = 완료 세트 (value 24), tile3 = 볼륨(kg) (value 5.7k) and is HIGHLIGHTED (filled accent blue with white text in the PNG — add a variant, e.g. .stat.accent-fill, since current .stat.accent only recolors the number). Values come from computeHomeStats (daysWorked, sets) + a NEW total-volume sum (sum of setVolume across the window). 'k' abbreviation for thousands is new formatting."
+    },
+    {
+      "what": "주간 볼륨 추이 bar chart card",
+      "detail": "New component inside a .card. Title '주간 볼륨 추이' (single clean line — PNG shows it wrapped only due to low-res). Per 18 PNG: 6 vertical bars with value labels on top (3.4k, 4.1k, 4.6k, 5.1k, 5.4k, 5.7k) and x-axis labels (5주전, 4주전, 3주전, 2주전, 지난주, 이번주). Bars are light blue (--accent-soft #bfd3fb) except the last/current which is solid --accent #2563eb. Heights scale to max. This is a NEW CSS bar-chart (flex row of columns, each a top-label + a height-scaled bar + bottom-label). Compute = weekly total volume for the last 6 weeks from sessions (new helper; reuse mondayOf/dateKey logic pattern from homeStats)."
+    },
+    {
+      "what": "부위별 비중 horizontal bars card",
+      "detail": "New component inside a .card. Title '부위별 비중'. Per 18 PNG: rows of muscle label (가슴/하체/등/이두...) + horizontal progress bar (accent fill on --surface-50 track) + right-aligned count like 'N개 운동' (PNG truncates to '운 동' — keep clean). Compute = per-muscle set count or volume share over the window, sorted desc; map e.exerciseId -> exercise.muscle (Muscle union in types.ts: 가슴/등/어깨/이두/삼두/하체/복근). Bar style can reuse/extend .progressbar (currently green; needs an accent variant) as a horizontal bar."
+    },
+    {
+      "what": "연속 운동일 (streak) section",
+      "detail": "Per 18 PNG bottom (label '연속 운동일' is cut off at the fold). New stat: consecutive-workout-day streak computed from worked-day set (reuse dateKey + the workedDays concept from homeStats). Render as a small card/row with a number + '연속 운동일' label. Exact visual is below the PNG fold — design to same language (card, num-font value)."
+    },
+    {
+      "what": "Create 운동별 추이 screen header",
+      "detail": "New screen component (e.g. src/screens/ExerciseTrend.tsx). Header = .topbar with .backbtn '‹' + h1 with exercise name (PNG: '벤치프레스') and a sub-line '프리웨이트 · 가슴' (equipment label + muscle) under it. Per 19 PNG the title is large/bold with a muted gray subtitle. NO tab bar."
+    },
+    {
+      "what": "3 summary tiles (현재 / 최고 기록 / 추정 1RM)",
+      "detail": "Reuse .stat-grid + .stat. Per 19 PNG: tile1 '현재' (66kg, latest top-set weight), tile2 '최고 기록' (66kg, all-time max weight), tile3 '추정 1RM' (82.5, HIGHLIGHTED accent-filled like the volume tile on screen 18). 추정 1RM uses existing resolveOneRm(exercise, sessions, settings).value (Epley-based, with deadlift +10% correction). 현재/최고 are new derivations from performed sets of this exercise."
+    },
+    {
+      "what": "최근 6회 추이 bar chart card",
+      "detail": "New component inside .card. Title '최근 6회 추이' (single line; PNG wraps to '추 이' only from low-res). Per 19 PNG: a green delta badge top-right ('+12.5kg', --green) = change between first and last of the window. 6 vertical bars with weight value labels on top (53.5, 56, 58.5, 61, 63.5, 66) and date x-axis labels (5/20, 5/27, 6/3, 6/7, 6/12, 6/17). Last bar solid --accent, others --accent-soft. Compute = top-set weight (max weight) per session for the last 6 sessions containing this exercise. Reuse the same bar-chart component as screen 18."
+    },
+    {
+      "what": "기록 list (session history for this exercise)",
+      "detail": "New section, title '기록'. Per 19 PNG: rows each showing date (월/일, e.g. '6월 6/17') on the left and 'NNkg · N회' on the right (e.g. '66kg · 10회'). Light card rows separated by hairlines. Compute = each session's representative set for this exercise (weight · reps), newest first. Reuse .card styling / existing row patterns."
+    },
+    {
+      "what": "Bar-chart CSS (shared)",
+      "detail": "No bar-chart CSS exists. Add a small reusable chart block to index.css: a flex row of columns; each column = value label (num-font ~11-12px), a bar (width auto, height % of max, border-radius ~6px top, bg --accent-soft, .on => --accent), and an axis label (10px --slate-400). Used by both screens. Keep min bar height so zero/low values stay visible."
+    },
+    {
+      "what": "Add routes + entry points",
+      "detail": "Add <Route path='/stats' ...> and <Route path='/stats/exercise/:id' ...> to App.tsx. Add a '추이 보기' entry affordance on Home (recommended: a button/link near the 이번 주 dark card) and/or History to reach /stats; and a way to reach /stats/exercise/:id (e.g. tapping an exercise row). Keep the existing Home 이번 주 card and 'last-week weight change' list intact unless a human decides to replace them (see risks)."
+    }
+  ],
+  "preserve": [
+    "All stat computations must be reused, not reimplemented: computeHomeStats (daysWorked, sets, days[], exerciseChanges, prev-week deltas) in src/logic/homeStats.ts including mondayOf week boundaries (Mon start, local tz).",
+    "calendar.ts dateKey/sessionDateKey/monthCells local-timezone date logic.",
+    "oneRepMax.ts: resolveOneRm priority (manual > Epley > body estimate), epleyOneRm formula, ONE_RM_MAX_REPS<=10 filtering, DEADLIFT_CORRECTION (+10%), ISOLATION_MUSCLES low-confidence flag. The 추정 1RM tile must show resolveOneRm().value exactly as computed.",
+    "setVolume(s) from types.ts (drops summed) is the ONLY volume definition — use it for 볼륨 tiles and the volume bar chart; do not invent a new volume calc.",
+    "Skipped-set exclusion: every aggregation must skip sets with status==='skipped' (as homeStats and History.sessionStats already do).",
+    "Demo/체험 data exclusion: Home already filters out demoRoutineIds before computing stats (sessions.filter(s => !demoRoutineIds.has(s.routineId))); the new stats screens must apply the SAME demo-routine exclusion so 체험 data does not pollute charts.",
+    "Home's existing 이번 주 dark summary card and '지난주 대비 무게 변화' list and 7-day dots — these are existing features; do not remove their behavior when adding the '추이 보기' entry point.",
+    "History calendar + per-day session detail + edit/delete + CoachMarks tour behavior must remain untouched if a '추이 보기' entry is added there.",
+    "FREE_ROUTINE_ID (0) handling and routineName/exName fallbacks ('자유 운동', '(운동)') used across Home/History."
+  ],
+  "newComponentsOrClasses": [
+    "src/screens/Stats.tsx (진행 통계 route component)",
+    "src/screens/ExerciseTrend.tsx (운동별 추이 route component)",
+    "New stat helpers in src/logic/ (e.g. stats.ts): weeklyVolumeSeries(sessions, weeks) for the 6-week volume bars, muscleDistribution(sessions, exercises, window) for 부위별 비중, workoutStreak(sessions, now) for 연속 운동일, totalVolume(sessions, window), and per-exercise: exerciseSessionSeries(exerciseId, sessions) for 최근 6회 weights + 기록 list, exerciseCurrentMax(exerciseId, sessions) for 현재/최고 tiles",
+    "Reusable bar-chart subcomponent (vertical bars with top value labels + axis labels), used by both screens",
+    "CSS: bar-chart block (.chart / .chart-col / .chart-bar with .on accent variant), accent-filled stat tile variant (e.g. .stat.fill or .stat--accent for the white-on-blue highlighted tile), horizontal accent progress bar variant (accent fill on the existing .progressbar track), optionally a 2-up single-line segmented variant of .seg-item",
+    "Route entries in App.tsx: /stats and /stats/exercise/:id",
+    "An 'k' number-abbreviation formatter for large volume values (5734 -> 5.7k)"
+  ],
+  "risks": [
+    "Scope: these are brand-new screens with non-trivial new computation logic (weekly volume series, muscle distribution, streak, per-exercise weight series). This goes beyond a pure visual restyle — confirm the orchestrator intends full new-feature construction, not just re-skinning an existing screen (there is none).",
+    "New stat helpers should have unit tests to match the project's 231-test discipline (homeStats.test.ts, oneRepMax.test.ts, calendar patterns exist as references); not adding tests risks behavior drift.",
+    "If '추이 보기' replaces the existing Home '지난주 대비 무게 변화' card or the 이번 주 dark card, that changes existing behavior — must be a human decision, not assumed.",
+    "Bar-chart label collisions on a ~320px-wide phone: 6 columns each with a value label and a date/week label can crowd. Must size font/spacing so labels do NOT wrap or truncate (the PNG truncation is an artifact to avoid).",
+    "The highlighted accent-filled stat tile (volume / 추정 1RM) needs a new CSS variant; reusing .stat.accent only recolors the number, not the whole tile — easy to get visually wrong vs PNG.",
+    "추정 1RM display: resolveOneRm can return lowConfidence or null (no data). The 19 PNG shows a clean '82.5 추정 1RM' with no caveat — need to decide how to render low-confidence/'참고' or missing-data states without contradicting the existing OneRmManage messaging.",
+    "Test selectors: no existing tests assert on these screens (they don't exist), so low regression risk there; but adding entry-point links in Home.tsx/History.tsx could affect Home.test.tsx / History.test.tsx queries — verify new buttons don't collide with existing role/text selectors."
+  ],
+  "openQuestions": [
+    "Are 진행 통계 and 운동별 추이 meant to be built as NEW screens now, or is this assignment only to spec them? They currently do not exist in the app at all — confirm build vs. spec-only.",
+    "Where exactly is the '추이 보기' entry point? On Home (next to/under the 이번 주 dark card), on History, or both? And does it replace the existing Home '지난주 대비 무게 변화' list or sit alongside it?",
+    "How is 운동별 추이 reached — from a list of exercises inside 진행 통계, from tapping an exercise in History's day detail, or both? Need the entry surface and the :id source.",
+    "이번 주 / 이번 달 toggle semantics: does it change the stat-tile values only, or also re-scope the bar chart and 부위별 비중 window? The 18 PNG shows 이번 주 active with a 6-week volume chart that is inherently weekly — clarify whether 이번 달 changes the chart granularity/window.",
+    "부위별 비중 metric: is the share by SET COUNT, by VOLUME (kg), or by number of distinct exercises? The PNG right-side label reads 'N개 운동' (count of exercises) but bar length could represent set/volume share — confirm both the bar metric and the right-label metric.",
+    "주간 볼륨 추이: confirm 6 buckets = last 6 calendar weeks (Mon-start, matching homeStats.mondayOf) with labels 5주전..이번주, and that the value is total session volume per week (setVolume summed, demo excluded).",
+    "최근 6회 추이 (screen 19): is the per-session value the TOP-SET weight (max weight that session) or the estimated session 1RM? PNG shows raw kg values (53.5..66) suggesting top-set weight; confirm. Also confirm the green '+12.5kg' badge = last minus first in the 6-point window.",
+    "연속 운동일 (streak) definition: consecutive calendar days with any workout up to today, or consecutive scheduled/active days? Tie-breaking when today has no workout yet (does the streak still count up to yesterday)?",
+    "Volume abbreviation format: confirm '5.7k' style (one decimal, 'k' for thousands) and whether the same formatting applies to the bar-chart top labels and the stat tile.",
+    "Empty/low-data states: what should both screens show for a brand-new user with 0-1 sessions, and for an exercise with <6 history points (fewer than 6 bars)?"
+  ]
+}

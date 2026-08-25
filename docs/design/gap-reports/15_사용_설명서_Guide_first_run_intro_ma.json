@@ -1,0 +1,81 @@
+{
+  "screen": "사용 설명서 (Guide / first-run intro + manual)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\Guide.tsx",
+    "C:\\health-app\\src\\screens\\Guide.test.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\App.tsx",
+    "C:\\health-app\\src\\screens\\Home.tsx",
+    "C:\\health-app\\src\\screens\\Settings.tsx"
+  ],
+  "summary": "The current /guide is a single long, scrollable accordion manual: an \"✕ 닫기\" header, a \"처음부터 모두 보기/모두 접기\" toggle, 6 grouped section-title headers with ~20 collapsible .menurow rows (icon + title + chevron, body text on expand), a \"🧪 1분 데모로 직접 해보기\" button, and a final \"닫고 시작하기\" button. The three target PNGs depict something completely different: a 3-step, full-screen, paginated onboarding CAROUSEL with a top-right \"건너뛰기\" (skip), centered editorial content per slide, page dots, and a single bottom CTA that reads \"다음\" on slides 1-2 and \"시작하기\" on slide 3. Slide 1 = app intro (rounded blue logo tile, \"FITMATE\" eyebrow, big two-line headline \"운동 기록, 설명서 없이.\", 2-line subcopy). Slide 2 = \"세 번이면 끝나요\" with a 3-row numbered list (1 운동 시작 / 2 세트 체크 / 3 종료·자동 저장, each with a title + one-line sub; row 3 numbered badge is a filled blue check). Slide 3 = lock icon, headline \"기록은 이 폰에만 저장돼요\", subcopy about moving data via 설정 when changing phones, plus 3 pill chips (계정 없음 / 광고 없음 / 완전 무료) and the \"시작하기\" button. The gap is large: this is a net-new component, not a restyle of the existing list. The brief also says the accordion TOC (the manual) must be preserved, so the carousel is the new first-run intro layered on top of the existing manual rather than a replacement of it.",
+  "navigation": "Detail/flow screen — NO bottom tab bar. Reached two ways today, both via route /guide: (1) auto-redirect on first run (Home.tsx line 80-81: if !isTourSeen('app-guide') → Navigate to /guide), and (2) manually from 설정 → 앱 → \"🧪 사용법 체험\" (Settings.tsx line 287). The carousel needs a top-right 건너뛰기/닫기 (NOT a back button, since first run has no back history) that calls finish(). When opened from Settings the user should be able to return to settings. Target PNGs show only \"건너뛰기\" top-right and the bottom CTA; no back arrow.",
+  "changes": [
+    {
+      "what": "Add 3-step paginated carousel as the primary first-run view",
+      "detail": "New stepful UI with local step state (0,1,2). Bottom CTA: '다음' advances steps 0→1→2; on step 2 it reads '시작하기' and calls the existing finish() (markTourSeen + navigate('/')). Top-right '건너뛰기' chip also calls finish(). Full-height centered layout per PNG, not a scroll list."
+    },
+    {
+      "what": "Slide 1 — app intro",
+      "detail": "Rounded-square blue logo tile (~64px, radius ~18px, background var(--accent), white dumbbell/logo glyph), 'FITMATE' eyebrow (letter-spaced, var(--accent), ~12px 800), big headline ' 운동 기록,\\n설명서 없이. ' (~28px/800/line-height~1.15, two lines, var(--ink)), subcopy 2 lines var(--muted) ~14px line-height~1.6: '계정도, 설명서도 필요 없어요. 탭 몇 번이면 오늘 운동이 기록돼요.' Left-aligned block, vertically centered. AVOID the PNG's mid-word wraps."
+    },
+    {
+      "what": "Slide 2 — '세 번이면 끝나요' 3-step list",
+      "detail": "Headline '세 번이면 끝나요' (~24px/800). Three rows, each: a 28px rounded-square number badge (radius ~9px) + title (15px/800) + one-line sub (12.5px/500 var(--muted)). Row1 badge bg var(--accent-tint)/text var(--accent) '1' — '운동 시작' / '루틴을 고르거나 그냥 시작해요'. Row2 '2' — '세트 체크' / '무게·횟수만 맞추고 ✓ 한 번'. Row3 badge FILLED var(--accent) white check '✓' — '종료·자동 저장' / '기록은 알아서 달력에 쌓여요'. Keep subs to one clean line (the PNG truncates them — do not copy truncation)."
+    },
+    {
+      "what": "Slide 3 — '기록은 이 폰에만 저장돼요'",
+      "detail": "Lock icon in a tint rounded-square tile (var(--accent-tint), var(--accent) glyph) top-left of the content block. Headline '기록은 이 폰에만\\n저장돼요' (~24px/800, two lines). Subcopy var(--muted) ~14px: '서버도 계정도 없어요. 폰을 바꿀 땐 설정에서 내보내 그대로 옮길 수 있어요.' Then a chips row of 3 pills: '계정 없음 / 광고 없음 / 완전 무료' (reuse .chip style, radius 999px). CTA reads '시작하기'."
+    },
+    {
+      "what": "Page-dots indicator",
+      "detail": "3 dots centered above the CTA; active dot is a wider blue pill (~20px) var(--accent), inactive are ~6px grey dots var(--faint). Matches all 3 PNGs."
+    },
+    {
+      "what": "Bottom CTA button styling",
+      "detail": "Full-width primary blue button, large (PNG ~min-height 52-56px, radius ~16px, font ~16px/800), pinned toward the bottom. Use button.primary + .block. Label '다음' (steps 0-1) / '시작하기' (step 2)."
+    },
+    {
+      "what": "Top-right skip control",
+      "detail": "'건너뛰기' as a quiet text/chip in the top-right (muted, no border in PNG). Calls finish(). Replace today's '✕ 닫기' hchip wording with '건너뛰기' on the carousel, OR keep '✕ 닫기' — see openQuestions (a test asserts on '✕ 닫기')."
+    },
+    {
+      "what": "Preserve the accordion manual",
+      "detail": "The existing 6-group accordion TOC + '처음부터 모두 보기' + demo button must remain reachable as the full manual (브리프: '/guide accordion table-of-contents doubles as the manual'). Decide whether it lives after the carousel (e.g. tapping '시작하기' from Settings shows manual, or a separate sub-route) — see openQuestions. Apply the same design language (tokens already in index.css) but do not redesign its logic."
+    },
+    {
+      "what": "Use existing tokens, avoid new color literals",
+      "detail": "All colors map to index.css tokens: blue=var(--accent)#2563eb, tint=var(--accent-tint), muted text=var(--muted), faint dots=var(--faint), ink=var(--ink). No proto-only literals like #111a2e are needed here (the Guide PNGs are light-themed)."
+    }
+  ],
+  "preserve": [
+    "First-run-once logic: GUIDE_TOUR_ID='app-guide' export, markTourSeen(GUIDE_TOUR_ID) on finish/skip/demo, isTourSeen check in Home.tsx (Home line 80-81 redirect must keep working).",
+    "finish() behavior: markTourSeen then navigate('/').",
+    "tryDemo() behavior: markTourSeen, startDemo() then navigate(`/session/${id}`) — the '🧪 1분 데모로 직접 해보기' button must still exist and start the demo (Guide.test.tsx line 77-82).",
+    "The accordion table-of-contents manual itself (all 6 GUIDE groups, item bodies, toggle/toggleAll, ALL_KEYS, 'app-guide' as the same TOC) — brief says /guide doubles as the manual; do not delete the GUIDE content.",
+    "Route stays /guide (App.tsx line 33); Settings → 사용법 체험 entry (Settings.tsx line 287) still navigates to /guide.",
+    "Test selectors currently asserted (Guide.test.tsx): findByText('사용 설명서'); getByText('✕ 닫기'); getByText('처음부터 모두 보기') → reveals /근비대·근력·근지구력/ and shows '모두 접기'; click '🏠 홈 화면' reveals /이번 주 운동 요약/; getByText('🧪 1분 데모로 직접 해보기'). Home.test.tsx and Guide.test.tsx set localStorage 'health:tour:app-guide'='1' to suppress the popup — that key must not change.",
+    "No tab bar on this screen (it is a flow screen)."
+  ],
+  "newComponentsOrClasses": [
+    "New step/carousel state in Guide.tsx (e.g. const [step,setStep]=useState(0)) — no router pagination needed.",
+    "New CSS in index.css for the onboarding carousel: a full-height flex container (e.g. .intro / .intro-slide), page-dots (.intro-dots + active pill), the numbered-step rows for slide 2 (can reuse a small badge like .numbadge from proto, or a new .intro-step), logo/lock tile (reuse .qcard-ish or new .intro-icon tile using var(--accent)/var(--accent-tint)).",
+    "Reuse existing classes where possible: .chip / .chip row for slide-3 pills, button.primary + .block for CTA, .hchip.muted-chip for the top-right skip, .num-font for any numerals.",
+    "Optional: a small InfoSlide sub-component inside Guide.tsx to keep the 3 slides declarative (data array of {logo/lock, eyebrow, title, sub, extra}). Keep it minimal per simplicity-first guidance."
+  ],
+  "risks": [
+    "Test breakage: Guide.test.tsx asserts getByText('✕ 닫기') (line 44) and findByText('사용 설명서') (line 32). The new carousel uses '건너뛰기' and likely no 'h1 사용 설명서' headline on slide 1 — both assertions could fail. Must either keep these strings somewhere in the DOM or update the tests (note them to the human; brief says avoid changing selectors where avoidable).",
+    "Accordion-revealed tests (lines 63-75) rely on the accordion still being present and reachable in the rendered /guide tree; if the carousel fully replaces the accordion for first-run, these tests break unless the accordion is still mounted (e.g. shown after the carousel or on a flag).",
+    "Home.test.tsx line 19 and Guide.test.tsx suppress the popup via the 'app-guide' localStorage key; changing the tour id or storage key would silently break many tests and re-trigger the popup for existing users.",
+    "iOS PWA constraint (memory): pure CSS/state carousel is fine (no background JS needed); avoid swipe libs that fight iOS scroll — buttons/dots advance is safest.",
+    "Editorial copy: the PNG text is truncated by low-res wrapping (e.g. '운동 종', '쌓여 요', '계정 없 음'). Writing the clean intended Korean strings is required; confirm exact final wording with the human to avoid guessing tone.",
+    "Two entry points (first-run vs Settings) want different exits: first-run → home; from Settings → ideally back to settings. finish() always goes to '/', which is acceptable for first-run but loses the Settings context."
+  ],
+  "openQuestions": [
+    "IA decision: the brief says PRESERVE the /guide accordion manual AND build the 3-step carousel, but both live at /guide today and the PNGs show only the carousel. Which model do you want? (a) Carousel is the first-run intro; after '시작하기' (or via Settings → 사용법 체험) the user lands on the full accordion manual at the same /guide; (b) split routes — /guide = carousel intro, a new /guide/manual (or a tab/toggle) = accordion manual; (c) carousel only on first run (gated by isTourSeen) and the accordion shown when opened from Settings. This is the central decision and affects which tests stay valid.",
+    "Skip control wording: keep '✕ 닫기' (matches existing test) or switch to '건너뛰기' to match the PNG? If we switch, the test at Guide.test.tsx:44 must be updated — confirm that's acceptable.",
+    "Exact final Korean copy for all 3 slides (headlines, subcopy, the 3 step subs, the 3 pill labels). The PNGs are truncated; I will write clean strings but want sign-off, e.g. slide 2 row subs and slide 3 subcopy wording.",
+    "Does '시작하기' on slide 3 go to Home (like finish) or straight into the accordion manual / the 1분 데모? PNG shows only '시작하기'; today there are separate 데모 and 닫고 시작하기 actions — confirm where the demo button lives in the new flow (keep it on the manual screen?).",
+    "Logo glyph for slide 1: the PNG shows a stylized dumbbell mark in a blue tile. Is there an existing app icon/SVG asset to reuse, or should I use an emoji/inline SVG placeholder?"
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "screen": "기록 달력 (History)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\History.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\App.tsx",
+    "C:\\health-app\\src\\screens\\History.test.tsx"
+  ],
+  "summary": "The current History screen is already very close to the target visually — month-nav header, weekday row, calendar grid with per-day routine tag chips, blue-selected-day highlight, the 'M월 D일 · 요일' heading, and record cards with time + per-exercise green set chips and memo lines all already exist and match the proto CSS (.cal-* and .rec-set classes in index.css already mirror proto col 5). The main gaps are: (1) IA — it is now a MAIN TAB, so the back button (‹ topbar) must be removed and a shared bottom tab bar must show; (2) the target PNG shows a '2개 운동' count badge next to the time and a '추이' (trend) link per exercise that do NOT exist in the current code or proto; (3) small style deltas (cal-head spacing/arrow style, '추이' link). The PNG also shows the duration as a clock-icon chip (45:30) inline with the count badge. Note the PNG is low-res with wrapping artifacts ('벤치프레스'→'벤프레스', '운동' badge wrapping) — those are render bugs to avoid, not targets.",
+  "navigation": "MAIN TAB (홈/루틴/기록/설정). The screen is reached by tapping the 기록 tab and must show the persistent bottom tab bar with NO back button. Currently it renders a back-button topbar (`<Link to=\"/\" className=\"backbtn\">‹</Link>` at History.tsx:115-118) which must be removed for the tab-bar IA. It is also entered as a deep-link from Home with `?date=YYYY-MM-DD` (Home.tsx:149) — that param-driven day selection must be preserved. Per-exercise '추이' link would navigate to a trend/추이 screen (route does not yet exist — see open questions).",
+  "changes": [
+    {
+      "what": "Remove back-button topbar; keep plain title",
+      "detail": "History.tsx:115-118 currently renders `<div className=\"topbar\"><Link to=\"/\" className=\"backbtn\">‹</Link><h1>기록</h1></div>`. As a main tab it must NOT have a back button. Replace with a plain title header (e.g. an `<h1>기록</h1>` styled like the bold 22px left-aligned title in 17_기록_달력.png / Home's FitMate title). Bottom padding must be added so content clears the shared tab bar."
+    },
+    {
+      "what": "Add bottom tab bar spacing/affordance",
+      "detail": "This screen must coexist with the persistent bottom tab bar (홈/루틴/기록/설정, 기록 active). No tab bar component exists yet in src/components. The tab bar itself is almost certainly a separate shared task — this screen only needs to (a) drop its back button and (b) reserve bottom padding so the last record card / memo isn't hidden behind the bar. Confirm whether tab bar is injected by App.tsx wrapper or per-screen."
+    },
+    {
+      "what": "Month-nav header style alignment",
+      "detail": "Target shows centered '2026년 6월' (year+month) flanked by ◀ ▶ arrows. Current already renders `{effYm.y}년 {effYm.m + 1}월` via .cal-head/.cal-title (index.css:297-298) — this MATCHES the PNG (PNG shows full '2026년 6월', unlike proto which only shows '6월'). Keep current full year+month string; do NOT regress to proto's month-only. Arrows use .ghost buttons now; proto uses faint ◀︎/▶︎ glyphs — keep current buttons (accessible, has aria-labels)."
+    },
+    {
+      "what": "Calendar grid + tag chips — already matches, verify spacing",
+      "detail": "`.cal-cell` (min-height 52px, radius 10, white bg, border) and `.cal-tag` (9px accent-tint chip, ellipsis) already match proto/PNG. Selected day = `.cal-cell.on` blue fill, white date + white-translucent tag — matches PNG. Today = accent border. Keep `ds.slice(0,1)` + `+N` overflow chip logic. The 9px tag with ellipsis is correct to AVOID the mid-word truncation artifacts seen in the low-res PNG."
+    },
+    {
+      "what": "Add '2개 운동' exercise-count badge on record card",
+      "detail": "Target PNG shows a small pill badge '2개 운동' at top-right of the record card (near the time). Current card shows only time + ✎ + 🗑 (History.tsx:158-177) and a separate stats line '{sets}세트 · 총 {volume}kg' (line 178-186). Add a count-of-exercises badge = `s.entries.length`개 운동 as a chip. Style as a neutral/surface pill (like proto .cnt: 12px, surface bg, border, radius 9). Decide placement vs existing ✎/🗑 controls."
+    },
+    {
+      "what": "Add per-exercise '추이' (trend) link",
+      "detail": "Target PNG shows a '추이' link to the right of / below each exercise's green set-chip row. This does NOT exist in current code (History.tsx:188-208 renders exercise label + .rec-sets + entry.note only) nor in the proto. Add a small accent-colored text link per entry that navigates to a per-exercise trend view. NOTE: no trend route exists in App.tsx — see open questions."
+    },
+    {
+      "what": "Duration shown as clock chip inline with badges",
+      "detail": "PNG shows '⏱ 45:30' as a chip near the count badge / time. Current shows duration inside the stats line as `⏱ {formatDuration}` in accent (History.tsx:183). The displayed value is fine; only consider visually grouping it as a chip near the time to match PNG. Keep formatDuration + durationSec null-guard. (Test History.test.tsx:69 asserts on the literal text '⏱ 38분' — keep that exact string.)"
+    },
+    {
+      "what": "Empty-day card style",
+      "detail": "Current empty state '이날은 운동 기록이 없어요.' (History.tsx:144-151) is a dashed card. Not shown in PNG (PNG shows a populated day). Keep as-is in the same design language; no change required beyond inheriting tokens."
+    },
+    {
+      "what": "Record card radius/shadow tokens",
+      "detail": "Proto .card = radius 18, padding 16, soft shadow `0 6px 16px -14px rgba(20,30,60,.25)`. Verify .card in index.css matches; the existing card class is reused so likely already aligned. Set-chip color (green-bg/green-600) matches PNG green chips. No change unless index.css .card diverges."
+    }
+  ],
+  "preserve": [
+    "Calendar month math: monthCells(effYm.y, effYm.m), moveMonth(-1|1) recomputes via new Date, effYm fallback derived from effSelected (History.tsx:65-78)",
+    "Default day selection: latestKey (most recent session date) else today; dateKey/sessionDateKey helpers (History.tsx:58-69)",
+    "Deep-link day selection from Home via ?date=YYYY-MM-DD using useSearchParams (History.tsx:40-42)",
+    "byDay grouping Map (session list keyed by sessionDateKey, sorted by date) (History.tsx:46-56)",
+    "Per-day tag = routineName(routineId): FREE_ROUTINE_ID→'자유 운동', missing→'(삭제된 루틴)' (History.tsx:71-72)",
+    "selDow weekday computation for the 'M월 D일 · N요일' heading (History.tsx:80)",
+    "sessionTime 오전/오후 12h formatting (History.tsx:82-88)",
+    "sessionStats: sets count + volume excluding skipped, drops summed via setVolume (History.tsx:90-102)",
+    "removeSession: confirm() dialog '이 기록을 삭제할까요? 되돌릴 수 없어요.', and the freeze-selected-day/month guard before deleteSession (History.tsx:104-111) — needed so the view doesn't jump after delete",
+    "✎ edit toggles SessionEditor; ✓/🗑 aria-labels '이 기록 수정' / '이 기록 삭제' (tests assert on these labels — History.test.tsx:42,94)",
+    "SessionEditor full behavior: per-set weight/reps NumberField, drop-set editing (drops[0] mirrored to weight/reps), skipped-set display, per-entry note input (aria '운동 메모 N'), whole-session note textarea, save/cancel (History.tsx:225-300)",
+    "updateSession on save (History.tsx:154)",
+    "Set-chip rendering rules: skipped→'건너뜀', drop sets→'w·r→w·r' join, normal→'w·r' (omit weight when 0) (History.tsx:194-201)",
+    "entry.note 📝 line (amber #b45309) and whole-session note 📝 block (History.tsx:204-213)",
+    "Stats line text format including literal '⏱ {formatDuration}' (test asserts '⏱ 38분')",
+    "CoachMarks 'history' tour with data-tour anchors: month-nav, calendar, day-detail (History.tsx:120,128,157,219). If markup is restructured, keep these data-tour attributes on equivalent elements or the tour breaks.",
+    "DOW array and weekday header order 일~토 (History.tsx:33,126)",
+    "title-lg class on routine name in record card (test selects `.title-lg` for '자유 운동' — History.test.tsx:41,51,93,105)"
+  ],
+  "newComponentsOrClasses": [
+    "No new component strictly required for this screen beyond the shared bottom tab bar (likely owned by a separate task / App.tsx wrapper).",
+    "Possible new small CSS class for the '추이' per-exercise trend link (accent text link).",
+    "Possible reuse of a chip class (e.g. proto .cnt look) for the 'N개 운동' count badge and the ⏱ duration chip.",
+    "Title header: reuse Home's title style (bold ~22px left-aligned) instead of .topbar+.backbtn."
+  ],
+  "risks": [
+    "Removing the .topbar/.backbtn changes markup; the CoachMarks 'history' tour anchors data-tour=month-nav/calendar/day-detail must be preserved on equivalent nodes or the first-run tour highlights the wrong elements.",
+    "History.test.tsx selects by `.title-lg` and by aria-labels '이 기록 수정' / '이 기록 삭제' and literal text '⏱ 38분' / '📝 어깨 컨디션 좋음' — restyle must keep these class names, aria-labels, and exact strings or 4+ tests break.",
+    "Adding the '추이' link without a target route would create a dead/disabled link or a 404; coordinate with whatever owns the trend screen.",
+    "Bottom tab bar overlap: if no bottom padding is added, the last record card / session memo can be hidden behind the persistent tab bar.",
+    "Low-res PNG truncation ('벤프레스', wrapped '개 운동' badge) must NOT be copied — keep full exercise names and non-wrapping single-line badge."
+  ],
+  "openQuestions": [
+    "The '추이' (trend) per-exercise link in 17_기록_달력.png has no corresponding route or screen in the app (App.tsx has /body-log for body metrics, but nothing for per-exercise strength trend). Should this link (a) navigate to a new per-exercise trend screen that another task is building, (b) be deferred/omitted for now, or (c) reuse an existing screen? A human must decide the destination before this link can be wired.",
+    "Is the bottom tab bar (홈/루틴/기록/설정) injected globally (e.g. App.tsx layout wrapper) or added per main-tab screen? This determines whether History.tsx just removes its back button + adds bottom padding, or also renders the tab bar itself. (Confirmed decision #1 says tab bar shows on the 4 main screens — but ownership/placement of the component is unspecified.)",
+    "The 'N개 운동' count badge: PNG shows '2개 운동' near the time. Should it replace, sit beside, or be in addition to the existing '{sets}세트 · 총 {volume}kg · ⏱{time}' stats line? Both could coexist but it risks visual clutter — needs a layout call.",
+    "Duration: keep the existing inline '⏱ N분' (formatDuration → minutes, asserted by test) or switch to the PNG's mm:ss clock-chip style ('45:30')? The PNG value format differs from the tested '38분' string; changing the format would break History.test.tsx:69."
+  ]
+}

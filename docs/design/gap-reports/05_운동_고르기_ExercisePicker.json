@@ -1,0 +1,73 @@
+{
+  "screen": "운동 고르기 (ExercisePicker)",
+  "currentFiles": [
+    "C:\\health-app\\src\\components\\ExercisePicker.tsx",
+    "C:\\health-app\\src\\components\\ExercisePicker.test.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\screens\\Workout.tsx",
+    "C:\\health-app\\src\\screens\\RoutineEdit.tsx",
+    "C:\\health-app\\src\\data\\exerciseInfo.ts",
+    "C:\\health-app\\src\\types.ts"
+  ],
+  "summary": "The current ExercisePicker already uses the target design language: it is a `.card` with a `.title-lg` header + grey `.hchip.muted-chip` close button, a full-width search input, pill `.chip`/`.chips` part-filter chips (전체 selected = dark ink), and `.picker-item` result rows with a bold name, a grey muted subtitle, and a blue ＋ on the right. The 07_운동_고르기.png target matches this structure almost exactly; the apparent differences in the PNG (truncated title \"운동 고르 기\", \"닫 기\" wrapping, chips breaking mid-word \"가 슴\", subtitles cut to \"프리웨이트\") are all low-res text-wrapping artifacts to AVOID, not real design changes. The only genuine deltas are small: the PNG renders the result subtitle as \"프리웨이트 · 가슴\" (equipment first) whereas current code renders \"가슴 · 프리웨이트\" (muscle first), and the PNG visibly shows only ONE chip row (부위) while current code renders a SECOND chip row (장비: \"전체 장비\" + freeweight/machine/bodyweight). The picker is rendered inline inside a card (replacing the add-exercise entry button) in both Workout and RoutineEdit — it is NOT a separate routed screen, so no tab bar / back-button IA work applies; it keeps its in-card \"닫기\" header button.",
+  "navigation": "Not a standalone routed screen and not a tab. ExercisePicker is an inline card rendered within the 루틴 편집 (RoutineEdit) and 운동 중/운동 추가 (Workout) flows: it replaces the dashed \"＋ 운동 추가 / 운동 바꾸기\" entry button when opened, and is dismissed via its own top-right grey \"닫기\"/\"뒤로\" `.hchip` (onClose). No bottom tab bar (it lives on detail/flow screens which have none). The PNG shows it inside the 루틴 편집 phone frame (status bar + \"루틴 편집\" page header above the card), confirming it is a card embedded in a parent flow screen, not a full screen of its own.",
+  "changes": [
+    {
+      "what": "Verify part-filter chip styling matches PNG exactly",
+      "detail": "Current `.chip` (index.css L159-164: min-height 34px, padding 0 14px, border-radius 999px, font .8rem/600, white bg + --border, .on = --ink bg/white text) already matches the PNG: pill chips with 전체 selected in dark ink. No change needed — confirm only. The PNG's mid-word wrapping (가 슴, 어 깨, 이 두, 삼 두, 하 체) is a ~282px low-res artifact; real chips are single-line. Do NOT add width caps or letter-spacing that could force wrapping."
+    },
+    {
+      "what": "Result row subtitle order: equipment vs muscle first",
+      "detail": "ExercisePicker.tsx L119 renders `{e.muscle} · {EQUIPMENT_LABELS[e.equipment]}` => '가슴 · 프리웨이트'. The PNG subtitles read like '프리웨이트 · 가슴' (equipment first). LOW CONFIDENCE due to truncation. If matching the PNG, swap to `{EQUIPMENT_LABELS[e.equipment]} · {e.muscle}`. This is a visual-only string-order change; flag as ambiguous (see openQuestions) since the PNG is partly cut."
+    },
+    {
+      "what": "Equipment filter chip row presence",
+      "detail": "ExercisePicker.tsx L103-110 renders a SECOND `.chips` group (장비: '전체 장비' + freeweight/machine/bodyweight labels). The PNG visibly shows only ONE chips row (부위). If matching the PNG literally, the 장비 row would be removed/hidden — but this changes filter UX (logic), not just visuals, so do NOT remove without a decision (see openQuestions). Most likely the second row is simply below the PNG crop. Default: KEEP both rows."
+    },
+    {
+      "what": "Search input placeholder text",
+      "detail": "PNG shows short placeholder '운동 검색'. Current L90 uses longer '운동 이름 검색 (예: 벤치, 컬)'. Optional copy tweak to '운동 검색' for visual fidelity. Keep aria-label='운동 검색' UNCHANGED (test selector at ExercisePicker.test.tsx L40 depends on it)."
+    },
+    {
+      "what": "Header spacing/title",
+      "detail": "Current `.between` header with `marginBottom: 13` (L84) + `.title-lg` + `.hchip.muted-chip` '닫기' matches PNG. Keep as-is. The PNG '운동 고르 기' / '닫 기' wraps are artifacts — ensure the title and chip never wrap (they won't at real widths; do not add narrow max-widths)."
+    },
+    {
+      "what": "Result list spacing & ＋ affordance",
+      "detail": "Current `.picker-list` (gap 8px, max-height 340px scroll) and `.picker-item` (white card, 1px --border, radius 13px, min-height 52px, padding 13px 16px) with right-aligned blue ＋ (L124: fontSize 19, color --accent) match the PNG rows. Keep. The third subtitle line (EXERCISE_INFO description, L120-122) is not clearly visible in the low-res PNG but should be PRESERVED — it is an existing differentiator feature, not a design regression."
+    },
+    {
+      "what": "Color tokens",
+      "detail": "All colors already come from tokens (--accent for ＋, --ink for selected chip, --muted/--slate-400 for subtitles, --border for row outlines). No hardcoded hex to change. Confirm tokens unchanged in index.css."
+    }
+  ],
+  "preserve": [
+    "Search/filter/AND-combine logic: results useMemo (L29-37) filtering by excludeIds + muscle + equipment + substring query must stay identical (asserted by tests: substring match L38-44, 부위 chip filter L46-51, AND combine L53-60, toggle-off L62-69, exclude L71-75).",
+    "aria-label='운동 검색' on the search input (test selector, ExercisePicker.test.tsx L40,56,85,100) — must remain exactly this string.",
+    "aria-label='부위 필터' and aria-label='장비 필터' role=group wrappers; the part chips must remain role=button with their muscle names as accessible name (tests click getByRole('button', { name: '이두' }) / '가슴', L48,55,64,117).",
+    "Chip toggle behavior: clicking an active chip resets to null/전체 (L100,108) — asserted at test L62-69.",
+    "Per-chip aria-pressed state (L97,100,104,107).",
+    ".picker-name class on the result name span (L118) — tests query by `screen.queryByText(text, { selector: '.picker-name' })`, test L28.",
+    "onPick(exercise) passes the full exercise object when a row is tapped (L115) — asserted L77-81.",
+    "Empty-state messaging logic (L129-137): three distinct strings for filter-active vs query-active vs initial; test L83-87 matches /찾는 운동이 없어요/.",
+    "Direct-add ('직접 추가') flow: onCreate gate (L138), openCreate prefilling name from query and muscle from selected chip (L40-44), submitCreate (L46-50), and the create form (L52-79). Tests L89-124 depend on: absence of 직접 추가 when no onCreate; button label `+ \"<query>\" 직접 추가` and `+ 목록에 없는 운동 직접 추가` (L147); getByLabelText('운동 이름'); '추가하고 담기' submit; muscle defaulting to the selected chip.",
+    "EXERCISE_INFO one-line description rendering (L120-122) — existing feature that disambiguates similar exercises.",
+    "Inline rendering contract with callers: same props (catalog, excludeIds, onPick, onClose, title, onCreate); Workout.tsx (L693-695, L909-912, L918-920) and RoutineEdit.tsx (L483-486, L492-495) render it inline and rely on onClose to restore the entry button — do not convert to a modal/portal.",
+    "The optional `title` prop (default '운동 고르기', overridden to '운동 바꾸기' for swap flows) must keep working."
+  ],
+  "newComponentsOrClasses": [
+    "No new components required — the screen already uses existing classes (.card, .title-lg, .hchip.muted-chip, .chips, .chip, .picker-list, .picker-item, .picker-name, .small-muted, .field, .block, .tint).",
+    "Possibly NO new CSS at all; this screen is essentially already on-design. Any tweak (subtitle order, placeholder copy) is in-component, not new classes."
+  ],
+  "risks": [
+    "Removing the 장비 (equipment) chip row to match the single-row PNG would silently drop a working filter dimension (equipment) — that is a feature change disguised as visual restyle; the `equip` state and the `e.equipment === equip` clause in results would become dead. Do not do this without explicit sign-off.",
+    "Swapping subtitle to equipment-first changes a string only, but if any snapshot/visual test asserts '가슴 · 프리웨이트' it could fail (none found in the current test file, but check for snapshot tests).",
+    "Shortening the placeholder is safe ONLY if the aria-label stays '운동 검색'; changing the aria-label breaks 4 tests.",
+    "This component is shared across Workout, RoutineEdit (add + swap flows). Any markup change must be verified in all five call sites and against the 12 tests in ExercisePicker.test.tsx."
+  ],
+  "openQuestions": [
+    "Does the target keep BOTH filter rows (부위 + 장비) or only the 부위 row? The PNG visibly shows just the 부위 row, but that is likely a viewport crop and the 장비 row sits below. Removing 장비 is a UX/logic change, so a human must confirm: keep both (recommended) vs PNG-literal single row.",
+    "Result-row subtitle order: equipment-first ('프리웨이트 · 가슴', as the truncated PNG seems to read) or current muscle-first ('가슴 · 프리웨이트')? The PNG is too low-res to be certain — needs a human eye on the design source.",
+    "Should the search placeholder be shortened to the PNG's '운동 검색', or keep the more helpful current hint '운동 이름 검색 (예: 벤치, 컬)'? Pure copy/visual preference."
+  ]
+}

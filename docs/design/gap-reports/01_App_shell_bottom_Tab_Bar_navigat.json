@@ -1,0 +1,91 @@
+{
+  "screen": "App shell + bottom Tab Bar + navigation wiring + index.css token alignment",
+  "currentFiles": [
+    "C:\\health-app\\src\\App.tsx",
+    "C:\\health-app\\src\\main.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\screens\\Home.tsx",
+    "C:\\health-app\\src\\screens\\Routines.tsx",
+    "C:\\health-app\\src\\screens\\History.tsx",
+    "C:\\health-app\\src\\screens\\Settings.tsx"
+  ],
+  "summary": "Today there is NO bottom tab bar and NO layout route: App.tsx is a flat <Routes> list and each tab screen carries its own ad-hoc top navigation (Home has 기록/설정 hchips top-right; History has a ‹ back button to /; Settings has a 홈 hchip; the existing /routines screen is titled '루틴 관리' and is reached FROM Settings with a 닫기 chip, not as a top-level tab). The target (04/05/17/20 PNGs) shows a persistent 4-icon bottom tab bar (홈·루틴·기록·설정, active icon+label in blue --accent) on exactly those 4 screens, with detail/flow screens using a back button and no tab bar. The gap is: (1) add a layout route rendering <Outlet/> + a fixed <TabBar/>, (2) move the 4 tab routes under it and strip their now-redundant header chips/back buttons, (3) reserve bottom space via .app padding so content clears the bar, (4) reconcile that '루틴' becomes a real top-level tab (the current /routines '루틴 관리' screen), (5) minor index.css token nudges to match the proto (card radius 18, --border #e6eaf0, --bg #f4f6f9, --surface-50 #eef2f7).",
+  "navigation": "This task DEFINES the navigation model. Tab bar shows ONLY on the 4 layout-wrapped tab screens: / (홈), /routines (루틴), /history (기록), /settings (설정 root). Every other route is standalone with a ‹ back button and NO tab bar: /routine/new, /routine/:id (루틴 편집), /recommended (추천), /workout (운동 중), /session/:routineId (데모 운동 중), /one-rm, /body, /body-log, /import, /guide, and the Settings SUB-routes /settings/:section (personal/data/app) which already render their own ‹ backbtn to /settings — these must stay OUTSIDE the layout so the tab bar disappears on Settings detail pages. The Settings root (/settings, no :section) is the tab screen WITH the bar.",
+  "changes": [
+    {
+      "what": "Create layout route in App.tsx",
+      "detail": "Add a parent <Route element={<TabLayout/>}> (TabLayout renders <Outlet/> then <TabBar/>). Move ONLY these children under it: path='/' Home, path='/routines' Routines, path='/history' History, path='/settings' Settings. Keep path='/settings/:section' Settings as a SEPARATE top-level route OUTSIDE the layout (so sub-settings has no bar). All other routes stay top-level as today. Keep the outer <div className='app'> wrapping <Routes> in App.tsx (or move it into TabLayout — but since standalone screens also need .app padding, keep .app on the outer div in App.tsx and let TabLayout just add <Outlet/> + <TabBar/>)."
+    },
+    {
+      "what": "New TabBar component",
+      "detail": "Create C:\\health-app\\src\\components\\TabBar.tsx. Fixed bottom bar centered to the 480px column: position:fixed; left:0; right:0; bottom:0; max-width:480px; margin:0 auto; display:flex; background:var(--card); border-top:1px solid var(--border); height:56px + safe-area; padding-bottom:env(safe-area-inset-bottom). 4 equal flex items, each a column: icon (~22px) over a 10px label. Labels: 홈 / 루틴 / 기록 / 설정. Use react-router NavLink (or useLocation) to compute active: active item icon+label color var(--accent), inactive color var(--slate-400)/var(--muted). Each item navigates to /, /routines, /history, /settings. Tap targets full-height. The PNG shows simple line icons (house, dumbbell, calendar, sliders); use inline SVGs (stroke=currentColor) so active color flows from text color — do NOT use emoji (the rest of the app uses emoji but the tab PNG clearly shows monochrome line icons that recolor blue when active)."
+    },
+    {
+      "what": "Active-state matching for /settings",
+      "detail": "The 설정 tab must read active for BOTH /settings and /settings/:section even though sub-sections are standalone (no bar). But since sub-sections have NO bar, only the /settings root needs active=true. Use NavLink end on '/' (so 홈 is not active on every route) and default matching for the others. Verify 홈 NavLink uses the `end` prop, otherwise it stays highlighted on all nested paths."
+    },
+    {
+      "what": ".app bottom padding to clear the bar",
+      "detail": "index.css line 59: .app currently has padding-bottom calc(40px + env(safe-area-inset-bottom)). The fixed TabBar (~56px + inset) would overlap content. Add a modifier: when inside the tab layout, bottom padding must be ~ calc(56px + 16px + env(safe-area-inset-bottom)). Simplest surgical approach: add class .has-tabbar to the TabLayout wrapper (or to .app on tab screens) with padding-bottom: calc(72px + env(safe-area-inset-bottom)); keep standalone screens at the current 40px. Do NOT globally bump .app padding or standalone screens get dead space."
+    },
+    {
+      "what": "Home.tsx: remove header 기록/설정 chips",
+      "detail": "Lines 88-91: delete the <div> holding the 기록 and 설정 hchip <Link>s (those destinations are now tab-bar items). Keep the FitMate wordmark (left). NOTE: those chips carry data-tour='history' and data-tour='settings' used by CoachMarks — see risks; the coachmark targets must be repointed to the tab-bar items or those tour steps removed/updated."
+    },
+    {
+      "what": "History.tsx: remove back button",
+      "detail": "Lines 115-118: History becomes a tab, so drop the .topbar ‹ backbtn <Link to='/'> and render just the <h1>기록</h1> heading (matches 17_기록_달력.png which shows a plain '기록' title, no back chevron). The H1 styling should match the other tab headers."
+    },
+    {
+      "what": "Settings.tsx root: remove 홈 chip",
+      "detail": "Line 146: delete the 홈 hchip in the Settings root header (now reachable via tab bar). Keep <h1>설정</h1>. Sub-section headers (the ‹ backbtn at line 132 going to /settings) stay unchanged."
+    },
+    {
+      "what": "Routines.tsx becomes the 루틴 tab",
+      "detail": "Today /routines is titled '루틴 관리' with a 닫기 chip back to /settings (line 16-18). Per 05_루틴_탭.png it is now a top-level tab titled '루틴' with sub-text '루틴을 누르면 이름·운동·무게를 바꾸거나 삭제할 수 있어요.' and two action cards (＋ 루틴 만들기 dark, ⭐ 추천 가져오기 tint) above the '내 루틴' list with per-row '편집' chips. Remove the 닫기 chip (tab bar replaces it). Retitle to '루틴'. The detailed card/button restyle is owned by the Routines-screen assignment; for THIS task only the IA change matters: it is now a tab, no 닫기 chip. Settings line 165 still links '루틴 관리'→/routines, which is fine (deep-link into the tab) but flag as openQuestion since /routines is now both a tab and a settings sub-entry."
+    },
+    {
+      "what": "index.css token nudges to match proto",
+      "detail": "Optional alignment with proto fitmate-flow-final.html: --border #e2e8f0 → #e6eaf0 (proto), --bg #f8fafc → #f4f6f9 (proto, slightly cooler), --surface-50 #f1f5f9 → #eef2f7 (proto). Card radius: index.css .card is 16px, proto .card is 18px — bump .card border-radius to 18px to match. These are global and affect every screen; coordinate so all screen owners expect 18px cards / cooler bg. Keep --accent #2563eb (already matches)."
+    },
+    {
+      "what": "Add tab-bar height token",
+      "detail": "Add a token e.g. --tabbar-h: 56px in :root so both TabBar height and .has-tabbar padding reference one value (avoids drift). Surgical: single new variable."
+    }
+  ],
+  "preserve": [
+    "main.tsx HashRouter wrapper, StrictMode, and the three void ensure*/requestPersistentStorage calls — unchanged",
+    "All existing route PATHS and their components (path strings must not change; tests and deep links such as /history?date=, /session/:routineId, /settings/:section depend on them)",
+    "Home's <Navigate to='/guide'> first-run redirect (Home.tsx line 81) and the demoCleaned banner, hasActive resume button, and all navigate() handlers",
+    "History's deep-link behavior reading ?date= and its 기록 삭제/수정 handlers and aria-labels ('이 기록 삭제','이 기록 수정') — only the back button is removed",
+    "Settings sub-route navigation: the ‹ backbtn → /settings (line 132) and all menuRow navigate() targets including /routines, /import, /one-rm, /body, /body-log, /guide",
+    "Workout.tsx and Session.tsx remain standalone (no tab bar) with their existing ‹ back (leave/quit) and 운동 종료 / 홈 / 기록 보기 navigation — these are flow screens",
+    "Guide.tsx ✕ 닫기 → navigate('/') and its first-run gating (Guide.test asserts on '✕ 닫기')",
+    "Recommended.tsx and RoutineEdit.tsx 닫기/취소 chips → navigate('/') stay as-is (standalone flow screens, no tab bar)",
+    "CoachMarks data-tour anchors must keep working — if Home's 기록/설정 chips are removed, the tour steps that target data-tour='history'/'settings' must be repointed to the tab items or that tour content updated (behavior of the tour must not silently break)",
+    "All 231 unit tests pass: they render screens via their own MemoryRouter+Routes (not App), so the layout-route refactor does not touch them; verify no test asserts on the removed Home chips / History back button (current grep shows none do)"
+  ],
+  "newComponentsOrClasses": [
+    "C:\\health-app\\src\\components\\TabBar.tsx — fixed bottom 4-item nav (홈/루틴/기록/설정), SVG line icons, active=--accent via NavLink",
+    "TabLayout component (small; can live in App.tsx or its own file) — renders <Outlet/> + <TabBar/>",
+    "index.css: .tabbar / .tabbar-item / .tabbar-item.on classes (fixed position, safe-area inset, height var)",
+    "index.css: .has-tabbar (or .app--tabbar) modifier adding padding-bottom calc(--tabbar-h + gap + safe-area)",
+    "index.css :root token --tabbar-h: 56px"
+  ],
+  "risks": [
+    "CoachMarks tour: Home's 기록/설정 chips carry data-tour='history'/'settings'. Removing them will break those onboarding spotlight steps (memory note: 안내 문구는 실제 동작과 일치해야 함). The tour must be updated to point at the new tab-bar items or have those steps revised.",
+    "Settings.tsx line 165 '루틴 관리' menuRow still deep-links to /routines, which is now also a tab. Two entry points to the same screen with different framing (tab '루틴' vs settings '루틴 관리'). Could confuse; needs a product call (keep both, or remove the settings entry).",
+    "Global token changes (--border/--bg/--surface-50, card radius 16→18) affect ALL screens at once; if other screen owners are restyling in parallel, the radius/bg shift could conflict or double-apply. Coordinate the index.css edit as a single shared change.",
+    "Fixed TabBar uses max-width:480px + margin auto to stay within the app column; on very wide desktop viewports it must not stretch full-width (the .app column is centered). Verify left/right:0 + max-width centering matches .app exactly, otherwise the bar mis-aligns with content.",
+    "iOS PWA safe-area: TabBar must add env(safe-area-inset-bottom) padding AND .has-tabbar must account for the same inset, or content hides behind the home indicator / bar (memory note: user device is iPhone).",
+    "Active-state for 홈 NavLink: without `end`, '/' matches every nested path and 홈 stays highlighted everywhere. Must use end on the index route.",
+    "History loses its only path back to Home; ensure the tab bar is genuinely always visible on /history (it is, since History is under the layout) so users are never stranded."
+  ],
+  "openQuestions": [
+    "루틴 IA: The current /routines is 'routine MANAGEMENT' reached from Settings. The screen-map makes 루틴 a primary tab. Confirm /routines is the correct screen to surface as the 루틴 tab (vs creating a distinct browse screen), and whether the Settings '루틴 관리' entry should be removed now that 루틴 is a top-level tab.",
+    "Tab icons: the PNGs are ~282px low-res; the icons read as house / dumbbell / calendar / sliders(settings) line icons. Confirm exact icon set (use a lightweight inline SVG set vs an icon dependency). No icon library currently in the project — confirm we hand-roll inline SVGs.",
+    "Should the active tab show only the icon in blue, or icon+label both blue? PNG looks like both icon and label turn blue on the active tab (홈 in 04 is blue). Confirm label also recolors.",
+    "Exact tab bar height: proto has no tab bar (it never shows one), so there is no authoritative pixel value. Proposing 56px content + safe-area. Confirm height and label font-size (proposing 10px label, 22px icon).",
+    "Whether to apply the proto's cooler tokens (--bg #f4f6f9, --border #e6eaf0, --surface-50 #eef2f7, card radius 18) globally now, or keep index.css's current near-identical values to minimize cross-screen churn. PNG is too low-res to adjudicate these few-hex-point differences, so this is a judgment call (PNG-wins rule can't resolve it)."
+  ]
+}

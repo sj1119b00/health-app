@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>그릿 지수 연출 장치 — 3안 비교</title>
+<style>
+  :root {
+    --ink:#0f172a; --muted:#64748b; --faint:#cbd5e1; --border:#e6eaf0;
+    --bg:#f4f6f9; --card:#ffffff; --surface-50:#eef2f7;
+    --accent:#2563eb; --accent-tint:#eff6ff; --accent-tint-border:#dce7fb;
+    --green-600:#16a34a; --amber:#d97706; --danger:#dc2626;
+    --shadow-card:0 6px 16px -14px rgba(20,30,60,.25);
+    --shadow-blue:0 14px 28px -14px rgba(37,99,235,.5);
+    --shadow-pop:0 18px 40px -20px rgba(20,30,60,.35);
+    color-scheme: light;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body { font-family:'Pretendard',-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;
+    background:var(--bg); color:var(--ink); padding:16px 16px calc(20px + env(safe-area-inset-bottom)); max-width:480px; margin:0 auto; min-height:100%; }
+  h1 { font-size:1.02rem; font-weight:800; margin:0 0 3px; }
+  .sub { font-size:.75rem; color:var(--muted); margin-bottom:12px; }
+  .tabs { display:flex; gap:7px; margin-bottom:14px; }
+  .tabs button { flex:1; border:1.5px solid var(--border); background:var(--card); color:var(--muted); border-radius:12px;
+    padding:9px 4px; font-size:.8rem; font-weight:700; cursor:pointer; font-family:inherit; box-shadow:var(--shadow-card); }
+  .tabs button.on { border-color:var(--accent); color:var(--accent); background:var(--accent-tint); }
+
+  .stage { position:relative; height:340px; border-radius:20px; overflow:hidden; margin-bottom:8px;
+    background:radial-gradient(120% 90% at 50% 30%, #ffffff, #eef2f8 70%, #e4eaf3);
+    border:1px solid var(--border); box-shadow:var(--shadow-card); display:flex; align-items:center; justify-content:center; }
+  .concept { position:absolute; inset:0; display:none; align-items:center; justify-content:center; }
+  .concept.on { display:flex; }
+  .tier { position:absolute; top:26px; left:50%; transform:translateX(-50%); font-size:.8rem; font-weight:800;
+    padding:4px 13px; border-radius:999px; z-index:5; }
+  .num { font-family:'Archivo','Pretendard',sans-serif; font-weight:800; font-size:4.4rem; line-height:1; letter-spacing:-2px; }
+  .cap { position:absolute; bottom:24px; left:0; right:0; text-align:center; font-size:.76rem; color:var(--muted); z-index:5; }
+
+  /* A. 단련로 */
+  #cvA { position:absolute; inset:0; }
+  #numA { position:relative; z-index:3; transition:color .5s, text-shadow .5s; }
+  .tierA { background:#fff2e0; color:#c2410c; border:1px solid #fed7aa; }
+
+  /* B. 코어 링 */
+  .ring { position:relative; width:220px; height:220px; display:flex; align-items:center; justify-content:center; }
+  .ring .halo { position:absolute; inset:-6px; border-radius:50%;
+    background:conic-gradient(from 0deg, #2563eb, #60a5fa, #22d3ee, #2563eb); filter:blur(2px);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+            mask:radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+    animation:spin 6s linear infinite; opacity:.9; }
+  .ring .track { position:absolute; inset:0; border-radius:50%; border:12px solid var(--surface-50); }
+  .ring .glow { position:absolute; inset:8px; border-radius:50%; box-shadow:0 0 0 0 rgba(37,99,235,.35); }
+  #numB { position:relative; z-index:2; color:var(--accent); }
+  .tierB { background:var(--accent-tint); color:var(--accent); border:1px solid var(--accent-tint-border); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .ring.surge .halo { animation-duration:.7s; }
+  .shock { position:absolute; inset:0; border-radius:50%; border:2px solid rgba(37,99,235,.5); opacity:0; }
+  .shock.go { animation:shock .7s ease-out; }
+  @keyframes shock { 0%{transform:scale(.8);opacity:.7;} 100%{transform:scale(1.8);opacity:0;} }
+
+  /* C. 생명 맥박 */
+  #pulseWrap { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #numC { color:var(--danger); animation:beat 1.15s var(--ease,ease-in-out) infinite; }
+  @keyframes beat { 0%,100%{transform:scale(1);} 8%{transform:scale(1.09);} 16%{transform:scale(1);} 24%{transform:scale(1.05);} 32%{transform:scale(1);} }
+  #ekg { width:250px; height:56px; }
+  .tierC { background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; }
+
+  #toast { position:fixed; top:16px; left:50%; transform:translateX(-50%) translateY(-8px); z-index:30;
+    background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:999px;
+    padding:9px 15px; font-weight:800; font-size:.85rem; opacity:0; transition:all .3s; pointer-events:none;
+    white-space:nowrap; box-shadow:var(--shadow-pop); }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .ctrl { display:flex; gap:8px; margin-top:12px; }
+  .ctrl button { flex:1; border:0; border-radius:12px; padding:13px; font-size:.9rem; font-weight:800; cursor:pointer; font-family:inherit; }
+  #doWork { background:var(--accent); color:#fff; box-shadow:var(--shadow-blue); }
+  #doCool { background:var(--surface-50); color:var(--muted); }
+  .desc { font-size:.78rem; color:var(--muted); margin-top:12px; line-height:1.5; padding:0 4px; }
+  .desc b { color:var(--ink); }
+</style>
+</head>
+<body>
+<h1>그릿 연출 장치 <span style="color:var(--muted);font-weight:600;font-size:.78rem">3안 비교</span></h1>
+<div class="sub">듀오링고 불꽃과 달리 <b>오를 때·내릴 때</b>가 둘 다 보이게 · 탭으로 전환</div>
+
+<div class="tabs">
+  <button class="on" data-c="A">🔥 단련로</button>
+  <button data-c="B">⭕ 코어 링</button>
+  <button data-c="C">💓 생명 맥박</button>
+</div>
+
+<div class="stage">
+  <!-- A -->
+  <div class="concept on" id="cA">
+    <span class="tier tierA" id="tierA">강철</span>
+    <canvas id="cvA"></canvas>
+    <div class="num" id="numA">742</div>
+    <div class="cap" id="capA">쇳물처럼 달아오른 그릿 · 쉬면 식고 녹슬어요</div>
+  </div>
+  <!-- B -->
+  <div class="concept" id="cB">
+    <span class="tier tierB" id="tierB">강철</span>
+    <div class="ring" id="ringB">
+      <div class="halo"></div><div class="track"></div>
+      <div class="shock" id="shockB"></div>
+      <div class="num" id="numB">742</div>
+    </div>
+    <div class="cap">다음 칭호까지 차오르는 코어 · 운동하면 확 차올라요</div>
+  </div>
+  <!-- C -->
+  <div class="concept" id="cC">
+    <span class="tier tierC" id="tierC">강철</span>
+    <div id="pulseWrap">
+      <div class="num" id="numC">742</div>
+      <svg id="ekg" viewBox="0 0 250 56" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="cap">살아있는 그릿 · 꾸준하면 힘차게, 쉬면 맥이 느려져요</div>
+  </div>
+</div>
+
+<div class="ctrl">
+  <button id="doWork">💪 운동 완료 +6</button>
+  <button id="doCool">😴 3일 쉰 상태</button>
+</div>
+
+<div class="desc" id="desc"><b>단련로:</b> 그릿이 높을수록 숫자가 벌겋게 달아오르고 불티가 피어올라요. 운동 완료 순간 망치질 스파크가 튀며 하얗게 달궈지고, 쉬면 회색 쇠로 식었다가 오래 쉬면 녹이 슬어요. 헬스=쇠질·강철 칭호와 딱 맞는 우리만의 장치.</div>
+
+<div id="toast"></div>
+
+<script>
+let score=742, cooling=false, active='A';
+const nums={A:document.getElementById('numA'),B:document.getElementById('numB'),C:document.getElementById('numC')};
+const DESCS={
+  A:'<b>단련로:</b> 그릿이 높을수록 숫자가 벌겋게 달아오르고 불티가 피어올라요. 운동 완료 순간 망치질 스파크가 튀며 하얗게 달궈지고, 쉬면 회색 쇠로 식었다가 오래 쉬면 녹이 슬어요. 헬스=쇠질·강철 칭호와 딱 맞는 우리만의 장치.',
+  B:'<b>코어 링:</b> 숫자를 감싼 링이 다음 칭호까지 차오르고 은은히 회전해요. 운동하면 링이 확 빨라지며 충격파가 퍼져요. 가장 깔끔하고 모던한 안.',
+  C:'<b>생명 맥박:</b> 숫자가 심장처럼 두근대고 아래 파형이 함께 뛰어요. 그릿이 높으면 힘차고 규칙적, 쉬어서 떨어지면 맥박이 느려지고 희미해져요. "네 그릿이 살아있다" 감성.'
+};
+function setNum(v){ for(const k in nums) nums[k].textContent=Math.round(v); }
+setNum(score);
+
+// 탭
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  active=b.dataset.c;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.concept').forEach(c=>c.classList.toggle('on',c.id==='c'+active));
+  document.getElementById('desc').innerHTML=DESCS[active];
+});
+
+// ── A. 단련로 (canvas ember) ──
+const cv=document.getElementById('cvA'), ctx=cv.getContext('2d');
+let embers=[], sparks=[], heat=1; // heat 0(식음)~1(뜨거움)
+function sizeCv(){ const r=cv.parentElement.getBoundingClientRect(); cv.width=r.width; cv.height=r.height; }
+function heatColor(){
+  // heat 1 = 주황빨강 발광, 0 = 회색쇠
+  if(heat>0.15){
+    const r=Math.round(255), g=Math.round(90+90*(1-heat)), b=Math.round(30+40*(1-heat));
+    nums.A.style.color=`rgb(${r},${g},${b})`;
+    nums.A.style.textShadow=`0 0 ${18*heat}px rgba(255,120,30,${0.75*heat}), 0 0 ${40*heat}px rgba(255,60,0,${0.4*heat})`;
+  } else {
+    nums.A.style.color='#7c8698'; // 식은 쇠
+    nums.A.style.textShadow='none';
+  }
+  document.getElementById('capA').textContent = heat<0.2 ? '식어서 녹슨 그릿 · 운동하면 다시 달궈져요' : '쇳물처럼 달아오른 그릿 · 쉬면 식고 녹슬어요';
+}
+function spawnEmber(){
+  const r=cv.getBoundingClientRect(); const cx=cv.width/2, cy=cv.height/2;
+  embers.push({x:cx+(Math.random()-0.5)*140, y:cy+30, vy:-(0.4+Math.random()*0.8), vx:(Math.random()-0.5)*0.3,
+    life:1, size:1+Math.random()*2.2});
+}
+function burst(){
+  const cx=cv.width/2, cy=cv.height/2;
+  for(let i=0;i<34;i++){ const a=Math.random()*Math.PI*2, sp=1.5+Math.random()*4;
+    sparks.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1,life:1,size:1+Math.random()*2}); }
+}
+function drawA(t){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if(heat>0.15 && Math.random()<0.5*heat) spawnEmber();
+  for(const e of embers){ e.x+=e.vx; e.y+=e.vy; e.vy-=0.004; e.life-=0.012;
+    ctx.globalAlpha=Math.max(0,e.life)*0.8*heat; ctx.fillStyle=`rgb(255,${120+80*Math.random()|0},40)`;
+    ctx.beginPath(); ctx.arc(e.x,e.y,e.size,0,7); ctx.fill(); }
+  embers=embers.filter(e=>e.life>0 && e.y>-10);
+  for(const s of sparks){ s.x+=s.vx; s.y+=s.vy; s.vy+=0.14; s.life-=0.03;
+    ctx.globalAlpha=Math.max(0,s.life); ctx.fillStyle=`rgb(255,${200+50*Math.random()|0},120)`;
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.size,0,7); ctx.fill(); }
+  sparks=sparks.filter(s=>s.life>0);
+  ctx.globalAlpha=1;
+}
+
+// ── B. 코어 링 ──
+function surgeB(){
+  const ring=document.getElementById('ringB'); ring.classList.add('surge');
+  const sh=document.getElementById('shockB'); sh.classList.remove('go'); void sh.offsetWidth; sh.classList.add('go');
+  setTimeout(()=>ring.classList.remove('surge'),1400);
+}
+
+// ── C. EKG ──
+const ekg=document.getElementById('ekg'); let ekgPhase=0;
+function drawC(){
+  const W=250,H=56, mid=H/2; let d='M0,'+mid;
+  const beat=cooling?0.5:1, sp=cooling?1.6:1;
+  for(let x=0;x<=W;x+=2){
+    const p=((x/18)+ekgPhase)%14;
+    let y=mid;
+    if(p>6&&p<6.5) y=mid-2; else if(p>=6.5&&p<7) y=mid-22*beat;
+    else if(p>=7&&p<7.5) y=mid+14*beat; else if(p>=7.5&&p<8) y=mid-4;
+    d+=` L${x},${y.toFixed(1)}`;
+  }
+  ekg.innerHTML=`<path d="${d}" fill="none" stroke="${cooling?'#f59e0b':'#dc2626'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="${cooling?0.55:1}"/>`;
+  ekgPhase=(ekgPhase+ (cooling?0.10:0.18))%14;
+  nums.C.style.setProperty('--ease','ease-in-out');
+  nums.C.style.animationDuration=(cooling?1.9:1.15)+'s';
+  nums.C.style.color=cooling?'#f59e0b':'#dc2626';
+}
+
+// 칭호 색/이름 갱신
+const TIERS=[[0,'시동'],[50,'꾸준'],[150,'성실'],[300,'독종'],[600,'강철'],[1000,'괴물']];
+function tierOf(s){ let t=TIERS[0][1]; for(const [th,n] of TIERS){ if(s>=th) t=n; else break; } return t; }
+function refreshTiers(){ const t=tierOf(score);
+  document.getElementById('tierA').textContent=t; document.getElementById('tierB').textContent=t; document.getElementById('tierC').textContent=t; }
+
+// 토스트
+const toast=document.getElementById('toast'); let toastT;
+function showToast(m){ toast.textContent=m; toast.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>toast.classList.remove('show'),2000); }
+
+// 컨트롤
+document.getElementById('doWork').onclick=()=>{
+  cooling=false; heat=1;
+  const from=score; score+=6; refreshTiers();
+  // 카운트업
+  const t0=performance.now();
+  (function tw(now){ const k=Math.min(1,(now-t0)/500); setNum(from+6*k); if(k<1) requestAnimationFrame(tw); })(t0);
+  // 각 장치 연출
+  burst();                                   // A 스파크
+  nums.A.animate([{transform:'scale(1.18)',color:'#fff8e1',filter:'brightness(2)'},{transform:'scale(1)'}],{duration:600,easing:'cubic-bezier(.22,.61,.36,1)'});
+  surgeB();                                  // B 링 서지
+  nums.C.animate([{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:500,easing:'ease-out'}); // C 큰 박동
+  showToast('+6 GRIT 💪');
+};
+document.getElementById('doCool').onclick=()=>{
+  cooling=true; heat=0.1;
+  const from=score; score=Math.max(0,score-2*3); refreshTiers(); // 3일치 예시
+  const t0=performance.now();
+  (function tw(now){ const k=Math.min(1,(now-t0)/500); setNum(from+(score-from)*k); if(k<1) requestAnimationFrame(tw); })(t0);
+  showToast('식는 중… −6');
+};
+
+// 루프
+sizeCv(); addEventListener('resize',sizeCv);
+heatColor(); refreshTiers();
+let last=0;
+(function loop(t){
+  requestAnimationFrame(loop);
+  drawA(t);
+  // heat 서서히 목표로
+  const target=cooling?0.1:1; heat+=(target-heat)*0.05; heatColor();
+  drawC();
+  loop._t=t;
+})(0);
+</script>
+</body>
+</html>

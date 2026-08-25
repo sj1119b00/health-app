@@ -1,0 +1,58 @@
+{
+  "screen": "1RM 관리 (OneRmManage)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\OneRmManage.tsx",
+    "C:\\health-app\\src\\components\\Stepper.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\App.tsx"
+  ],
+  "summary": "This screen is already ~80% on-design: it uses a back-square button, white .card list, and the shared Stepper (− value + kg) control — all matching the target language. The gaps are refinements, not a rebuild. (1) The header is hand-rolled as a .row with inline styles (gap 11, h1 fontSize 22, marginBottom 8) instead of the canonical .topbar class that index.css/proto define for all detail screens. (2) The PNG's per-card layout is a compact single row — exercise name + equipment·muscle subline on the left, stepper on the right — whereas the current code stacks name/subline, then a full-width stepper, then a 추정 1RM helper line below it (vertical column, taller cards). (3) The PNG does NOT visibly show the 추정 1RM helper line; this is the one real layout decision. Card radius/shadow already match tokens. Note: the PNG shows ~8 exercises but project memory + KEY_LIFTS define exactly 5 main lifts; the PNG's extra rows are a mockup artifact and must NOT be copied. The PNG's truncated title (1RM 관) and clipped sublines (프리웨이트 · 가 · 추이) are low-res wrapping artifacts to AVOID — render clean, full text.",
+  "navigation": "Detail/flow screen reached from 설정 (Settings) via a menurow → route /one-rm. Back button (‹) returns to /settings. NO bottom tab bar on this screen (confirmed IA: tab bar only on 홈/루틴/기록/설정). App.tsx currently renders no tab bar at all, so nothing to remove here; just ensure the back header stays.",
+  "changes": [
+    {
+      "what": "Header: replace hand-rolled .row+inline-style header with canonical .topbar",
+      "detail": "Current: <div className=\"row\" style={{gap:11,marginBottom:8}}><button className=\"backbtn\">‹</button><h1 style={{margin:0,fontSize:22}}>1RM 관리</h1></div>. Change to the shared pattern used across detail screens: <div className=\"topbar\"><button className=\"backbtn\" aria-label=\"뒤로\" onClick={...}>‹</button><h1>1RM 관리</h1></div>. .topbar (index.css L65) already sets gap 9, margin 4px 0 18px, and flex:1 on h1; h1 base is 1.5rem/800. Drop the inline fontSize:22 and marginBottom:8 so the header matches every other back-header screen. Keep the existing onClick navigate('/settings') and aria-label='뒤로'. Title must read full '1RM 관리' (PNG truncation to '1RM 관' is an artifact)."
+    },
+    {
+      "what": "Card layout: make each row compact (name+subline left, stepper right) per PNG",
+      "detail": "Current card uses flexDirection:column → name/subline block, then a full-width .field stepper, then the helper line stacked below (tall card). Target PNG shows a single horizontal row: left = exercise name (bold, .title-lg) over equipment·muscle subline (.small-muted); right = the Stepper, vertically centered. Restructure the card inner to a .between (display:flex; justify-content:space-between; align-items:center) row: left text column + right Stepper. This shortens each card and matches the screenshot's denser list."
+    },
+    {
+      "what": "Stepper: keep but reconsider the .wide / .field full-width wrapper",
+      "detail": "In a right-aligned compact row the stepper should size to content (the default inline-flex .stepper with unit='kg'), not stretch full-width. The current .field wrapper forces width:100% (index.css L193 '.field .stepper{width:100%}'). When the stepper moves to the right side of a .between row, drop the .field wrapper (or its full-width behavior) so the stepper hugs its content like in the PNG. Keep className='wide' only if needed for the 'kg'+placeholder fit; verify the value (e.g. 82.5) + 'kg' is not truncated."
+    },
+    {
+      "what": "Intro paragraph spacing",
+      "detail": "Current <p className=\"small-muted\"> has inline margin '0 0 18px' and lineHeight 1.6 — this is fine and matches the muted intro block in the PNG. Keep, but if header switches to .topbar (which adds its own 18px bottom margin), reduce the gap so spacing stays balanced. Minor."
+    },
+    {
+      "what": "Helper line ('추정 1RM ~Xkg · …') — see openQuestions",
+      "detail": "PNG does not visibly render this line, but it is high-value 1RM logic feedback (resolveOneRm). Recommended: KEEP the estimate text but make it a compact single line BELOW the name/subline within the left column (small-muted, accent on the number), OR move it under the row. Do not delete the estimate computation/text without a human decision — see openQuestions."
+    }
+  ],
+  "preserve": [
+    "KEY_LIFTS = ['벤치프레스','백스쿼트','데드리프트','오버헤드 프레스(바벨)','바벨 로우'] — exactly these 5 main lifts; do NOT expand to the ~8 shown in the PNG (mockup artifact; contradicts project memory)",
+    "useEffect data load: Promise.all([listExercises(), listAllSessions(), getSettings()]) + byName map + KEY_LIFTS filter into list state",
+    "setOneRm(): value>0 ? value : undefined → updateExercise(ex.id!, {manualOneRm}) and optimistic setList update",
+    "resolveOneRm(ex, sessions, settings) call and OneRmResult handling (manual/epley/body sources, lowConfidence)",
+    "oneRmBasis() text logic incl. 데드 +10% 보정 note and '· 참고' for low confidence",
+    "Stepper props: decimal, step={2.5}, min={0}, unit='kg', placeholder='미입력', value={ex.manualOneRm ?? 0}, onChange={(n)=>void setOneRm(ex,n)}, ariaLabel={`${ex.name} 1RM`}",
+    "Empty-estimate fallback text '아직 추정할 기록이 없어요. 운동하면 자동으로 추정해요'",
+    "EQUIPMENT_LABELS[ex.equipment] · ex.muscle subline content",
+    "aria-label='뒤로' on back button and navigate('/settings') target"
+  ],
+  "newComponentsOrClasses": [
+    "No new components required — reuse existing Stepper and index.css tokens/classes (.topbar, .backbtn, .card, .between, .title-lg, .small-muted, .stepper).",
+    "Possible tiny CSS: if the compact right-aligned stepper needs a non-full-width variant inside cards, add a small rule (e.g. avoid .field width:100% by not wrapping in .field) rather than new global classes."
+  ],
+  "risks": [
+    "Removing the .field wrapper around Stepper: index.css '.field .stepper{display:flex;width:100%}' (L193) and '.field .stepper input{flex:1}' (L194) are what currently make the 1RM stepper full-width; changing this affects only this screen's stepper sizing (Stepper is shared but other usages keep their own wrappers). Verify no layout regression where the stepper is used elsewhere — it is only the markup here that changes, not Stepper.tsx.",
+    "If the 추정 1RM helper line is removed, users lose the visible Epley/body-estimate feedback that justifies the whole screen — that is a UX regression, not just visual. Recommend keeping it (compact) pending human decision.",
+    "Switching header to .topbar changes h1 font-size from inline 22px to 1.5rem(24px)/800 and margins — purely visual, consistent with other screens, but confirm it reads cleanly at 282px target width without wrapping the '1RM 관리' title."
+  ],
+  "openQuestions": [
+    "The target PNG does not show the per-card '추정 1RM ~Xkg · {basis}' helper line, but that line is the core value of this screen (it explains the auto-estimate and the manual-override priority). Keep it (compact, below name/subline) or hide it to match the PNG's denser look? Recommendation: KEEP it — the PNG truncation suggests it may simply be cropped/low-res, and hiding it removes important 1RM logic feedback. Needs human confirmation.",
+    "The PNG shows ~8 exercises (인클라인 덤벨프레스, 케이블 플라이, 랫풀다운, 시티드 케이블로우, 바벨 컬, etc.) while code + project memory specify exactly 5 key lifts. Confirm we keep 5 (assumed yes per memory 'fitmate-theory-based-weight-suggestion' / 1RM only 5대운동) and treat the PNG's extra rows as a mockup discrepancy.",
+    "PNG's first card shows the stepper value as '82.5 kg' with no helper line and a compact single-row card; confirm the desired card height/density — single-row (name|stepper) with subline, or two-row (name+subline, then stepper) — drives whether the estimate line fits inline."
+  ]
+}

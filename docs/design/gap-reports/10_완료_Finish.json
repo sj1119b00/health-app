@@ -1,0 +1,57 @@
+{
+  "screen": "완료 (Finish)",
+  "currentFiles": [
+    "C:\\health-app\\src\\components\\FinishCard.tsx",
+    "C:\\health-app\\src\\lib\\duration.ts",
+    "C:\\health-app\\src\\screens\\Workout.tsx",
+    "C:\\health-app\\src\\screens\\Session.tsx",
+    "C:\\health-app\\src\\index.css"
+  ],
+  "summary": "FinishCard currently renders the right elements (green check circle, '잘했어요!' title, subtitle, the three numbers, dark '홈으로' button, '기록에서 보기' ghost link) but as a single inline run of text (⏱ N분 · N세트 · N kg), NOT as the target's three discrete stat tiles. The target (16_완료.png) shows three separate rounded grey tiles in a row: each with a large number on top and a small grey label below — '운동 시간' (mm:ss), '완료 세트', and '볼륨(kg)' with the volume number in blue. The current check circle uses a text '✓' glyph and box-shadow glow; target shows a clean filled green circle with a check. Also note: the target detail spec calls for mm:ss duration, but the current formatDuration() returns minutes-only ('N분') and the proto/older spec say 'N분' — this conflict must be resolved (see openQuestions). The PNG truncation ('잘했어 요!', '기록에서 보 기') is a low-res wrapping artifact to avoid, not copy.",
+  "navigation": "Detail/flow screen reached after pressing '운동 종료' at the end of a workout (Workout.tsx and Session.tsx render FinishCard when finished state is set). NOT a main tab screen: NO bottom tab bar. The two CTAs themselves navigate: '홈으로' → navigate('/'), '기록에서 보기' → navigate('/history'). Per IA decision this screen has no back button either (it is a terminal success state with explicit exit buttons); confirm whether the surrounding screen chrome adds anything — currently FinishCard renders standalone with no header.",
+  "changes": [
+    {
+      "what": "Replace the single inline stat text run with three stat tiles in a row",
+      "detail": "Current lines 24-30 render one centered text line. Target: a 3-column flex/grid row of equal tiles. Each tile = rounded rect (radius ~14-16px, matching --radius family), background var(--surface-50) (#f1f5f9), padding ~12-14px, centered content. Top: large tabular-nums number (apply class 'num-font', fontSize ~22-24, fontWeight 800-900, color var(--ink)). Bottom: small label (fontSize ~11-12, fontWeight 600, color var(--muted)), margin-top ~4px. Tile 1: number = formatted duration, label '운동 시간'. Tile 2: number = doneSets, label '완료 세트'. Tile 3: number = totalVolume.toLocaleString(), label '볼륨(kg)' — this number colored var(--accent) (#2563eb / blue) per the PNG and the assignment detail. Use gap ~10px between tiles."
+    },
+    {
+      "what": "Keep/clean the green check circle",
+      "detail": "Current 96x96 circle with '✓' text glyph and a green glow box-shadow is close. Target shows a slightly smaller, clean filled green circle (var(--green) #22c55e) with a white check, sitting on a faint green halo. Keep the filled circle; the existing box-shadow glow approximates the halo and is acceptable. Optionally swap the text '✓' for a crisp check (current glyph is fine if it renders cleanly). Size ~80-96px is fine — pick one and keep the check centered."
+    },
+    {
+      "what": "Title and subtitle spacing/sizing",
+      "detail": "'잘했어요!' (fontSize ~24-26, fontWeight 800, var(--ink)) and subtitle '{title} 기록을 저장했어요' (fontSize ~14, var(--muted)) are correct in content. Keep them; just ensure they sit above the tile row with comfortable margins (title marginTop ~20-24, subtitle ~6). Do NOT let the title wrap (the PNG '잘했어 요!' is an artifact). Subtitle text is '{routine} 기록을 저장했어요' — title prop already carries routine/부위 name; keep as-is."
+    },
+    {
+      "what": "Order: circle → title → subtitle → tiles → 홈으로 → 기록에서 보기",
+      "detail": "This vertical order matches the PNG. Tiles go between the subtitle and the primary button. Keep dark '홈으로' as full-width block button (button.dark.block, marginTop ~24-28) and '기록에서 보기' as ghost link below (button.ghost, marginTop ~12). Both already correct in markup."
+    },
+    {
+      "what": "Container layout",
+      "detail": "Keep the centered flex column. The tile row should be constrained to a sensible max width so on wide viewports it does not stretch unnaturally (e.g. width 100% with max-width ~360-420px like a card, centered). The '홈으로' button should match that same width for alignment with the tiles."
+    }
+  ],
+  "preserve": [
+    "Props contract unchanged: { title, doneSets, totalVolume, durationSec?, onHome, onHistory } — both call sites (Workout.tsx:613 and Session.tsx:392) pass exactly these.",
+    "onHome() and onHistory() handlers must keep navigating to '/' and '/history' respectively (wired at call sites).",
+    "The displayed numbers must remain exactly what is passed: doneSets (skipped sets excluded — computed at Workout.tsx:592-600 and Session.tsx:377), totalVolume (sum of setVolume / weight*reps, drop sets summed, Math.round in Session), and durationSec formatted via formatDuration. Do not recompute or re-round inside FinishCard.",
+    "durationSec is optional — when undefined the duration tile/value must degrade gracefully (currently the whole ⏱ segment is conditionally hidden). Decide tile behavior for the undefined case (hide tile, or show placeholder) without crashing on old sessions lacking durationSec.",
+    "totalVolume.toLocaleString() formatting (thousands separator) must be preserved.",
+    "num-font / tabular-nums styling on numeric values should remain so digits align.",
+    "The finalize/save logic itself lives in Workout.tsx (addSession + clearActiveWorkout) and Session.tsx (clearActive) BEFORE FinishCard renders — FinishCard is purely presentational and must stay that way; do not move save logic into it."
+  ],
+  "newComponentsOrClasses": [
+    "Optional: add a small reusable CSS class for the stat tile (e.g. '.finish-stat' / '.finish-stats' row) in index.css rather than heavy inline styles, to match existing tokenized style. Not required — inline styles consistent with the current file are acceptable. If added, use var(--surface-50) bg, var(--muted) label, and an accent modifier for the volume number.",
+    "No new React components needed; restyle within FinishCard.tsx."
+  ],
+  "risks": [
+    "Workout.test.tsx:121 asserts screen.findByText('잘했어요!') — keep that exact string and keep it as a single (non-split) text node. Splitting the title across elements would break this selector.",
+    "If the duration format is changed from 'N분' to 'mm:ss' (see openQuestions), that touches lib/duration.ts which is also used by History detail — changing formatDuration would alter the History screen too and could affect History.test.tsx (History ⏱ 총 운동 시간 suite). Safer to add a separate formatter or format inline in FinishCard rather than mutate formatDuration.",
+    "Splitting the inline stat run into tiles changes markup; verify no test queries the combined '세트' / 'kg' text node (current grep shows tests only assert '잘했어요!', so low risk).",
+    "Coloring the volume number blue must not be mistaken for a link/button affordance — keep it plain text."
+  ],
+  "openQuestions": [
+    "Duration format conflict: the assignment detail and the 16_완료.png both show mm:ss (e.g. '30:20'), but the current formatDuration() returns minutes-only ('N분') and the proto + spec docs (docs/specs/2026-06-21..., app-screen-map) explicitly say '⏱ N분'. Which wins for the Finish tile — keep 'N분' (consistent with History detail and prior spec) or switch to mm:ss to match the PNG? If mm:ss, should History detail also change for consistency, or only the Finish tile (which would require a new/inline formatter to avoid touching formatDuration)?",
+    "When durationSec is undefined (old/in-progress sessions saved before duration tracking), should the '운동 시간' tile be hidden entirely (leaving two tiles) or show a placeholder like '—'? Hiding changes the row from 3 to 2 tiles."
+  ]
+}

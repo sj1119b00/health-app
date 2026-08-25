@@ -1,0 +1,82 @@
+{
+  "screen": "운동 시작 (routine pick) + 운동 중 (active workout) — both states in Workout.tsx",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\Workout.tsx",
+    "C:\\health-app\\src\\components\\RestTimerBar.tsx",
+    "C:\\health-app\\src\\components\\Stepper.tsx",
+    "C:\\health-app\\src\\components\\CompletedSetRow.tsx",
+    "C:\\health-app\\src\\components\\UpcomingSetRow.tsx",
+    "C:\\health-app\\src\\components\\ExerciseMemo.tsx",
+    "C:\\health-app\\src\\components\\ExercisePicker.tsx",
+    "C:\\health-app\\src\\components\\FinishCard.tsx",
+    "C:\\health-app\\src\\components\\OverlayPermissionBanner.tsx",
+    "C:\\health-app\\src\\index.css"
+  ],
+  "summary": "Both the pick state (work.length===0, Workout.tsx lines 649-712) and the active state (lines 721-950) live in the SAME file, Workout.tsx; Session.tsx is demo-only and out of scope. The code is already ~80% aligned to the target design language (same tokens, accent-tint \"next set\" box, dark RestTimerBar ring matching the proto). The real gaps are: (1) PICK screen — target 11_운동_시작.png shows each routine as a card with a LEFT accent bar + a big solid-blue CIRCULAR ▶ play button on the right; current code renders a flat .routine-row with a small text pill \"▶ 시작\" (.rr-go) and no accent bar. The dashed \"＋ 루틴 없이 시작\" card matches well. (2) ACTIVE screen — header currently uses h1+inline ⏱ text and a .hchip styled \"운동 종료\" button; target/proto use a dedicated .topbar with a 36px rounded back button, a 21px bold title, an ⏱ elapsed sub-line, and a solid dark \"운동 종료\" pill (.endbtn). The progress bar fill is currently GREEN (.progressbar > span) but the proto/PNG show a BLUE (--accent) fill. Exercise cards, done rows, steppers, memo, and \"눌러서 완료 ✓\" button already match the proto closely. (3) IA: per confirmed decision, this is a detail/flow screen — NO bottom tab bar; keep the back button. Also note the pick state currently shows a \"홈\" .hchip (not a back button) in its header — align to back-button convention.",
+  "navigation": "Detail/flow screen reached from Home (\"운동 시작\" big button, or a routine row's start) or via /workout. NO bottom tab bar on either state (pick or active) — confirmed decision #1 lists \"운동 시작\" and \"운동 중\" among the no-tab-bar flow screens. Pick state must use a back button (currently it uses a \"홈\" hchip at line 654 — should become the standard .backbtn ‹ to /). Active state already uses a .topbar with .backbtn ‹ (line 724) that calls leave() → navigate('/'); keep that. Note: leaving an active workout must NOT clear progress (leave() only navigates; clearActiveWorkout is only called on real finish/empty). FinishCard and StartSuggestModal and RoutinePicker render as full-screen replacements (no tab bar) and are fine as-is.",
+  "changes": [
+    {
+      "what": "PICK: routine rows → cards with accent bar + circular play button",
+      "detail": "Per 11_운동_시작.png, restyle each routine entry in the work.length===0 block (lines 661-672). Target: white card (radius ~15-18px, --shadow-card), a vertical LEFT accent bar (~4-5px wide full-height, --accent, like RoutinePicker's existing 7x42 pill at line 976), routine name (15px/700) + sub '4개 운동 · N세트' (12px/500 --muted) stacked, and on the RIGHT a large SOLID-BLUE CIRCULAR play button (~44-48px, background --accent, white ▶ triangle). Replace the current small text pill .rr-go '▶ 시작' (line 669). IMPORTANT: keep an accessible label like aria-label='{routine name} 시작' since the visual becomes an icon-only button; keep onClick={() => void importRoutine(r.id!)}. Do NOT truncate the routine name (the PNG shows '4개 운동·13세트' wrapping — that is a low-res artifact to avoid)."
+    },
+    {
+      "what": "PICK: header uses back button, not 홈 chip",
+      "detail": "Lines 652-655: title '운동 시작' is fine, but swap the right-side '홈' .hchip for the standard .topbar + .backbtn ‹ convention used on the active screen and other flow screens, navigating to '/'. Keep subtitle/section labels. (Proto col 2 shows a '홈' chip, but the confirmed IA decision is back-button on flow screens; the PNG header is too low-res to arbitrate — see openQuestions.)"
+    },
+    {
+      "what": "ACTIVE: progress bar fill color green → blue",
+      "detail": "index.css .progressbar > span uses background: var(--green) (line 207). Proto .bar>span and PNG 14 show an --accent (blue) fill. This .progressbar is shared, so DO NOT edit the global rule blindly — either add a local override on the Workout progress bar (inline style background var(--accent) on the span at line 741) or a modifier class. Verify no other screen relies on the green fill before touching the token."
+    },
+    {
+      "what": "ACTIVE: header title size + 운동 종료 button",
+      "detail": "Lines 723-730 already use .topbar + .backbtn + 운동 종료. Proto .t-title is 21px/800 with -0.02em tracking and a 12.5px ⏱ sub-line (.t-time, --num font). Current h1 is 1.5rem/800 (line 726) — close. The 운동 종료 button (line 729) is a .hchip with inline ink background; proto uses .endbtn (ink bg, radius 14, padding 13x16, 14px/800). Align padding/radius/weight to .endbtn. Keep text exactly '운동 종료' (asserted by tests). Avoid the PNG's '운동 종' truncation — ensure the button does not shrink/clip; give the title min-width:0 and let the button be flex:0 0 auto (already so)."
+    },
+    {
+      "what": "ACTIVE: minor card/spacing polish to proto values",
+      "detail": "Exercise cards (.card / inline active card at line 797) already match: 2px accent border + blue shadow for active, numbadge 36px radius 11, accent-tint 'next' box radius 16 padding 16, '눌러서 완료 ✓' 54px-min radius 14 --accent button, '＋ 세트 추가' dashed. Optionally tighten to proto: collapsed-card numbadge/exname sizes (exname 16-17px/800, exsub 12.5px/500 --muted) and active-card header uses an accent-tint .ac-head band (proto .ac-head: accent-tint bg, padding 13x15) — current active header sits on white inside the card. Treat the accent-tint header band as a nice-to-have, not required; the current layout is already on-language."
+    },
+    {
+      "what": "ACTIVE: keep RestTimerBar ring as-is",
+      "detail": "RestTimerBar.tsx already implements the proto .timercard ring (184px conic ring, 148px inner, 48px --num time, +30초/건너뛰기). No visual change needed; do NOT touch its countdown/native/notify wiring (decision #2)."
+    },
+    {
+      "what": "Done set row + done-state collapsed card",
+      "detail": "Proto shows completed sets as green rows (done-row / .setrow-done) which CompletedSetRow.tsx already renders (green-bg, green-border, ✓ dot). Collapsed fully-done card uses a green ✓ numbadge (line 766-769) which matches proto .checkbox green. No change required; keep."
+    }
+  ],
+  "preserve": [
+    "Single-file structure: pick state = work.length===0 branch (lines 649-712), active state = main return (721-950). Do not split into separate route components.",
+    "ALL set-logging logic: completeSet (✓=완료: records set, status done/modified vs target, starts timer.start(restSeconds), seeds following empty sets, advances activeIndex) — lines 447-484.",
+    "Auto-save: updateDraft writes work immediately + records lastEdited; saveActiveWorkout effect (lines 209-213) persists on every work/note/timer/startedAt change.",
+    "Resume: loadActiveWorkout on mount (182-190) restores work, note, startedAt, and timer.resume(restEndsAt). leave() (605-607) navigates WITHOUT clearing — progress survives.",
+    "Per-set targets (setTargets): buildEntriesFrom branch (299-312) and completeSet's setTargets guard (line 470) that prevents overwriting following set drafts.",
+    "Drop sets: convertToDropSet/convertToNormalSet/updateDrop/addDrop/removeDrop (413-444) and the drop-set branch in the active card (862-878) + CompletedSetRow drop chain rendering.",
+    "Exercise memo: ExerciseMemo per card (827) + setEntryNote (393-395); collapsed-card memo tag/＋메모 (776-778).",
+    "Add/remove set & exercise: addSet seeds from lastEdited/last set (501-516), removeSet (518-529), removeExercise with confirm guard when sets recorded (531-540).",
+    "Picker flows: ExercisePicker add/swap (onPickExercise 272-280, createAndAdd 283-293, swapExercise 249-263), quickAdd recent chips (266-269), RoutinePicker sheet + importRoutine merge-while-active logic (362-377).",
+    "Start flow: startRoutine → StartSuggestModal (pending) → commitStart/applyPending (327-360); searchParams 'routine' deep-link (193-194).",
+    "finish(): records only ✓-completed sets, confirm dialogs for incomplete/empty, free-workout auto-saves a date-named routine, computes duration, then shows FinishCard (542-602).",
+    "ALL these EXACT strings/labels asserted by Workout.test.tsx: '운동 종료', '눌러서 완료 ✓', '＋ 세트 추가', '＋ 운동 추가', '＋ 메모', '나중에 이어하기', '루틴 없이 시작' (with selector .title-lg), '종목 변경', '운동 바꾸기', '1세트 · 다음', '📋 루틴 가져오기', and the .rr-name selector on routine names in the pick list (test line 99), .title-lg on exercise names, plus aria-labels '이 세트 완료', '전체 메모', '무게', '횟수', 'N세트 무게', 'N세트 횟수', '드롭 N 무게/횟수', '운동 메뉴', '세트 메뉴'.",
+    "data-tour='set-check' attribute on the 눌러서 완료 button (line 897) for onboarding coachmarks.",
+    "OverlayPermissionBanner placement (line 745) and RestTimerBar conditional render (timer.running, 747-750).",
+    "RestTimerBar behavior (countdown/useRestTimer, restEndHaptic, notifyRestDone, useRestEndNotification, useRestOverlay, playBeep/vibrate)."
+  ],
+  "newComponentsOrClasses": [
+    "Add a CSS class (e.g. .play-circle) or inline style for the circular solid-blue play button on the pick screen routine cards (matches Home's .bigstart .play idea but in --accent fill, ~44-48px).",
+    "Optional .rr-card / accent-bar treatment for pick routine rows (or reuse the 7x42 accent pill pattern already in RoutinePicker at line 976). No new React component needed — both states stay inline in Workout.tsx.",
+    "Optional: a Workout-scoped progress-bar modifier (e.g. inline background var(--accent) on line 741 span, or .progressbar.blue) to avoid changing the global green .progressbar used elsewhere."
+  ],
+  "risks": [
+    "index.css .progressbar > span is GLOBAL — changing it to blue could affect other screens that use .progressbar. Use a local/inline override and grep for other .progressbar usages first.",
+    "Turning the pick routine's '▶ 시작' text into an icon-only circular button removes a visible text label; must add aria-label to keep accessibility AND must not break test line 99 which finds the routine by .rr-name (the name span must remain).",
+    "Test selectors are markup-coupled (.title-lg, .rr-name, .rr-go is used in CSS not tests but .rr-name/.title-lg are). Renaming classes or removing the name span will break 231-test suite — keep class names on the name/title elements.",
+    "The PNG is ~282px wide and shows truncated text ('운동 종', '4개 운동·13세트' wrapping). Do not replicate truncation; ensure the redesigned cards/buttons have enough width and min-width:0 + flex:0 0 auto on fixed elements.",
+    "Pick header convention conflict: proto col 2 shows a '홈' chip; confirmed IA decision says flow screens use a back button. Following the decision over the proto."
+  ],
+  "openQuestions": [
+    "Pick screen header: keep the existing right-side '홈' chip (matches proto col 2) or switch to a left back button ‹ to match the confirmed 'flow screens use back button' IA? The 11_운동_시작.png header is too low-res to read definitively (it appears to show a back chevron at top-left). Recommend back button per IA decision — confirm.",
+    "Pick routine card: exact size/style of the circular play button (diameter, triangle size) and the left accent bar width/height — the proto has no pick-card-with-circle variant (proto col 2 uses text '▶ 시작'); the circular play is only specified by the low-res PNG. Need a target value (suggest 46px circle, --accent fill, white triangle; 4px left bar) unless a higher-fidelity mockup exists.",
+    "Should the active-card header adopt the proto's accent-tint band (.ac-head) for the active exercise, or keep the current white in-card header? Current is on-language; the proto uses a tinted band. Cosmetic — confirm preference.",
+    "Progress bar color: PNG 14 shows the fill partly green-ish at low res but proto .bar is clearly --accent (blue). Confirm blue is intended for the workout progress bar specifically (Home/other screens may keep green)."
+  ]
+}

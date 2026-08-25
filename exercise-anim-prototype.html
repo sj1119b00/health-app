@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>운동 움짤 스타일 샘플</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 40px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", sans-serif;
+    background: #f1f5f9; color: #0f172a;
+  }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: #64748b; font-size: .9rem; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 16px;
+    padding: 12px 12px 14px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .stage { width: 100%; aspect-ratio: 1 / 1.08; background: #f8fafc; border-radius: 12px; display: block; }
+  .name { font-weight: 700; margin-top: 10px; font-size: 1rem; }
+  .meta { margin-top: 3px; font-size: .78rem; color: #64748b; line-height: 1.4; }
+  .pill { display: inline-block; background: #eff6ff; color: #2563eb; border-radius: 999px; padding: 2px 9px; font-size: .72rem; font-weight: 600; }
+  .note { margin-top: 22px; font-size: .82rem; color: #475569; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; line-height:1.55; }
+</style>
+</head>
+<body>
+  <h1>운동 시연 "움짤" 스타일 샘플</h1>
+  <p class="sub">전부 직접 만든 SVG 애니메이션입니다 — 스크래이프·외부 이미지 없음, 인터넷 없이도 돌아가고 용량은 거의 0. 아래 3개는 "움직임 패턴" 예시예요(스쿼트·컬·프레스). 실제 앱에선 이런 패턴 ~30종을 만들어 800개 운동에 연결합니다.</p>
+  <div class="grid" id="grid"></div>
+  <div class="note">
+    ⚠️ 이건 스타일 확인용 임시 샘플이에요(앱에 들어간 게 아님). 캐릭터는 스타일화된 형태이고, 같은 움직임 패턴의 운동들은 비슷한 동작을 공유합니다. "어떤 운동인지 느낌으로 알려준다"는 목적에 맞는지만 봐 주세요.
+  </div>
+
+<script>
+// ---- verified FK math (mirror of proto/figure.mjs) ----
+const BONES = { torso:44, shoulderUp:38, neck2head:12, headR:6, upper:15, fore:15, thigh:25, shin:25, foot:10 };
+const d2r = d => d*Math.PI/180;
+const P = (x,y) => ({x,y});
+const ext = (p,a,l) => ({ x:p.x+l*Math.cos(d2r(a)), y:p.y+l*Math.sin(d2r(a)) });
+function solve(p){
+  const hip=p.hip;
+  const neck=ext(hip,p.torso,BONES.torso);
+  const shoulder=ext(hip,p.torso,BONES.shoulderUp);
+  const head=ext(neck, p.head ?? p.torso, BONES.neck2head);
+  const elbow=ext(shoulder,p.upper,BONES.upper);
+  const hand=ext(elbow,p.fore,BONES.fore);
+  const knee=ext(hip,p.thigh,BONES.thigh);
+  const ankle=ext(knee,p.shin,BONES.shin);
+  const toe=ext(ankle,p.foot,BONES.foot);
+  return {hip,neck,shoulder,head,elbow,hand,knee,ankle,toe};
+}
+const STAND = { hip:P(60,74), torso:-90, head:-90, thigh:90, shin:90, foot:0, upper:92, fore:80 };
+const ARCHETYPES = [
+  { id:'squat', name:'스쿼트', muscle:'하체', pattern:'스쿼트 · 무릎/고관절 굽힘', prop:'backbar', dur:1700,
+    A:{ hip:P(60,72), torso:-87, head:-87, thigh:92, shin:90, foot:0, upper:120, fore:70 },
+    B:{ hip:P(55,90), torso:-65, head:-65, thigh:35, shin:120, foot:0, upper:120, fore:70 } },
+  { id:'curl', name:'덤벨 컬', muscle:'이두', pattern:'컬 · 팔꿈치 고정', prop:'dumbbell', dur:1500,
+    A:{ ...STAND, upper:92, fore:80 },
+    B:{ ...STAND, upper:92, fore:-65 } },
+  { id:'press', name:'덤벨 숄더 프레스', muscle:'어깨', pattern:'프레스 · 어깨→머리 위', prop:'dumbbell', dur:1600,
+    A:{ ...STAND, upper:30, fore:-80 },
+    B:{ ...STAND, upper:-70, fore:-85 } },
+];
+
+// ---- pose interpolation ----
+const KEYS = ['torso','head','thigh','shin','foot','upper','fore'];
+function lerpPose(A,B,t){
+  const o = { hip:P(A.hip.x+(B.hip.x-A.hip.x)*t, A.hip.y+(B.hip.y-A.hip.y)*t) };
+  for (const k of KEYS) o[k] = A[k] + (B[k]-A[k])*t;
+  return o;
+}
+const SVGNS='http://www.w3.org/2000/svg';
+function el(tag, attrs){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
+function line(g,cls,w,col){ const e=el('line',{stroke:col,'stroke-width':w,'stroke-linecap':'round'}); if(cls)e.setAttribute('class',cls); g.appendChild(e); return e; }
+function setLine(e,a,b){ e.setAttribute('x1',a.x); e.setAttribute('y1',a.y); e.setAttribute('x2',b.x); e.setAttribute('y2',b.y); }
+
+const LIMB='#2563eb', LIMB_BACK='#93c5fd', GEAR='#334155', SKIN='#1d4ed8';
+
+function buildCard(arc){
+  const card=document.createElement('div'); card.className='card';
+  const svg=el('svg',{viewBox:'0 0 120 130', class:'stage'});
+  // ground
+  const ground=el('line',{x1:14,y1:126,x2:106,y2:126,stroke:'#e2e8f0','stroke-width':2}); svg.appendChild(ground);
+  const g=el('g',{}); svg.appendChild(g);
+  // back leg (depth)
+  const bThigh=line(g,null,7,LIMB_BACK), bShin=line(g,null,7,LIMB_BACK);
+  // equipment behind body for backbar
+  const barBack = el('line',{stroke:GEAR,'stroke-width':4,'stroke-linecap':'round'}); g.appendChild(barBack);
+  // torso + front leg + arm
+  const torso=line(g,null,9,LIMB), thigh=line(g,null,8,LIMB), shin=line(g,null,8,LIMB), foot=line(g,null,7,LIMB);
+  const upper=line(g,null,7,LIMB), fore=line(g,null,7,LIMB);
+  const head=el('circle',{r:BONES.headR,fill:SKIN}); g.appendChild(head);
+  // dumbbell
+  const dumb=el('g',{}); const d1=el('circle',{r:4.2,fill:GEAR}), d2=el('circle',{r:4.2,fill:GEAR}); dumb.appendChild(d1); dumb.appendChild(d2); g.appendChild(dumb);
+  // barbell front plates (for squat, ends of bar)
+  const plate1=el('rect',{width:5,height:13,rx:2,fill:GEAR}), plate2=el('rect',{width:5,height:13,rx:2,fill:GEAR});
+  g.appendChild(plate1); g.appendChild(plate2);
+
+  card.appendChild(svg);
+  const nm=document.createElement('div'); nm.className='name'; nm.textContent=arc.name; card.appendChild(nm);
+  const meta=document.createElement('div'); meta.className='meta';
+  meta.innerHTML = `<span class="pill">${arc.muscle}</span> &nbsp;${arc.pattern}`; card.appendChild(meta);
+  document.getElementById('grid').appendChild(card);
+
+  function frame(now){
+    const ph = (1 - Math.cos((now % arc.dur)/arc.dur * 2*Math.PI))/2; // 0->1->0 eased
+    const J = solve(lerpPose(arc.A, arc.B, ph));
+    setLine(torso, J.hip, J.neck);
+    setLine(thigh, J.hip, J.knee); setLine(shin, J.knee, J.ankle); setLine(foot, J.ankle, J.toe);
+    // back leg slightly offset & shorter swing for depth
+    const off=4; setLine(bThigh, {x:J.hip.x-off,y:J.hip.y}, {x:J.knee.x-off-1,y:J.knee.y});
+    setLine(bShin, {x:J.knee.x-off-1,y:J.knee.y}, {x:J.ankle.x-off,y:J.ankle.y});
+    head.setAttribute('cx', J.head.x); head.setAttribute('cy', J.head.y);
+
+    if (arc.prop==='backbar'){
+      dumb.style.display='none';
+      // arms grip a bar across the upper back
+      const bx=J.shoulder.x, by=J.shoulder.y-2;
+      barBack.style.display=''; plate1.style.display=''; plate2.style.display='';
+      barBack.setAttribute('x1',bx-16); barBack.setAttribute('y1',by); barBack.setAttribute('x2',bx+16); barBack.setAttribute('y2',by);
+      plate1.setAttribute('x',bx-19); plate1.setAttribute('y',by-6.5);
+      plate2.setAttribute('x',bx+14); plate2.setAttribute('y',by-6.5);
+      setLine(upper, J.shoulder, {x:bx-12,y:by}); setLine(fore, J.shoulder, {x:bx+10,y:by});
+    } else {
+      barBack.style.display='none'; plate1.style.display='none'; plate2.style.display='none';
+      setLine(upper, J.shoulder, J.elbow); setLine(fore, J.elbow, J.hand);
+      dumb.style.display='';
+      d1.setAttribute('cx',J.hand.x-3.5); d1.setAttribute('cy',J.hand.y); d2.setAttribute('cx',J.hand.x+3.5); d2.setAttribute('cy',J.hand.y);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+ARCHETYPES.forEach(buildCard);
+</script>
+</body>
+</html>

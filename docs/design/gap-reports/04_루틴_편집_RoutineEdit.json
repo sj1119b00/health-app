@@ -1,0 +1,88 @@
+{
+  "screen": "루틴 편집 (RoutineEdit)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\RoutineEdit.tsx",
+    "C:\\health-app\\src\\screens\\RoutineEdit.test.tsx",
+    "C:\\health-app\\src\\components\\Stepper.tsx",
+    "C:\\health-app\\src\\components\\NumberField.tsx",
+    "C:\\health-app\\src\\components\\ExercisePicker.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\App.tsx"
+  ],
+  "summary": "The current screen is functionally complete (reorder, swap, per-set targets, drop sets, auto-weight, save/delete) but uses a COLLAPSE/EXPAND pattern: each exercise card is collapsed by default to a name + summary line with an \"편집 ▾\" toggle, and the three steppers + 삭제 only appear after tapping. The target PNG (08_루틴_편집.png) shows a flatter, ALWAYS-EXPANDED card: exercise name + subtitle (\"equipment · muscle\"), ↑↓ reorder buttons top-right, then three LABELED steppers (무게 / 횟수 / 세트) inline on one row, and an amber 삭제 link at bottom-right of the card — no expand affordance visible. The header is a left-aligned bold '루틴 편집' title with a grey '취소' chip on the right (matches current code), and an '이름' input + '이 루틴의 운동 (N)' section header. The main gaps are: (1) make cards always show their steppers (drop the default-collapsed behavior, or at least show steppers without a tap), (2) restyle subtitle to \"equipment · muscle\" ordering, (3) the steppers must be the compact labeled 3-up layout that fits without truncation, (4) ensure this detail screen has NO bottom tab bar (it already has none; it uses the 취소 chip rather than a back button — per decision #1 detail screens use a back button, so this is an open question).",
+  "navigation": "Detail/flow screen reached from Home routine rows (\"✎ 편집\") and from Routines list / \"루틴 만들기\". Routes: /routine/new and /routine/:id (App.tsx lines 21-22). NO bottom tab bar (confirmed: App.tsx renders these routes without a tab-bar wrapper). Currently uses a header with title + grey '취소' hchip (top-right), NOT a back button. Decision #1 says detail screens use a back button and no tab bar — but the target PNG for THIS screen shows a '취소' chip, not a back arrow. This conflict is an open question.",
+  "changes": [
+    {
+      "what": "Exercise cards: remove default-collapsed state",
+      "detail": "Target PNG shows every exercise card already showing its three steppers + 삭제 with no '편집 ▾' / '접기 ▴' affordance and no tap-to-expand. Current code (RoutineEdit.tsx lines 343-489) collapses cards by default (expanded === idx) and gates the steppers behind isExp. Restyle so the weight/reps/sets steppers and 삭제 are visible by default. Decide whether to fully drop the collapse mechanic or keep advanced rows (drop-set, '세트별로 다르게', 종목 변경, 휴식) behind a secondary toggle — see open questions."
+    },
+    {
+      "what": "Card header / subtitle",
+      "detail": "Target: bold exercise name (e.g. '벤치프레스') with a small grey subtitle line BELOW it reading 'equipment · muscle' (PNG shows '프리웨이트 · 가슴' style; truncation like '프리웨이트 · 가' is a low-res artifact to AVOID). Current subtitle (lines 357-360) is 'muscle · summary' + an accent '편집 ▾'. Change to render equipment label first then muscle, and remove the inline expand affordance from the title since the card is always open. Keep .title-lg for the name (test selector depends on it — see preserve)."
+    },
+    {
+      "what": "Reorder buttons styling",
+      "detail": "Target shows two square light-grey rounded buttons (↑ / ↓) top-right of each card, disabled-dim at list ends. Current reorderBtn() (lines 14-21) already matches: 28x28, radius 9, --surface-50, opacity 0.35 when disabled. Keep as-is; only ensure they sit top-right aligned with the name row in the always-expanded layout. Minor: PNG glyphs are plain ↑ ↓ — current uses ↑ ↓, good."
+    },
+    {
+      "what": "Three labeled steppers (무게 / 횟수 / 세트) inline",
+      "detail": "Target shows three equal-width steppers in one row, each with a tiny label above ('무게' / '횟수' / '세트') and a '− value +' control. Current default (non-per-set) branch already does this (lines 446-461) using .field + Stepper, BUT label text is '무게(kg)' — target PNG shows just '무게'. Consider shortening visible label to '무게' (keep '무게(kg)' as the Stepper ariaLabel so the test at RoutineEdit.test.tsx line 106/110/113/139 that does getByLabelText('무게(kg)') still passes). The 3-up .field .stepper full-width CSS (index.css lines 192-196) already handles fitting without truncation."
+    },
+    {
+      "what": "삭제 action styling/placement",
+      "detail": "Target shows a small amber '삭제' text link at the BOTTOM-RIGHT of each card. Current 삭제 button (lines 475-478) is amber (--amber #d97706) and bottom-right, paired left with the '세트별로 다르게' toggle. Keep amber color and right placement; matches target. The '세트별로 다르게' toggle is not visible in the PNG (likely because that screen shows simple cards) — keep it but it relates to the collapse decision."
+    },
+    {
+      "what": "Header",
+      "detail": "Keep left-aligned bold '루틴 편집' / '루틴 만들기' title (h1, ~20px) with grey '취소' hchip top-right. Current code (lines 320-323) already matches the PNG. The hchip muted-chip styling (index.css lines 76-81) is correct. Note: per global decision #1 detail screens should use a back button + no tab bar; resolve via open question before changing."
+    },
+    {
+      "what": "Name input + section header",
+      "detail": "Target: a section label '이름' (PNG shows it just above the input, low-res renders as overlapping the placeholder) then a rounded input, then '이 루틴의 운동 (N)' header. Current uses section label '루틴 이름' (line 325) + input placeholder '예: 가슴' + h2 '이 루틴의 운동 (N)' (line 330). PNG label appears to read '이름' rather than '루틴 이름'; consider matching '이름'. Keep input placeholder and font-weight. Do NOT change the '예: 가슴' placeholder — test line 148 selects by it."
+    },
+    {
+      "what": "Card radius / shadow / spacing",
+      "detail": "Use existing tokens: .card radius 16 (index.css line 91), shadow var(--shadow-card), gap 10 between cards (current line 332). Proto .card uses radius 18; PNG wins / current 16 is fine. Keep 18px bottom margin under name input (current line 328) and the 10px column gap."
+    }
+  ],
+  "preserve": [
+    "addExerciseRow / openPicker / pickExercise / createAndAdd: add-exercise via ExercisePicker (search + 부위 chip filter + direct create), dedupe via addedIds (lines 217-295)",
+    "move(idx, dir): ↑↓ reorder with array swap and end-guards (lines 201-210)",
+    "removeExercise(idx): delete an exercise row (lines 212-215)",
+    "toggleSetTargets / setSetCount / setPerSet: per-set targets logic — '세트별로 다르게' / '세트 공통으로' toggle (lines 91-142)",
+    "toggleSetDrop / setDropStep / addDropStep / removeDropStep: per-set drop-set settings (lines 144-199)",
+    "autoWeight(): 🤖 신체정보로 무게 자동 채우기 — only fills empty (0) non-bodyweight weight cells after confirm (lines 227-261)",
+    "save(): name+exercise validation, order assignment, setTargets→targetSets/targetWeight/targetReps normalization for read-path compat (lines 297-309)",
+    "remove(): delete-routine confirm flow, only when editing (lines 311-316)",
+    "dirty/savedSnapshot: '저장 안 된 변경사항이 있어요' unsaved-changes indicator (lines 54, 68, 521-525)",
+    "Bodyweight handling: hide 무게(kg) field and force targetWeight 0 on swap to bodyweight (lines 277, 345, 389, 447)",
+    "휴식(초) stepper (restSeconds, step 5) per exercise (lines 463-468)",
+    "종목 변경 inline toggle that reopens ExercisePicker for that card index (lines 370-376, 483-486)",
+    "CoachMarks ROUTINE_TOUR with data-tour targets 'routine-name', 'add-exercise', 'save-routine' (lines 23-39, 326, 498, 526, 536) — keep these data-tour attributes on the same elements",
+    "Stepper ariaLabels '무게(kg)', '횟수', '세트', '1세트 무게', '1세트 드롭 1 무게', etc. — RoutineEdit.test.tsx selects by getByLabelText on these exact strings (lines 106,110,113,139,151-155,171-175)",
+    "Card title rendered with className 'title-lg' — tests select asCard via {selector:'.title-lg'} (test lines 30, 65, 89-90, 109, 131)",
+    "'＋ 운동 추가' button text and disabled-until-catalog-loaded (line 498; test lines 33, 51)",
+    "'세트별로 다르게' exact button text (test lines 150, 170) and '세트별 무게' aria pattern /세트 무게$/ (test line 151)",
+    "'저장' button text (line 526; test lines 156, 176) and '🤖 신체정보로 무게 자동 채우기' text (line 506; test line 140)",
+    "'예: 가슴' input placeholder (line 326; test lines 148, 168)",
+    "'추천 루틴에서 가져오기' entry shown only for new+empty routine (lines 512-518)"
+  ],
+  "newComponentsOrClasses": [
+    "No new component required. Reuse existing Stepper and the .field labeled-stepper CSS (index.css 145, 192-196).",
+    "Possibly a small CSS tweak for the always-expanded card layout (e.g. consistent gap between the name/reorder row and the steppers row) — can be inline style, matching current .card usage. No new design token needed; all colors (--amber, --accent, --surface-50, --border) already exist."
+  ],
+  "risks": [
+    "Removing/altering the collapse-expand mechanic touches the most code and risks breaking the per-set/drop-set/종목변경 advanced UI that currently lives inside the isExp block (lines 368-481). If those advanced controls become always-visible, cards get tall and visually busy vs the clean PNG; if they stay hidden, a new toggle is needed. High chance of changing markup the tests rely on.",
+    "Test selectors are tightly coupled: getByLabelText('무게(kg)') (tests assume the weight field exists once a card is shown). Current tests rely on cards being auto-expanded after add (addExerciseRow sets expanded). If the always-expanded refactor changes when fields render, multiple tests (lines 106-113, 139-143, 146-181) could break. Verify addByName still surfaces the steppers.",
+    "Shortening visible label '무게(kg)'→'무게' must keep ariaLabel '무게(kg)' or 4 tests break.",
+    "Changing the title element away from .title-lg breaks asCard() selector in 6 test assertions.",
+    "If '취소' is swapped for a back button to satisfy decision #1, the header markup changes; no test asserts on '취소' but it is a UX/IA decision, not trivial.",
+    "CoachMarks anchors to data-tour elements; if 'add-exercise'/'save-routine'/'routine-name' move or change tag, the tour mispositions."
+  ],
+  "openQuestions": [
+    "Header affordance conflict: global decision #1 says all detail/flow screens use a BACK BUTTON and no tab bar, but the target PNG (08) for this screen shows a grey '취소' chip top-right (current code matches the chip). Keep the '취소' chip (matches PNG) or switch to a .backbtn back arrow (matches the IA rule)? A human must decide which wins for this screen.",
+    "Always-expanded vs collapsible: the PNG shows simple always-expanded cards with only 무게/횟수/세트 + 삭제. But the app has richer per-exercise controls (휴식 stepper, '세트별로 다르게', drop-set editor, '종목 변경'). Should those advanced controls (a) always show (busier than PNG), (b) move behind a small secondary toggle/expander, or (c) stay as the current tap-to-expand? The PNG doesn't depict them, so this needs a product decision — and it determines how much of the collapse logic is removed.",
+    "Section/label wording: PNG appears to label the name input '이름' while current code says '루틴 이름'. Match the PNG ('이름') or keep the more descriptive '루틴 이름'? (PNG text is partly an artifact, so confirm.)",
+    "Card subtitle content: PNG shows 'equipment · muscle' under the name; current shows 'muscle · summary(weight·reps×sets)'. Should the per-card target summary (e.g. '60kg · 10회 × 4세트') be dropped now that the steppers are always visible, or kept? PNG seems to omit it."
+  ]
+}

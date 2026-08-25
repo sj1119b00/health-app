@@ -1,0 +1,80 @@
+{
+  "screen": "Off-map detail screens: 신체정보 (BodyInfo /body), 체성분 기록 (BodyLog /body-log), AI로 루틴 가져오기 (ImportRoutine /import)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\BodyInfo.tsx",
+    "C:\\health-app\\src\\screens\\BodyLog.tsx",
+    "C:\\health-app\\src\\screens\\ImportRoutine.tsx",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\components\\NumberField.tsx",
+    "C:\\health-app\\src\\components\\Stepper.tsx",
+    "C:\\health-app\\src\\screens\\Settings.tsx",
+    "C:\\health-app\\src\\App.tsx"
+  ],
+  "summary": "None of these three appear in the 21-screen design map; they are pure detail/flow screens reached from inside 설정 → 개인 설정 (BodyInfo via 신체정보 row, BodyLog via 체성분 기록 row, ImportRoutine via AI로 루틴 가져오기 row). All three are already structurally close to the target language: they use .topbar/.backbtn headers, .card, .field, .row, and NumberField. The gap is consistency polish, not reconstruction. The three biggest deltas are: (1) header title sizing/weight is inconsistent — BodyInfo/BodyLog/ImportRoutine use h1.title-lg at default size, while the established detail-screen header (Settings.detailHeader, OneRm) uses title-lg at fontSize 20; align to 20. (2) These screens carry several hand-rolled inline-styled boxes (BodyInfo's preview box, BodyLog's empty state, ImportRoutine's status/recover box) that duplicate the .card / accent-tint panel pattern with slightly off values (borderRadius 14 vs the panelBox 14 used in Settings is fine, but card radius should match the codebase .card=16; proto shows 18 — flagged). (3) BodyInfo/BodyLog do NOT have a back-target consistency issue but BodyInfo's back goes to /settings while it is reached from /settings/personal — a real back-navigation bug to fix. No tab bar should be added to any of these (correctly detail screens).",
+  "navigation": "All three are detail/flow screens: back button (.backbtn ‹) in a .topbar, NO bottom tab bar. Reached from Settings → 개인 설정 (/settings/personal) menurows: 신체정보→/body, 체성분 기록→/body-log, AI로 루틴 가져오기→/import. None belongs under a main tab; they stay detail screens. NOTE: BodyInfo.save() and its backbtn navigate to '/settings' but the screen is entered from '/settings/personal' (Settings.tsx line 197); BodyLog correctly returns to '/settings/personal' (line 43). This inconsistency means BodyInfo drops the user up one level on back/save — align BodyInfo's back + post-save target to '/settings/personal'. ImportRoutine back→'/settings' is also reached from '/settings/personal' (line 166) — same inconsistency; on successful import it intentionally navigates to '/routines' (keep that).",
+  "changes": [
+    {
+      "what": "Standardize detail-screen header sizing across all three",
+      "detail": "Match the established detail header from Settings.detailHeader / OneRm: h1.title-lg with fontSize:20. Currently BodyInfo (line 44), BodyLog (line 44), ImportRoutine (line 41) use <h1 className=\"title-lg\"> with no inline fontSize, so they render at the .title-lg default (1.05rem ~17px). Bump to style={{fontSize:20}} for parity with 1RM 관리 / 설정 detail screens. Keep the ‹ .backbtn and aria-label unchanged."
+    },
+    {
+      "what": "Fix BodyInfo back + save navigation target",
+      "detail": "BodyInfo.tsx line 37 (save) and line 43 (backbtn) navigate('/settings'); it is reached from /settings/personal (Settings.tsx line 197). Change both to navigate('/settings/personal') so back returns to where the user came from, matching BodyLog (line 43). Visual-only restyle scope, but this is a 1-line IA-consistency fix worth flagging."
+    },
+    {
+      "what": "Fix ImportRoutine back navigation target",
+      "detail": "ImportRoutine.tsx line 40 backbtn navigates('/settings') but the entry is from /settings/personal (Settings.tsx line 166). Change to navigate('/settings/personal'). Leave the success-path navigate('/routines') on line 30 unchanged (intentional)."
+    },
+    {
+      "what": "Confirm/align card corner radius",
+      "detail": "index.css .card is border-radius:16. The proto fitmate-flow-final.html .card is 18 and the design-token brief says radius 18. The three screens use className=\"card\" so they inherit whatever .card resolves to — do NOT hardcode radius on these screens. If a global decision raises .card to 18 it flows through automatically. The inline tint panels here (BodyInfo line 77 borderRadius:14, ImportRoutine line 66 borderRadius:12) should match Settings.panelBox (borderRadius:14) for consistency — bump ImportRoutine's status box from 12 to 14."
+    },
+    {
+      "what": "BodyInfo: keep the 'sex' select and number fields inside .card; no restyle of inputs needed",
+      "detail": "Inputs already use global input/select tokens (radius 13, focus ring). The 'preview' box (lines 76-92) uses var(--accent-tint)/var(--accent-tint-border) which is the correct accent-tint panel pattern — only normalize its borderRadius to 14 (currently 14, OK) and leave the inline typography. This box is functionally the '예상 시작 무게' helper; preserve it verbatim, just ensure it visually reads as a tint sub-panel under the card (matches the muted-helper pattern seen on 신체정보-class screens)."
+    },
+    {
+      "what": "BodyLog: list rows already use .card.between — keep; normalize the trash control",
+      "detail": "Each metric row (lines 78-89) is .card.between with a 🗑 ghost button. This matches the design language (white card, radius from .card, space-between). Keep. The empty-state (lines 69-71) is a dashed .card with centered muted text — this matches the proto's dashed '루틴 없이 시작' empty card pattern (fitmate-flow-final 루틴 만들기 빈 화면). Keep as-is. Only header fontSize bump needed."
+    },
+    {
+      "what": "BodyLog: the input card + 기록 button",
+      "detail": "The top input .card (lines 50-65) groups 몸무게/골격근량 in a .row, 체지방 below, then a full-width button.dark.block 기록. This is consistent. Keep button.dark (matches BodyInfo's 저장 button.dark.block). No change beyond header."
+    },
+    {
+      "what": "ImportRoutine: button hierarchy & status panel",
+      "detail": "Step ① uses button.block (default white). Step ② JSON add uses button.primary.block (blue, correct primary). The <details>/<summary> '프롬프트 보기' and the <textarea> (line 52-54, radius 12) are fine — bump textarea radius to 13 to match global input radius (index.css input radius:13) for consistency, OR leave at 12 (low priority). The status box (lines 64-80) uses accent-tint for ok and #fef2f2/#fecaca/#b91c1c for error — this is the only place hardcoding error reds; index.css has --danger:#dc2626 but no danger-bg/border tokens. Either keep the literals (acceptable, used nowhere else) or introduce --danger-bg/--danger-border tokens. Bump its borderRadius 12→14 to match Settings.panelBox."
+    },
+    {
+      "what": "No tab bar on any of these",
+      "detail": "Confirmed: all three are detail screens. Do not add the persistent bottom tab bar. They already render only a .topbar header."
+    }
+  ],
+  "preserve": [
+    "BodyInfo: estimateOneRmFromBody → prescribe preview useMemo (lines 25-33) — the '예상 시작 무게' calculation and its guard (only when bodyWeightKg>0); save() persists Settings via saveSettings then navigates.",
+    "BodyInfo: all Settings fields it writes (sex, heightCm, bodyWeightKg, skeletalMuscleKg, ageYears) with undefined-when-empty semantics (e.target.value || undefined, n || undefined).",
+    "BodyLog: record() validation (at least one of weight/smm/fat > 0), addBodyMetric with ISO date + conditional spreads, and the side-effect that latest weight/smm are mirrored into Settings via saveSettings (lines 24-27) so auto weight-suggestion uses fresh values — this is load-bearing, do not drop.",
+    "BodyLog: useLiveQuery(listBodyMetrics) reactive list, the delta calc dw against the next (older) entry, round1, fmtDate, and remove() with confirm() guard + deleteBodyMetric.",
+    "BodyLog: aria-labels on NumberFields (몸무게/골격근량/체지방) and on the 기록 삭제 button.",
+    "ImportRoutine: copyPrompt() clipboard write of ROUTINE_IMPORT_PROMPT + ok/err messaging; the manual fallback via the <details> '프롬프트 보기' block.",
+    "ImportRoutine: importRoutines(text) — trim, empty guard, importRoutinesJson, clear textarea, success navigate('/routines'), and the catch path setting msg.recover=true with the '순수 JSON만 줘' recovery guidance + '프롬프트 다시 복사' button.",
+    "ImportRoutine: file <input type=file accept=application/json> reading f.text() then importRoutines.",
+    "All three: role='status' / aria-label='뒤로' accessibility attributes; NumberField focus-select and 0→blank behavior."
+  ],
+  "newComponentsOrClasses": [
+    "No new components required. All needed primitives already exist: .topbar/.backbtn, .card, .field, .row, .between, .menu-group/.menurow, .seg, .stepper (Stepper.tsx), NumberField.tsx, button.dark/.primary/.block/.ghost.",
+    "OPTIONAL token additions if the team wants to stop hardcoding error reds in ImportRoutine: --danger-bg (#fef2f2), --danger-border (#fecaca), --danger-text (#b91c1c) in index.css :root. Not required for a faithful restyle."
+  ],
+  "risks": [
+    "Changing BodyInfo/ImportRoutine back targets from /settings to /settings/personal is technically a behavior change (navigation), though it fixes a real inconsistency. If any E2E test asserts BodyInfo back lands on /settings, it will need updating. Verify before changing.",
+    "Bumping .card radius globally from 16→18 (if done to match the design-token brief/proto) affects EVERY card across the app, not just these three. Do that only as a deliberate global decision, not as part of these screens.",
+    "ImportRoutine and BodyInfo write to Settings; any restyle must not touch the onChange handlers or the undefined-when-empty logic, or auto weight-suggestion breaks.",
+    "Tests may select on markup text (e.g. '저장', '기록', '프롬프트 복사', status text) or on element structure; header fontSize and radius tweaks are inline-style only and should not move selectors, but confirm no test queries the literal error background color."
+  ],
+  "openQuestions": [
+    "Should .card radius be 16 (current index.css) or 18 (proto + design-token brief)? This is a global decision affecting all screens; these three just inherit it. Need a human to confirm the canonical radius before any global change.",
+    "Do we want to introduce --danger-bg/--danger-border/--danger-text tokens so ImportRoutine's error panel stops hardcoding #fef2f2/#fecaca/#b91c1c, or leave the literals since this is the only usage? (Cosmetic/maintainability call.)",
+    "Confirm the intended back target: should BodyInfo and ImportRoutine return to /settings/personal (where they are launched from) rather than /settings? I believe yes (matches BodyLog), but it is a navigation behavior change, so confirm it's in scope for this 'visual/IA restyle'.",
+    "Since these screens are off-map, is there any desire to give 체성분 기록 (BodyLog) a small trend visualization (sparkline) to match the data-rich feel of 진행 통계/운동별 추이, or keep it as the current text-delta list? Out of scope for restyle but worth flagging as the one screen whose target look is genuinely undefined."
+  ]
+}

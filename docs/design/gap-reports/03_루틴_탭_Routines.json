@@ -1,0 +1,70 @@
+{
+  "screen": "루틴 탭 (Routines)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\Routines.tsx",
+    "C:\\health-app\\src\\App.tsx",
+    "C:\\health-app\\src\\screens\\RoutineEdit.tsx",
+    "C:\\health-app\\src\\screens\\Recommended.tsx",
+    "C:\\health-app\\src\\index.css"
+  ],
+  "summary": "Current Routines.tsx is framed as a \"settings sub-page\" (title \"루틴 관리\" + a \"닫기\" chip that links to /settings) reached from Settings, not as a main tab. The target (05_루틴_탭.png) is a top-level main tab: title \"루틴\" with a one-line subtitle, NO close/back chip, a persistent bottom tab bar (홈/루틴/기록/설정), TWO side-by-side big action buttons (dark \"＋ 루틴 만들기\" + light-blue \"⭐ 추천 가져오기\"), then a gray \"내 루틴\" section label over the routine cards (blue accent bar + name + \"N개 운동\" + blue-tint \"편집\" chip + chevron). The delete-confirm sheet (09_루틴_삭제_확인.png) is NOT on this list screen — it is an overlay on the 루틴 편집 (RoutineEdit) screen, replacing the current native confirm() with a custom centered modal. Two structural prerequisites are missing app-wide: there is no bottom tab-bar component, and the \"추천 가져오기\" entry currently only exists buried inside RoutineEdit's empty state (route /recommended exists).",
+  "navigation": "MAIN TAB — the persistent bottom tab bar (홈 / 루틴 / 기록 / 설정) MUST show on this screen, with 루틴 active. No back button, no \"닫기\" chip. The current \"닫기 → /settings\" affordance must be removed (it reflects the old IA where 루틴 관리 was nested under Settings). The two action buttons route to existing routes: \"＋ 루틴 만들기\" → /routine/new (RoutineEdit, a detail/flow screen, tab bar hidden), \"⭐ 추천 가져오기\" → /recommended (Recommended, a detail/flow screen, tab bar hidden). Tapping a routine card → /routine/{id} (RoutineEdit). NOTE: no bottom tab-bar component exists anywhere yet (grep for tabbar/BottomNav = none, App.tsx has no nav chrome) — building/placing it is a cross-screen concern, but this screen depends on it. Flag with the orchestrator whether the tab bar is delivered by a sibling task; this report assumes it is.",
+  "changes": [
+    {
+      "what": "Header: title + subtitle, drop the close chip",
+      "detail": "Replace the current .between header (h1 '루틴 관리' fontSize 22 + Link to /settings with '닫기' muted-chip) with a left-aligned block: h1 '루틴' (title-lg, ~22px, weight 800) and directly under it a one-line subtitle in muted gray (~13px). Per 05 PNG the subtitle reads like '루틴을 누르면 이름·운동·무게를 바꾸거나 삭제할 수 있어요.' (PNG wraps it across 2 lines as an artifact — render it cleanly, allow natural wrap). Remove the '닫기' button entirely (no Link to /settings)."
+    },
+    {
+      "what": "Two big action buttons, side by side",
+      "detail": "Above '내 루틴', add a row of two equal-width buttons (display:flex, gap ~10, each flex:1). Left = dark button 'button.dark block', label '＋ 루틴 만들기', Link to /routine/new. Right = light-blue button 'button.tint block' (already styled: bg var(--accent-tint), border var(--accent-tint-border), color var(--accent)), label '⭐ 추천 가져오기', Link to /recommended. In 05 PNG both are tall (~2-line) chunky buttons with centered icon-over-label; match the proto's chunky button feel (radius ~14, weight 800, fontSize ~16). The current single full-width dark '＋ 루틴 만들기' at the BOTTOM must move up into this top row and lose its full-width-alone treatment."
+    },
+    {
+      "what": "Add '내 루틴' section label",
+      "detail": "Insert a gray section label '내 루틴' (use existing .section-title — fontSize .75rem, weight 700, color var(--slate-400)) directly above the routine card list. Current screen has no such label."
+    },
+    {
+      "what": "Routine card chip: 편집 + separate chevron",
+      "detail": "Keep the existing card structure (blue accent bar 8x42 radius 99 var(--accent), name in title-lg, 'N개 운동' in small-muted). The current right-side chip combines text+chevron as '편집 ›' in one span. Per 05 PNG show a blue-tint '편집' pill (var(--accent-tint) bg, var(--accent) text, radius ~8, padding ~6px 11px) and a SEPARATE light-gray chevron (›) to its right (the chevron is the affordance for opening the card). Keep card padding ~16px 18px, gap, radius matching .card (18px). Do NOT let the name truncate (PNG shows '등 · 이' mid-wrap — that is a low-res artifact; render full names cleanly)."
+    },
+    {
+      "what": "Empty-state copy unchanged in wording, restyle context",
+      "detail": "Keep the existing conditional subtitle: when myRoutines.length===0 show '아직 루틴이 없어요. 루틴을 만들거나, 루틴 없이 운동을 끝내면 그 날짜의 루틴이 자동으로 만들어져요.' This is the subtitle text under the title; logic stays, only the surrounding header layout changes."
+    },
+    {
+      "what": "Delete-confirm modal on RoutineEdit (09 PNG) — NOT on this list",
+      "detail": "09_루틴_삭제_확인.png is a centered modal overlaid on the 루틴 편집 screen (RoutineEdit.tsx). Replace RoutineEdit.remove()'s native confirm('이 루틴을 삭제할까요?') (line ~313) with a custom modal: title '이 루틴을 삭제할까요?', body '삭제하면 되돌릴 수 없어요. 이미 저장된 지난 운동 기록은 그대로 남아요.', and two buttons — '취소' (light/gray) and '삭제' (solid orange/amber — PNG shows an orange-filled 삭제 button; the existing destructive '이 루틴 삭제' link already uses var(--amber), reuse that hue). On 삭제 confirm: keep deleteRoutine(Number(id)) then navigate('/'). This modal belongs to the RoutineEdit task — note the seam so the owners coordinate; on the Routines LIST screen there is no delete affordance and none should be added."
+    },
+    {
+      "what": "Card hit target stays a single button",
+      "detail": "Keep the whole card as one clickable button navigating to /routine/{id} (current onClick). Do not make the '편집' chip a separate independent action — in 05 PNG the chip is decorative-affordance; the entire row navigates to edit."
+    }
+  ],
+  "preserve": [
+    "useLiveQuery(listRoutines, [], []) data load — live updates must keep working",
+    "Demo/체험 routine filtering: myRoutines = routines.filter(r => r.id !== demoId) using getDemoRoutineId() — must remain so the 체험 루틴 is excluded from the list",
+    "Navigation targets: card → navigate(`/routine/${r.id}`), 루틴 만들기 → /routine/new, 추천 가져오기 → /recommended (route already exists in App.tsx)",
+    "Conditional empty-state vs populated subtitle text logic (myRoutines.length === 0 branch)",
+    "RoutineEdit delete behavior: deleteRoutine(Number(id)) then navigate('/') — only the confirm UI changes, the repo call and post-delete navigation must be identical",
+    "Existing exercise-count rendering r.exercises.length + '개 운동'",
+    "All existing RoutineEdit save/edit/recommended-import flows untouched (this is a visual/IA restyle only)"
+  ],
+  "newComponentsOrClasses": [
+    "Bottom tab bar component (홈/루틴/기록/설정) — does not exist yet; required for this screen as a main tab. Likely a shared <TabBar/> rendered around main-tab routes. Confirm ownership: if a sibling task builds it, this screen only needs to be a tab-bar-bearing route. If not, it must be created here.",
+    "Reusable confirm-modal/sheet for the RoutineEdit delete-confirm (09 PNG). No modal primitive currently exists in RoutineEdit (it uses native confirm). Consider a small local modal in RoutineEdit.tsx rather than a new global component, to stay surgical. (Note: Home.tsx already has a custom resume/delete modal pattern at ~line 227 that can be referenced for style.)",
+    "No new CSS classes strictly required: button.dark, button.tint, .card, .section-title, .accent bar inline style all already exist in index.css. The two-button row and the 편집-chip+chevron can be done with existing classes + inline layout."
+  ],
+  "risks": [
+    "IA change: removing the '닫기 → /settings' link changes how users leave this screen. This only works once Routines is reachable via the bottom tab bar. If the tab bar is not yet wired, removing 닫기 could strand the user. Sequence the tab-bar work before/with this change.",
+    "The '추천 가져오기' button promotes a flow that currently only existed inside RoutineEdit's empty state. Memory note exists ('추천 루틴은 루틴 만들 때만 노출하므로 홈에선 뺐다', Home.tsx:185) — but the target screen-map explicitly puts 추천 가져오기 on the 루틴 tab, which supersedes that earlier home-only decision. No conflict for THIS screen, but do not also re-add it to Home.",
+    "Tests: Home.test.tsx mocks '/routine/:id'. No existing test directly asserts on Routines.tsx markup (grep shows no Routines.test). RoutineEdit.test.tsx exercises /routine/new and auto-weight but does not assert on the delete confirm() — replacing native confirm() with a modal there is unlikely to break it, but verify no test relies on window.confirm for routine delete (none found).",
+    "PNG truncation artifacts (운동 종, 등·이 mid-wrap, '추천 루' title cut) must NOT be copied — produce non-truncated layouts.",
+    "Orange/amber 삭제 button hue: confirm exact token. PNG 삭제 button looks orange; index.css has var(--amber) used by the existing destructive link. Use var(--amber) unless a dedicated danger token is preferred."
+  ],
+  "openQuestions": [
+    "Tab bar ownership: is the persistent bottom tab bar (홈/루틴/기록/설정) being built by a separate task/component, or should this screen's task create it? This screen is defined as a main tab and depends on it existing.",
+    "Exact subtitle wording for the populated state. 05 PNG shows it wrapped/cut; current code says '루틴을 누르면 이름·운동·무게를 바꾸거나 삭제할 수 있어요.' Keep current wording, or adopt a shorter copy that fits one clean line?",
+    "The 09 delete-confirm modal lives on RoutineEdit, not on the Routines list. Should I (Routines task) also own the RoutineEdit modal change, or should that be handed to the RoutineEdit screen task to avoid two tasks editing the same file? Recommend the latter; needs orchestrator decision.",
+    "삭제 button color: use the existing var(--amber) (matches current destructive link) or introduce a dedicated red/danger token to match the orange in 09 PNG more precisely?",
+    "Is 추천 가져오기 expected to deep-link straight into Recommended (/recommended) as a standalone flow now (back button, no tab bar), confirming Recommended.tsx should also be restyled to the back-button detail pattern? (Recommended currently uses a '닫기 → /' chip, same legacy pattern as Routines.)"
+  ]
+}

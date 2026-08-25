@@ -1,0 +1,82 @@
+{
+  "screen": "무게 제안 (12) bottom-sheet + 시작 확인 (13) start-confirm screen",
+  "currentFiles": [
+    "C:\\health-app\\src\\components\\StartSuggestModal.tsx",
+    "C:\\health-app\\src\\screens\\Workout.tsx",
+    "C:\\health-app\\src\\screens\\Session.tsx",
+    "C:\\health-app\\src\\logic\\startSuggestions.ts",
+    "C:\\health-app\\src\\components\\Stepper.tsx",
+    "C:\\health-app\\src\\components\\NumberField.tsx",
+    "C:\\health-app\\src\\index.css"
+  ],
+  "summary": "Two distinct surfaces. (12) 무게 제안 is a bottom sheet rendered by StartSuggestModal.tsx; it is already very close to the target PNG (white cards, green ▲증량 pill, strikethrough base→green-bordered suggested weight, inline reason, primary 이대로 시작 + ghost 원래 무게로 시작). (13) 시작 확인 is NOT a sheet — it is a full screen with a back-button header, big routine-name title, a list of exercise rows showing a large weight number, and a sticky 운동 시작 button. In the live app this start-confirm screen exists ONLY in Session.tsx (demo, phase==='start'); the real routine-start flow in Workout.tsx goes StartSuggestModal -> commitStart -> active workout with no equivalent confirm screen. The main visual gap on (13) is that the target shows the weight as a large plain number (~32px bold, small kg) while the code renders an editable −/＋ Stepper pill; on (12) the gaps are minor token/spacing/copy nudges. Both PNGs are full of low-res text-wrap truncation (루틴 시작→루틴 시/작, 세트→세/트, 이두/플라이 cut) which must be treated as artifacts and produced cleanly.",
+  "navigation": "Both are detail/flow screens with NO bottom tab bar. (12) 무게 제안 is a bottom sheet overlaid on the start flow (sheet-backdrop + sheet, slides up); dismissed by choosing 이대로 시작 / 원래 무게로 시작 — no back button, no tab bar. (13) 시작 확인 is a full screen reached from Home/루틴 'start'; it already has a back button (‹ + '루틴 시작' label) returning to Home, and must NOT show the tab bar. Confirmed IA: detail/flow screens use back button, no tab bar.",
+  "changes": [
+    {
+      "what": "(12) Verify sheet vs accent token alignment",
+      "detail": "StartSuggestModal already uses .sheet-backdrop/.sheet (radius 26px top, handle, sheetUp animation) matching the target sheet. Keep as-is. Confirm the green pill uses --green-600 on --green-bg and the highlighted weight box uses border 1.5px var(--green) on --green-bg — matches PNG. No structural change needed."
+    },
+    {
+      "what": "(12) Pill copy: keep '증량 추천' full, never truncate",
+      "detail": "PNG shows '▲증량' on two lines purely from the ~282px low-res crop. Render the full '증량 추천' / '감량 · 참고' on one line (whiteSpace:nowrap is already set). Do not shorten the label to match the truncated PNG."
+    },
+    {
+      "what": "(12) Reason text placement",
+      "detail": "PNG shows the reason ('2회 연속 목표 달성', '지난주 전세트 완료') inline to the right of the weight box on the same row. Current code already does this (reason span flex:1 in the weight row). Keep. Ensure it wraps gracefully under the box on narrow widths rather than truncating."
+    },
+    {
+      "what": "(12) Card radius/padding consistency",
+      "detail": "Current cards use borderRadius:15 / padding '15px 16px' with explicit #fff + 1px var(--border). Target cards read as the standard card look (radius ~16, subtle border, white). Align radius to 16 to match the shared --radius/.card system and the start-confirm rows for visual consistency; keep the light border (these sheet cards intentionally have no box-shadow which is correct inside a sheet)."
+    },
+    {
+      "what": "(13) Header: back button + small overline label",
+      "detail": "Target: a single ‹ back chip top-left with a small grey '루틴 시작' label, then a large bold routine title (등 · 이두) and a grey one-line subtitle '오늘의 목표를 확인하고 시작해요'. Session.tsx already matches this exactly (backbtn + 13px 600 muted '루틴 시작' label, h1 routine name, muted subtitle). Keep; just ensure title/subtitle never truncate (they won't at real resolution)."
+    },
+    {
+      "what": "(13) Exercise rows: plain white rows, big right-aligned weight",
+      "detail": "Target rows are white cards: left = exercise name (bold) with grey '12회 × 4세트' sub; right = a LARGE bold number (~30-34px) with a small 'kg' beneath/after it, no visible −/＋ controls. Current Session.tsx uses .card rows (good) but renders the right side as an editable Stepper pill (−/＋ + small input). Visual delta: the Stepper looks small/pill-shaped, not the large plain number in the PNG. See openQuestions — likely keep editability but restyle the number large; do not blindly drop the stepper."
+    },
+    {
+      "what": "(13) Bodyweight rows",
+      "detail": "Code shows a '맨몸 · 횟수만' chip for non-weighted exercises. PNG's 4 rows are all weighted so this case isn't shown; keep the existing bodyweight chip, styled to read as a quiet grey chip on the right matching the new number's vertical alignment."
+    },
+    {
+      "what": "(13) Sticky bottom primary button",
+      "detail": "Target: full-width blue '운동 시작' pinned near the bottom with safe-area padding. Current code uses a .spacer then 'primary block'. Keep the primary block button; ensure it visually sits at the bottom (the .spacer push) and respects safe-area-inset-bottom. Button label '운동 시작' must stay full (PNG shows it intact)."
+    },
+    {
+      "what": "(13) Apply same design language to Workout.tsx real flow",
+      "detail": "The real routine-start path (Workout.tsx) has no start-confirm screen — it commits straight to the active workout after the suggest sheet. Decision #4 says screens not in the map get the same design language; this is fine, but note the (13) target screen only literally maps to the Session.tsx demo. Do NOT add a new confirm screen to Workout.tsx as part of this visual restyle (that would be a feature/flow change)."
+    }
+  ],
+  "preserve": [
+    "(12) Suggestion engine: buildStartSuggestions -> suggestNextTargets (oneRepMax / prescription / progression / representativeWeight) computing baseWeight, suggestedWeight, raised/lowered, reason, lowConfidence. No logic touch.",
+    "(12) Only raised/lowered exercises become rows; setTargets exercises are excluded (per-set targets skip auto-suggest).",
+    "(12) '제안만, 결정은 사용자' principle: weights are editable in-sheet via NumberField; 이대로 시작 calls onAccept(values) with the (possibly user-edited) map; 원래 무게로 시작 calls onKeep() committing original weights. Both paths must remain.",
+    "(12) applyPending logic in Workout.tsx: for each entry, if new weight is null/<=0 or entry has setTargets, keep original; otherwise update targetWeight and rewrite drafts only for not-yet-logged sets. Keep exactly.",
+    "(12) lowConfidence -> '참고' badge.warn must still render.",
+    "(12) NumberField decimal input + per-row state map keyed by exerciseId; ariaLabel `${name} 제안 무게` for accessibility (no test depends on it but keep).",
+    "(12) sheet-backdrop tap/escape behavior: there is intentionally no backdrop-dismiss — only the two buttons resolve the sheet. Do not add accidental dismiss.",
+    "(13) Session.tsx phase==='start' -> startWorkout(); targets[] editable per exercise via Stepper.onChange updating setTargets; weighted vs bodyweight branch via ex.equipment !== 'bodyweight'.",
+    "(13) data-tour=\"start-workout\" attribute on the 운동 시작 button (CoachMarks demo tour anchor) MUST be preserved.",
+    "(13) back button onClick navigate('/'); routine.id === getDemoRoutineId() renders CoachMarks demo-start tour.",
+    "Rest-timer, notify, sound, restOverlayNative are unrelated to these two surfaces — untouched.",
+    "Color tokens in index.css (--green/--green-600/--green-bg, --amber/--warn-bg/--warn-text, --accent) reused, not redefined."
+  ],
+  "newComponentsOrClasses": [
+    "No new components required. Optional: a small shared inline-style or .start-weight class for the large weight number on (13) if the start-confirm number is restyled (e.g. font ~32px, num-font, with a small 'kg' span). Reuse existing .card, .sheet, .stepper, .badge.warn, .num-font, .title-lg, .backbtn, primary/ghost block classes.",
+    "If editability on (13) is kept while matching the big-number look, consider widening/relabeling the existing Stepper via a className (e.g. 'start-target') rather than creating a new control."
+  ],
+  "risks": [
+    "(13) If the Stepper is replaced with a non-editable large number to match the PNG literally, that removes per-exercise weight editing on the start screen — a behavior change, not a restyle. Treat as out of scope unless the human confirms (see openQuestions).",
+    "Dropping the −/＋ from (13) but keeping the number tappable-to-edit could regress the CoachMarks/demo flow expectations and the 'user decides' affordance.",
+    "Changing card radius from 15 to 16 on (12) is cosmetic but touches every suggest row; verify it still reads as the intended highlighted-weight box.",
+    "The inline <style> override in StartSuggestModal (.stepper.suggest-box input{font-size:18px}) is fragile; if class names change it silently stops applying. Keep the selector in sync.",
+    "No unit/E2E test asserts on this markup (verified: no test references 이대로 시작 / 원래 무게 / 오늘의 목표 / suggest-box), so selector breakage risk is low — but preserve data-tour=\"start-workout\" and the 운동 시작 / 운동 시작 button text used by Session.test.tsx and Workout.test.tsx."
+  ],
+  "openQuestions": [
+    "(13) The target PNG shows weights as LARGE PLAIN numbers with no −/＋ controls, but the current start-confirm screen makes them editable via a Stepper. Should the start-confirm weights remain editable (keep a restyled big-number stepper / tap-to-edit) or become read-only display (matching the PNG literally, with editing happening only earlier in the 무게 제안 sheet)? This affects the 'user decides' affordance and is a behavior decision, not a style choice.",
+    "Confirm scope: the (13) 시작 확인 screen literally exists only in Session.tsx (the 1-minute demo). The real routine-start flow (Workout.tsx) has no analogous confirm screen and instead goes suggest-sheet -> active workout. Is restyling Session.tsx's start screen sufficient, or does the human also want a real start-confirm screen added to the Workout.tsx flow (a new flow step, out of pure-restyle scope)?",
+    "(12) The exact green of the highlighted suggested-weight box: PNG looks like the same --green family already used. Confirm we keep --green (#22c55e) border on --green-bg, or whether the design intends the accent-blue family — current green reads correct against the PNG, assuming the green is intentional."
+  ]
+}

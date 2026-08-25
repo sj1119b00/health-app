@@ -1,0 +1,86 @@
+{
+  "screen": "홈 (Home)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\Home.tsx",
+    "C:\\health-app\\src\\logic\\homeStats.ts",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\App.tsx",
+    "C:\\health-app\\src\\screens\\Home.test.tsx"
+  ],
+  "summary": "Current Home is a long stack: header (FitMate text + 기록/설정 chips) → progress-saved demo banner → active-workout resume row → DARK navy \"이번 주\" summary card (with delta + day dots + per-day routine list) → \"지난주 대비 무게 변화\" card → blue 운동 시작 hero → \"루틴 만들기\" quick card → demo-in-progress card → \"내 루틴\" list → resume modal → demo-end coachmarks. Target (04_홈.png) is much shorter and reordered: header becomes a logo-icon + \"FitMate\" wordmark on the left and a two-line date (e.g. \"6월 17일 / 수\") on the right with NO 기록/설정 chips; the 운동 시작 hero moves to the TOP directly under the header; the \"이번 주\" card becomes a LIGHT/white card with a \"추이 보기\" link top-right plus the two big stats and a 7-dot weekday row; and a NEW \"최근 기록\" recent-sessions list (day-number + weekday on the left, routine name + \"N개 운동·M세트\" + chevron per row) with a \"전체 보기\" link appears below it. The \"내 루틴\" list is REMOVED from Home (it now lives on the 루틴 tab, already implemented in Routines.tsx). The 기록/설정 chips are dropped because those become bottom-tab destinations. No tab bar exists yet in the app shell; Home is a main tab so it must render under the persistent bottom tab bar (홈/루틴/기록/설정). All business logic (active-workout resume guard, demo lifecycle, stats computation, navigation) must be preserved.",
+  "navigation": "Main tab screen. Reached via the 홈 tab in the persistent bottom tab bar (홈 / 루틴 / 기록 / 설정). NO back button. The tab bar must show here. It does not exist yet — App.tsx renders only <Routes> inside .app with no tab bar; a shared bottom-tab component must be introduced and shown only on the 4 main tab routes (/, /routines, /history, /settings). The header's 기록/설정 chips are removed precisely because those are now tab destinations. Bottom content must reserve space for the fixed tab bar (extra bottom padding / safe-area).",
+  "changes": [
+    {
+      "what": "Header: replace text-only FitMate + chips with logo-icon + wordmark (left) and a two-line date (right)",
+      "detail": "Left: a small (~28px) rounded blue square logo glyph next to 'FitMate' (22px/900, var(--ink), num-font as today). Right: a right-aligned two-line date — line 1 '6월 17일' (month·day), line 2 weekday '수' — in muted gray (~12px, var(--slate-400)/var(--muted), weekday slightly bolder). REMOVE both 기록 and 설정 hchip buttons and their Link wrappers + data-tour=history/settings. Compute date from `now` (new Date()): `${now.getMonth()+1}월 ${now.getDate()}일` and weekday from ['일','월','화','수','목','금','토'][now.getDay()]. Keep marginBottom for header spacing."
+    },
+    {
+      "what": "Reorder: move the 운동 시작 hero (.bigstart) to the TOP, directly under the header",
+      "detail": "New vertical order per PNG: header → 운동 시작 hero → 이번 주 card → 최근 기록 list. The active-workout resume row and demo banners stay above/near the hero (see preserve). The .bigstart styling already matches proto (radius 22, var(--accent), shadow-blue, play circle). Keep the same onClick={() => startGuarded('/workout')} and data-tour='start-workout'. PNG wraps the subtitle ('루틴을 고르거나 그때그때 기록해요') onto 2 lines — that is fine; just ensure it does not truncate. Consider trimming subtitle to proto's shorter '루틴 골라 시작하거나, 그때그때 기록' to avoid awkward wrap (open question)."
+    },
+    {
+      "what": "이번 주 summary card: convert from dark navy to a LIGHT card",
+      "detail": "Replace background:var(--ink) block with a white .card (border var(--border), radius ~16-20, shadow-card). Header row: left label '이번 주' (12-13px, 700, var(--slate-600)); right a '추이 보기' link (var(--accent), ~12-13px, 700) that navigates to the 진행 통계 screen. Two big stats unchanged in data (daysWorked '운동한 날', sets '기록 세트') but recolored for light bg: numbers var(--ink) and var(--accent) respectively (num-font, ~34-38px/900), sublabels var(--muted); keep the '지난주 ±N' delta when hasPrev. Divider line becomes var(--border). Day dots: 7 columns, worked=filled var(--accent) rounded square (~28-30px, radius ~9), not-worked=1.5px var(--border) outline transparent; weekday labels var(--slate-400), today emphasized (var(--accent), 700)."
+    },
+    {
+      "what": "Add a 'N개 운동·M세트' compute for recent sessions",
+      "detail": "Per session: 운동 개수 = entry count (s.entries.length); 세트 수 = count of non-skipped sets across entries (x.status !== 'skipped'), identical to History.sessionStats sets. Reuse that counting rule (do not double-count drop sets — count each SetRecord once)."
+    },
+    {
+      "what": "Add the '최근 기록' recent-sessions list (NEW section)",
+      "detail": "Section header row: left title '최근 기록' (13px/700 var(--slate-600)); right '전체 보기' link → navigate('/history'). Below it, a list (~3 most recent) of rows. Each row: left = big day-number (num-font, ~18px/800, var(--ink)) with the weekday below it (~10-11px, var(--slate-400)); middle = routine name (15px/700, via routineNameById; FREE_ROUTINE_ID→'자유 운동') + a sub line '${entries.length}개 운동 · ${sets}세트' (12px/500 var(--muted)); right = chevron '›' (var(--faint)). Whole row is a button navigating to `/history?date=${sessionDateKey(s.date)}` (History already reads ?date). Style can reuse .routine-row or .menurow patterns. Data: sessions (already loaded via listAllSessions), filtered to exclude demoRoutineIds, sorted by s.date desc, sliced to ~3. Show nothing (or omit section) when there are no real sessions."
+    },
+    {
+      "what": "Remove the '내 루틴' block from Home",
+      "detail": "Delete the myRoutines list render (lines ~209-225) and its section title. The 루틴 tab (Routines.tsx, screen 05) already renders the routine list with 편집 chips. Note: this removes the only consumer of stats.lastPerformed and lastPerformedLabel on Home — keep computeHomeStats/lastPerformed intact (used elsewhere / harmless), just stop rendering it here. myRoutines is still needed to derive demoRoutineIds filtering, so keep the filtering logic but drop the JSX list."
+    },
+    {
+      "what": "Remove the '지난주 대비 무게 변화' card from Home view",
+      "detail": "It is NOT present in 04_홈.png. The PNG layout is header → hero → 이번 주 → 최근 기록 only. Recommend removing the stats.exerciseChanges card from Home render to match the target. CAUTION: this is a feature-visible removal (memory notes '지난주 대비 무게 변화' as a confirmed/preserved feature) — flag as open question rather than silently deleting; computeHomeStats.exerciseChanges should stay computed even if not rendered."
+    },
+    {
+      "what": "Remove the '루틴 만들기' quick card (.qcard) from Home",
+      "detail": "Not in 04_홈.png. 루틴 만들기 is reachable from the 루틴 tab (05_루틴_탭.png shows a '＋ 루틴 만들기' action). Remove the qcard block (lines ~185-194) to match target. Flag as open question if the user wants a create shortcut kept on Home."
+    },
+    {
+      "what": "Reserve bottom space for the tab bar",
+      "detail": "Home content currently ends with no extra bottom padding beyond .app's 40px. With a fixed bottom tab bar added at the app shell, ensure Home's last section is not occluded (the shared layout/tab-bar should add bottom padding incl. env(safe-area-inset-bottom))."
+    }
+  ],
+  "preserve": [
+    "Active-workout resume guard: loadActiveWorkout() on mount, hasActive computed from active.work.length, startGuarded(to) opens the resume modal when hasActive else navigate(to). The 운동 시작 hero MUST keep onClick startGuarded('/workout').",
+    "Active-workout resume ROW (the 진행 중인 운동 button with activeWorkoutSummary, '이어하기 ▶', navigate('/workout')) and its exact text '진행 중인 운동' and summary format '{title} · {doneSets}/{totalSets} 세트' — Home.test.tsx asserts on the literal text '진행 중인 운동' and the regex /가슴 루틴 · 1\\/3 세트/.",
+    "Resume 2-choice modal (sheet-backdrop/sheet) with title '진행 중인 운동이 있습니다', '이어하기' (→/workout) and '진행 중 운동 삭제 후 새로 시작' (clearActiveWorkout then navigate(resumeTo)). Home.test.tsx asserts all three strings and that clicking delete clears localStorage 'health:freeWorkout'.",
+    "Demo lifecycle: getDemoRoutineId, demoRoutine/demoSessionCount(countSessions)/demoDone (>=2), DEMO_ROUTINE_NAME-based demoRoutineIds Set used to FILTER sessions/routines everywhere (this week stats AND recent-sessions list AND counts).",
+    "cleanupOrphanDemos() effect on mount + the 'demoCleaned' notice banner with 확인 dismiss.",
+    "'사용법 체험 진행 중' card (demoRoutine && !demoDone) with 이어하기 (→/session/:id) and 체험 그만두기 (endDemo()).",
+    "demo-end CoachMarks (DEMO_END_TOUR, always, onFinish endDemo) rendered when demoDone.",
+    "First-run redirect: needGuide check (!isTourSeen(GUIDE_TOUR_ID)) → <Navigate to=\"/guide\" replace/>.",
+    "computeHomeStats(...) call and its inputs: must keep filtering demo sessions and pass routineNameById/exNameById; daysWorked/sets/prevDaysWorked/prevSets/days deltas all still feed the 이번 주 card.",
+    "Data sources unchanged: useLiveQuery(listRoutines), useLiveQuery(listAllSessions), useLiveQuery(listExercises). The 최근 기록 list reuses the already-loaded sessions (no new query needed).",
+    "routineNameById helper incl. FREE_ROUTINE_ID → '자유 운동' mapping; reuse for recent-sessions routine labels.",
+    "Per-day routine navigation pattern navigate(`/history?date=${dateKey}`) — History reads ?date and selects that day; reuse the same param for recent-session rows."
+  ],
+  "newComponentsOrClasses": [
+    "Bottom tab bar component (shared) — NEW, app-shell level, shown only on /, /routines, /history, /settings; 4 items 홈/루틴/기록/설정 with icons + labels, active item in var(--accent). Not Home-specific but required for Home to render correctly per IA decision 1.",
+    "Recent-sessions row markup — can reuse existing .routine-row or .menurow classes; if a distinct layout (big day-number on left) is wanted, add a small class (e.g. .recent-row / .rec-day) in index.css.",
+    "Header date block — inline styles or a tiny helper; no new component strictly required.",
+    "Logo icon glyph (~28px rounded blue square) in the header — small inline element or asset; confirm whether an existing logo asset/SVG exists (none found in src)."
+  ],
+  "risks": [
+    "Home.test.tsx line ~80 finds '✎ 편집' from the 내 루틴 list; removing that list from Home will BREAK the test 'Home 내 루틴 행'. That test must be moved/retargeted to Routines.tsx (which now owns the routine list) or removed. Coordinate with whoever owns the test changes.",
+    "Removing '지난주 대비 무게 변화' and '루틴 만들기' is a feature-visibility change, not purely visual — conflicts with memory notes that list 무게 변화 as a confirmed feature. Could be perceived as scope creep; gated behind open questions.",
+    "Adding a fixed bottom tab bar changes the app shell for ALL screens and must be hidden on detail/flow screens — risk of it leaking onto non-tab screens or double-padding. This is cross-cutting beyond Home alone.",
+    "Date in header uses new Date() at render; in tests with fake/real time this renders a live date (low risk, but any snapshot test would be brittle).",
+    "Recent-sessions 세트 count must match History's rule (skip 'skipped', count drop sets once) to avoid inconsistent numbers between Home and 기록.",
+    "The PNG shows the 운동 시작 hero subtitle wrapping to 2 lines and the date as two lines ('6월 17일' / '수'); must implement as clean intentional 2-line layouts, not truncation."
+  ],
+  "openQuestions": [
+    "Should '지난주 대비 무게 변화' be removed from Home (to match 04_홈.png exactly) or relocated/kept? Memory marks it a confirmed feature, but the target PNG omits it. Human decision needed.",
+    "Should the '루틴 만들기' quick card stay on Home as a shortcut, or be fully delegated to the 루틴 tab (where 05_루틴_탭.png already has a 루틴 만들기 action)? PNG omits it from Home.",
+    "How many recent sessions should '최근 기록' show (PNG shows 3)? Confirm count and whether to hide the section entirely when there are zero real sessions.",
+    "'추이 보기' link target: which screen is '진행 통계' (18_진행_통계.png)? There is no current route for a stats/trends screen in App.tsx (routes are /history, /one-rm, /body-log, etc). Confirm the destination route for the 추이 보기 link.",
+    "Logo icon: is there an existing FitMate logo asset/SVG to use, or should a placeholder rounded-blue-square glyph be created? None found under src.",
+    "Confirm header date semantics: is it today's date (new Date()) as assumed, or something else? PNG shows '6월 17일 / 수' which reads as current date."
+  ]
+}

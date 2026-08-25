@@ -1,0 +1,64 @@
+{
+  "screen": "추천 루틴 (Recommended)",
+  "currentFiles": [
+    "C:\\health-app\\src\\screens\\Recommended.tsx",
+    "C:\\health-app\\src\\data\\recommendedRoutines.ts",
+    "C:\\health-app\\src\\index.css",
+    "C:\\health-app\\src\\App.tsx"
+  ],
+  "summary": "The screen is structurally already very close to target: a detail screen with a header, a one-line muted intro, and a vertical list of bodybuilder routine cards (name + tagline + meta badges + exercise list + \"내 루틴에 추가\" tint button). The single real IA gap is the HEADER: current uses the .topbar layout with a \"닫기\" chip that is a Link to \"/\" (home), which violates confirmed decision #1 (detail screens use a BACK button, no tab bar) and is wrong for the entry flow — Recommended is reached from RoutineEdit's \"추천 루틴에서 가져오기\" button, so closing to home is jarring. It must become a .backbtn (‹) header that goes back. Remaining deltas are minor token/spacing alignment to the design language (card radius, badge styling) and ensuring no truncation. The target PNG (10_추천_루틴.png) shows the same card anatomy I already render; its visible truncation (\"추천 루\" for \"추천 루틴\", clipped exercise rows) is a low-res artifact to AVOID, not copy.",
+  "navigation": "Detail/flow screen — reached from RoutineEdit (C:\\health-app\\src\\screens\\RoutineEdit.tsx:515 \"⭐ 추천 루틴에서 가져오기\" → navigate('/recommended')), route /recommended in App.tsx. Per decision #1 it must use a BACK button and show NO bottom tab bar. Currently it renders a \"닫기\" chip Link to \"/\" (home) instead of a back button; change to a .backbtn (‹) that returns to the previous screen (navigate(-1)) so the user lands back in routine editing where they started. After a successful import it navigates to /routine/:id (the new routine) — keep that.",
+  "changes": [
+    {
+      "what": "Header: replace .topbar + 닫기 chip with the standard detail back header",
+      "detail": "Match the established pattern used in OneRmManage.tsx (C:\\health-app\\src\\screens\\OneRmManage.tsx:46-48): <div className=\"row\" style={{ gap:11, marginBottom:8 }}> with <button className=\"backbtn\" aria-label=\"뒤로\" onClick={() => navigate(-1)}>‹</button> then <h1 style={{ margin:0, fontSize:22 }}>추천 루틴</h1>. Remove the <Link to=\"/\"> 닫기 chip entirely (conflicts with decision #1). Drop the unused Link import if no longer used. Keep title text '추천 루틴' (the PNG's '추천 루' is a wrap artifact)."
+    },
+    {
+      "what": "Intro paragraph: keep, normalize to design tokens",
+      "detail": "Existing muted one-liner '유명 보디빌더들의 대표 루틴이에요...' matches the PNG's sub-text. Keep wording. Align class/spacing with OneRmManage's intro (className=\"small-muted\" with margin '0 0 18px', lineHeight 1.6) for consistency across detail screens; current uses className=\"muted\" fontSize 13 which is acceptable but standardize to small-muted for cross-screen consistency."
+    },
+    {
+      "what": "Card radius/padding: align to token",
+      "detail": "Current card uses inline padding '16px 18px' on the .card class (radius 16px from index.css). Target language card radius is 16-18px; keep .card and prefer dropping the inline padding override unless it visibly diverges — minimal change. Do not introduce new card styles."
+    },
+    {
+      "what": "Bodybuilder name + tagline",
+      "detail": "Keep: name at ~17px/800 var(--ink), tagline ~12px/500 var(--muted). Matches PNG (bold name line, lighter tagline below). No change needed beyond verifying the inline 'font' shorthand uses the Pretendard stack consistent with --font-sans."
+    },
+    {
+      "what": "Meta badge row",
+      "detail": "Keep the three badges (muscles / emphasis / count·sets). First badge uses accent-tint+accent, others surface-50+muted via .badge base. These read cleanly and match the chip/badge language. No change required; ensure flexWrap stays so badges never truncate (PNG truncation is artifact)."
+    },
+    {
+      "what": "Exercise list rows",
+      "detail": "Keep the always-expanded exercise list (name left, 'N회 × N세트' right via .between). This is an intentional, documented deviation from the proto's collapsible disclosure (comment at Recommended.tsx:53-55) and matches the PNG which shows the list expanded. Preserve. Ensure right-side meta does not wrap (PNG shows it stacked only due to ~282px width)."
+    },
+    {
+      "what": "Primary action button",
+      "detail": "Keep className=\"tint block\" '＋ 내 루틴에 추가' with borderRadius 11. The PNG shows a light-blue full-width tint button with this exact label — already correct. Keep disabled={busy} and onClick={() => void add(rec)}."
+    }
+  ],
+  "preserve": [
+    "Import logic: importRoutines([rec.routine]) call and its returned [id] (Recommended.tsx:14)",
+    "Busy guard: the busy state + early-return prevents double-import while an add is in flight (Recommended.tsx:8,11-12,19)",
+    "Post-import alert text and the navigate(`/routine/${id}`) redirect to the new routine for weight entry (Recommended.tsx:15-16)",
+    "Error handling: catch → alert('추가 실패: ' + message) and resetting busy (Recommended.tsx:17-20)",
+    "RECOMMENDED_ROUTINES data source and the derived meta computation (muscles list, totalSets, avgReps→emphasis bucket) at Recommended.tsx:40-44",
+    "Per-card key by rec.routine.name and per-exercise key by e.name",
+    "Always-expanded exercise list (do NOT add a collapse/disclosure; documented intentional deviation)",
+    "Route path /recommended (App.tsx:23) and entry from RoutineEdit '⭐ 추천 루틴에서 가져오기' (RoutineEdit.tsx:515)"
+  ],
+  "newComponentsOrClasses": [
+    "No new components needed. No new CSS classes required — reuse .backbtn, .card, .badge, .between, .small-muted, button.tint.block from index.css.",
+    "If a shared detail-header is later extracted it should be a separate refactor; out of scope here — match OneRmManage's inline back-header pattern for now."
+  ],
+  "risks": [
+    "recommendedRoutines.test.ts asserts only on DATA shape (count=11, names unique, catalog match, weight=0, reps/sets positive) — it does NOT touch Recommended.tsx markup, so the header change is safe (verified C:\\health-app\\src\\data\\recommendedRoutines.test.ts).",
+    "No test file Recommended.test.tsx exists, so no selector breakage expected; grep found no tests asserting on this screen's DOM. Verify with a full test run after the change.",
+    "navigate(-1) assumes the user arrived via in-app navigation (true from RoutineEdit). If /recommended is ever opened as a deep link with empty history, navigate(-1) could leave the app; low risk given current entry points, but a fallback to '/' could be considered if deep-linking is added later."
+  ],
+  "openQuestions": [
+    "Back target: should the back button go to the previous screen (navigate(-1), lands back in RoutineEdit where the flow started) or explicitly to a fixed route? I recommend navigate(-1) to honor the originating flow, but confirm there is no other intended entry point that would make a fixed target preferable.",
+    "The PNG header shows only a back chevron and title (no right-side action). Confirm the '닫기' affordance is fully removed (back button only) rather than kept as a secondary action — decision #1 implies remove, assuming yes unless told otherwise."
+  ]
+}

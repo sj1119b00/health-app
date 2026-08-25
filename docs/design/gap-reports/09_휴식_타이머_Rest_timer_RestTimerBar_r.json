@@ -1,0 +1,53 @@
+{
+  "screen": "휴식 타이머 (Rest timer) — RestTimerBar ring card",
+  "currentFiles": [
+    "C:\\health-app\\src\\components\\RestTimerBar.tsx",
+    "C:\\health-app\\src\\hooks\\useRestTimer.ts",
+    "C:\\health-app\\src\\lib\\restOverlayNative.ts",
+    "C:\\health-app\\src\\lib\\restTimerNative.ts",
+    "C:\\health-app\\src\\lib\\notify.ts",
+    "C:\\health-app\\src\\lib\\sound.ts",
+    "C:\\health-app\\src\\screens\\Workout.tsx",
+    "C:\\health-app\\src\\screens\\Session.tsx"
+  ],
+  "summary": "The rest timer is ALREADY restyled to the target large circular ring card. RestTimerBar.tsx's inline styles are a 1:1 transcription of proto/fitmate-flow-final.html's .timercard/.ring/.ring-inner/.ring-time/.ring-sub/.t-btns — same #111a2e navy card, radius 24, 184px ring with conic-gradient progress, 148px inner disc, 48px tabular numerals, \"남음\" sub-label, and the +30초 (dark #2c3a55) / 건너뛰기 (white) button pair. The conic-gradient progress mapping is implemented: frac = secondsLeft/total clamped to [0,1], angle = frac*360deg, so the accent fill SHRINKS as time counts down (full ring at start, empty at 0). The assigned target PNG (15_휴식_타이머.png) does NOT depict this card at all — it shows the workout-in-progress set list (헤더 등·이두 5:30, 전체 진행 4/14, 랫풀다운/바벨로우 exercise cards). So there is no separate target image for the timer card; the proto IS the source of truth here. Net gap: essentially zero visual delta. The only legitimate work is (a) confirm the component still matches the proto after any token refresh and optionally move the inline styles into index.css classes for consistency with the rest of the restyle, and (b) decide whether the ring should DEPLETE (current) or FILL as it counts down — proto's static 248deg snapshot is ambiguous on direction.",
+  "navigation": "Not a standalone screen. RestTimerBar renders inline inside the 운동 중 (workout-in-progress) flow screen, conditionally when timer.running is true. In the real app it is mounted from Workout.tsx (line ~747-750, gated on timer.running) and also from the Session.tsx demo screen. The workout screen itself is a detail/flow screen (back button, NO tab bar) per the IA decision. The card appears in-flow above/among the exercise cards; it is not a modal or overlay within the web UI (the native Android floating overlay is a separate concern handled by restOverlayNative).",
+  "changes": [
+    {
+      "what": "No visual restyle required — component already matches proto",
+      "detail": "RestTimerBar.tsx inline styles equal proto .timercard (background #111a2e, borderRadius 24, padding 20px 18px, marginBottom 14, boxShadow 0 18px 40px -22px rgba(15,23,42,.55)), .head (center, #fff, 16px/800, mb4), .ring (184x184, conic-gradient(var(--accent) frac*360deg, #2c3a55 0), 50% radius, margin 8px auto 16px, grid place-items center), .ring-inner (148x148, #111a2e, column center), .ring-time (var(--font-num), 48px/900, #fff, line-height 1), .ring-sub (13px, #94a3b8, 600), .t-btns (gap 10) with dark #2c3a55 and light #fff buttons (minHeight 54, radius 15, 15px/800). Verify only; do not rewrite."
+    },
+    {
+      "what": "Optional: extract inline styles to index.css classes",
+      "detail": "For consistency with the rest of the restyle (which tokenizes in index.css), the inline-style block could become .timercard/.ring/etc classes. This is cosmetic refactor, NOT required by the target. Only do it if the broader restyle standardizes on CSS classes; otherwise leave inline (surgical-changes principle). The card already uses var(--accent) and var(--font-num) tokens correctly."
+    },
+    {
+      "what": "Confirm head copy is not truncated",
+      "detail": "Header text is '휴식 중 · 다음 세트까지'. Ensure it renders on one line at ~282px target width without the truncation artifacts seen in the low-res PNGs (e.g. '운동 종' for '운동 종료'). At 16px/800 inside an 18px-padded card this fits; no change needed but watch wrapping on the narrowest devices."
+    }
+  ],
+  "preserve": [
+    "useRestTimer countdown logic: endsAt-timestamp-based remaining() so background/app-restart stays accurate; 500ms setInterval; finish() side-effects run OUTSIDE setState updater (StrictMode-safe).",
+    "total field semantics: total is set to remaining(end) at begin()/start()/addTime(); RestTimerBar computes frac = min(1, secondsLeft/total). +30초 calls addTime(30) which re-bases endsAt AND resets total, so the ring refills proportionally — keep this contract (total must be passed and stay > 0).",
+    "visibilitychange handler in useRestTimer: on returning to foreground recomputes secondsLeft, and if elapsed past 0 while backgrounded, calls finish() immediately to fire the completion beep.",
+    "onComplete wiring in Workout.tsx (~line 114): playBeep() + vibrate() on finish — must keep firing.",
+    "Android floating overlay: useRestOverlay/startRestOverlay/stopRestOverlay driven by endsAt; overlayShouldRun purity; native-only no-ops on web.",
+    "Local notifications: useRestEndNotification/scheduleRestEndNotification/cancelRestEndNotification keyed on endsAt (start=schedule, skip/finish=cancel, +30초=reschedule), REST_NOTIF_ID=1, restNotificationSchedule purity, restEndHaptic.",
+    "Web notification path: notify.ts notifyRestDone (sw-notify.js, tag 'rest-timer', renotify, vibrate pattern), clearRestNotification, requestNotifyPermission gated on user gesture.",
+    "sound.ts: AudioContext unlock on user gesture (unlockAudio), playBeep 880Hz/0.25s, vibrate(); iOS 'interrupted' resume handling.",
+    "Conditional mount: RestTimerBar only renders when timer.running is true (Workout.tsx). Button handlers onAddTime=()=>timer.addTime(30), onSkip=timer.skip must stay wired.",
+    "Props contract: secondsLeft, total, onAddTime, onSkip — do not rename (Workout.tsx and Session.tsx both pass these)."
+  ],
+  "newComponentsOrClasses": [],
+  "risks": [
+    "Test selectors: any unit test asserting on RestTimerBar markup/text ('휴식 중 · 다음 세트까지', '+30초', '건너뛰기', '남음', the mm:ss format) would break if JSX text changes — since no JSX change is needed, risk is low, but verify the 231-test suite before/after if styles are touched.",
+    "If inline styles are moved to index.css, the conic-gradient frac*360 must remain inline (it is dynamic per-render) — only the static properties can move to a class. Splitting risks specificity/override bugs; keep dynamic background inline.",
+    "Changing ring direction (deplete vs fill) is a behavior-visible change and would surprise users mid-restyle; treat as a product decision, not a silent restyle.",
+    "Session.tsx is demo-only (per memory) but also consumes RestTimerBar — any prop/signature change must be mirrored there to avoid a TS break."
+  ],
+  "openQuestions": [
+    "The assigned target PNG (15_휴식_타이머.png) shows the workout set-list screen, NOT a rest-timer ring card. Is the screen-map mislabeled, or is the intended target for the timer card simply the proto (fitmate-flow-final.html .timercard), which the component already matches? Confirm there is no other intended target image.",
+    "Ring fill direction: the component currently DEPLETES (full accent ring at start, empties to 0 as it counts down, frac = secondsLeft/total). The proto only shows a static 248deg snapshot and doesn't disambiguate direction. Should it deplete (current) or fill up toward completion? This is a deliberate UX choice for a human.",
+    "Given the component already matches the proto pixel-for-pixel, is any code change actually wanted for this screen, or is the assignment satisfied by a verification/no-op (possibly only optional inline-to-CSS-class extraction for codebase consistency)?"
+  ]
+}

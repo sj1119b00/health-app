@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>체크리스트 전체화면 8종</title>
+<style>
+:root{
+  --ink:#0f172a; --muted:#64748b; --slate-600:#475569; --slate-400:#94a3b8;
+  --faint:#cbd5e1; --border:#e2e8f0; --bg:#f8fafc; --card:#fff; --surface-50:#f1f5f9;
+  --accent:#2563eb; --accent-press:#1d4ed8; --accent-tint:#eff6ff; --accent-tint-border:#dce7fb; --accent-soft:#bfd3fb;
+  --green:#22c55e; --green-600:#16a34a; --green-bg:#f0fdf4; --green-border:#bbf7d0;
+  --font-sans:'Pretendard',-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;
+  --font-num:'Archivo','Pretendard',-apple-system,sans-serif;
+  --shadow-card:0 6px 16px -14px rgba(20,30,60,.25);
+  --shadow-blue:0 14px 28px -14px rgba(37,99,235,.5);
+  --shadow-pop:0 18px 40px -20px rgba(20,30,60,.35);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#cbd5e1;font-family:var(--font-sans);color:var(--ink);letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.wrap{display:flex;flex-wrap:wrap;gap:30px;padding:30px;justify-content:center;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:10px}
+.caption{font-size:14px;font-weight:800;color:#1e293b}
+.caption small{display:block;font-weight:600;color:#475569;font-size:11px;margin-top:3px;letter-spacing:0}
+.phone{width:390px;min-height:860px;position:relative;background:var(--bg);border-radius:30px;border:1px solid #94a3b8;padding:16px 16px 20px;box-shadow:0 24px 60px -28px rgba(20,30,60,.5);overflow:hidden;display:flex;flex-direction:column}
+
+.mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mh .l{display:flex;align-items:center;gap:9px}
+.backbtn{width:32px;height:32px;border-radius:10px;border:none;background:var(--surface-50);font-size:18px;font-weight:700;color:var(--ink);display:grid;place-items:center}
+.rt-name{font-size:16px;font-weight:800}
+.finish{border:none;background:var(--ink);color:#fff;font-weight:700;font-size:13px;border-radius:11px;padding:8px 12px}
+.prog-meta{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:12px}
+.prog-meta .lbl{color:var(--muted);font-weight:700}
+.prog-meta b{font-size:15px;font-weight:800}
+.prog-meta .tot{color:var(--slate-400)}
+.bar{height:8px;background:var(--surface-50);border-radius:99px;overflow:hidden;margin-bottom:14px}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:99px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;box-shadow:var(--shadow-card);margin-bottom:12px}
+.cardhead{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.exname{font-size:16px;font-weight:800}
+.exsub{font-size:12px;font-weight:600;color:var(--muted);margin-top:2px}
+.dots{display:flex;gap:5px;align-items:center;flex:0 0 auto}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--border)}
+.dots i.on{background:var(--green)}
+.dots i.cur{background:var(--accent)}
+.cnt{font-size:11px;font-weight:800;color:var(--muted);background:var(--surface-50);border-radius:8px;padding:5px 9px}
+.foot{margin-top:auto;padding-top:8px}
+.foot button{width:100%;border:none;background:none;color:var(--slate-400);font-size:13px;font-weight:700;padding:10px}
+
+.done-line{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:11px;background:var(--green-bg);border:1px solid var(--green-border);margin-bottom:7px;font-size:13px;font-weight:700;color:var(--green-600)}
+.done-line .c{width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:11px;flex:0 0 auto}
+
+/* spotlight */
+.spot{border:2px solid var(--accent);background:var(--accent-tint);border-radius:14px;padding:13px;margin:3px 0 8px;box-shadow:0 10px 24px -16px rgba(37,99,235,.6)}
+.spot-top{font-size:12px;font-weight:800;color:var(--accent);margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.spot-top .pill{background:var(--accent);color:#fff;border-radius:6px;padding:2px 7px;font-size:10px}
+.spot-nums{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px}
+.numbox{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--accent-tint-border);border-radius:12px;padding:6px 8px}
+.numbox button{width:30px;height:30px;border-radius:8px;border:none;background:var(--surface-50);font-size:17px;font-weight:800;color:var(--ink)}
+.numbox b{font-family:var(--font-num);font-size:22px;font-weight:800;min-width:30px;text-align:center}
+.numbox span{font-size:12px;font-weight:700;color:var(--muted)}
+.spot-nums .x{font-size:15px;font-weight:800;color:var(--slate-400)}
+.big-complete{width:100%;border:none;background:var(--accent);color:#fff;font-size:16px;font-weight:800;border-radius:12px;padding:15px;box-shadow:var(--shadow-blue)}
+.wait-line{font-size:12px;font-weight:600;color:var(--slate-400);padding:6px 11px}
+.quit-set{width:100%;border:none;background:none;color:var(--slate-400);font-size:12px;font-weight:600;padding:8px;margin-top:2px}
+.ex-dim{opacity:.62}
+.ex-dim .next-tag{font-size:10px;font-weight:800;color:var(--slate-400);background:var(--surface-50);border-radius:7px;padding:4px 8px}
+
+/* checkbox rows */
+.crow{display:flex;align-items:center;gap:11px;padding:12px;border-radius:12px;border:1px solid var(--border);margin-bottom:8px;background:#fff}
+.crow.done{background:var(--green-bg);border-color:var(--green-border)}
+.crow.now{border:2px solid var(--accent);background:var(--accent-tint);padding:14px 12px}
+.bigcheck{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--faint);flex:0 0 auto;display:grid;place-items:center;font-size:15px;color:transparent}
+.crow.done .bigcheck{background:var(--green);border-color:var(--green);color:#fff}
+.crow.now .bigcheck{border-color:var(--accent)}
+.rlab{flex:1;font-size:14px;font-weight:700}
+.crow.done .rlab{color:var(--green-600)}
+.rlab .setn{color:var(--muted);font-weight:700;margin-right:6px}
+.rlab.dim{color:var(--slate-400)}
+.nowtag{font-size:11px;font-weight:800;color:var(--accent);background:#fff;border:1px solid var(--accent-tint-border);border-radius:8px;padding:5px 9px;flex:0 0 auto}
+
+/* number button */
+.numbtn{width:100%;border:2px solid var(--accent);background:var(--accent-tint);border-radius:14px;padding:14px;text-align:center;display:block;box-shadow:0 10px 24px -16px rgba(37,99,235,.6);margin:3px 0 7px}
+.numbtn-top{font-size:12px;font-weight:800;color:var(--accent);margin-bottom:6px}
+.numbtn-big{font-family:var(--font-num);font-size:30px;font-weight:800;color:var(--ink)}
+.numbtn-big small{font-size:15px;font-weight:700;color:var(--muted);margin:0 2px}
+.numbtn-cta{margin-top:10px;background:var(--accent);color:#fff;border-radius:10px;padding:11px;font-size:15px;font-weight:800}
+.edit-link{text-align:center;font-size:12px;font-weight:700;color:var(--accent);padding:6px}
+
+/* focus 1-exercise */
+.focuswrap{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:8px 4px}
+.fc-step{font-size:13px;font-weight:800;color:var(--muted);margin-bottom:8px}
+.dots.big{justify-content:center;gap:8px;margin-bottom:26px}
+.dots.big i{width:13px;height:13px}
+.fc-name{font-size:24px;font-weight:800;margin-bottom:6px}
+.fc-set{font-size:13px;font-weight:800;color:var(--accent);margin-bottom:10px}
+.fc-nums{font-family:var(--font-num);font-size:48px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px}
+.fc-nums small{font-size:20px;color:var(--muted);font-weight:700;margin:0 3px}
+.fc-edit{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:28px}
+.fc-complete{width:100%;border:none;background:var(--accent);color:#fff;font-size:18px;font-weight:800;border-radius:15px;padding:18px;box-shadow:var(--shadow-blue);margin-bottom:14px}
+.fc-nav{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--slate-400)}
+.fc-nav .mid{color:var(--muted)}
+
+/* accordion */
+.acc{display:flex;flex-direction:column;gap:10px}
+.acc-row{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 15px;box-shadow:var(--shadow-card);display:flex;align-items:center;justify-content:space-between}
+.acc-row.done .accname{color:var(--green-600)}
+.acc-left{display:flex;align-items:center;gap:11px;min-width:0}
+.acc-ic{width:30px;height:30px;border-radius:9px;background:var(--surface-50);display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--muted);flex:0 0 auto}
+.acc-row.done .acc-ic{background:var(--green);color:#fff}
+.accname{font-size:15px;font-weight:800}
+.accsub{font-size:11px;font-weight:600;color:var(--muted);margin-top:2px}
+.mini-dots{display:flex;gap:4px}
+.mini-dots i{width:7px;height:7px;border-radius:50%;background:var(--border)}
+.mini-dots i.on{background:var(--green)}
+.acc-open{border:2px solid var(--accent);border-radius:14px;background:#fff;box-shadow:0 12px 28px -18px rgba(37,99,235,.5);overflow:hidden}
+.acc-open-head{display:flex;align-items:center;justify-content:space-between;padding:14px 15px;background:var(--accent-tint)}
+.acc-open-body{padding:12px 14px 14px}
+
+/* dot grid */
+.dotgrid{display:flex;gap:10px;margin:6px 0 2px;flex-wrap:wrap}
+.setbig{width:54px;height:54px;border-radius:14px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--border);background:#fff;font-weight:800}
+.setbig.done{background:var(--green);border-color:var(--green);color:#fff}
+.setbig.done .lab{color:#dcfce7}
+.setbig.cur{border-color:var(--accent);background:var(--accent-tint);color:var(--accent);box-shadow:0 8px 18px -12px rgba(37,99,235,.7)}
+.setbig .big{font-family:var(--font-num);font-size:18px;line-height:1}
+.setbig .lab{font-size:9px;font-weight:700;color:var(--slate-400);margin-top:3px}
+.grid-target{font-size:12px;font-weight:700;color:var(--muted);margin-top:10px}
+.grid-target b{color:var(--ink)}
+
+/* focus + bottom bar (player) */
+.chipstrip{display:flex;gap:8px;margin-bottom:16px;overflow:hidden}
+.chip{flex:1;border-radius:10px;padding:9px 6px;text-align:center;font-size:11px;font-weight:800;background:var(--surface-50);color:var(--slate-400);border:1px solid var(--border)}
+.chip.done{background:var(--green-bg);color:var(--green-600);border-color:var(--green-border)}
+.chip.cur{background:var(--accent-tint);color:var(--accent);border-color:var(--accent-tint-border)}
+.focusbar{position:absolute;left:16px;right:16px;bottom:18px}
+.fb-complete{width:100%;border:none;background:var(--accent);color:#fff;font-size:18px;font-weight:800;border-radius:16px;padding:19px;box-shadow:var(--shadow-blue)}
+.fb-sub{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;font-weight:700;color:var(--slate-400);padding:0 4px}
+
+/* big timer */
+.timer-big{background:var(--ink);color:#fff;border-radius:20px;padding:20px 18px 18px;box-shadow:var(--shadow-pop);text-align:center;margin-bottom:14px}
+.timer-big .lab{font-size:13px;font-weight:800;color:#cbd5e1;margin-bottom:12px}
+.ring-lg{width:190px;height:190px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:conic-gradient(var(--accent) 230deg,#334155 0)}
+.ring-lg span{width:160px;height:160px;border-radius:50%;background:var(--ink);display:flex;align-items:center;justify-content:center;flex-direction:column}
+.ring-lg .big{font-family:var(--font-num);font-size:48px;font-weight:800;line-height:1}
+.ring-lg .sub{font-size:12px;color:#94a3b8;font-weight:700;margin-top:6px}
+.timer-big .acts{display:flex;gap:10px}
+.timer-big .acts button{flex:1;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:800}
+.timer-big .acts .add{background:#334155;color:#fff}
+.timer-big .acts .skip{background:#fff;color:var(--ink)}
+.rest-next{background:#fff;border:1px solid var(--border);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow-card)}
+.rest-next .rn-top{font-size:11px;font-weight:800;color:var(--muted);margin-bottom:4px}
+.rest-next .rn-main{font-size:15px;font-weight:800}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== 1. 스포트라이트 ===== -->
+  <div class="col"><div class="caption">1 · 현재 세트 스포트라이트<small>지금 할 세트만 강조 · 끝난 건 접기 · 다음 운동은 흐리게</small></div>
+  <div class="phone" id="s1">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="prog-meta"><span class="lbl">전체 진행</span><span><b class="num">5</b><span class="tot"> / 10 세트</span></span></div>
+    <div class="bar"><i style="width:50%"></i></div>
+    <div class="card">
+      <div class="cardhead"><div><div class="exname">벤치프레스</div><div class="exsub">목표 80kg · 10회 × 4세트</div></div><div class="dots"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div></div>
+      <div class="done-line"><span class="c">✓</span> 1세트 · 80kg · 10회</div>
+      <div class="done-line"><span class="c">✓</span> 2세트 · 80kg · 10회</div>
+      <div class="spot">
+        <div class="spot-top"><span class="pill">지금</span> 3세트</div>
+        <div class="spot-nums"><div class="numbox"><button>−</button><b class="num">80</b><span>kg</span><button>+</button></div><span class="x">×</span><div class="numbox"><button>−</button><b class="num">10</b><span>회</span><button>+</button></div></div>
+        <button class="big-complete">✓ 이 세트 완료</button>
+      </div>
+      <div class="wait-line">4세트 · 80kg · 10회 · 대기</div>
+    </div>
+    <div class="card ex-dim"><div class="cardhead"><div><div class="exname">랫풀다운</div><div class="exsub">목표 50kg · 12회 × 3세트</div></div><span class="next-tag">다음 운동</span></div></div>
+    <div class="card ex-dim"><div class="cardhead"><div><div class="exname">덤벨 숄더프레스</div><div class="exsub">목표 14kg · 12회 × 3세트</div></div><span class="next-tag">대기</span></div></div>
+    <div class="foot"><button>저장하지 않고 나가기</button></div>
+  </div></div>
+
+  <!-- ===== 2. 큰 체크박스 리스트 ===== -->
+  <div class="col"><div class="caption">2 · 큰 체크박스 리스트<small>세트 다 보임 · 줄 전체 탭 · 빈 동그라미가 “여기 체크”</small></div>
+  <div class="phone" id="s2">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="prog-meta"><span class="lbl">전체 진행</span><span><b class="num">5</b><span class="tot"> / 10 세트</span></span></div>
+    <div class="bar"><i style="width:50%"></i></div>
+    <div class="card">
+      <div class="cardhead"><div><div class="exname">벤치프레스</div><div class="exsub">목표 80kg · 10회</div></div><span class="cnt">2/4</span></div>
+      <div class="crow done"><span class="bigcheck">✓</span><span class="rlab"><span class="setn">1세트</span>80kg · 10회</span></div>
+      <div class="crow done"><span class="bigcheck">✓</span><span class="rlab"><span class="setn">2세트</span>80kg · 10회</span></div>
+      <div class="crow now"><span class="bigcheck"></span><span class="rlab"><span class="setn">3세트</span>80kg · 10회</span><span class="nowtag">탭하면 완료</span></div>
+      <div class="crow"><span class="bigcheck"></span><span class="rlab dim"><span class="setn">4세트</span>80kg · 10회</span></div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><div><div class="exname">랫풀다운</div><div class="exsub">목표 50kg · 12회</div></div><span class="cnt">0/3</span></div>
+      <div class="crow"><span class="bigcheck"></span><span class="rlab dim"><span class="setn">1세트</span>50kg · 12회</span></div>
+      <div class="crow"><span class="bigcheck"></span><span class="rlab dim"><span class="setn">2세트</span>50kg · 12회</span></div>
+      <div class="crow"><span class="bigcheck"></span><span class="rlab dim"><span class="setn">3세트</span>50kg · 12회</span></div>
+    </div>
+    <div class="foot"><button>저장하지 않고 나가기</button></div>
+  </div></div>
+
+  <!-- ===== 3. 큰 숫자 = 버튼 ===== -->
+  <div class="col"><div class="caption">3 · 큰 숫자 = 버튼<small>누를 대상(숫자)이 곧 완료 버튼 · 다른 운동은 접힘</small></div>
+  <div class="phone" id="s3">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="prog-meta"><span class="lbl">전체 진행</span><span><b class="num">5</b><span class="tot"> / 10 세트</span></span></div>
+    <div class="bar"><i style="width:50%"></i></div>
+    <div class="card">
+      <div class="cardhead"><div><div class="exname">벤치프레스</div><div class="exsub">목표 80kg · 10회 × 4세트</div></div><span class="cnt">2/4</span></div>
+      <div class="done-line"><span class="c">✓</span> 1세트 · 80kg · 10회</div>
+      <div class="done-line"><span class="c">✓</span> 2세트 · 80kg · 10회</div>
+      <button class="numbtn"><div class="numbtn-top">3세트</div><div class="numbtn-big">80<small>kg</small> × 10<small>회</small></div><div class="numbtn-cta">눌러서 완료 ✓</div></button>
+      <div class="edit-link">무게 · 횟수 고치기 ✎</div>
+    </div>
+    <div class="card ex-dim"><div class="cardhead"><div><div class="exname">랫풀다운</div><div class="exsub">목표 50kg · 12회 × 3세트</div></div><span class="next-tag">다음 운동</span></div></div>
+    <div class="card ex-dim"><div class="cardhead"><div><div class="exname">덤벨 숄더프레스</div><div class="exsub">목표 14kg · 12회 × 3세트</div></div><span class="next-tag">대기</span></div></div>
+    <div class="foot"><button>저장하지 않고 나가기</button></div>
+  </div></div>
+
+  <!-- ===== 4. 집중 1운동 풀스크린 ===== -->
+  <div class="col"><div class="caption">4 · 집중 모드 (운동 1개씩)<small>한 화면 = 한 운동 · 거대한 완료 버튼 · 다음 운동으로 넘김</small></div>
+  <div class="phone" id="s4">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="prog-meta"><span class="lbl">전체 진행</span><span><b class="num">5</b><span class="tot"> / 10 세트</span></span></div>
+    <div class="bar"><i style="width:50%"></i></div>
+    <div class="focuswrap">
+      <div class="fc-step">운동 1 / 3</div>
+      <div class="dots big"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div>
+      <div class="fc-name">벤치프레스</div>
+      <div class="fc-set">3세트 · 목표</div>
+      <div class="fc-nums">80<small>kg</small> × 10<small>회</small></div>
+      <div class="fc-edit">무게 · 횟수 고치기 ✎</div>
+      <button class="fc-complete">✓ 세트 완료</button>
+      <div class="fc-nav"><span>‹ 이전</span><span class="mid">건너뛰기</span><span>다음 ›</span></div>
+    </div>
+  </div></div>
+
+  <!-- ===== 5. 아코디언 개요 ===== -->
+  <div class="col"><div class="caption">5 · 아코디언 개요<small>운동 목록 한눈에 · 진행률 보임 · 현재 운동만 펼쳐서 체크</small></div>
+  <div class="phone" id="s5">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="prog-meta"><span class="lbl">전체 진행</span><span><b class="num">5</b><span class="tot"> / 10 세트</span></span></div>
+    <div class="bar"><i style="width:50%"></i></div>
+    <div class="acc">
+      <div class="acc-row done"><div class="acc-left"><span class="acc-ic">✓</span><div><div class="accname">스쿼트</div><div class="accsub">완료 · 100kg · 5회 × 0</div></div></div></div>
+      <div class="acc-open">
+        <div class="acc-open-head"><div class="acc-left"><span class="acc-ic" style="background:var(--accent);color:#fff">2</span><div><div class="accname">벤치프레스</div><div class="accsub">목표 80kg · 10회</div></div></div><span class="cnt" style="background:#fff">2/4</span></div>
+        <div class="acc-open-body">
+          <div class="done-line"><span class="c">✓</span> 1세트 · 80kg · 10회</div>
+          <div class="done-line"><span class="c">✓</span> 2세트 · 80kg · 10회</div>
+          <div class="spot" style="margin-bottom:0">
+            <div class="spot-top"><span class="pill">지금</span> 3세트</div>
+            <div class="spot-nums"><div class="numbox"><button>−</button><b class="num">80</b><span>kg</span><button>+</button></div><span class="x">×</span><div class="numbox"><button>−</button><b class="num">10</b><span>회</span><button>+</button></div></div>
+            <button class="big-complete">✓ 이 세트 완료</button>
+          </div>
+        </div>
+      </div>
+      <div class="acc-row"><div class="acc-left"><span class="acc-ic">3</span><div><div class="accname">랫풀다운</div><div class="accsub">목표 50kg · 12회 × 3세트</div></div></div><div class="mini-dots"><i></i><i></i><i></i></div></div>
+      <div class="acc-row"><div class="acc-left"><span class="acc-ic">4</span><div><div class="accname">덤벨 숄더프레스</div><div class="accsub">목표 14kg · 12회 × 3세트</div></div></div><div class="mini-dots"><i></i><i></i><i></i></div></div>
+    </div>
+    <div class="foot"><button>저장하지 않고 나가기</button></div>
+  </div></div>
+
+  <!-- ===== 6. 체크 동그라미 그리드 ===== -->
+  <div class="col"><div class="caption">6 · 세트 = 큰 버튼 그리드<small>세트마다 큰 네모 · 채우는 재미 · 탭하면 완료(초록)</small></div>
+  <div class="phone" id="s6">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="prog-meta"><span class="lbl">전체 진행</span><span><b class="num">5</b><span class="tot"> / 10 세트</span></span></div>
+    <div class="bar"><i style="width:50%"></i></div>
+    <div class="card">
+      <div class="cardhead"><div><div class="exname">벤치프레스</div><div class="exsub">탭해서 세트를 채우세요</div></div><span class="cnt">2/4</span></div>
+      <div class="dotgrid">
+        <div class="setbig done"><span class="big">✓</span><span class="lab">1세트</span></div>
+        <div class="setbig done"><span class="big">✓</span><span class="lab">2세트</span></div>
+        <div class="setbig cur"><span class="big">3</span><span class="lab">지금</span></div>
+        <div class="setbig"><span class="big">4</span><span class="lab">대기</span></div>
+      </div>
+      <div class="grid-target">지금 목표 <b>80kg · 10회</b> · 고치려면 길게 누르기</div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><div><div class="exname">랫풀다운</div><div class="exsub">탭해서 세트를 채우세요</div></div><span class="cnt">0/3</span></div>
+      <div class="dotgrid">
+        <div class="setbig cur"><span class="big">1</span><span class="lab">지금</span></div>
+        <div class="setbig"><span class="big">2</span><span class="lab">대기</span></div>
+        <div class="setbig"><span class="big">3</span><span class="lab">대기</span></div>
+      </div>
+      <div class="grid-target">지금 목표 <b>50kg · 12회</b></div>
+    </div>
+    <div class="foot"><button>저장하지 않고 나가기</button></div>
+  </div></div>
+
+  <!-- ===== 7. 플레이어형 (하단 고정 완료바) ===== -->
+  <div class="col"><div class="caption">7 · 플레이어형 · 하단 고정 완료바<small>운동 진행바(칩) 상단 · 가운데 지금 세트 · 엄지 닿는 큰 완료바 고정</small></div>
+  <div class="phone" id="s7">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="chipstrip"><div class="chip done">스쿼트 ✓</div><div class="chip cur">벤치 3/4</div><div class="chip">랫풀</div><div class="chip">숄더</div></div>
+    <div class="focuswrap" style="justify-content:center">
+      <div class="dots big"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div>
+      <div class="fc-name">벤치프레스</div>
+      <div class="fc-set">3세트 · 목표</div>
+      <div class="fc-nums">80<small>kg</small> × 10<small>회</small></div>
+      <div class="fc-edit">무게 · 횟수 고치기 ✎</div>
+    </div>
+    <div class="focusbar">
+      <button class="fb-complete">✓ 세트 완료</button>
+      <div class="fb-sub"><span>건너뛰기</span><span>전체 보기</span></div>
+    </div>
+  </div></div>
+
+  <!-- ===== 8. 휴식 중 (큰 타이머 통합) ===== -->
+  <div class="col"><div class="caption">8 · 휴식 중 · 큰 타이머<small>세트 완료 직후 화면 · 큰 원형 타이머가 위에 · 아래 다음 세트 예고</small></div>
+  <div class="phone" id="s8">
+    <div class="mh"><div class="l"><button class="backbtn">‹</button><span class="rt-name">상체 루틴</span></div><button class="finish">운동 종료</button></div>
+    <div class="prog-meta"><span class="lbl">전체 진행</span><span><b class="num">6</b><span class="tot"> / 10 세트</span></span></div>
+    <div class="bar"><i style="width:60%"></i></div>
+    <div class="timer-big">
+      <div class="lab">휴식 중 · 다음 세트까지</div>
+      <div class="ring-lg"><span><div class="big num">1:08</div><div class="sub">남음</div></span></div>
+      <div class="acts"><button class="add">+30초</button><button class="skip">건너뛰기</button></div>
+    </div>
+    <div class="rest-next"><div class="rn-top">다음 · 벤치프레스</div><div class="rn-main">4세트 · 80kg · 10회</div></div>
+    <div class="card" style="margin-top:12px;opacity:.62"><div class="cardhead"><div><div class="exname">랫풀다운</div><div class="exsub">목표 50kg · 12회 × 3세트</div></div><span class="next-tag" style="font-size:10px;font-weight:800;color:var(--slate-400);background:var(--surface-50);border-radius:7px;padding:4px 8px">대기</span></div></div>
+    <div class="foot"><button>저장하지 않고 나가기</button></div>
+  </div></div>
+
+</div>
+</body>
+</html>
