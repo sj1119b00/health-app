@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle, BodyField } from '../types'
 import { incrementFor, FREE_ROUTINE_ID, setVolume } from '../types'
@@ -102,6 +102,16 @@ interface FinishedSummary {
   /** 완료 직후 현재 그릿 총점. */
   gritScore?: number
 }
+
+// 세트 완료 미니 폭죽: 버튼 누른 자리에서 화면 고정으로 터지는 작은 조각 14개(방향·거리·색·크기)
+const BURST = (() => {
+  const colors = ['#f59e0b', '#22c55e', '#3b82f6', '#ec4899', '#a855f7', '#ef4444', '#eab308']
+  return Array.from({ length: 14 }, (_, i) => {
+    const a = (-Math.PI / 2) + ((i / 14) - 0.5) * Math.PI * 1.7 // 위쪽 부채꼴로 퍼짐
+    const r = 34 + (i % 3) * 14
+    return { dx: `${(Math.cos(a) * r).toFixed(0)}px`, dy: `${(Math.sin(a) * r).toFixed(0)}px`, c: colors[i % colors.length], s: 5 + (i % 3) * 2 }
+  })
+})()
 
 export default function Workout() {
   const navigate = useNavigate()
@@ -557,8 +567,65 @@ export default function Workout() {
     })
   }
 
+  // 방금 완료한 세트(폭죽 표시용). id로 같은 세트를 다시 완료해도 또 터진다.
+  const [burst, setBurst] = useState<{ x: number; y: number; id: number } | null>(null)
+  useEffect(() => {
+    if (!burst) return
+    const h = setTimeout(() => setBurst(null), 900)
+    return () => clearTimeout(h)
+  }, [burst])
+
+  // 세트 목록 이동 모션: 행 순서가 바뀔 때(탭→맨 위, 완료→맨 아래)만 한 번 부드럽게.
+  // - 모양이 그대로인 행: 옛 자리→새 자리로 미끄러진다.
+  // - 모양이 바뀐 행(대기 줄↔선택 카드↔완료 줄): 옛 자리에서 옛 크기로 출발해 새 자리까지 미끄러지며
+  //   높이도 함께 새 크기로 보간된다(큰 카드가 갑자기 나타나거나 깜빡이지 않도록).
+  //   높이가 변하는 동안 아래 행들은 레이아웃을 따라 움직이므로, 그 행들의 시작 오프셋은 높이 차만큼 보정한다.
+  // 위치는 offsetTop(레이아웃 값, 진행 중 transform·스크롤 무시)으로 잰다 — getBoundingClientRect는
+  // 진행 중인 이동의 중간 위치가 섞여 이중 모션을 만든다.
+  const setListRef = useRef<HTMLDivElement>(null)
+  const prevRows = useRef<Map<string, { top: number; height: number; kind: string }>>(new Map())
+  const prevOrderKey = useRef('')
+  useLayoutEffect(() => {
+    const list = setListRef.current
+    if (!list) return
+    const rows = (Array.from(list.children) as HTMLElement[]).filter((el) => el.dataset.si != null)
+    const orderKey = rows.map((el) => el.dataset.si).join(',')
+    const orderChanged = prevOrderKey.current !== orderKey
+    prevOrderKey.current = orderKey
+    const next = new Map<string, { top: number; height: number; kind: string }>()
+    const canAnimate = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.animate === 'function'
+    const DUR = 420, EASE = 'cubic-bezier(.22,1,.36,1)'
+    // 1) 먼저 전부 측정(애니메이션을 시작하면 다음 행의 offsetTop이 시작 상태로 오염되므로 분리)
+    const measured = rows.map((el) => {
+      const key = el.dataset.si as string
+      const cur = { top: el.offsetTop, height: el.offsetHeight, kind: el.dataset.kind ?? '' }
+      next.set(key, cur)
+      return { el, cur, prev: prevRows.current.get(key) }
+    })
+    // 2) 그다음 시작
+    let acc = 0 // 이 행보다 위에서 아직 커지는/줄어드는 중인 높이 변화 합(애니메이션 시작 시점 레이아웃 보정)
+    for (const { el, cur, prev } of measured) {
+      if (!orderChanged || !prev || !canAnimate) continue
+      for (const a of el.getAnimations()) a.cancel() // 겹치는 모션은 이어붙이지 않고 하나만
+      const startTop = cur.top - acc
+      const dy = prev.top - startTop
+      if (prev.kind !== cur.kind && Math.abs(prev.height - cur.height) > 1) {
+        el.style.overflow = 'hidden'
+        el.style.boxSizing = 'border-box'
+        const anim = el.animate(
+          [{ transform: `translateY(${dy}px)`, height: `${prev.height}px` }, { transform: 'translateY(0)', height: `${cur.height}px` }],
+          { duration: DUR, easing: EASE })
+        anim.onfinish = anim.oncancel = () => { el.style.overflow = ''; el.style.boxSizing = '' }
+        acc += cur.height - prev.height
+      } else if (Math.abs(dy) > 1) {
+        el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: DUR, easing: EASE })
+      }
+    }
+    prevRows.current = next
+  })
+
   // ✓ = 이 세트 완료(기록 + 휴식 시작). 이후 아직 안 한 세트엔 방금 한 값을 이어준다.
-  function completeSet(ei: number, si: number) {
+  function completeSet(ei: number, si: number, at?: { x: number; y: number }) {
     const entry = work[ei]
     const ex = exById[entry.exerciseId]
     const weighted = ex?.equipment !== 'bodyweight'
@@ -590,6 +657,7 @@ export default function Workout() {
       return next
     })
     timer.start(entry.restSeconds)
+    if (at) setBurst((b) => ({ ...at, id: (b?.id ?? 0) + 1 }))
     // 운동을 다 끝내도 다음 운동으로 자동 점프하지 않는다(완료한 세트를 그대로 보여줌).
     // 선택을 비워 자동(첫 미완료)으로 — 다음 미완료 세트가 펼쳐진다. 다 끝나면 펼친 입력 없음.
     setEditIdx(null)
@@ -929,9 +997,13 @@ export default function Workout() {
   const autoSel = focusEx.sets.findIndex((s) => s == null)
   const effSel = (selIdx != null && focusEx.sets[selIdx] == null) ? selIdx : (autoSel >= 0 ? autoSel : null)
   // 완료한 세트는 맨 아래로 모은다(체크하면 내려감). 미완료가 위로 올라와 다음 할 세트가 잘 보인다.
-  // 선택 세트는 미완료 그룹 안 제자리에서 펼쳐진다 — 활성 행 자체가 점프하진 않는다.
   const setIdxs = focusEx.sets.map((_, i) => i)
-  const setOrder = [...setIdxs.filter((i) => focusEx.sets[i] == null), ...setIdxs.filter((i) => focusEx.sets[i] != null)]
+  // 순서: 선택(입력 중) 세트 맨 위 → 나머지 미완료 → 완료. 탭하면 맨 위로 올라오고(FLIP으로 미끄러짐), 완료하면 아래로 내려간다.
+  const setOrder = [
+    ...setIdxs.filter((i) => i === effSel),
+    ...setIdxs.filter((i) => i !== effSel && focusEx.sets[i] == null),
+    ...setIdxs.filter((i) => focusEx.sets[i] != null),
+  ]
 
   // ⋯ 시트 대상(세트)
   const setMenuParts = setMenu ? setMenu.split(':').map(Number) : null
@@ -968,7 +1040,7 @@ export default function Workout() {
     // 완료 기록 제자리 수정(무게·횟수만, 점선 + 검은 버튼). 올라가지 않는다.
     if (isEdit && set != null) {
       return (
-        <div key={si} style={{ background: '#fff', border: '1.5px dashed var(--slate-400)', borderRadius: 15, padding: '12px 13px 13px' }}>
+        <div key={si} data-si={si} data-kind="edit" style={{ background: '#fff', border: '1.5px dashed var(--slate-400)', borderRadius: 15, padding: '12px 13px 13px' }}>
           <div className="row" style={{ gap: 8, marginBottom: 10 }}>
             <span aria-hidden style={statDone}>✓</span>
             <span style={{ flex: 1, fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>{t('set.editRecordLabel')}</span>
@@ -1005,7 +1077,7 @@ export default function Workout() {
         })
         : t('workout.firstTry')
       return (
-        <div key={si} style={{ background: 'var(--accent-tint)', border: '1.5px solid var(--accent-soft)', borderRadius: 15, padding: '12px 13px 13px' }}>
+        <div key={si} data-si={si} data-kind="sel" style={{ background: 'var(--accent-tint)', border: '1.5px solid var(--accent-soft)', borderRadius: 15, padding: '12px 13px 13px' }}>
           <div className="between" style={{ marginBottom: 11 }}>
             <span className="row" style={{ gap: 8, minWidth: 0 }}>
               <span aria-hidden style={statSel}>▶</span>
@@ -1049,7 +1121,7 @@ export default function Workout() {
               </div>
             </div>
           )}
-          <button data-tour="set-check" aria-label={t('set.aria.completeThis')} onClick={() => completeSet(focusIdx, si)}
+          <button data-tour="set-check" aria-label={t('set.aria.completeThis')} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); completeSet(focusIdx, si, { x: r.left + r.width / 2, y: r.top + r.height / 2 }) }}
             style={{ width: '100%', minHeight: 46, padding: '6px 0', borderRadius: 12, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800, boxShadow: 'var(--shadow-blue)' }}>{t('set.tapToComplete')}</button>
         </div>
       )
@@ -1059,7 +1131,7 @@ export default function Workout() {
     if (set != null) {
       const text = setValueText(fWeighted, { weight: set.weight, reps: set.reps, drops: set.drops })
       return (
-        <div key={si} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--green-bg)', border: '1px solid var(--green-border)' }}>
+        <div key={si} data-si={si} data-kind="done" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--green-bg)', border: '1px solid var(--green-border)' }}>
           <span aria-hidden style={statDone}>✓</span>
           {set.drops && set.drops.length > 0 && <span className="badge" style={{ background: 'var(--accent-tint)', color: 'var(--accent)', flex: '0 0 auto' }}>{t('set.dropBadge')}</span>}
           <span style={{ ...valCell, fontWeight: 800, color: 'var(--green-600)' }}>{text}</span>
@@ -1072,7 +1144,7 @@ export default function Workout() {
     // 대기 — 탭하면 선택되어 맨 위로.
     const idleDrop = !!d.drops && d.drops.length > 0
     return (
-      <div key={si} role="button" tabIndex={0}
+      <div key={si} data-si={si} data-kind="idle" role="button" tabIndex={0}
         onClick={() => selectSet(si)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSet(si) } }}
         style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--surface-50)', border: '1px solid var(--border)', cursor: 'pointer' }}>
@@ -1093,6 +1165,11 @@ export default function Workout() {
       display: 'flex', flexDirection: 'column', minHeight: 0,
       background: 'var(--bg)', zIndex: 5,
     }}>
+      {burst && (
+        <div key={burst.id} className="set-burst" data-testid="set-burst" aria-hidden style={{ left: burst.x, top: burst.y }}>
+          {BURST.map((p, i) => <i key={i} style={{ '--dx': p.dx, '--dy': p.dy, '--c': p.c, width: p.s, height: p.s, marginLeft: -p.s / 2, marginTop: -p.s / 2, animationDelay: `${(i % 4) * 25}ms` } as CSSProperties} />)}
+        </div>
+      )}
       {bodyPrompt && (
         <BodyCompPrompt fields={bodyLog.fields} onSave={(m) => void saveBody(m)} onSkip={() => setBodyPrompt(false)} />
       )}
@@ -1217,7 +1294,7 @@ export default function Workout() {
 
         <ExerciseMemo value={focusEx.note ?? ''} onChange={(v) => setEntryNote(focusIdx, v)} />
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div ref={setListRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {setOrder.map((si) => renderSetRow(si))}
         </div>
         <button type="button" onClick={() => addSet(focusIdx)} style={{

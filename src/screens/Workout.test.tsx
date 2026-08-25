@@ -82,6 +82,15 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(asCard('벤치프레스')).not.toBeInTheDocument()
   })
 
+  it('세트를 완료하면 완료 행에 미니 폭죽이 잠깐 떴다 사라진다', async () => {
+    renderWorkout()
+    await addExercise()
+    expect(screen.queryByTestId('set-burst')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    expect(screen.getByTestId('set-burst')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('set-burst')).not.toBeInTheDocument(), { timeout: 2000 })
+  })
+
   it('세트를 기록하면 그 카드의 종목 변경과 픽커가 닫히고 더 못 바꾼다', async () => {
     renderWorkout()
     await addExercise()

@@ -148,10 +148,13 @@ button {
   color: var(--ink);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  /* 누르는 느낌(비대칭): 빠르게 눌리고 스르륵 복귀 */
-  transition: transform var(--dur-base) var(--ease-out), background .12s ease;
+  /* 누르는 느낌(비대칭): 빠르게 눌리고 스프링으로 살짝 커졌다 복귀 */
+  transition: transform .32s var(--ease-spring), background .12s ease;
 }
-button:active:not(:disabled) { transform: scale(0.97); transition: transform .05s ease; }
+button:active:not(:disabled) { transform: scale(0.93); transition: transform .06s ease; }
+/* 버튼이 아닌 탭 요소(세트 대기행·픽커·탭바·칩)도 같은 눌림 피드백 */
+[role="button"], .picker-item, .tab-item, .chip, .hchip { transition: transform .32s var(--ease-spring); }
+[role="button"]:active, .picker-item:active, .tab-item:active, .chip:active, .hchip:active { transform: scale(0.93); transition: transform .06s ease; }
 button:disabled { opacity: .4; }
 /* 키보드·스위치 접근성: 탭으로 이동할 때만 링이 보인다(마우스·터치엔 안 뜸).
    :where()로 감싸 특이도 0 — 아래 버튼 변형들이 그대로 이긴다. */
@@ -538,6 +541,9 @@ button.cal-cell {
 @media (prefers-reduced-motion: reduce) {
   .screen-anim.anim-fade, .screen-anim.anim-pushR { animation: none; }
   button:active:not(:disabled) { transform: none; }
+  [role="button"]:active, .picker-item:active, .tab-item:active, .chip:active, .hchip:active { transform: none; }
+  .grit-spin { animation: none; }
+  .set-burst { display: none; }
   .chart-line { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
   .chart-dot { opacity: 1; animation: none; }
   .chart-bar { transform: none; animation: none; }
@@ -665,3 +671,17 @@ button.cal-cell {
   opacity: 0; transition: opacity .4s;
 }
 .grit-celebrate-hint.show { opacity: 1; }
+
+/* 그릿 화면 히어로 숫자: 화면이 보일 때마다 코인처럼 한 바퀴 반 회전(1.8초) */
+.grit-spin { display: inline-block; animation: gritSpin 1.8s cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes gritSpin { from { transform: perspective(600px) rotateY(0deg); } to { transform: perspective(600px) rotateY(540deg); } }
+
+/* 세트 완료 순간: 버튼 누른 자리(화면 고정)에서 작은 폭죽 조각들이 위로 튀었다가 살짝 떨어지며 사라진다 */
+.set-burst { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 60; }
+.set-burst i { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 6px var(--c); animation: setBurst .8s cubic-bezier(.15, .7, .3, 1) both; }
+@keyframes setBurst {
+  0%   { opacity: 1; transform: translate(0, 0) scale(.6); }
+  60%  { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 22px)) scale(.3); }
+}

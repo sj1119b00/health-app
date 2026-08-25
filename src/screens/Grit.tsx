@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllSessions } from '../repo'
 import type { Session } from '../types'
 import { gritSeries, gritToday, gritTier, gritStateLine, gritTierLabel } from '../logic/grit'
+import { useLaunchCountUp } from '../hooks/useLaunchCountUp'
 import { t } from '../i18n'
 
 type Range = 'week' | 'month' | 'all'
@@ -14,8 +15,16 @@ export default function Grit() {
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const now = useMemo(() => new Date(), [])
   const [range, setRange] = useState<Range>('month')
+  // 화면이 보일 때마다(진입·백그라운드 복귀) 큰 숫자를 한 번 회전시킨다. key가 바뀌면 애니메이션 재생.
+  const [spinKey, setSpinKey] = useState(0)
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible') setSpinKey((k) => k + 1) }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
 
   const score = gritToday(sessions, now)
+  const shownScore = useLaunchCountUp(score) // 앱 켤 때마다 0→점수로 굴러가는 표시값(홈에서 이미 굴렀으면 정지값)
   const { name, next } = gritTier(score)
   const line = gritStateLine(sessions, now)
   const series = gritSeries(sessions, now)
@@ -68,7 +77,7 @@ export default function Grit() {
         <div style={{ position: 'relative' }}>
           <span style={{ fontSize: 13, fontWeight: 800, color: '#c2410c', background: '#fff2e0', border: '1px solid #fed7aa', borderRadius: 999, padding: '4px 12px' }}>{gritTierLabel(name)}</span>
           <div className="num-font" style={{ fontSize: 56, fontWeight: 900, lineHeight: 1, marginTop: 10, color: '#ea580c', textShadow: '0 0 18px rgba(255,120,30,.55), 0 0 40px rgba(255,60,0,.3)' }}>
-            {score.toLocaleString()}<span style={{ fontSize: 18, color: 'var(--muted)', textShadow: 'none' }}> GRIT</span>
+            <span key={spinKey} className="grit-spin" data-testid="grit-spin">{shownScore.toLocaleString()}</span><span style={{ fontSize: 18, color: 'var(--muted)', textShadow: 'none' }}> GRIT</span>
           </div>
           <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{line}</div>
           {next && <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}>{t('grit.nextTierGap', { tier: gritTierLabel(next.name), n: next.min - score })}</div>}
