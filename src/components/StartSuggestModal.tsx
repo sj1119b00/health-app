@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { StartSuggestionRow } from '../logic/startSuggestions'
 import NumberField from './NumberField'
-import { t, tn } from '../i18n'
+import { t } from '../i18n'
 import { exName } from '../data/exerciseNamesEn'
 import { fmtWeight, kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
 
@@ -16,6 +16,10 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
   const [values, setValues] = useState<Record<number, number>>(
     () => Object.fromEntries(rows.map((r) => [r.exerciseId, r.suggestedWeight])),
   )
+  // 목표 횟수도 무게처럼 사용자가 고칠 수 있다 — 엔진 제안값이 시작값.
+  const [repsValues, setRepsValues] = useState<Record<number, number>>(
+    () => Object.fromEntries(rows.filter((r) => r.targetReps != null).map((r) => [r.exerciseId, r.targetReps!])),
+  )
   // 기본 전부 해제 — 사용자가 적용할 운동만 고른다.
   const [selected, setSelected] = useState<Set<number>>(() => new Set())
   const toggle = (id: number) =>
@@ -24,7 +28,8 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
   function applySelected() {
     const picked: Record<number, { weight: number; reps?: number }> = {}
     for (const id of selected) {
-      picked[id] = { weight: values[id], reps: rows.find((r) => r.exerciseId === id)?.targetReps }
+      // 비운 칸(0)은 "목표 횟수는 그대로" — 0회로 시작하지 않는다.
+      picked[id] = { weight: values[id], reps: repsValues[id] > 0 ? repsValues[id] : undefined }
     }
     onAccept(picked)
   }
@@ -80,9 +85,16 @@ export default function StartSuggestModal({ rows, onAccept, onKeep }: Props) {
                   <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>{unitLabel()}</span>
                 </span>
                 {r.targetReps != null && (
-                  <span style={{ fontWeight: 700, fontSize: '.78rem', color: 'var(--slate-600)', whiteSpace: 'nowrap' }}>
-                    · {tn('suggest.targetReps', r.targetReps)}
-                  </span>
+                  <>
+                    <span aria-hidden style={{ fontWeight: 700, color: 'var(--faint)' }}>·</span>
+                    <span className="stepper suggest-box"
+                      style={{ display: 'inline-flex', alignItems: 'baseline', gap: 1, background: 'var(--surface-50)', border: '1.5px solid var(--border)', borderRadius: 9, padding: '6px 11px' }}>
+                      <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>{t('suggest.targetLabel')}</span>
+                      <NumberField ariaLabel={t('suggest.aria.targetReps', { name: exName(r.name) })} value={repsValues[r.exerciseId]}
+                        onChange={(n) => setRepsValues((v) => ({ ...v, [r.exerciseId]: n }))} />
+                      <span style={{ fontWeight: 600, fontSize: '.69rem', color: 'var(--muted)' }}>{t('unit.reps')}</span>
+                    </span>
+                  </>
                 )}
               </div>
               <div style={{ fontWeight: 500, fontSize: '.72rem', color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>{r.reason}</div>

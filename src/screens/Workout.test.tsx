@@ -522,13 +522,33 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     const suggested = (screen.getByLabelText('벤치프레스 제안 무게') as HTMLInputElement).value
     expect(Number(suggested)).toBeGreaterThan(60)
     // 무게 옆에 엔진이 정한 목표 횟수도 함께 보인다(증량 후 리셋 = 범위 하한 8)
-    expect(screen.getByText(/목표 8회/)).toBeInTheDocument()
+    expect((screen.getByLabelText('벤치프레스 목표 횟수') as HTMLInputElement).value).toBe('8')
     fireEvent.click(screen.getByLabelText('벤치프레스 적용')) // 체크
     fireEvent.click(screen.getByText('선택 적용하고 시작'))
     await screen.findByText('벤치프레스', { selector: '.title-lg' })
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe(suggested)
     // 목표 횟수도 함께 적용돼 입력칸에 미리 채워진다
     expect((screen.getByLabelText('횟수') as HTMLInputElement).value).toBe('8')
+  })
+
+  it('제안 모달에서 목표 횟수를 고쳐 적용하면 고친 횟수로 시작한다', async () => {
+    await startCeilingRoutine()
+    const reps = screen.getByLabelText('벤치프레스 목표 횟수') as HTMLInputElement
+    expect(reps.value).toBe('8') // 엔진이 정한 목표가 미리 채워져 있다
+    fireEvent.change(reps, { target: { value: '11' } })
+    fireEvent.click(screen.getByLabelText('벤치프레스 적용')) // 체크
+    fireEvent.click(screen.getByText('선택 적용하고 시작'))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    expect((screen.getByLabelText('횟수') as HTMLInputElement).value).toBe('11')
+  })
+
+  it('목표 횟수를 비우고 적용하면 원래 횟수로 시작한다(0회로 시작하지 않음)', async () => {
+    await startCeilingRoutine()
+    fireEvent.change(screen.getByLabelText('벤치프레스 목표 횟수'), { target: { value: '' } })
+    fireEvent.click(screen.getByLabelText('벤치프레스 적용'))
+    fireEvent.click(screen.getByText('선택 적용하고 시작'))
+    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    expect((screen.getByLabelText('횟수') as HTMLInputElement).value).toBe('10') // 루틴 저장값
   })
 
   it('추천을 거절하면 팝업 없이 거절 연속만 오른다(3 미만)', async () => {
