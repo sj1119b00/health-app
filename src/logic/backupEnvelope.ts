@@ -1,8 +1,20 @@
 import { CURRENT_BACKUP_VERSION } from './backup'
 import { t } from '../i18n'
 
-export const ENVELOPE_FORMAT = 'fitmate-drive-backup'
+export const ENVELOPE_FORMAT = 'gritset-drive-backup'
+/**
+ * 구 FitMate 시절에 만든 봉투의 format 값. 새로 쓸 땐 ENVELOPE_FORMAT만 쓰고,
+ * 읽을 땐 이것도 받아준다 — 개명 전 사용자의 드라이브 백업이 전부 이 값이라
+ * 목록에서 고르면 복원이 되어야 한다.
+ */
+export const LEGACY_ENVELOPE_FORMATS: readonly string[] = ['fitmate-drive-backup']
 export const ENVELOPE_VERSION = 1
+
+/** 우리가 만든 봉투인가 (신·구 이름 모두 허용). */
+export function isKnownEnvelopeFormat(format: unknown): boolean {
+  return format === ENVELOPE_FORMAT
+    || (typeof format === 'string' && LEGACY_ENVELOPE_FORMATS.includes(format))
+}
 
 export class EnvelopeError extends Error {
   // 명시 필드 (파라미터 프로퍼티는 erasableSyntaxOnly에서 금지)
@@ -70,7 +82,7 @@ export async function sealBackup(plainJson: string, key: Uint8Array, now: Date =
 export async function openBackup(envelopeJson: string, key: Uint8Array): Promise<string> {
   let env: Record<string, unknown>
   try { env = JSON.parse(envelopeJson) } catch { throw new EnvelopeError('format', t('backup.envelope.notBackupFile')) }
-  if (env == null || typeof env !== 'object' || env.format !== ENVELOPE_FORMAT)
+  if (env == null || typeof env !== 'object' || !isKnownEnvelopeFormat(env.format))
     throw new EnvelopeError('format', t('backup.envelope.notBackupFile'))
   if (typeof env.envelopeVersion !== 'number' || env.envelopeVersion > ENVELOPE_VERSION)
     throw new EnvelopeError('newer', t('backup.envelope.tooNew'))

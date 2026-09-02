@@ -19,7 +19,7 @@ export type ExportOutcome = 'downloaded' | 'shared' | 'canceled' | 'failed'
  */
 export async function downloadBackupFile(now: Date = new Date()): Promise<ExportOutcome> {
   const json = await exportAllJson()
-  const fileName = `health-backup-${now.toISOString().slice(0, 10)}.json`
+  const fileName = `GritSet-backup-${now.toISOString().slice(0, 10)}.json`
 
   // 네이티브(WebView)는 blob: 다운로드를 무시한다 — 파일로 쓴 뒤 공유 시트로 넘긴다.
   if (Capacitor.isNativePlatform()) return shareBackupFile(json, fileName, now)

@@ -69,7 +69,7 @@ for fi, (ftitle, fdesc, steps) in enumerate(FLOWS):
 
 doc = f'''<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FitMate 화면 지도 (전체 상황 캡처)</title>
+<title>GritSet 화면 지도 (전체 상황 캡처)</title>
 <style>
 :root{{--ink:#0f172a;--muted:#64748b;--slate-400:#94a3b8;--border:#e6eaf0;--bg:#f4f6f9;--accent:#2563eb;--accent-tint:#eff6ff}}
 *{{box-sizing:border-box}}
@@ -95,7 +95,7 @@ figcaption{{margin-top:9px}}
 footer{{text-align:center;color:var(--slate-400);font-size:12px;padding:0 0 40px}}
 </style></head><body>
 <header class="top">
-  <h1>FitMate · 화면 지도 (모든 상황 캡처)</h1>
+  <h1>GritSet · 화면 지도 (모든 상황 캡처)</h1>
   <p>홈을 출발점으로, 어떤 버튼을 누르면 어떤 화면이 뜨는지 흐름별로 묶었습니다. 각 줄(strip)은 왼쪽 → 오른쪽 순서로 진행됩니다. 화면 캡처는 실제 앱(로컬 빌드)에서 찍은 것입니다.</p>
   <div class="legend">
     <span>흐름: <b>시작·홈</b> → ① 루틴 만들기 · ② 운동 시작 · ③ 기록 · ④ 진행중 이어하기 · ⑤ 설정·기타</span>
@@ -105,7 +105,7 @@ footer{{text-align:center;color:var(--slate-400);font-size:12px;padding:0 0 40px
 <main>
 {''.join(cards)}
 </main>
-<footer>FitMate 화면 지도 · 자동 생성 (scripts/build-screen-map.py)</footer>
+<footer>GritSet 화면 지도 · 자동 생성 (scripts/build-screen-map.py)</footer>
 </body></html>'''
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)

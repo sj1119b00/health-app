@@ -45,9 +45,9 @@ function ChipBox({ chip, active, onTap }: { chip: Chip; active: boolean; onTap?:
   }
   const inner = (
     <>
-      <span style={{ fontFamily: 'var(--font-num)', fontWeight: 700, fontSize: 7.5, letterSpacing: '.04em', color: skip ? '#CBD5E1' : best ? 'rgba(255,255,255,.85)' : '#A6AEBC' }}>{chip.setNo}</span>
+      <span style={{ fontFamily: 'var(--font-num)', fontWeight: 700, fontSize: 7.5, letterSpacing: '.04em', color: skip ? 'var(--faint)' : best ? 'rgba(255,255,255,.85)' : 'var(--slate-400)' }}>{chip.setNo}</span>
       {chip.w && <span style={{ fontWeight: 800, fontSize: 12.5, color: best ? '#fff' : 'var(--ink)', marginTop: 3, lineHeight: 1 }}>{chip.w}</span>}
-      {chip.r && <span style={{ fontWeight: 600, fontSize: 9.5, color: skip ? '#CBD5E1' : best ? 'rgba(255,255,255,.92)' : '#64748B', marginTop: 2 }}>{chip.r}</span>}
+      {chip.r && <span style={{ fontWeight: 600, fontSize: 9.5, color: skip ? 'var(--faint)' : best ? 'rgba(255,255,255,.92)' : 'var(--muted)', marginTop: 2 }}>{chip.r}</span>}
     </>
   )
   if (chip.editable && onTap) {
@@ -60,7 +60,7 @@ function StatBox({ value, label, accent, wide }: { value: string; label: string;
   return (
     <div style={{ flex: wide ? 1.3 : 1, background: accent ? 'var(--accent-tint)' : '#F8FAFC', borderRadius: 13, padding: '11px 5px', textAlign: 'center' }}>
       <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 16, color: accent ? 'var(--accent)' : 'var(--ink)', lineHeight: 1 }}>{value}</div>
-      <div style={{ fontWeight: 600, fontSize: 9.5, color: '#94A3B8', marginTop: 4 }}>{label}</div>
+      <div style={{ fontWeight: 600, fontSize: 9.5, color: 'var(--slate-400)', marginTop: 4 }}>{label}</div>
     </div>
   )
 }
@@ -145,7 +145,7 @@ export default function HistoryDetailSheet(props: {
             <div style={{ fontWeight: 800, fontSize: 24, color: 'var(--ink)', letterSpacing: '-.02em', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
           </div>
           <button type="button" aria-label={t('common.close')} onClick={onClose} style={circleBtn}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
 
@@ -165,9 +165,9 @@ export default function HistoryDetailSheet(props: {
               <div key={ei} style={{ padding: '13px 0', borderBottom: '1px solid #F2F5F9' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                   <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--ink)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exName(exerciseNameOf(e.exerciseId))}</span>
-                  <span style={{ fontWeight: 600, fontSize: 10.5, color: '#94A3B8', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{t('history.detail.setsFraction', { done, total: e.sets.length })}</span>
+                  <span style={{ fontWeight: 600, fontSize: 10.5, color: 'var(--slate-400)', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{t('history.detail.setsFraction', { done, total: e.sets.length })}</span>
                 </div>
-                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>
+                <div style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--slate-400)', marginTop: 2 }}>
                   {e.targetWeight > 0
                     ? tn('history.detail.targetWithWeight', e.targetReps, { weight: kgToDisplay(e.targetWeight), unit: unitLabel(), sets: e.targetSets })
                     : tn('history.detail.targetNoWeight', e.targetReps, { sets: e.targetSets })}
@@ -199,8 +199,8 @@ export default function HistoryDetailSheet(props: {
 
           <button type="button" aria-label={t('history.detail.deleteAria')} onClick={onDelete}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, width: '100%', marginTop: 16,
-              background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', borderRadius: 14, padding: 13, fontWeight: 800, fontSize: 14, boxShadow: 'none', cursor: 'pointer' }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" /></svg>
+              background: '#FEF2F2', border: '1px solid #FECACA', color: 'var(--danger)', borderRadius: 14, padding: 13, fontWeight: 800, fontSize: 14, boxShadow: 'none', cursor: 'pointer' }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" /></svg>
             {t('history.detail.deleteAria')}
           </button>
         </div>

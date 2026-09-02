@@ -129,7 +129,7 @@ export default function History() {
               style={{
                 flex: 1, textAlign: 'center', padding: '10px 4px', borderRadius: 11, border: 'none', cursor: 'pointer',
                 background: on ? '#fff' : 'transparent', boxShadow: on ? '0 2px 8px -2px rgba(20,30,60,.25)' : 'none',
-                fontWeight: 700, fontSize: 13, color: on ? 'var(--ink)' : '#94A3B8',
+                fontWeight: 700, fontSize: 13, color: on ? 'var(--ink)' : 'var(--muted)',
               }}>{tb.label}</button>
           )
         })}
@@ -140,7 +140,7 @@ export default function History() {
         <div style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 16, padding: '11px 12px 12px', marginBottom: 14, boxShadow: '0 10px 22px -22px rgba(20,30,60,.4)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
             <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--ink)' }}>{t('history.period.sectionTitle')}</span>
-            <span style={{ fontFamily: 'var(--font-num)', fontWeight: 600, fontSize: 11, color: '#94A3B8' }}>{rangeLabel}</span>
+            <span style={{ fontFamily: 'var(--font-num)', fontWeight: 600, fontSize: 11, color: 'var(--slate-400)' }}>{rangeLabel}</span>
           </div>
           <div className="seg">
             {PERIODS.map((p) => (
@@ -206,12 +206,12 @@ function DateTab(props: {
     <>
       <div data-tour="calendar" style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 22, padding: '15px 14px 16px', boxShadow: '0 14px 28px -24px rgba(20,30,60,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 13 }}>
-          <button type="button" aria-label={t('history.calendar.prevMonth')} onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>◀</button>
+          <button type="button" className="tap44" aria-label={t('history.calendar.prevMonth')} onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>◀</button>
           <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--ink)' }}>{monthTitle(effYm.y, effYm.m)}</div>
-          <button type="button" aria-label={t('history.calendar.nextMonth')} onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>▶</button>
+          <button type="button" className="tap44" aria-label={t('history.calendar.nextMonth')} onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>▶</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5, marginBottom: 6 }}>
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} style={{ textAlign: 'center', fontWeight: 600, fontSize: 10.5, color: '#94A3B8' }}>{dowLabel(i)}</div>)}
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} style={{ textAlign: 'center', fontWeight: 600, fontSize: 10.5, color: 'var(--slate-400)' }}>{dowLabel(i)}</div>)}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5 }}>
           {cells.map((c, i) => {
@@ -220,7 +220,7 @@ function DateTab(props: {
             const sel = c.dateKey === effSelected
             const bg = sel ? ACCENT : has ? SOFT : '#fff'
             const bd = sel ? 'transparent' : has ? 'transparent' : '#EDF0F4'
-            const numColor = sel ? '#fff' : has ? ACCENT : '#94A3B8'
+            const numColor = sel ? '#fff' : has ? ACCENT : 'var(--slate-400)'
             const dotColor = sel ? 'rgba(255,255,255,.9)' : has ? ACCENT : 'transparent'
             return (
               <button key={c.dateKey} type="button" onClick={() => onSelect(c.dateKey)}
@@ -235,8 +235,8 @@ function DateTab(props: {
 
       {daySessions.length === 0 ? (
         <div style={{ marginTop: 14, background: '#fff', border: '1px dashed #E2E8F0', borderRadius: 20, padding: 30, textAlign: 'center' }}>
-          <div style={{ fontWeight: 700, fontSize: 13, color: '#64748B' }}>{monthDayLabel(effSelected)}</div>
-          <div style={{ fontWeight: 500, fontSize: 12.5, color: '#94A3B8', marginTop: 5 }}>{t('history.day.empty')}</div>
+          <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--muted)' }}>{monthDayLabel(effSelected)}</div>
+          <div style={{ fontWeight: 500, fontSize: 12.5, color: 'var(--slate-400)', marginTop: 5 }}>{t('history.day.empty')}</div>
         </div>
       ) : (
         daySessions.map((s, idx) => {
@@ -261,7 +261,7 @@ function DateTab(props: {
               <div style={{ padding: '12px 14px 14px' }}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 13 }}>
                   {s.entries.map((e, j) => (
-                    <span key={j} style={{ fontWeight: 700, fontSize: 11, color: '#475569', background: '#F1F5F9', borderRadius: 8, padding: '5px 10px' }}>{exName(exercises.find((x) => x.id === e.exerciseId)?.name ?? t('history.exercise.fallback'))}</span>
+                    <span key={j} style={{ fontWeight: 700, fontSize: 11, color: 'var(--slate-600)', background: '#F1F5F9', borderRadius: 8, padding: '5px 10px' }}>{exName(exercises.find((x) => x.id === e.exerciseId)?.name ?? t('history.exercise.fallback'))}</span>
                   ))}
                 </div>
                 <button type="button" data-tour={idx === 0 ? 'detail-btn' : undefined} onClick={() => s.id != null && onOpen(s.id)}
@@ -282,7 +282,7 @@ function CardStat({ value, label, accent, wide }: { value: string; label: string
   return (
     <div style={{ flex: wide ? 1.3 : 1, background: '#fff', borderRadius: 13, padding: '11px 5px', textAlign: 'center' }}>
       <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 16, color: accent ? 'var(--accent)' : 'var(--ink)', lineHeight: 1 }}>{value}</div>
-      <div style={{ fontWeight: 600, fontSize: 9.5, color: '#94A3B8', marginTop: 4 }}>{label}</div>
+      <div style={{ fontWeight: 600, fontSize: 9.5, color: 'var(--slate-400)', marginTop: 4 }}>{label}</div>
     </div>
   )
 }
@@ -296,21 +296,21 @@ function ExerciseTab({ groups }: { groups: ExGroup[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ position: 'relative' }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--slate-400)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('history.exerciseSearch.placeholder')} aria-label={t('history.exerciseSearch.placeholder')}
           style={{ width: '100%', boxSizing: 'border-box', padding: '11px 34px 11px 38px', borderRadius: 12, border: '1px solid var(--border)', background: '#fff', fontSize: 14, fontFamily: 'inherit' }} />
-        {q && <button type="button" aria-label={t('history.exerciseSearch.clear')} onClick={() => setQ('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94A3B8', fontSize: 15, padding: 6, boxShadow: 'none', cursor: 'pointer' }}>✕</button>}
+        {q && <button type="button" aria-label={t('history.exerciseSearch.clear')} onClick={() => setQ('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--slate-400)', fontSize: 15, padding: 6, boxShadow: 'none', cursor: 'pointer' }}>✕</button>}
       </div>
       {shown.length === 0 && <EmptyTab emoji="🔍" text={t('history.empty.search')} />}
       {shown.map((g) => {
         const geo = lineChartGeometry(g.points)
-        const deltaColor = g.deltaKind === 'up' ? 'var(--green-600)' : g.deltaKind === 'down' ? '#DC2626' : '#94A3B8'
+        const deltaColor = g.deltaKind === 'up' ? 'var(--green-600)' : g.deltaKind === 'down' ? 'var(--danger)' : 'var(--slate-400)'
         return (
           <div key={g.exerciseId} style={CARD}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exName(g.name)}</div>
-                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{tn('history.recordCountN', g.count)}</div>
+                <div style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('history.recordCountN', g.count)}</div>
               </div>
               <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
                 <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{g.best}</div>
@@ -334,7 +334,7 @@ function ExerciseTab({ groups }: { groups: ExGroup[] }) {
                     <circle className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.06}s` }} cx={p.x} cy={p.wy} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
                     <circle className="chart-dot" style={{ animationDelay: `${0.55 + i * 0.06}s` }} cx={p.x} cy={p.ry} r="3.6" fill="#fff" stroke="#F59E0B" strokeWidth="2.2" />
                     <text className="chart-label" style={{ animationDelay: `${0.55 + i * 0.06}s` }} x={p.x} y={p.ryLabel} textAnchor="middle" fill="var(--amber)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.rLabel}</text>
-                    <text x={p.x} y="162" textAnchor="middle" fill="#94A3B8" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
+                    <text x={p.x} y="162" textAnchor="middle" fill="var(--slate-400)" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
                   </g>
                 ))}
               </svg>
@@ -344,14 +344,14 @@ function ExerciseTab({ groups }: { groups: ExGroup[] }) {
               {g.sessions.map((s, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '11px 15px', borderBottom: '1px solid #F4F7FA' }}>
                   <div style={{ width: 52, flex: '0 0 auto' }}>
-                    <div style={{ fontWeight: 800, fontSize: 12, color: '#475569', lineHeight: 1.1 }}>{s.dateShort}</div>
+                    <div style={{ fontWeight: 800, fontSize: 12, color: 'var(--slate-600)', lineHeight: 1.1 }}>{s.dateShort}</div>
                     <div style={{ fontWeight: 600, fontSize: 9, color: '#B6C0CE', marginTop: 2 }}>{s.dow}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flex: 1 }}>
                     {s.chips.map((ch, j) => (
                       <div key={j} style={{ borderRadius: 9, padding: '5px 9px', background: ch.top ? 'var(--accent-tint)' : '#F4F7FA', display: 'flex', alignItems: 'baseline', gap: 3 }}>
                         <span style={{ fontWeight: 800, fontSize: 12.5, color: ch.top ? 'var(--accent)' : 'var(--ink)' }}>{ch.w}</span>
-                        <span style={{ fontWeight: 600, fontSize: 9.5, color: ch.top ? '#7CA8E8' : '#94A3B8' }}>{ch.r}</span>
+                        <span style={{ fontWeight: 600, fontSize: 9.5, color: ch.top ? '#7CA8E8' : 'var(--slate-400)' }}>{ch.r}</span>
                       </div>
                     ))}
                   </div>
@@ -376,11 +376,11 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
             <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="var(--accent)" size={21} /></div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{muscleLabel(g.muscle)}</div>
-              <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{tn('history.part.summary', g.count, { total: Math.round(kgToDisplay(g.total)).toLocaleString(), unit: unitLabel() })}</div>
+              <div style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('history.part.summary', g.count, { total: Math.round(kgToDisplay(g.total)).toLocaleString(), unit: unitLabel() })}</div>
             </div>
           </div>
           <div style={{ borderTop: '1px solid #F1F5F9', padding: '13px 15px 11px' }}>
-            <div style={{ fontWeight: 700, fontSize: 9.5, color: '#94A3B8', letterSpacing: '.02em', marginBottom: 11 }}>{t('history.part.dailyVolumeHeader', { unit: unitLabel() })}</div>
+            <div style={{ fontWeight: 700, fontSize: 9.5, color: 'var(--slate-400)', letterSpacing: '.02em', marginBottom: 11 }}>{t('history.part.dailyVolumeHeader', { unit: unitLabel() })}</div>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 96 }}>
               {g.sessions.map((s, i) => (
                 <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
@@ -392,8 +392,8 @@ function PartTab({ groups }: { groups: PartGroup[] }) {
             <div style={{ display: 'flex', gap: 8, marginTop: 8, borderTop: '1px solid #F4F7FA', paddingTop: 8 }}>
               {g.sessions.map((s, i) => (
                 <div key={i} style={{ flex: 1, textAlign: 'center' }}>
-                  <div style={{ fontFamily: 'var(--font-num)', fontWeight: 700, fontSize: 9.5, color: '#475569' }}>{s.dateMini}</div>
-                  <div style={{ fontWeight: 600, fontSize: 8.5, color: '#A6AEBC', marginTop: 2 }}>{tn('unit.setsN', s.sets)}·{tn('unit.repsN', s.reps)}</div>
+                  <div style={{ fontFamily: 'var(--font-num)', fontWeight: 700, fontSize: 9.5, color: 'var(--slate-600)' }}>{s.dateMini}</div>
+                  <div style={{ fontWeight: 600, fontSize: 8.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('unit.setsN', s.sets)}·{tn('unit.repsN', s.reps)}</div>
                 </div>
               ))}
             </div>
@@ -479,13 +479,13 @@ function BodyTab() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{t('history.body.trendTitle', { label: sel.label })}</div>
-                <div style={{ fontWeight: 500, fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{tn('history.body.recentN', series.length)}</div>
+                <div style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('history.body.recentN', series.length)}</div>
               </div>
               {latest != null && (
                 <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
                   <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{latest}{sel.unit}</div>
                   {delta != null && (
-                    <div style={{ fontWeight: 700, fontSize: 9, color: '#94A3B8', marginTop: 3 }}>
+                    <div style={{ fontWeight: 700, fontSize: 9, color: 'var(--slate-400)', marginTop: 3 }}>
                       {t('history.body.deltaPrefix')} {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta}{sel.unit}
                     </div>
                   )}
@@ -510,7 +510,7 @@ function BodyTab() {
                     <g key={i}>
                       <text className="chart-label" style={{ animationDelay: `${0.5 + i * 0.06}s` }} x={p.x} y={p.yLabel} textAnchor="middle" fill="var(--accent)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.label}</text>
                       <circle className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.06}s` }} cx={p.x} cy={p.y} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
-                      <text x={p.x} y="144" textAnchor="middle" fill="#94A3B8" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
+                      <text x={p.x} y="144" textAnchor="middle" fill="var(--slate-400)" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
                     </g>
                   ))}
                 </svg>

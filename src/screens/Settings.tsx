@@ -459,7 +459,7 @@ export default function Settings() {
         </button>
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 18 }}>{t('settings.version', { build: __BUILD__ })}</div>
+      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--muted)', marginTop: 18 }}>{t('settings.version', { build: __BUILD__ })}</div>
     </div>
   )
 }

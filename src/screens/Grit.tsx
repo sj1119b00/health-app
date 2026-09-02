@@ -80,7 +80,7 @@ export default function Grit() {
             <span key={spinKey} className="grit-spin" data-testid="grit-spin">{shownScore.toLocaleString()}</span><span style={{ fontSize: 18, color: 'var(--muted)', textShadow: 'none' }}> GRIT</span>
           </div>
           <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{line}</div>
-          {next && <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}>{t('grit.nextTierGap', { tier: gritTierLabel(next.name), n: next.min - score })}</div>}
+          {next && <div style={{ fontSize: 12, color: 'var(--slate-400)', marginTop: 4 }}>{t('grit.nextTierGap', { tier: gritTierLabel(next.name), n: next.min - score })}</div>}
         </div>
       </div>
 
@@ -90,7 +90,7 @@ export default function Grit() {
           <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>{t('grit.trend.title')}</span>
           <span style={{ display: 'flex', gap: 6 }}>
             {(['week', 'month', 'all'] as Range[]).map((r) => (
-              <button key={r} onClick={() => setRange(r)} aria-pressed={range === r}
+              <button key={r} className="tap44" onClick={() => setRange(r)} aria-pressed={range === r}
                 style={{ padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, minHeight: 0, boxShadow: 'none',
                   border: '1px solid ' + (range === r ? 'var(--accent)' : 'var(--border)'),
                   background: range === r ? 'var(--accent)' : '#fff', color: range === r ? '#fff' : 'var(--muted)' }}>

@@ -111,7 +111,7 @@ export default function Home() {
         </span>
         <div style={{ textAlign: 'right', lineHeight: 1.15 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{dateLabel}</div>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--slate-400)' }}>{todayWd}</div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}>{todayWd}</div>
         </div>
       </div>
 
@@ -162,7 +162,7 @@ export default function Home() {
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="between">
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{t('stats.period.week')}</span>
-          <Link to="/stats" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>{t('home.stats.viewTrend')}</Link>
+          <Link to="/stats" className="tap44" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>{t('home.stats.viewTrend')}</Link>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 28, margin: '12px 0 16px' }}>
           <div>
@@ -189,7 +189,7 @@ export default function Home() {
         <div style={{ marginBottom: 14 }}>
           <div className="between" style={{ margin: '4px 2px 10px' }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{t('home.recent.title')}</span>
-            <Link to="/history" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>{t('home.recent.viewAll')}</Link>
+            <Link to="/history" className="tap44" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px', margin: '-12px -10px', display: 'inline-block' }}>{t('home.recent.viewAll')}</Link>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             {recent.map((s) => {
@@ -206,7 +206,7 @@ export default function Home() {
                       <span className="rr-sub" style={{ display: 'block' }}>{tn('workout.start.exerciseCount', s.entries.length)} · {tn('unit.setsN', doneSetCount(s))}</span>
                     </span>
                   </span>
-                  <span style={{ color: 'var(--faint)', fontWeight: 700, fontSize: 18, flex: '0 0 auto' }}>›</span>
+                  <span style={{ color: 'var(--slate-400)', fontWeight: 700, fontSize: 18, flex: '0 0 auto' }}>›</span>
                 </button>
               )
             })}

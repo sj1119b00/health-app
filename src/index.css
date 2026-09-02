@@ -5,9 +5,12 @@
   --text: #0f172a;
   --slate-700: #334155;
   --slate-600: #475569;
-  --slate-500: #64748b; /* --muted와 동일값 — 미정의 참조(Home·History·Session·BodyInfo)가 잉크색으로 폴백되던 버그 수정 */
-  --muted: #64748b;     /* slate-500 */
-  --slate-400: #94a3b8;
+  /* slate-500/400은 WCAG AA(4.5:1) 미달이라 한 단계씩 내렸다. 계측(페이지 배경 #f4f6f9 기준):
+     구 #64748b=4.40, 구 #94a3b8=2.37 — 탭바 라벨·요일·차트 축처럼 기능적인 글씨가 걸린다.
+     색 계열과 위계 순서(ink>700>600>muted>400>faint)는 그대로 두고 명도만 낮춘다. */
+  --slate-500: #5b6878; /* --muted와 동일값 — 미정의 참조(Home·History·Session·BodyInfo)가 잉크색으로 폴백되던 버그 수정 */
+  --muted: #5b6878;     /* slate-500 — 흰 카드 5.68:1 / 페이지 배경 5.25:1 */
+  --slate-400: #687484; /* 흰 카드 4.75:1 */
   --faint: #cbd5e1;     /* slate-300 (플레이스홀더) */
   --border: #e6eaf0;
   /* 표면 */
@@ -244,13 +247,22 @@ input[type="radio"]:focus, input[type="checkbox"]:focus { box-shadow: none; }
 /* 운동 중에는 땀난 손으로 누른다. 보이는 크기를 키우면 좁은 카드에서 숫자가
    잘리므로(아래 .stepper.big.fit 주석 참고) 겉모습은 그대로 두고
    손가락이 닿는 영역만 44px로 넓힌다. 가상요소도 히트 영역에 포함된다. */
-.tap44 { position: relative; }
-.tap44::after {
+.tap44, .backbtn { position: relative; }
+.tap44::after, .backbtn::after {
   content: ''; position: absolute;
   top: 50%; left: 50%; transform: translate(-50%, -50%);
   width: max(100%, 44px); height: max(100%, 44px);
 }
-.st-unit { font-size: 11px; font-weight: 600; color: var(--slate-400); margin: 0 4px 0 -2px; }
+/* 스테퍼 버튼은 26px이라 그냥 두면 손가락에 안 맞는다. 히트 영역을 44px로 펴되,
+   좌우로 붙은 입력칸을 위에 띄워(z-index) 숫자 탭을 뺏기지 않게 한다. */
+.stepper button { position: relative; }
+.stepper button::after {
+  content: ''; position: absolute;
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: max(100%, 44px); height: max(100%, 44px);
+}
+.stepper input { position: relative; z-index: 1; }
+.st-unit { font-size: 11px; font-weight: 600; color: var(--muted); margin: 0 4px 0 -2px; }
 /* 라벨 달린 3열 스테퍼(루틴 편집 무게·횟수·세트)는 좁은 화면에서 칸 폭에 맞춰 줄어든다 */
 .field .stepper { display: flex; width: 100%; }
 .field .stepper input { flex: 1; min-width: 0; }
@@ -436,7 +448,7 @@ button.cal-cell {
 .coach-count { color: var(--muted); font-size: .8rem; flex: 1; font-variant-numeric: tabular-nums; }
 
 /* 설정 섹션 머리말 */
-.section-title { margin: 18px 4px 9px; font-size: .75rem; font-weight: 700; letter-spacing: .02em; color: var(--slate-400); }
+.section-title { margin: 18px 4px 9px; font-size: .75rem; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
 
 /* ── 에디토리얼: 메뉴 진입 행 (설정 등) ─────────────────── */
 .menurow {
@@ -446,7 +458,7 @@ button.cal-cell {
 }
 .menurow .mr-label { font-size: 14px; font-weight: 700; color: var(--ink); }
 .menurow .mr-sub { font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; }
-.menurow .mr-chev { font-size: 16px; font-weight: 700; color: var(--faint); flex: 0 0 auto; }
+.menurow .mr-chev { font-size: 16px; font-weight: 700; color: var(--slate-400); flex: 0 0 auto; }
 .menurow .mr-val { font-size: 14px; font-weight: 700; color: var(--slate-600); flex: 0 0 auto; }
 /* 행 앞 아이콘 칩(이모지 대신 GritSet 라인 아이콘) — 색은 인라인 background/color로 */
 .menurow .mr-icon {

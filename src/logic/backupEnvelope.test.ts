@@ -44,6 +44,26 @@ describe('backupEnvelope', () => {
     await expect(openBackup(JSON.stringify(env), KEY)).rejects.toMatchObject({ kind: 'newer' })
   })
 
+  it('새 봉투의 format은 gritset이다', async () => {
+    const env = JSON.parse(await sealBackup(PLAIN, KEY))
+    expect(ENVELOPE_FORMAT).toBe('gritset-drive-backup')
+    expect(env.format).toBe('gritset-drive-backup')
+  })
+
+  // 개명 전 사용자의 드라이브 백업은 전부 format:'fitmate-drive-backup'이다.
+  // 이게 깨지면 재설치한 아이폰 사용자가 기록을 복원하지 못한다.
+  it('구 FitMate 봉투도 그대로 열린다', async () => {
+    const env = JSON.parse(await sealBackup(PLAIN, KEY))
+    env.format = 'fitmate-drive-backup'
+    expect(await openBackup(JSON.stringify(env), KEY)).toBe(PLAIN)
+  })
+
+  it('아무 이름이나 받아주지는 않는다', async () => {
+    const env = JSON.parse(await sealBackup(PLAIN, KEY))
+    env.format = 'someother-drive-backup'
+    await expect(openBackup(JSON.stringify(env), KEY)).rejects.toMatchObject({ kind: 'format' })
+  })
+
   it('큰 페이로드(1MB급)도 왕복된다', async () => {
     const big = JSON.stringify({ version: 1, exercises: [], routines: [], settings: [], sessions: Array.from({ length: 3000 }, (_, i) => ({ id: i, note: 'x'.repeat(200) })) })
     const env = await sealBackup(big, KEY)

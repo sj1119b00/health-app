@@ -11,6 +11,7 @@ import { connectDrive, isDriveAvailable, isDriveConnected } from '../lib/googleA
 import { exportAll } from '../repo'
 import { uploadDriveBackup } from '../lib/driveBackup'
 import { appAlert } from '../lib/dialog'
+import { CloudIcon } from './icons'
 import { t } from '../i18n'
 
 /** 홈 백업 안내 카드: 첫 자동저장 안내, 드라이브 이슈, 또는 "백업 7일 경과" 넛지. 조건이 아니면 null. */
@@ -66,14 +67,14 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
     }
     return (
       <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <span style={{ fontSize: 18 }}>☁️</span>
+        <span style={{ display: 'flex', color: 'var(--accent)', flex: '0 0 auto' }}><CloudIcon size={19} /></span>
         <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--slate-600)' }}>{text}</span>
         {notice !== 'drive-quota' && (
           <button className="hchip" style={{ background: 'var(--accent)', color: '#fff' }} onClick={() => void action()} disabled={busy}>
             {notice === 'drive-reauth' ? t('drive.reconnectCta') : t('drive.backupNowCta')}
           </button>
         )}
-        <button aria-label={t('common.close')} className="hchip muted-chip" onClick={() => { snoozeNudge(now, 1); rerender() }}>✕</button>
+        <button aria-label={t('common.close')} className="hchip muted-chip tap44" onClick={() => { snoozeNudge(now, 1); rerender() }}>✕</button>
       </div>
     )
   }
@@ -94,7 +95,7 @@ export default function BackupNudge({ sessions, now }: { sessions: Session[]; no
     <div className="card" style={{ marginBottom: 14 }}>
       <div className="between" style={{ alignItems: 'flex-start' }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{t('backup.staleTitle')}</span>
-        <button aria-label={t('common.close')} onClick={() => { snoozeNudge(now); rerender() }}
+        <button aria-label={t('common.close')} className="tap44" onClick={() => { snoozeNudge(now); rerender() }}
           style={{ background: 'none', border: 'none', padding: '4px 6px', margin: '-4px -6px', fontSize: 15, fontWeight: 700, color: 'var(--slate-400)' }}>✕</button>
       </div>
       <p className="small-muted" style={{ margin: '4px 0 10px' }}>

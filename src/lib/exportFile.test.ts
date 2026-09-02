@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // vi.mock 팩토리는 호이스팅되므로 참조할 mock은 vi.hoisted로 감싼다(localSnapshot.test.ts와 동일).
 const { writeFileMock, shareMock } = vi.hoisted(() => ({
-  writeFileMock: vi.fn(async () => ({ uri: 'file:///cache/health-backup-2026-07-08.json' })),
+  writeFileMock: vi.fn(async () => ({ uri: 'file:///cache/GritSet-backup-2026-07-08.json' })),
   shareMock: vi.fn(async () => ({ activityType: 'com.kakao.talk' })),
 }))
 let native = false
@@ -39,7 +39,7 @@ describe('downloadBackupFile', () => {
     globalThis.URL.revokeObjectURL = vi.fn()
 
     expect(await downloadBackupFile(new Date(Date.UTC(2026, 6, 8)))).toBe('downloaded')
-    expect(clicks).toEqual(['health-backup-2026-07-08.json'])
+    expect(clicks).toEqual(['GritSet-backup-2026-07-08.json'])
     expect(getLastBackupAt()).not.toBeNull()
   })
 
@@ -49,10 +49,10 @@ describe('downloadBackupFile', () => {
 
     expect(await downloadBackupFile(new Date(Date.UTC(2026, 6, 8)))).toBe('shared')
     expect(writeFileMock).toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'health-backup-2026-07-08.json', directory: 'CACHE', encoding: 'utf8' }),
+      expect.objectContaining({ path: 'GritSet-backup-2026-07-08.json', directory: 'CACHE', encoding: 'utf8' }),
     )
     expect(shareMock).toHaveBeenCalledWith(
-      expect.objectContaining({ files: ['file:///cache/health-backup-2026-07-08.json'] }),
+      expect.objectContaining({ files: ['file:///cache/GritSet-backup-2026-07-08.json'] }),
     )
     expect(click).not.toHaveBeenCalled() // 안드로이드 WebView에서 blob 다운로드는 조용히 죽는다
     expect(getLastBackupAt()).not.toBeNull()
