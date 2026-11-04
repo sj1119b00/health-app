@@ -5,6 +5,7 @@ import { listRoutines, listAllSessions, listExercises, addExercise } from '../re
 import type { Equipment, Exercise, Muscle, Routine, RoutineExercise, Session } from '../types'
 import { incrementFor } from '../types'
 import ExercisePicker from '../components/ExercisePicker'
+import { equipLabel } from '../i18n/labels'
 import { t } from '../i18n'
 import { exName } from '../data/exerciseNamesEn'
 import { fmtWeight } from '../lib/weight'
@@ -191,7 +192,9 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   if (step === 'detail' && open !== null) {
     const p = proposals[open], before = routines.find((r) => r.id === p.routineId)
     const rows = p.operation === 'delete' ? diffRoutine(before?.exercises, []) : diffRoutine(before?.exercises, p.exercises)
-    const fmt = (e?: RoutineExercise) => (e ? `${e.targetSets} × ${e.targetReps} · ${fmtWeight(e.targetWeight)}` : '')
+    // 맨몸 운동(0kg)은 무게 대신 "맨몸"(목업 05)
+    const load = (e: RoutineExercise) => (e.targetWeight === 0 && exercises.find((x) => x.id === e.exerciseId)?.equipment === 'bodyweight' ? equipLabel('bodyweight') : fmtWeight(e.targetWeight))
+    const fmt = (e?: RoutineExercise) => (e ? `${e.targetSets} × ${e.targetReps} · ${load(e)}` : '')
     const update = (exercisesNext: RoutineExercise[]) => setProposals((list) => list.map((x, i) => (i === open ? { ...x, exercises: exercisesNext } : x)))
     const editable = p.operation === 'update' || p.operation === 'create'
     const after = p.exercises ?? []

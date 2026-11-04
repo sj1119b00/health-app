@@ -7,6 +7,7 @@ import { t } from '../i18n'
 import { exName } from '../data/exerciseNamesEn'
 import { dowLabel, monthTitle } from '../lib/dateFmt'
 import { fmtWeight } from '../lib/weight'
+import { equipLabel } from '../i18n/labels'
 import { routineExercisesFromSession, isOrphan, dedupeByComposition } from './historyRoutine'
 import './routine-change.css'
 
@@ -63,7 +64,7 @@ export default function FromHistory() {
         <div className="card" style={{ padding: '4px 16px' }}>{preview.map((e, i) => (
           <div key={e.exerciseId} className="between" style={{ padding: '12px 0', borderTop: i ? '1px solid var(--border)' : 0 }}>
             <b style={{ fontSize: 14.5 }}>{exLabel(e.exerciseId)}</b>
-            <span className="num-font" style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{e.targetSets} × {e.targetReps} · {fmtWeight(e.targetWeight)}</span>
+            <span className="num-font" style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{e.targetSets} × {e.targetReps} · {e.targetWeight === 0 && exercises.find((x) => x.id === e.exerciseId)?.equipment === 'bodyweight' ? equipLabel('bodyweight') : fmtWeight(e.targetWeight)}</span>
           </div>
         ))}</div>
         <p className="small-muted" style={{ margin: '4px 4px 0' }}>{t('fh.perSetHint')}</p>

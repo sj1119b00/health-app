@@ -57,8 +57,9 @@ it('asks questions, then shows per-routine proposals; detail lets the user undo 
   expect(screen.queryByText('reason-a')).not.toBeInTheDocument() // 이유는 상세에만
   fireEvent.click(screen.getByText('Upper A'))
   expect(await screen.findByText('reason-a')).toBeInTheDocument()
+  // 비교 기준(저장된 루틴)을 다 불러온 뒤에 센다 — 부하가 큰 전체 실행에서 늦게 올 때가 있다
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /이 변경 빼기|Undo this change/ })).toHaveLength(3)) // 변화·빠짐·들어옴
   const undo = screen.getAllByRole('button', { name: /이 변경 빼기|Undo this change/ })
-  expect(undo).toHaveLength(3) // 변화·빠짐·들어옴
   fireEvent.click(undo[2]) // 들어온 운동(e3) 빼기
   fireEvent.click(screen.getAllByRole('button', { name: /이 변경 빼기|Undo this change/ })[1]) // 빠진 운동(e2) 되살리기
   fireEvent.click(screen.getByRole('button', { name: /이대로 둘게요|Looks good/ }))
