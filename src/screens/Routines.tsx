@@ -73,6 +73,8 @@ export default function Routines() {
           </div>
         </>
       )}
+      {/* 이전 기록에서 루틴 다시 만들기(되돌리기 겸용, AI 불필요) */}
+      <button className="ghost block" style={{ marginTop: 10, color: 'var(--slate-600)', fontSize: 13 }} onClick={() => navigate('/routines/from-history')}>{t('fh.entry')}</button>
     </div>
   )
 }

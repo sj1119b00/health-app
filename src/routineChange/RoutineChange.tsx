@@ -226,7 +226,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
               <span className="nm">{p.name ?? routineName(p.routineId)}</span>
               {p.operation === 'create' && <span className="ai-tag">AI</span>}
               {pill(p.operation)}
-              {!keep && <span className="go" aria-hidden="true">›</span>}
+              {!keep && <span className="rc-chev" aria-hidden="true">›</span>}
             </div>
             <div className="sub">{summary(p)}</div>
           </div>

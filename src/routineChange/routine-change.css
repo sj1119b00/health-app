@@ -34,7 +34,7 @@
 .rc-prow.keep { background: var(--surface-100); cursor: default; }
 .rc-prow .top { display: flex; align-items: center; gap: 9px; }
 .rc-prow .nm { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rc-prow .go { color: var(--slate-400); font-weight: 700; }
+.rc-chev { color: var(--slate-400); font-weight: 700; }
 .rc-prow .sub { margin: 7px 0 0 31px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .rc-pill { font-weight: 700; font-size: 11px; border-radius: 7px; padding: 4px 8px; white-space: nowrap; flex: 0 0 auto; }
 .rc-pill.keep { color: var(--slate-600); background: var(--surface-50); }
@@ -57,3 +57,16 @@
 .rc-x::after { content: ''; position: absolute; inset: -8px; }
 .primary-link { display: block; text-align: center; background: var(--accent); color: #fff; border-radius: 14px; padding: 14px; font-weight: 700; }
 .rc-free .hint { margin: 6px 4px 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+/* 기록에서 가져오기 — 목업 06 */
+.fh-chips { display: flex; gap: 7px; overflow-x: auto; margin: 0 -18px 14px; padding: 0 18px; scrollbar-width: none; }
+.fh-chips::-webkit-scrollbar { display: none; }
+.fh-chips .chip { flex: 0 0 auto; }
+.fh-month { margin: 16px 2px 8px; font-size: 12.5px; font-weight: 700; color: var(--slate-400); }
+.fh-row { display: flex; align-items: center; gap: 12px; width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 15px; padding: 12px 14px; margin-bottom: 8px; text-align: left; box-shadow: none; min-height: 0; }
+.fh-row .d { width: 34px; text-align: center; flex: 0 0 auto; }
+.fh-row .d b { display: block; font-family: var(--font-num); font-size: 18px; font-weight: 800; line-height: 1; }
+.fh-row .d span { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.fh-row .m { flex: 1; min-width: 0; }
+.fh-row .m b { display: block; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fh-row .m > span { display: block; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fh-tag { display: inline; font-size: 10.5px; font-weight: 700; color: var(--slate-600); background: var(--surface-50); border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 1px; }

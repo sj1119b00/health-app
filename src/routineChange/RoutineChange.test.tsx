@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } from '../repo'
@@ -11,6 +11,9 @@ vi.mock('../agent/facts', () => ({ collectAgentContext: async () => ({ date: '20
 vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; dispose() {} } }))
 vi.mock('../agent/actions', () => ({ prepareAgentAction: m.prepare, executeAgentAction: m.execute, cancelAgentAction: m.cancel }))
 vi.mock('../lib/dialog', () => ({ appConfirm: m.confirm }))
+
+// 전체 스위트 부하에서 IndexedDB 준비가 기본 1초를 넘길 때가 있어 이 파일만 대기를 늘린다
+configure({ asyncUtilTimeout: 5000 })
 
 let a: number, b: number, e1: number, e2: number, e3: number
 beforeEach(async () => {
@@ -68,6 +71,7 @@ it('asks for confirmation before archiving and stops when cancelled', async () =
   m.plan.mockResolvedValue([{ operation: 'delete', routineId: b, reason: 'split it' }])
   m.confirm.mockResolvedValue(false)
   await answer()
+  expect(await screen.findByText('Lower B')).toBeInTheDocument() // 루틴 목록이 들어온 뒤에 누른다
   fireEvent.click(await screen.findByRole('button', { name: /체크한 1개 적용|Apply 1 checked/ }))
   await waitFor(() => expect(m.confirm).toHaveBeenCalled())
   expect(String(m.confirm.mock.calls[0][0])).toContain('Lower B')

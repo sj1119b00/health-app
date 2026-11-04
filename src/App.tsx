@@ -20,6 +20,7 @@ import Trend from './screens/Trend'
 import Grit from './screens/Grit'
 import AICoach from './screens/AICoach'
 import RoutineChange from './routineChange/RoutineChange'
+import FromHistory from './routineChange/FromHistory'
 import CardDetail from './home/CardDetail'
 
 // 하단 탭이 가리키는 최상위 경로(여기로 이동하면 탭 전환=페이드, 그 외=드릴인=슬라이드)
@@ -57,6 +58,7 @@ function AnimatedRoutes() {
         <Route path="/routines" element={<Routines />} />
         <Route path="/ai-coach" element={<AICoach />} />
         <Route path="/ai-routines" element={<RoutineChange />} />
+        <Route path="/routines/from-history" element={<FromHistory />} />
         <Route path="/routine/new" element={<RoutineEdit />} />
         <Route path="/routine/:id" element={<RoutineEdit />} />
         <Route path="/recommended" element={<Recommended />} />
