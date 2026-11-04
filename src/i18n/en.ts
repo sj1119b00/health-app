@@ -783,6 +783,7 @@ export const en: Record<MsgKey, Entry> = {
   'rc.applyN': "Apply {n} checked",
   'rc.keepAll': "Keep everything as is",
   'rc.detail.why': "Why this change",
+  'rc.detail.rest': "rest {n}s",
   'rc.detail.done': "Looks good",
   'rc.detail.undo': "Undo this change",
   'rc.del.title': "Delete the {name} routine?",

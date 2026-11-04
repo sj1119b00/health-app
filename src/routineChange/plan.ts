@@ -72,7 +72,8 @@ export function diffRoutine(before: RoutineExercise[] = [], after: RoutineExerci
   for (const b of before) {
     const a = after.find((x) => x.exerciseId === b.exerciseId)
     if (!a) rows.push({ kind: 'out', exerciseId: b.exerciseId, before: b })
-    else rows.push({ kind: a.targetWeight !== b.targetWeight || a.targetReps !== b.targetReps || a.targetSets !== b.targetSets ? 'chg' : 'same', exerciseId: b.exerciseId, before: b, after: a })
+    // 휴식 시간만 바뀌어도 변경이다(안 보이면 사용자가 모르는 채 적용된다)
+    else rows.push({ kind: a.targetWeight !== b.targetWeight || a.targetReps !== b.targetReps || a.targetSets !== b.targetSets || a.restSeconds !== b.restSeconds ? 'chg' : 'same', exerciseId: b.exerciseId, before: b, after: a })
   }
   for (const a of after) if (!before.some((b) => b.exerciseId === a.exerciseId)) rows.push({ kind: 'in', exerciseId: a.exerciseId, after: a })
   return rows
@@ -109,6 +110,14 @@ export function swapExerciseIn(after: RoutineExercise[], fromId: number, ex: Exe
   return after.map((e) => (e.exerciseId === fromId ? { exerciseId: ex.id!, targetWeight, targetReps: reps ?? e.targetReps, targetSets: e.targetSets, restSeconds: e.restSeconds } : e))
 }
 
+/** 최근 운동 기록을 모델용으로 줄인다: 날짜·루틴·운동별 완료 세트 [kg, 회] */
+export function recentSets(context: AgentContext, n = 12) {
+  return (context.sessions ?? []).slice(0, n).map((s) => ({
+    date: s.date.slice(0, 10), routineId: s.routineId,
+    entries: s.entries.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.filter((t) => t.status !== 'skipped').map((t) => [t.weight, t.reps]) })).filter((e) => e.sets.length),
+  }))
+}
+
 export function makePlanPrompt(context: AgentContext, answers: Answers): string {
   const instruction = [
     'You revise the user’s stored workout routines. Output ONLY JSON {"kind":"plan","proposals":[...]}.',
@@ -120,7 +129,9 @@ export function makePlanPrompt(context: AgentContext, answers: Answers): string 
   ].join(' ')
   const data = {
     answers,
-    facts: context.facts.slice(0, 120).map((f) => ({ id: f.id, type: f.type, label: f.label, detail: f.detail, value: f.value, unit: f.unit, routineId: f.routineId, exerciseId: f.exerciseId })),
+    facts: context.facts.slice(0, 120).map((f) => ({ id: f.id, type: f.type, label: f.label, detail: f.detail, value: f.value, unit: f.unit, routineId: f.routineId, exerciseId: f.exerciseId, ...(f.points ? { points: f.points.map((p) => ({ label: p.label, value: p.value })) } : {}) })),
+    // 지시문의 "최근 작업 무게 재사용"에 쓸 실제 세트 기록(최근 12회, 완료 세트만 [kg, 회]). 이게 없으면 모델이 "기록이 없다"고 판단한다.
+    recentSessions: recentSets(context),
     catalog: context.catalog.slice(0, 500).map((e) => ({ id: e.id, name: e.name, muscle: e.muscle, equipment: e.equipment })),
     routines: context.routines.slice(0, 20).map((r) => ({ id: r.id, name: r.name, exercises: r.exercises.map((e) => ({ exerciseId: e.exerciseId, targetWeight: e.targetWeight, targetReps: e.targetReps, targetSets: e.targetSets, restSeconds: e.restSeconds })) })),
   }

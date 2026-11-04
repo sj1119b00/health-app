@@ -25,6 +25,9 @@ enum ChatGPTProtocol {
     struct StreamReader {
         private var data = ""
         private var total = 0
+        /// store:false 응답은 response.completed의 output이 비어 있고 완료 메시지는 response.output_item.done으로만 온다.
+        /// 결과는 여전히 response.completed가 와야만 낸다(부분 응답은 버림). 안드로이드 ChatGPTProtocol.java와 같은 규칙.
+        private var doneItems: [[String: Any]] = []
         /// 한 줄(개행 제외)을 넣는다. 완료 시 텍스트를 돌려준다.
         mutating func feed(_ line: String) throws -> String? {
             total += line.utf8.count
@@ -51,13 +54,18 @@ enum ChatGPTProtocol {
                 let code = (error?["code"] as? String) ?? (event["code"] as? String) ?? ""
                 throw ChatGPTFailure.message(errorMessage(code))
             }
+            if type == "response.output_item.done" {
+                if let item = event["item"] as? [String: Any] { doneItems.append(item) }
+                return nil
+            }
             if type == "response.completed" {
                 guard let response = event["response"] as? [String: Any], (response["status"] as? String) == "completed",
-                      let output = response["output"] as? [[String: Any]] else {
+                      let completedOutput = response["output"] as? [[String: Any]] else {
                     throw ChatGPTFailure.message("ChatGPT did not complete the response.")
                 }
+                let output = completedOutput.isEmpty ? doneItems : completedOutput
                 var text = ""
-                for item in output where (item["type"] as? String) == "message" {
+                for item in output where (item["type"] as? String) == "message" && ((item["status"] as? String) ?? "completed") == "completed" {
                     for part in (item["content"] as? [[String: Any]]) ?? [] where (part["type"] as? String) == "output_text" {
                         text += (part["text"] as? String) ?? ""
                     }

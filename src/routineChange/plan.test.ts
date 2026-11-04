@@ -69,3 +69,29 @@ describe('사용자 편집(운동 바꿔 넣기·추가)', () => {
     expect(diffRoutine(two, swapExerciseIn(two, 1, bar, sessions)).map((r) => r.kind)).toEqual(['out', 'same', 'in'])
   })
 })
+
+// 회귀(통합 QA 2026-11-04, 실제 GPT): 프롬프트에 추이 숫자·실제 세트가 빠져 GPT가 "최근 수행 중량 기록이 없다"고 답하던 문제
+import { makePlanPrompt } from './plan'
+import { makeBlueprintPrompt } from '../home/composePrompt'
+import { buildAgentFacts } from '../agent/facts'
+describe('prompts carry real numbers', () => {
+  const catalog = [{ id: 1, name: 'Bench', muscle: '가슴', equipment: 'freeweight', incrementKg: 2.5 }] as Exercise[] // i18n-ok: 데이터 키
+  const ses = (id: number, date: string, w: number): Session => ({ id, routineId: 1, date, note: '', entries: [{ exerciseId: 1, targetWeight: w, targetReps: 8, targetSets: 2, sets: [{ status: 'done', weight: w, reps: 8 }, { status: 'skipped', weight: w, reps: 0 }] }] })
+  const sessions = [ses(2, '2026-11-03T10:00:00Z', 72.5), ses(1, '2026-10-28T10:00:00Z', 70)]
+  const routines = [{ id: 1, name: 'A', order: 0, exercises: [{ exerciseId: 1, targetWeight: 70, targetReps: 8, targetSets: 2, restSeconds: 90 }] }]
+  const context = { date: '2026-11-04', catalog, routines, sessions, facts: buildAgentFacts(catalog, routines, sessions, new Date('2026-11-04T00:00:00Z')), consultation: [] } as AgentContext
+  it('routine plan prompt includes recent working sets and trend points', () => {
+    const data = JSON.parse(makePlanPrompt(context, { target: 'all', picked: [], notes: [] })).data
+    expect(data.recentSessions[0]).toEqual({ date: '2026-11-03', routineId: 1, entries: [{ exerciseId: 1, sets: [[72.5, 8]] }] }) // 건너뛴 세트 제외
+    expect(data.facts.find((f: { id: string }) => f.id === 'volume-1').points.map((p: { value: number }) => p.value)).toEqual([560, 580])
+  })
+  it('home blueprint prompt includes trend points', () => {
+    const data = JSON.parse(makeBlueprintPrompt(context, [{ id: 1, name: 'Bench' }])).data
+    expect(data.facts.find((f: { id: string }) => f.id === 'volume-1').points).toHaveLength(2)
+  })
+})
+
+it('diff counts a rest-time-only change (it was invisible before)', () => {
+  const b = { exerciseId: 1, targetWeight: 50, targetReps: 8, targetSets: 3, restSeconds: 90 }
+  expect(diffRoutine([b], [{ ...b, restSeconds: 120 }])[0].kind).toBe('chg')
+})

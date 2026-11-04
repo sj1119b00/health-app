@@ -779,6 +779,7 @@ export const ko = {
   'rc.applyN': "체크한 {n}개 적용",
   'rc.keepAll': "전부 그대로 두기",
   'rc.detail.why': "왜 이렇게 바꾸나요",
+  'rc.detail.rest': "휴식 {n}초",
   'rc.detail.done': "이대로 둘게요",
   'rc.detail.undo': "이 변경 빼기",
   'rc.del.title': "{name} 루틴을 지울까요?",

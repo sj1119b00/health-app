@@ -239,7 +239,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
           <div key={`${r.kind}${r.exerciseId}`} className={`rc-dr ${r.kind}`}>
             <span className="sym">{r.kind === 'chg' ? changeSym(r.before!, r.after!) : ({ same: '·', out: '−', in: '+' } as const)[r.kind]}</span>
             <span className="nm">{name(r.exerciseId)}</span>
-            <span className="val">{r.kind === 'chg' ? <><s>{fmt(r.before)}</s> {fmt(r.after)}</> : fmt(r.after ?? r.before)}</span>
+            <span className="val">{r.kind === 'chg' ? (() => { const rest = r.before!.restSeconds !== r.after!.restSeconds; const v = (e: RoutineExercise) => fmt(e) + (rest ? ` · ${t('rc.detail.rest', { n: e.restSeconds })}` : ''); return <><s>{v(r.before!)}</s> {v(r.after!)}</> })() : fmt(r.after ?? r.before)}</span>
             {canUndo(r.kind) && <button type="button" className="rc-x" aria-label={`${t('rc.detail.undo')} · ${name(r.exerciseId)}`} onClick={() => update(revertRow(p.exercises ?? [], r))}>✕</button>}
           </div>
         ))}</div>}

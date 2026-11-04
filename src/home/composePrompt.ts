@@ -31,7 +31,8 @@ export function makeBlueprintPrompt(context: AgentContext, mainExercises: { id: 
   const catalog = Object.fromEntries(Object.entries(WIDGETS).map(([k, sizes]) => [k, { sizes, about: CATALOG[k as keyof typeof WIDGETS] }]))
   const data = {
     date: context.date,
-    facts: context.facts.slice(0, 120).map((f) => ({ id: f.id, type: f.type, label: f.label, detail: f.detail, value: f.value, unit: f.unit, exerciseId: f.exerciseId })),
+    // 추이 위젯을 고르려면 실제 추이 숫자(points)가 있어야 한다 — 없으면 "그릴 수 있는지"를 판단할 근거가 없다
+    facts: context.facts.slice(0, 120).map((f) => ({ id: f.id, type: f.type, label: f.label, detail: f.detail, value: f.value, unit: f.unit, exerciseId: f.exerciseId, ...(f.points ? { points: f.points.map((p) => ({ label: p.label, value: p.value })) } : {}) })),
     mainExercises: mainExercises.slice(0, 12),
     consultation: context.consultation.slice(-4).map((s) => s.slice(0, 400)),
   }
