@@ -40,3 +40,18 @@ it('starts without waiting for AI and ignores late changes', async () => {
 it('AI failure shows a one-line notice and starting stays one tap', async () => {
  vi.mocked(native.requestChatGPT).mockRejectedValue(new Error('offline')); renderSelected(); expect(await screen.findByText('AI에 연결하지 못해 기본 추천을 보여줘요')).toBeInTheDocument(); fireEvent.click(screen.getByText('추천 없이 시작')); await waitFor(() => expect(loadActiveWorkout()?.work[0].targetWeight).toBe(20))
 })
+it('exercises added in the sheet join today’s workout after the routine (creating a new one when missing)', async () => {
+ let resolve!: (value: string) => void
+ vi.mocked(native.requestChatGPT).mockImplementation(() => new Promise(r => { resolve = r }))
+ renderSelected(); await waitFor(() => expect(resolve).toBeDefined())
+ fireEvent.click(screen.getByRole('button', { name: '직접 추가' }))
+ fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Zzz custom move' } })
+ fireEvent.click(screen.getByRole('button', { name: '+ "Zzz custom move" 직접 추가' })) // 검색 결과 없음 → 새 운동 만들기 폼
+ fireEvent.click(screen.getByRole('button', { name: '추가하고 담기' }))
+ expect(await screen.findByRole('button', { name: /Zzz custom move 빼기/ })).toBeInTheDocument()
+ fireEvent.click(screen.getByText('선택한 1개 적용하고 시작'))
+ await waitFor(() => expect(loadActiveWorkout()?.work).toHaveLength(2))
+ const created = (await listExercises()).find((e) => e.name === 'Zzz custom move')!
+ expect(loadActiveWorkout()!.work.map((w) => w.exerciseId)).toEqual([eid, created.id])
+ expect((await db.routines.get(rid))?.exercises).toHaveLength(1) // 루틴은 그대로
+})

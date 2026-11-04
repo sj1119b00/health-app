@@ -865,4 +865,8 @@ export const en: Record<MsgKey, Entry> = {
   'hw.recent3m': "Last 3 months",
   'hw.prev3m': "3 months before",
   'hw.detail.few': "Not enough records in this period to draw a chart.",
+  'ss.addOwn': "Add your own",
+  'ss.addTitle': "Add an exercise",
+  'ss.pill.mine': "Added",
+  'ss.removeMine': "Remove {name}",
 }

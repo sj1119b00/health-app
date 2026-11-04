@@ -390,14 +390,20 @@ export default function Workout() {
     setPickerFor(null)
   }
 
-  /** 검색 픽커에서 직접 추가한 새 운동을 만들어 바로 담는다 */
-  async function createAndAdd(draft: { name: string; muscle: Muscle; equipment: Equipment }) {
+  /** 검색 픽커의 "직접 추가"로 새 운동을 만든다(운동 화면·시작 추천 시트 공용) */
+  async function makeExercise(draft: { name: string; muscle: Muscle; equipment: Equipment }): Promise<Exercise> {
     const ex: Exercise = {
       name: draft.name, muscle: draft.muscle, equipment: draft.equipment,
       incrementKg: incrementFor(draft.muscle, false, draft.equipment),
     }
     ex.id = await addExercise(ex)
     setCatalog(await listExercises())
+    return ex
+  }
+
+  /** 검색 픽커에서 직접 추가한 새 운동을 만들어 바로 담는다 */
+  async function createAndAdd(draft: { name: string; muscle: Muscle; equipment: Equipment }) {
+    const ex = await makeExercise(draft)
     unlockAudio(); requestNotifyPermission()
     focusNewExercise()
     markStarted()
@@ -894,15 +900,18 @@ export default function Workout() {
   }
 
   // AI 연동 시작 추천: 기본 추천을 바로 보여 주고 AI는 뒤에서(목업 04). 적용 전 동의·계정을 다시 확인한다.
+  // 시트에서 직접 추가한 운동은 루틴 뒤에 붙인다(이미 담긴 운동은 건너뜀)
+  const withAdded = (entries: WorkEntry[], added: Exercise[]) => [...entries, ...added.filter((ex) => !entries.some((e) => e.exerciseId === ex.id)).map(entryFor)]
   if (trainer) return <StartSuggestSheet rows={trainer.rows} context={trainer.context} exerciseName={(id) => trainer.context.catalog.find((e) => e.id === id)?.name ?? t('history.exercise.fallback')}
-    onApply={async ({ engine, ai, aiSelected }: SheetResult) => {
+    catalog={catalog} onCreateExercise={makeExercise}
+    onApply={async ({ engine, ai, aiSelected, added }: SheetResult) => {
       let entries = applyEngine(trainer.built.entries, engine)
       if (aiSelected.size) { await authorizeTrainerApply(ai); entries = applyTrainerChanges(entries, ai, aiSelected) }
-      commitStart({ ...trainer.built, entries }, trainer.bodyEnabled); setTrainer(null)
+      commitStart({ ...trainer.built, entries: withAdded(entries, added) }, trainer.bodyEnabled); setTrainer(null)
       if (goalSettings && Object.keys(engine).length) persistSettings(onRecAccept(goalSettings))
     }}
-    onKeep={() => {
-      commitStart(trainer.built, trainer.bodyEnabled); setTrainer(null)
+    onKeep={(added) => {
+      commitStart({ ...trainer.built, entries: withAdded(trainer.built.entries, added) }, trainer.bodyEnabled); setTrainer(null)
       if (goalSettings && trainer.rows.length) { const { next, ask } = onRecDecline(goalSettings); persistSettings(next); if (ask) setAskDisableRec(true) }
     }}
     onNothing={() => { commitStart(trainer.built, trainer.bodyEnabled); setTrainer(null) }} />

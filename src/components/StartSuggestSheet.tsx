@@ -9,6 +9,8 @@ import type { Provider } from '../ai/controller'
 import { reviewPreWorkout, type PreWorkoutContext, type TrainerChange } from '../ai/preWorkout'
 import { getCoachAccessRevision } from '../ai/storage'
 import { staggerDelay } from '../lib/motion'
+import ExercisePicker from './ExercisePicker'
+import type { Equipment, Exercise, Muscle } from '../types'
 import '../home/home-widgets.css'
 
 /**
@@ -17,18 +19,23 @@ import '../home/home-widgets.css'
  * - AI가 도착하면 올리기/새 운동 탭이 붙는다. 이미 체크한 건 유지. 같은 운동은 엔진 값이 우선(엔진 단일 권위).
  * - 행 겉면은 숫자·칩까지, AI 이유는 "이유 ›" 상세에만.
  * - AI 실패는 한 줄 안내만(시작 직전이라 재시도 버튼 없음).
+ * - 목록 끝 "직접 추가": 운동 검색(도감 + 새 운동 만들기)으로 고른 운동을 같이 담는다. 추천이 아니라서 "추천 없이 시작"에도 들어간다.
  */
-export interface SheetResult { engine: Record<number, { weight: number; reps?: number }>; ai: TrainerChange[]; aiSelected: Set<number> }
+export interface SheetResult { engine: Record<number, { weight: number; reps?: number }>; ai: TrainerChange[]; aiSelected: Set<number>; added: Exercise[] }
 // changes = 보여줄 것(엔진과 겹치는 수정 제외), original = 적용 승인에 쓰는 원래 배열(Hermes authorizeTrainerApply가 이 배열에 묶여 있다)
 type AIState = { kind: 'pending' } | { kind: 'failed' } | { kind: 'none' } | { kind: 'changes'; changes: TrainerChange[]; original: TrainerChange[] }
 
-export default function StartSuggestSheet({ rows, context, provider = native, exerciseName, onApply, onKeep, onNothing }: {
+export default function StartSuggestSheet({ rows, context, provider = native, exerciseName, catalog, onCreateExercise, onApply, onKeep, onNothing }: {
   rows: StartSuggestionRow[]
   context: PreWorkoutContext
   provider?: Provider
   exerciseName: (id: number) => string
+  /** 직접 추가 검색용 전체 운동 목록 */
+  catalog: Exercise[]
+  /** 검색에 없는 운동을 새로 만든다(운동 화면의 직접 추가와 같은 저장) */
+  onCreateExercise: (draft: { name: string; muscle: Muscle; equipment: Equipment }) => Promise<Exercise>
   onApply: (r: SheetResult) => Promise<void>
-  onKeep: () => void
+  onKeep: (added: Exercise[]) => void
   /** 기본 추천도 없고 AI도 바꿀 게 없을 때 — 시트 없이 바로 시작 */
   onNothing: () => void
 }) {
@@ -40,7 +47,11 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
   const [picked, setPicked] = useState<Set<string>>(() => new Set())
   const [why, setWhy] = useState<{ title: string; name: string; text: string; ai: boolean } | null>(null)
   const [error, setError] = useState(false)
+  const [added, setAdded] = useState<Exercise[]>([])
+  const [picking, setPicking] = useState(false)
   const done = useRef(false)
+  const addedRef = useRef(added) // AI 결과 콜백(마운트 때 클로저)에서 지금 담긴 직접 추가를 본다
+  useEffect(() => { addedRef.current = added }, [added])
 
   useEffect(() => {
     const abort = new AbortController(), revision = getCoachAccessRevision()
@@ -51,10 +62,10 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
       if (r.kind === 'changes') {
         // 엔진 행과 같은 운동의 AI 수정은 엔진 값이 이긴다
         const changes = r.changes.filter((c) => !(c.type === 'update' && rows.some((row) => row.exerciseId === c.exerciseId)))
-        if (!changes.length && !rows.length) { done.current = true; onNothing(); return }
+        if (!changes.length && !rows.length && !addedRef.current.length) { done.current = true; onNothing(); return }
         setAI(changes.length ? { kind: 'changes', changes, original: r.changes } : { kind: 'none' })
         if (changes.some((c) => c.type === 'add') && !changes.some((c) => c.type === 'update') && !rows.length) { setTab('new'); setSwapped(true) }
-      } else if (!rows.length) { done.current = true; onNothing() }
+      } else if (!rows.length && !addedRef.current.length) { done.current = true; onNothing() }
       else setAI({ kind: 'none' })
     }).catch(() => { if (!abort.signal.aborted && !done.current) setAI({ kind: 'failed' }) })
     return () => { abort.abort(); window.removeEventListener('gritset-coach', revoke) }
@@ -72,10 +83,10 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
     const engine: SheetResult['engine'] = {}
     for (const r of rows) if (picked.has(`e${r.exerciseId}`)) engine[r.exerciseId] = { weight: weights[r.exerciseId], reps: reps[r.exerciseId] > 0 ? reps[r.exerciseId] : undefined }
     const aiSelected = new Set(changes.filter((c) => picked.has(`a${c.exerciseId}`)).map((c) => c.exerciseId))
-    try { done.current = true; await onApply({ engine, ai: ai.kind === 'changes' ? ai.original : [], aiSelected }) }
+    try { done.current = true; await onApply({ engine, ai: ai.kind === 'changes' ? ai.original : [], aiSelected, added }) }
     catch { done.current = false; setError(true) }
   }
-  function keep() { if (done.current) return; done.current = true; onKeep() }
+  function keep() { if (done.current) return; done.current = true; onKeep(added) }
 
   const check = (on: boolean, blue?: boolean) => <span className={`ss-ck${on ? ' on' : ''}${blue ? ' blue' : ''}`} aria-hidden="true">{on ? '✓' : ''}</span>
   const whyBtn = (title: string, name: string, text: string, fromAI: boolean) => <button type="button" className="ss-why" onClick={(e) => { e.stopPropagation(); setWhy({ title, name, text, ai: fromAI }) }}>{t('ss.why')} ›</button>
@@ -114,7 +125,19 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
       </div>
     )
   }
-  const count = picked.size
+  const mineRow = (ex: Exercise, i: number) => (
+    <div key={`m${ex.id}`} className="ss-row sel blue arrive" style={{ animationDelay: `${staggerDelay(i)}ms` }}>
+      <div className="ss-top">
+        {check(true, true)}
+        <span className="ss-name">{exName(ex.name)}</span>
+        <span className="ss-pill new">{t('ss.pill.mine')}</span>
+        <button type="button" className="ss-x" aria-label={t('ss.removeMine', { name: exName(ex.name) })} onClick={() => setAdded((a) => a.filter((x) => x.id !== ex.id))}>✕</button>
+      </div>
+    </div>
+  )
+  const addOwn = <button type="button" className="ss-add" onClick={() => setPicking(true)}><span aria-hidden="true">＋</span> {t('ss.addOwn')}</button>
+  const exclude = new Set<number>([...context.entries.map((e) => e.exerciseId), ...addAI.map((c) => c.exerciseId), ...added.map((x) => x.id!)])
+  const count = picked.size + added.length
 
   return (
     <div className="sheet-backdrop">
@@ -135,12 +158,16 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
         <div className="ss-scroll">
           {(!hasTabs || tab === 'up') && <>{rows.map(engineRow)}{upAI.map((c, i) => aiRow(c, rows.length + i))}</>}
           {hasTabs && tab === 'new' && addAI.map(aiRow)}
+          {(!hasTabs || tab === 'new') && <>{added.map(mineRow)}{addOwn}</>}
         </div>
         <div className="ss-foot">
           <button className="primary block" disabled={count === 0} onClick={() => void apply()}>{t('ss.apply', { n: count })}</button>
           <button className="ghost block" style={{ marginTop: 2, color: 'var(--muted)', fontWeight: 700 }} onClick={keep}>{t('suggest.startWithoutRec')}</button>
         </div>
       </div>
+      {picking && <ExercisePicker title={t('ss.addTitle')} catalog={catalog} excludeIds={exclude}
+        onPick={(ex) => { setAdded((a) => [...a, ex]); setPicking(false) }} onClose={() => setPicking(false)}
+        onCreate={async (draft) => { const ex = await onCreateExercise(draft); setAdded((a) => [...a, ex]); setPicking(false) }} />}
       {why && (
         <div className="sheet-backdrop ss-why-back" onClick={() => setWhy(null)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-label={why.title} onClick={(e) => e.stopPropagation()}>

@@ -861,6 +861,10 @@ export const ko = {
   'hw.recent3m': "최근 3개월",
   'hw.prev3m': "그 전 3개월",
   'hw.detail.few': "이 기간엔 기록이 적어 그래프를 그리지 않았어요.",
+  'ss.addOwn': "직접 추가",
+  'ss.addTitle': "운동 직접 추가",
+  'ss.pill.mine': "직접 추가",
+  'ss.removeMine': "{name} 빼기",
 } as const
 
 export type MsgKey = keyof typeof ko
