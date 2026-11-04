@@ -4,6 +4,7 @@ import { makeAgentPrompt, parseAgentReply } from './model'
 import type { AgentContext, AgentReply } from './types'
 import { parseBlueprint, type BlueprintItem } from '../home/blueprint'
 import { makeBlueprintPrompt } from '../home/composePrompt'
+import { makePlanPrompt, parsePlan, type Answers, type Proposal } from '../routineChange/plan'
 type History={role:'user'|'assistant';text:string}[]
 function connectionOK(c:Connection):void {if(!c.supported)throw new Error('UNSUPPORTED');if(!c.connected)throw new Error('NOT_CONNECTED');if(!c.planEnabled)throw new Error('PLAN_REQUIRED');if(!c.account&&!c.registrationId)throw new Error('IDENTITY_REQUIRED')}
 /** Subscription bridge only. No execution, fixture fallback or credentials in JS. */
@@ -24,6 +25,10 @@ export class AgentService {
  composeHome(context:AgentContext,mainExercises:{id:number;name:string}[]):Promise<BlueprintItem[]>{
   const ids=new Set(context.catalog.map(e=>e.id).filter((id):id is number=>typeof id==='number'))
   return this.exec(()=>makeBlueprintPrompt(context,mainExercises),raw=>parseBlueprint(raw,ids))
+ }
+ /** 루틴 변경: 답변을 받아 루틴별 제안(유지·수정·삭제·새 루틴). 실행은 trusted 실행기만. */
+ planRoutines(context:AgentContext,answers:Answers):Promise<Proposal[]>{
+  return this.exec(()=>makePlanPrompt(context,answers),raw=>parsePlan(raw,context,answers))
  }
  cancel():void {this.epoch++;this.rejectPending?.(new Error('CANCELLED'))}
  dispose():void {this.disposed=true;this.cancel()}

@@ -1,0 +1,238 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { listRoutines, listAllSessions, listExercises } from '../repo'
+import type { Routine, RoutineExercise, Session } from '../types'
+import { t } from '../i18n'
+import { exName } from '../data/exerciseNamesEn'
+import { fmtWeight } from '../lib/weight'
+import { appConfirm } from '../lib/dialog'
+import * as nativeProvider from '../lib/chatgptNative'
+import type { Provider } from '../ai/controller'
+import { AgentService } from '../agent/service'
+import { collectAgentContext } from '../agent/facts'
+import { prepareAgentAction, executeAgentAction, cancelAgentAction } from '../agent/actions'
+import { useAIReady } from '../home/useAIReady'
+import { weeks } from '../home/homeData'
+import { diffRoutine, revertRow, toAction, type Answers, type Proposal, type Target } from './plan'
+import './routine-change.css'
+import '../home/home-widgets.css'
+
+type Step = 'q1' | 'q2' | 'q3' | 'qNew' | 'thinking' | 'failed' | 'list' | 'detail' | 'done'
+
+/**
+ * 루틴 변경(목업 05). 사용자가 눌러야 시작한다 — AI가 먼저 점검을 들이밀지 않는다.
+ * 질문(선택지 + 직접 입력) → 루틴별 제안 → 상세 전후 비교(변경 하나씩 빼기) → 삭제 확인 → 적용.
+ * 적용은 Hermes trusted 실행기(미리보기·만료·계정/동의 재확인·삭제=보관 — 운동 기록은 지우지 않는다).
+ */
+export default function RoutineChange({ provider = nativeProvider }: { provider?: Provider }) {
+  const ready = useAIReady(provider)
+  const navigate = useNavigate()
+  const routines = useLiveQuery(listRoutines, [], [] as Routine[])
+  const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
+  const exercises = useLiveQuery(listExercises, [], [])
+  const [step, setStep] = useState<Step>('q1')
+  const [a, setA] = useState<Answers>({ target: 'all', picked: [], notes: [] })
+  const [freeOpen, setFreeOpen] = useState<Record<string, boolean>>({})
+  const [proposals, setProposals] = useState<Proposal[]>([])
+  const [checked, setChecked] = useState<Set<number>>(new Set())
+  const [open, setOpen] = useState<number | null>(null)
+  const [applied, setApplied] = useState(0)
+  const [error, setError] = useState('')
+  const [working, setWorking] = useState(false)
+
+  const name = (id: number) => exName(exercises.find((e) => e.id === id)?.name ?? t('history.exercise.fallback'))
+  const routineName = (id?: number) => routines.find((r) => r.id === id)?.name ?? ''
+  const newbie = sessions.length < 4
+  const perWeek = useMemo(() => Math.round(weeks(sessions, new Date(), 8).reduce((x, w) => x + w.days, 0) / 8), [sessions])
+  const steps: Step[] = ['q1', ...(a.target === 'new' ? [] : ['q2' as Step]), 'q3', ...(newbie ? ['qNew' as Step] : [])]
+  const qIndex = steps.indexOf(step)
+
+  if (!ready) return (
+    <div className="rc">
+      <div className="topbar"><button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/routines')}>‹</button><h1 style={{ margin: 0 }}>{t('rc.title')}</h1></div>
+      <p className="muted">{t('rc.needAI')}</p>
+      <div style={{ display: 'grid', gap: 8 }}><Link className="primary-link" to="/ai-coach">{t('rc.connect')}</Link><Link to="/routines">{t('tabbar.routines')}</Link></div>
+    </div>
+  )
+
+  const set = (patch: Partial<Answers>) => setA((v) => ({ ...v, ...patch }))
+  const note = (i: number, text: string) => setA((v) => { const notes = [...v.notes]; notes[i] = text; return { ...v, notes } })
+  const next = () => { const i = steps.indexOf(step); if (i < steps.length - 1) setStep(steps[i + 1]); else void plan() }
+  const back = () => { const i = steps.indexOf(step); if (i > 0) setStep(steps[i - 1]); else navigate('/routines') }
+
+  async function plan() {
+    if (working) return
+    setWorking(true); setStep('thinking')
+    const service = new AgentService(provider)
+    try {
+      const ctx = await collectAgentContext()
+      const out = await service.planRoutines(ctx, { ...a, notes: a.notes.filter(Boolean) })
+      setProposals(out)
+      setChecked(new Set(out.map((p, i) => (p.operation === 'keep' ? -1 : i)).filter((i) => i >= 0)))
+      setStep('list')
+    } catch { setStep('failed') }
+    finally { setWorking(false); service.dispose() }
+  }
+
+  async function apply() {
+    if (working) return
+    const chosen = proposals.map((p, i) => ({ p, i })).filter(({ p, i }) => checked.has(i) && p.operation !== 'keep')
+    if (!chosen.length) return
+    for (const { p } of chosen.filter(({ p }) => p.operation === 'delete')) {
+      const count = sessions.filter((s) => s.routineId === p.routineId).length
+      if (!(await appConfirm(t('rc.del.title', { name: routineName(p.routineId) }), { message: t('rc.del.msg', { n: count }), confirmText: t('rc.del.cta'), danger: true }))) return
+    }
+    setWorking(true); setError('')
+    let done = 0
+    try {
+      for (const { p } of chosen) {
+        const preview = await prepareAgentAction(toAction(p)!)
+        try { await executeAgentAction(preview.id); done++ } catch (e) { cancelAgentAction(preview.id); throw e }
+      }
+      setApplied(done); setStep('done')
+    } catch { setApplied(done); setError(t('rc.applyFailed')) }
+    finally { setWorking(false) }
+  }
+
+  // ── 질문 화면 공용 ──
+  const head = (closeIcon = false) => (
+    <div className="rc-qhead">
+      <button className="backbtn" aria-label={t(closeIcon ? 'rc.close' : 'common.back')} onClick={closeIcon ? () => navigate('/routines') : back}>{closeIcon ? '✕' : '‹'}</button>
+      {qIndex >= 0 && <div className="rc-prog"><div className="bar"><span style={{ width: `${((qIndex + 1) / steps.length) * 100}%` }} /></div><span className="n">{t('rc.progress', { n: qIndex + 1, total: steps.length })}</span></div>}
+    </div>
+  )
+  const opt = (label: string, sub: string, on: boolean, onClick: () => void) => (
+    <button type="button" className={`rc-opt${on ? ' on' : ''}`} aria-pressed={on} onClick={onClick}><span className="rad" /><span className="ot"><b>{label}</b>{sub && <span>{sub}</span>}</span></button>
+  )
+  const free = (key: string, i: number) => freeOpen[key]
+    ? <div className="rc-free"><input aria-label={t('rc.free')} placeholder={t('rc.freePh')} value={a.notes[i] ?? ''} maxLength={200} onChange={(e) => note(i, e.target.value)} /><p className="hint">{t('rc.freeHint')}</p></div>
+    : <button type="button" className="rc-opt free" onClick={() => setFreeOpen((v) => ({ ...v, [key]: true }))}><span className="rad" /><span className="ot"><b>{t('rc.free')}</b><span>{t('rc.freePh')}</span></span></button>
+  const chips = (list: [string, string][], value: string | string[] | undefined, onPick: (v: string) => void) => (
+    <div className="rc-chips">{list.map(([v, label]) => { const on = Array.isArray(value) ? value.includes(v) : value === v; return <button type="button" key={v} className={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onPick(v)}>{label}</button> })}</div>
+  )
+  const foot = (primary: string, disabled: boolean, onPrimary: () => void, ghost?: string, onGhost?: () => void) => (
+    <div className="rc-foot"><button className="primary block" disabled={disabled} onClick={onPrimary}>{primary}</button>{ghost && <button className="ghost block" style={{ color: 'var(--muted)', fontWeight: 700 }} onClick={onGhost}>{ghost}</button>}</div>
+  )
+  const isLast = qIndex === steps.length - 1
+
+  if (step === 'q1') return (
+    <div className="rc">{head(true)}
+      <h2 className="rc-title">{t('rc.q1')}</h2><p className="rc-sub">{t('rc.q1.sub')}</p>
+      <div className="rc-opts">
+        {opt(t('rc.opt.all'), t('rc.opt.allSub', { n: routines.length }), a.target === 'all', () => set({ target: 'all' }))}
+        {opt(t('rc.opt.pick'), t('rc.opt.pickSub'), a.target === 'pick', () => set({ target: 'pick' }))}
+        {a.target === 'pick' && <div className="rc-picks">{routines.map((r) => { const on = a.picked.includes(r.id!); return <button type="button" key={r.id} className={`rc-pick${on ? ' on' : ''}`} aria-pressed={on} onClick={() => set({ picked: on ? a.picked.filter((x) => x !== r.id) : [...a.picked, r.id!] })}><span className={`ss-ck${on ? ' on blue' : ''}`}>{on ? '✓' : ''}</span><b>{r.name}</b></button> })}</div>}
+        {opt(t('rc.opt.new'), t('rc.opt.newSub'), a.target === 'new', () => set({ target: 'new' as Target }))}
+        {free('q1', 0)}
+      </div>
+      {foot(t('rc.next'), a.target === 'pick' && a.picked.length === 0, next)}
+    </div>
+  )
+  if (step === 'q2') return (
+    <div className="rc">{head()}
+      <h2 className="rc-title">{t('rc.q2')}</h2><p className="rc-sub">{t('rc.q2.sub')}</p>
+      <div className="rc-opts">
+        {opt(t('rc.opt.light'), t('rc.opt.lightSub'), a.degree === 'light', () => set({ degree: 'light' }))}
+        {opt(t('rc.opt.small'), t('rc.opt.smallSub'), a.degree === 'small', () => set({ degree: 'small' }))}
+        {free('q2', 1)}
+      </div>
+      {foot(t('rc.next'), !a.degree && !a.notes[1], next)}
+    </div>
+  )
+  if (step === 'q3') return (
+    <div className="rc">{head()}
+      <h2 className="rc-title">{t('rc.q3')}</h2><p className="rc-sub">{perWeek > 0 ? t('rc.q3.sub', { n: perWeek }) : t('rc.q3.sub0')}</p>
+      {chips([['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5+']], a.perWeek, (v) => set({ perWeek: a.perWeek === v ? undefined : v }))}
+      <h3 className="rc-h3">{t('rc.q3b')}</h3>
+      {chips([['core', t('rc.focus.core')], ['legs', t('rc.focus.legs')], ['shoulder', t('rc.focus.shoulder')], ['arms', t('rc.focus.arms')], ['none', t('rc.focus.none')]], a.focus, (v) => set({ focus: (a.focus ?? []).includes(v) ? (a.focus ?? []).filter((x) => x !== v) : [...(a.focus ?? []), v] }))}
+      {free('q3', 2)}
+      {foot(isLast ? t('rc.getPlan') : t('rc.next'), false, next, t('rc.skip'), next)}
+    </div>
+  )
+  if (step === 'qNew') return (
+    <div className="rc">{head()}
+      <h2 className="rc-title">{t('rc.qGoal')}</h2><p className="rc-sub">{t('rc.q3.sub0')}</p>
+      {chips([['strength', t('rc.goal.strength')], ['size', t('rc.goal.size')], ['fit', t('rc.goal.fit')]], a.goal, (v) => set({ goal: v }))}
+      <h3 className="rc-h3">{t('rc.qMin')}</h3>
+      {chips([['30', '30'], ['45', '45'], ['60', '60'], ['90', '90']], a.minutes, (v) => set({ minutes: v }))}
+      {foot(t('rc.getPlan'), false, next, t('rc.skip'), next)}
+    </div>
+  )
+  if (step === 'thinking') return (
+    <div className="rc">{head(true)}
+      <h2 className="rc-title">{t('rc.thinking')}</h2>
+      <div className="ss-status thinking" role="status"><span className="ss-dots"><i /><i /><i /></span>{t('rc.thinkingSub')}</div>
+      {[0, 1, 2].map((i) => <div key={i} className="hw-skel" style={{ height: 66, marginBottom: 10 }} />)}
+    </div>
+  )
+  if (step === 'failed') return (
+    <div className="rc">{head(true)}
+      <div className="rc-empty"><h2 className="rc-title">{t('rc.failed')}</h2><p className="rc-sub">{t('rc.failedSub')}</p></div>
+      {foot(t('rc.retry'), false, () => void plan(), t('rc.later'), () => navigate('/routines'))}
+    </div>
+  )
+  if (step === 'done') return (
+    <div className="rc">
+      <div className="rc-empty"><h2 className="rc-title">{t('rc.done', { n: applied })}</h2><p className="rc-sub">{t('rc.doneSub')}</p></div>
+      {foot(t('rc.toRoutines'), false, () => navigate('/routines'))}
+    </div>
+  )
+
+  const summary = (p: Proposal) => {
+    if (p.operation === 'keep') return t('rc.sum.keep')
+    if (p.operation === 'delete') return t('rc.sum.delete')
+    const before = routines.find((r) => r.id === p.routineId)?.exercises
+    const n = diffRoutine(before, p.exercises).filter((r) => r.kind !== 'same').length
+    return t('rc.sum.changes', { n })
+  }
+  const pill = (op: Proposal['operation']) => <span className={`rc-pill ${op}`}>{t(`rc.op.${op}` as 'rc.op.keep')}</span>
+
+  if (step === 'detail' && open !== null) {
+    const p = proposals[open], before = routines.find((r) => r.id === p.routineId)
+    const rows = p.operation === 'delete' ? diffRoutine(before?.exercises, []) : diffRoutine(before?.exercises, p.exercises)
+    const fmt = (e?: RoutineExercise) => (e ? `${e.targetSets} × ${e.targetReps} · ${fmtWeight(e.targetWeight)}` : '')
+    const update = (exercisesNext: RoutineExercise[]) => setProposals((list) => list.map((x, i) => (i === open ? { ...x, exercises: exercisesNext } : x)))
+    return (
+      <div className="rc">
+        <div className="rc-qhead"><button className="backbtn" aria-label={t('common.back')} onClick={() => setStep('list')}>‹</button><b className="rc-dtitle">{p.name ?? routineName(p.routineId)}</b>{pill(p.operation)}</div>
+        {p.operation !== 'keep' && <div className="rc-diff">{rows.map((r) => (
+          <div key={`${r.kind}${r.exerciseId}`} className={`rc-dr ${r.kind}`}>
+            <span className="sym">{({ same: '·', chg: '↑', out: '−', in: '+' } as const)[r.kind]}</span>
+            <span className="nm">{name(r.exerciseId)}</span>
+            <span className="val">{r.kind === 'chg' ? <><s>{fmt(r.before)}</s> {fmt(r.after)}</> : fmt(r.after ?? r.before)}</span>
+            {r.kind !== 'same' && p.operation === 'update' && <button type="button" className="rc-x" aria-label={`${t('rc.detail.undo')} · ${name(r.exerciseId)}`} onClick={() => update(revertRow(p.exercises ?? [], r))}>✕</button>}
+          </div>
+        ))}</div>}
+        <section className="hw-ai"><div className="h"><span className="ai-tag">AI</span>{t('rc.detail.why')}</div><p>{p.reason}</p></section>
+        {foot(t('rc.detail.done'), false, () => setStep('list'))}
+      </div>
+    )
+  }
+
+  // 제안 목록
+  const count = [...checked].filter((i) => proposals[i]?.operation !== 'keep').length
+  return (
+    <div className="rc">{head(true)}
+      <h2 className="rc-title">{t('rc.list')}</h2><p className="rc-sub">{t('rc.listSub')}</p>
+      {error && <p className="ss-error" role="alert">{error}</p>}
+      <div className="rc-props">{proposals.map((p, i) => {
+        const keep = p.operation === 'keep', on = checked.has(i)
+        return (
+          <div key={i} className={`rc-prow${on ? ' sel' : ''}${keep ? ' keep' : ''}`} role="button" tabIndex={0} onClick={() => { if (!keep) { setOpen(i); setStep('detail') } }}
+            onKeyDown={(e) => { if (!keep && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpen(i); setStep('detail') } }}>
+            <div className="top">
+              {keep ? <span className="ss-ck" style={{ visibility: 'hidden' }} /> : <button type="button" role="checkbox" aria-checked={on} aria-label={p.name ?? routineName(p.routineId)} className="ss-ckbtn" onClick={(e) => { e.stopPropagation(); setChecked((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n }) }}><span className={`ss-ck${on ? ' on blue' : ''}`}>{on ? '✓' : ''}</span></button>}
+              <span className="nm">{p.name ?? routineName(p.routineId)}</span>
+              {p.operation === 'create' && <span className="ai-tag">AI</span>}
+              {pill(p.operation)}
+              {!keep && <span className="go" aria-hidden="true">›</span>}
+            </div>
+            <div className="sub">{summary(p)}</div>
+          </div>
+        )
+      })}</div>
+      {foot(t('rc.applyN', { n: count }), count === 0 || working, () => void apply(), t('rc.keepAll'), () => navigate('/routines'))}
+    </div>
+  )
+}

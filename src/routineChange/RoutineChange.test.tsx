@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { db } from '../db'
+import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } from '../repo'
+import RoutineChange from './RoutineChange'
+
+const m = vi.hoisted(() => ({ plan: vi.fn(), prepare: vi.fn(), execute: vi.fn(), cancel: vi.fn(), confirm: vi.fn() }))
+vi.mock('../home/useAIReady', () => ({ useAIReady: () => true }))
+vi.mock('../agent/facts', () => ({ collectAgentContext: async () => ({ date: '2026-11-04', facts: [], catalog: [], routines: [], sessions: [], consultation: [] }) }))
+vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; dispose() {} } }))
+vi.mock('../agent/actions', () => ({ prepareAgentAction: m.prepare, executeAgentAction: m.execute, cancelAgentAction: m.cancel }))
+vi.mock('../lib/dialog', () => ({ appConfirm: m.confirm }))
+
+let a: number, b: number, e1: number, e2: number, e3: number
+beforeEach(async () => {
+  cleanup(); localStorage.clear(); await db.delete(); await db.open(); await ensureSettings(); await ensureDefaultExercises()
+  const ex = await listExercises(); [e1, e2, e3] = [ex[0].id!, ex[1].id!, ex[2].id!]
+  const re = (exerciseId: number) => ({ exerciseId, targetWeight: 50, targetReps: 8, targetSets: 3, restSeconds: 90 })
+  a = await saveRoutine({ name: 'Upper A', order: 0, exercises: [re(e1), re(e2)] })
+  b = await saveRoutine({ name: 'Lower B', order: 1, exercises: [re(e3)] })
+  Object.values(m).forEach((f) => f.mockReset())
+  m.prepare.mockImplementation(async (action: unknown) => ({ id: JSON.stringify(action) }))
+  m.execute.mockResolvedValue(1)
+  m.confirm.mockResolvedValue(true)
+})
+afterEach(cleanup)
+const mount = () => render(<MemoryRouter><RoutineChange /></MemoryRouter>)
+async function answer() {
+  mount()
+  expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
+  fireEvent.click(screen.getByRole('button', { name: /전체를 조금씩|A little everywhere/ }))
+  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^(4)$/ }))
+  fireEvent.click(screen.getByRole('button', { name: /제안 받기|Get suggestions|다음|Next/ }))
+  // 기록이 적은 사용자(이 테스트 DB)는 목표·시간 질문이 하나 더 있다
+  const more = screen.queryByText(/주로 어떤 걸 원해요|What are you after/)
+  if (more) fireEvent.click(screen.getByRole('button', { name: /제안 받기|Get suggestions/ }))
+}
+
+it('asks questions, then shows per-routine proposals; detail lets the user undo one change', async () => {
+  const re = (exerciseId: number, w = 50) => ({ exerciseId, targetWeight: w, targetReps: 8, targetSets: 3, restSeconds: 90 })
+  m.plan.mockImplementation(async () => [
+    { operation: 'update', routineId: a, name: 'Upper A', exercises: [re(e1, 52.5), re(e3)], reason: 'reason-a' },
+    { operation: 'keep', routineId: b, reason: 'reason-b' },
+  ])
+  await answer()
+  await waitFor(() => expect(m.plan).toHaveBeenCalled())
+  expect(m.plan.mock.calls[0][1]).toMatchObject({ target: 'all', degree: 'light', perWeek: '4' })
+  expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+  expect(screen.queryByText('reason-a')).not.toBeInTheDocument() // 이유는 상세에만
+  fireEvent.click(screen.getByText('Upper A'))
+  expect(await screen.findByText('reason-a')).toBeInTheDocument()
+  const undo = screen.getAllByRole('button', { name: /이 변경 빼기|Undo this change/ })
+  expect(undo).toHaveLength(3) // 변화·빠짐·들어옴
+  fireEvent.click(undo[2]) // 들어온 운동(e3) 빼기
+  fireEvent.click(screen.getAllByRole('button', { name: /이 변경 빼기|Undo this change/ })[1]) // 빠진 운동(e2) 되살리기
+  fireEvent.click(screen.getByRole('button', { name: /이대로 둘게요|Looks good/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /체크한 1개 적용|Apply 1 checked/ }))
+  await waitFor(() => expect(m.execute).toHaveBeenCalledTimes(1))
+  const action = m.prepare.mock.calls[0][0] as { exercises: { exerciseId: number }[] }
+  expect(action.exercises.map((x) => x.exerciseId)).toEqual([e1, e2]) // e3는 뺐고 e2는 되살아남
+  expect(await screen.findByText(/루틴 1개를 바꿨어요|Changed 1 routines/)).toBeInTheDocument()
+})
+
+it('asks for confirmation before archiving and stops when cancelled', async () => {
+  m.plan.mockResolvedValue([{ operation: 'delete', routineId: b, reason: 'split it' }])
+  m.confirm.mockResolvedValue(false)
+  await answer()
+  fireEvent.click(await screen.findByRole('button', { name: /체크한 1개 적용|Apply 1 checked/ }))
+  await waitFor(() => expect(m.confirm).toHaveBeenCalled())
+  expect(String(m.confirm.mock.calls[0][0])).toContain('Lower B')
+  expect(m.prepare).not.toHaveBeenCalled()
+})
+
+it('shows a retry screen when AI fails and keeps the answers', async () => {
+  m.plan.mockRejectedValueOnce(new Error('TIMEOUT')).mockResolvedValueOnce([{ operation: 'keep', routineId: a, reason: 'fine' }])
+  await answer()
+  fireEvent.click(await screen.findByRole('button', { name: /다시 시도|Try again/ }))
+  await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(2))
+  expect(m.plan.mock.calls[1][1]).toMatchObject({ degree: 'light', perWeek: '4' })
+})
