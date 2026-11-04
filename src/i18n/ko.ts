@@ -786,7 +786,6 @@ export const ko = {
   'rc.del.cta': "지우고 적용",
   'rc.done': "루틴 {n}개를 바꿨어요",
   'rc.doneSub': "운동 기록은 그대로예요.",
-  'rc.toRoutines': "루틴으로",
   'rc.failed': "제안을 만들지 못했어요",
   'rc.failedSub': "인터넷 연결을 확인하고 다시 시도해 주세요. 고른 답은 그대로 남아 있어요.",
   'rc.retry': "다시 시도",
@@ -847,6 +846,8 @@ export const ko = {
   'aiSet.resetQ': "홈 배치를 처음으로 돌릴까요?",
   'aiSet.resetMsg': "고정·숨긴 카드가 풀리고 기본 카드 세 개로 돌아가요. 운동 기록은 그대로예요.",
   'aiSet.resetCta': "처음으로",
+  'rc.fx.new': "새로",
+  'rc.fx.updated': "수정됨",
 } as const
 
 export type MsgKey = keyof typeof ko

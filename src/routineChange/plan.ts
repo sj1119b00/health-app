@@ -105,3 +105,6 @@ export function makePlanPrompt(context: AgentContext, answers: Answers): string 
   if (prompt.length > 100000) throw new Error('CONTEXT_TOO_LARGE')
   return prompt
 }
+
+/** 루틴 변경 적용 직후 루틴 목록으로 넘기는 변화 요약(목업 08 ④ 모션용). prev = 적용 전 목록 순서. */
+export type RoutineFx = { n: number; prev: { id: number; name: string; n: number }[]; updated: number[]; deleted: number[] }

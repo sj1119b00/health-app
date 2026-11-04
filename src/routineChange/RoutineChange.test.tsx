@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } from '../repo'
 import RoutineChange from './RoutineChange'
@@ -28,7 +28,9 @@ beforeEach(async () => {
   m.confirm.mockResolvedValue(true)
 })
 afterEach(cleanup)
-const mount = () => render(<MemoryRouter><RoutineChange /></MemoryRouter>)
+// 적용 후엔 루틴 목록으로 변화 요약(state.rcApplied)을 들고 돌아간다
+function Landing() { return <p>landed:{JSON.stringify((useLocation().state as { rcApplied?: unknown } | null)?.rcApplied ?? null)}</p> }
+const mount = () => render(<MemoryRouter initialEntries={['/ai-routines']}><Routes><Route path="/ai-routines" element={<RoutineChange />} /><Route path="/routines" element={<Landing />} /></Routes></MemoryRouter>)
 async function answer() {
   mount()
   expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
@@ -64,7 +66,9 @@ it('asks questions, then shows per-routine proposals; detail lets the user undo 
   await waitFor(() => expect(m.execute).toHaveBeenCalledTimes(1))
   const action = m.prepare.mock.calls[0][0] as { exercises: { exerciseId: number }[] }
   expect(action.exercises.map((x) => x.exerciseId)).toEqual([e1, e2]) // e3는 뺐고 e2는 되살아남
-  expect(await screen.findByText(/루틴 1개를 바꿨어요|Changed 1 routines/)).toBeInTheDocument()
+  const landed = JSON.parse((await screen.findByText(/^landed:/)).textContent!.slice(7))
+  expect(landed).toMatchObject({ n: 1, updated: [a], deleted: [] })
+  expect(landed.prev.map((r: { name: string }) => r.name)).toEqual(['Upper A', 'Lower B'])
 })
 
 it('asks for confirmation before archiving and stops when cancelled', async () => {

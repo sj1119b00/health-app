@@ -8,6 +8,7 @@ import * as native from '../lib/chatgptNative'
 import type { Provider } from '../ai/controller'
 import { reviewPreWorkout, type PreWorkoutContext, type TrainerChange } from '../ai/preWorkout'
 import { getCoachAccessRevision } from '../ai/storage'
+import { staggerDelay } from '../lib/motion'
 import '../home/home-widgets.css'
 
 /**
@@ -33,6 +34,7 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
 }) {
   const [ai, setAI] = useState<AIState>({ kind: 'pending' })
   const [tab, setTab] = useState<'up' | 'new'>('up')
+  const [swapped, setSwapped] = useState(false) // 탭이 한 번이라도 바뀌면 기본 추천 행도 교체 모션을 받는다
   const [weights, setWeights] = useState<Record<number, number>>(() => Object.fromEntries(rows.map((r) => [r.exerciseId, r.suggestedWeight])))
   const [reps, setReps] = useState<Record<number, number>>(() => Object.fromEntries(rows.filter((r) => r.targetReps != null).map((r) => [r.exerciseId, r.targetReps!])))
   const [picked, setPicked] = useState<Set<string>>(() => new Set())
@@ -51,7 +53,7 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
         const changes = r.changes.filter((c) => !(c.type === 'update' && rows.some((row) => row.exerciseId === c.exerciseId)))
         if (!changes.length && !rows.length) { done.current = true; onNothing(); return }
         setAI(changes.length ? { kind: 'changes', changes, original: r.changes } : { kind: 'none' })
-        if (changes.some((c) => c.type === 'add') && !changes.some((c) => c.type === 'update') && !rows.length) setTab('new')
+        if (changes.some((c) => c.type === 'add') && !changes.some((c) => c.type === 'update') && !rows.length) { setTab('new'); setSwapped(true) }
       } else if (!rows.length) { done.current = true; onNothing() }
       else setAI({ kind: 'none' })
     }).catch(() => { if (!abort.signal.aborted && !done.current) setAI({ kind: 'failed' }) })
@@ -79,10 +81,10 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
   const whyBtn = (title: string, name: string, text: string, fromAI: boolean) => <button type="button" className="ss-why" onClick={(e) => { e.stopPropagation(); setWhy({ title, name, text, ai: fromAI }) }}>{t('ss.why')} ›</button>
   const sets = (c: TrainerChange) => `${fmtWeight(c.targets[0].weight)} × ${c.targets[0].reps}${c.targets.length > 1 ? ` · ${tn('unit.setsN', c.targets.length)}` : ''}`
 
-  const engineRow = (r: StartSuggestionRow) => {
+  const engineRow = (r: StartSuggestionRow, i: number) => {
     const k = `e${r.exerciseId}`, on = picked.has(k)
     return (
-      <div key={k} className={`ss-row${on ? ' sel' : ''}`}>
+      <div key={k} className={`ss-row${on ? ' sel' : ''}${swapped ? ' arrive' : ''}`} style={{ animationDelay: `${staggerDelay(i)}ms` }}>
         <div className="ss-top">
           <button type="button" role="checkbox" aria-checked={on} aria-label={t('suggest.aria.apply', { name: exName(r.name) })} className="ss-ckbtn" onClick={() => toggle(k)}>{check(on)}</button>
           <span className="ss-name">{exName(r.name)}</span>
@@ -98,10 +100,10 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
       </div>
     )
   }
-  const aiRow = (c: TrainerChange) => {
+  const aiRow = (c: TrainerChange, i: number) => {
     const k = `a${c.exerciseId}`, on = picked.has(k), isNew = c.type === 'add', name = exerciseName(c.exerciseId)
     return (
-      <div key={k} className={`ss-row${on ? ' sel blue' : ''}`}>
+      <div key={k} className={`ss-row arrive${on ? ' sel blue' : ''}`} style={{ animationDelay: `${staggerDelay(i)}ms` }}>
         <div className="ss-top">
           <button type="button" role="checkbox" aria-checked={on} aria-label={name} className="ss-ckbtn" onClick={() => toggle(k)}>{check(on, isNew)}</button>
           <span className="ss-name">{name}</span>
@@ -125,12 +127,13 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
         {error && <p className="ss-error" role="alert">{t('ss.applyFailed')}</p>}
         {hasTabs && (
           <div className="ss-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'up'} className={tab === 'up' ? 'on' : ''} onClick={() => setTab('up')}>{t('ss.tab.up')} <span className="n">{rows.length + upAI.length}</span></button>
-            <button role="tab" aria-selected={tab === 'new'} className={tab === 'new' ? 'on' : ''} onClick={() => setTab('new')}>{t('ss.tab.new')} <span className="n">{addAI.length}</span></button>
+            <span className={`ss-ind${tab === 'new' ? ' new' : ''}`} aria-hidden="true" />
+            <button role="tab" aria-selected={tab === 'up'} className={tab === 'up' ? 'on' : ''} onClick={() => { setTab('up'); setSwapped(true) }}>{t('ss.tab.up')} <span className="n">{rows.length + upAI.length}</span></button>
+            <button role="tab" aria-selected={tab === 'new'} className={tab === 'new' ? 'on' : ''} onClick={() => { setTab('new'); setSwapped(true) }}>{t('ss.tab.new')} <span className="n">{addAI.length}</span></button>
           </div>
         )}
         <div className="ss-scroll">
-          {(!hasTabs || tab === 'up') && <>{rows.map(engineRow)}{upAI.map(aiRow)}</>}
+          {(!hasTabs || tab === 'up') && <>{rows.map(engineRow)}{upAI.map((c, i) => aiRow(c, rows.length + i))}</>}
           {hasTabs && tab === 'new' && addAI.map(aiRow)}
         </div>
         <div className="ss-foot">

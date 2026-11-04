@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { t } from '../i18n'
 import { shortMonthDay } from '../lib/dateFmt'
@@ -10,6 +10,8 @@ import { DEFAULT_BLUEPRINT, itemKey, mergeLayout, shouldRecompose, toggleKey, ty
 import { loadLayout, saveLayout, LAYOUT_EVENT, isLayoutSeen, markLayoutSeen } from './layoutStore'
 import { WIDGET_DEFS, renderable, type HomeData } from './widgets'
 import { mainExercises } from './homeData'
+import { CountUpContext } from './countUp'
+import { exit, measure, playFlip, type Rects } from '../lib/motion'
 import './home-widgets.css'
 
 const Dots = () => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7" fill="currentColor" /><circle cx="12" cy="12" r="1.7" fill="currentColor" /><circle cx="18.5" cy="12" r="1.7" fill="currentColor" /></svg>
@@ -21,7 +23,7 @@ const EYE_OFF = 'M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 8.5 4.3 9.5 6-.5.8-1
 export function WidgetCard({ item, data, pinned, onMenu, onOpen, menuOpen, hideHead }: { item: BlueprintItem; data: HomeData; pinned?: boolean; onMenu?: () => void; onOpen?: () => void; menuOpen?: boolean; hideHead?: boolean }) {
   const def = WIDGET_DEFS[item.type]
   return (
-    <article className={`hw-card ${item.size}${menuOpen ? ' lifted' : ''}`} data-key={itemKey(item)} onClick={onOpen} role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined}
+    <article className={`hw-card ${item.size}${menuOpen ? ' lifted' : ''}`} data-key={itemKey(item)} data-still={pinned ? '' : undefined} onClick={onOpen} role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined}
       onKeyDown={(e) => { if (onOpen && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
       {!hideHead && <div className="hw-head">
         {pinned && <span className="hw-pin" aria-label={t('hw.pinned')}>{icon(PIN, 13)}</span>}
@@ -43,15 +45,49 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
   const [composing, setComposing] = useState(false)
   const [menu, setMenu] = useState<BlueprintItem | null>(null)
   const [showHidden, setShowHidden] = useState(false)
-  const [fresh] = useState(() => { const l = loadLayout(); return !!l && !isLayoutSeen(l.composedAt) })
+  // 모션(목업 08 ①②⑤): 새 배치가 처음 보이는 순간에만 등장·카운트업. 평소 홈을 열 땐 움직이지 않는다.
+  const [play, setPlay] = useState<string | null>(() => { const l = loadLayout(); return l && !isLayoutSeen(l.composedAt) ? l.composedAt : null })
+  const fresh = !!layout && play === layout.composedAt
   const tried = useRef(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const before = useRef<Rects | null>(null)
+  const exiting = useRef<HTMLElement[]>([])
+  const shownAt = useRef(layout?.composedAt)
 
   useEffect(() => {
-    const sync = () => setLayout(loadLayout())
-    window.addEventListener(LAYOUT_EVENT, sync)
-    return () => window.removeEventListener(LAYOUT_EVENT, sync)
+    let alive = true
+    // 빠지는 카드는 먼저 작아지며 사라지고 → 위치를 재 둔 뒤 새 배치를 그린다(남는 카드는 아래 layout effect에서 새 자리로 이동)
+    const sync = async () => {
+      const next = loadLayout(), root = rootRef.current
+      if (root) {
+        const keep = new Set((next?.items ?? []).filter((it) => !(next?.hidden ?? []).includes(itemKey(it))).map(itemKey))
+        exiting.current = [...root.querySelectorAll<HTMLElement>('.hw-grid > [data-key]')].filter((el) => !keep.has(el.dataset.key!))
+        await Promise.all(exiting.current.map((el) => exit(el)))
+        if (!alive) return
+        before.current = measure(root)
+      }
+      if (next && next.composedAt !== shownAt.current) setPlay(next.composedAt)
+      setLayout(next)
+    }
+    const onEvent = () => { void sync() }
+    window.addEventListener(LAYOUT_EVENT, onEvent)
+    return () => { alive = false; window.removeEventListener(LAYOUT_EVENT, onEvent) }
   }, [])
   useEffect(() => { if (layout) markLayoutSeen(layout.composedAt) }, [layout])
+  useLayoutEffect(() => {
+    shownAt.current = layout?.composedAt
+    // 사라짐 모션 뒤에도 남은 카드(기본 배치로 돌아간 경우 등)는 다시 보이게
+    exiting.current.forEach((el) => { if (el.isConnected) el.getAnimations?.().forEach((a) => a.cancel()) })
+    exiting.current = []
+    if (rootRef.current && before.current) playFlip(rootRef.current, before.current)
+    before.current = null
+  }, [layout])
+  const entered = useRef(false)
+  useLayoutEffect(() => {
+    if (!play || !data.loaded || entered.current || !rootRef.current) return
+    entered.current = true
+    playFlip(rootRef.current, new Map()) // 새 배치를 처음 여는 순간: 고정 카드 빼고 읽기 순서대로 내려앉기
+  }, [play, data.loaded])
 
   const lastWorkoutAt = data.sessions.reduce<string | undefined>((a, s) => (!a || s.date > a ? s.date : a), undefined)
   useEffect(() => {
@@ -72,6 +108,7 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
   const hidden = layout?.hidden ?? [], pinned = layout?.pinned ?? []
   let items = renderable((layout?.items ?? []).filter((it) => !hidden.includes(itemKey(it))), data)
   if (items.length < 3) items = renderable(DEFAULT_BLUEPRINT, data)
+  if (data.loaded === false) items = []
   const hiddenItems = (layout?.items ?? []).filter((it) => hidden.includes(itemKey(it)))
   const editable = !!layout
 
@@ -82,16 +119,20 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
         {composing ? <span className="hw-stamp">{t('hw.zone.composing')}</span>
           : layout && <span className={`hw-stamp${fresh ? ' new' : ''}`}>{t('hw.zone.stamp', { date: shortMonthDay(layout.composedAt.slice(0, 10)) })}</span>}
       </div>
-      <div className={`hw-grid${fresh ? ' hw-animate' : ''}`}>
+      <div ref={rootRef} className="hw-flip">
+      <CountUpContext.Provider value={fresh}>
+      <div key={layout?.composedAt ?? 'none'} className={`hw-grid${fresh ? ' hw-animate' : ''}`}>
         {items.map((it) => (
           <WidgetCard key={itemKey(it)} item={it} data={data} pinned={pinned.includes(itemKey(it))} menuOpen={menu === it}
             onMenu={editable ? () => setMenu(it) : undefined}
             onOpen={() => navigate(`/home/card/${encodeURIComponent(itemKey(it))}`)} />
         ))}
       </div>
+      </CountUpContext.Provider>
       {hiddenItems.length > 0 && (
-        <button className="hw-hidden-row" onClick={() => setShowHidden(true)}>{icon(EYE_OFF, 16)} {t('hw.hidden.row', { n: hiddenItems.length })}</button>
+        <button className="hw-hidden-row" data-key="__hidden" onClick={() => setShowHidden(true)}>{icon(EYE_OFF, 16)} {t('hw.hidden.row', { n: hiddenItems.length })}</button>
       )}
+      </div>
 
       {menu && (
         <div className="sheet-backdrop" onClick={() => setMenu(null)}>

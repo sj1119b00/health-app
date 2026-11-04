@@ -790,7 +790,6 @@ export const en: Record<MsgKey, Entry> = {
   'rc.del.cta': "Delete and apply",
   'rc.done': "Changed {n} routines",
   'rc.doneSub': "Your workout history is unchanged.",
-  'rc.toRoutines': "Go to routines",
   'rc.failed': "Couldn’t make suggestions",
   'rc.failedSub': "Check your connection and try again. Your answers are kept.",
   'rc.retry': "Try again",
@@ -851,4 +850,6 @@ export const en: Record<MsgKey, Entry> = {
   'aiSet.resetQ': "Reset your home layout?",
   'aiSet.resetMsg': "Pinned and hidden cards are cleared and the home goes back to three default cards. Your workouts stay.",
   'aiSet.resetCta': "Reset",
+  'rc.fx.new': "New",
+  'rc.fx.updated': "Updated",
 }

@@ -14,11 +14,11 @@ import { collectAgentContext } from '../agent/facts'
 import { prepareAgentAction, executeAgentAction, cancelAgentAction } from '../agent/actions'
 import { useAIReady } from '../home/useAIReady'
 import { weeks } from '../home/homeData'
-import { diffRoutine, revertRow, toAction, type Answers, type Proposal, type Target } from './plan'
+import { diffRoutine, revertRow, toAction, type Answers, type Proposal, type RoutineFx, type Target } from './plan'
 import './routine-change.css'
 import '../home/home-widgets.css'
 
-type Step = 'q1' | 'q2' | 'q3' | 'qNew' | 'thinking' | 'failed' | 'list' | 'detail' | 'done'
+type Step = 'q1' | 'q2' | 'q3' | 'qNew' | 'thinking' | 'failed' | 'list' | 'detail'
 
 /**
  * 루틴 변경(목업 05). 사용자가 눌러야 시작한다 — AI가 먼저 점검을 들이밀지 않는다.
@@ -37,7 +37,6 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const [proposals, setProposals] = useState<Proposal[]>([])
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [open, setOpen] = useState<number | null>(null)
-  const [applied, setApplied] = useState(0)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
 
@@ -84,14 +83,17 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       if (!(await appConfirm(t('rc.del.title', { name: routineName(p.routineId) }), { message: t('rc.del.msg', { n: count }), confirmText: t('rc.del.cta'), danger: true }))) return
     }
     setWorking(true); setError('')
+    // 적용 직후 루틴 목록에서 보여줄 변화(목업 08 ④): 지운 루틴은 잠깐 남았다 사라지고, 바뀐·새 루틴엔 칩
+    const prev = routines.map((r) => ({ id: r.id!, name: r.name, n: r.exercises.length }))
     let done = 0
     try {
       for (const { p } of chosen) {
         const preview = await prepareAgentAction(toAction(p)!)
         try { await executeAgentAction(preview.id); done++ } catch (e) { cancelAgentAction(preview.id); throw e }
       }
-      setApplied(done); setStep('done')
-    } catch { setApplied(done); setError(t('rc.applyFailed')) }
+      const applied: RoutineFx = { n: done, prev, updated: chosen.flatMap(({ p }) => (p.operation === 'update' && p.routineId !== undefined ? [p.routineId] : [])), deleted: chosen.flatMap(({ p }) => (p.operation === 'delete' && p.routineId !== undefined ? [p.routineId] : [])) }
+      navigate('/routines', { state: { rcApplied: applied } })
+    } catch { setError(t('rc.applyFailed')) }
     finally { setWorking(false) }
   }
 
@@ -170,12 +172,6 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     <div className="rc">{head(true)}
       <div className="rc-empty"><h2 className="rc-title">{t('rc.failed')}</h2><p className="rc-sub">{t('rc.failedSub')}</p></div>
       {foot(t('rc.retry'), false, () => void plan(), t('rc.later'), () => navigate('/routines'))}
-    </div>
-  )
-  if (step === 'done') return (
-    <div className="rc">
-      <div className="rc-empty"><h2 className="rc-title">{t('rc.done', { n: applied })}</h2><p className="rc-sub">{t('rc.doneSub')}</p></div>
-      {foot(t('rc.toRoutines'), false, () => navigate('/routines'))}
     </div>
   )
 

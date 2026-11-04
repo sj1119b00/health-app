@@ -16,6 +16,8 @@ import { C, PART_RAMP, linePath } from './chartMath'
  * 차트 규칙: 4점 미만 시계열은 숫자만, 계열 최대 3개(실선·점선 + 끝 라벨), 현재 막대만 accent.
  */
 export interface HomeData {
+  /** 기록 DB를 다 읽었나 — 읽기 전엔 카드를 그리지 않는다(기본 배치가 잠깐 비치거나 등장 모션이 빈 화면에서 끝나지 않게) */
+  loaded?: boolean
   sessions: Session[]
   exercises: Exercise[]
   body: BodyMetric[]

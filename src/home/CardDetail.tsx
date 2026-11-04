@@ -6,6 +6,7 @@ import { loadLayout } from './layoutStore'
 import { WIDGET_DEFS } from './widgets'
 import { WidgetCard } from './HomeGrid'
 import { useHomeData } from './useHomeData'
+import { CountUpContext } from './countUp'
 import './home-widgets.css'
 
 /**
@@ -29,7 +30,7 @@ export default function CardDetail() {
         <button className="backbtn" onClick={() => navigate(-1)} aria-label={t('common.back')}>‹</button>
         <h1 style={{ margin: 0, fontSize: '1.3rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{WIDGET_DEFS[item.type].title(item, data)}</h1>
       </div>
-      <div className="hw-grid hw-animate" style={{ gridTemplateColumns: '1fr' }}>{drawable && <WidgetCard item={big} data={data} hideHead />}</div>
+      <div className="hw-grid hw-animate" style={{ gridTemplateColumns: '1fr' }}>{drawable && <CountUpContext.Provider value><WidgetCard item={big} data={data} hideHead /></CountUpContext.Provider>}</div>
       {item.analysis && (
         <section className="hw-ai" aria-label={t('hw.detail.ai')}>
           <div className="h"><span className="ai-tag">AI</span>{t('hw.detail.ai')}</div>

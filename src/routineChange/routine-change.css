@@ -70,3 +70,14 @@
 .fh-row .m b { display: block; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fh-row .m > span { display: block; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fh-tag { display: inline; font-size: 10.5px; font-weight: 700; color: var(--slate-600); background: var(--surface-50); border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 1px; }
+/* 루틴 변경 적용 직후 토스트 — 아래에서 올라와 2.4초 뒤 내려간다(목업 08 ④) */
+.rc-toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); z-index: 40; width: min(440px, calc(100% - 32px)); transform: translateX(-50%); display: grid; gap: 2px; padding: 13px 16px; border-radius: 14px; background: var(--ink); color: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, .22); animation: rcToastIn .28s cubic-bezier(.22, .61, .36, 1) both, rcToastOut .28s cubic-bezier(.4, 0, 1, 1) 2.6s forwards; }
+.rc-toast b { font-size: 14px; font-weight: 800; }
+.rc-toast span { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, .72); }
+@keyframes rcToastIn { from { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes rcToastOut { to { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes rcFade { from { opacity: 0; } }
+@keyframes rcFadeOut { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .rc-toast { animation: rcFade .15s both, rcFadeOut .15s 2.6s forwards; }
+}
