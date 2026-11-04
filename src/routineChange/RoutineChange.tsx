@@ -58,8 +58,11 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const routineName = (id?: number) => routines.find((r) => r.id === id)?.name ?? ''
   const newbie = sessions.length < 4
   const perWeek = useMemo(() => usualDaysPerWeek(sessions, new Date()), [sessions])
+  // 생각 중 화면 요약: 기록이 몇 주치인지, 답한 질문 수
+  const answered = [a.target, a.degree, a.perWeek, a.focus?.length ? 'f' : undefined, a.goal, a.minutes, ...a.notes.filter(Boolean)].filter(Boolean).length
   const steps: Step[] = ['q1', ...(a.target === 'new' ? [] : ['q2' as Step]), 'q3', ...(newbie ? ['qNew' as Step] : [])]
   const [outcome, setOutcome] = useState<'list' | 'failed' | null>(null)
+  const [logWeeks, setLogWeeks] = useState(0) // 생각 중 화면 요약: 기록이 몇 주치인지(요청할 때 계산)
   // 기록에 남은 단계가 지금 화면 상태와 맞지 않으면(새로고침·결과 없음) 처음 질문으로
   const step: Step = (navStep === 'list' || navStep === 'detail') && !proposals.length ? 'q1'
     : navStep === 'detail' && open === null ? 'list'
@@ -93,6 +96,9 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
 
   async function plan(retry = false) {
     if (working) return
+    // 기록 기간(첫 기록 ~ 마지막 기록)을 주 단위로
+    const times = sessions.map((s) => Date.parse(s.date)).filter(Number.isFinite)
+    setLogWeeks(times.length ? Math.max(1, Math.ceil((Math.max(...times) - Math.min(...times) + 86400000) / (7 * 86400000))) : 0)
     setWorking(true); setOutcome(null); setStep('thinking', retry) // 다시 시도는 실패 화면 자리에서
     const service = new AgentService(provider)
     try {
@@ -194,9 +200,11 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   )
   if (step === 'thinking') return (
     <div className="rc">{head(true)}
-      <h2 className="rc-title">{t('rc.thinking')}</h2>
-      <div className="ss-status thinking" role="status"><span className="ss-dots"><i /><i /><i /></span>{t('rc.thinkingSub')}</div>
+      {/* 목업 05 "AI 생각 중": 몇 개를 보는지 + 근거 요약, 스켈레톤 행, 안내 */}
+      <h2 className="rc-title">{a.target === 'new' ? t('rc.thinking') : t('rc.thinkingN', { n: a.target === 'pick' ? a.picked.length : routines.length })}</h2>
+      <div className="ss-status thinking" role="status"><span className="ss-dots"><i /><i /><i /></span>{t('rc.thinkingMeta', { w: logWeeks, a: answered })}</div>
       {[0, 1, 2].map((i) => <div key={i} className="hw-skel" style={{ height: 66, marginBottom: 10 }} />)}
+      <p className="small-muted" style={{ textAlign: 'center', marginTop: 4 }}>{t('rc.thinkingSub')}</p>
     </div>
   )
   if (step === 'failed') return (
@@ -209,9 +217,13 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const summary = (p: Proposal) => {
     if (p.operation === 'keep') return t('rc.sum.keep')
     if (p.operation === 'delete') return t('rc.sum.delete')
-    const before = routines.find((r) => r.id === p.routineId)?.exercises
-    const n = diffRoutine(before, p.exercises).filter((r) => r.kind !== 'same').length
-    return t('rc.sum.changes', { n })
+    if (p.operation === 'create') return t('rc.sum.create', { n: p.exercises?.length ?? 0, sets: (p.exercises ?? []).reduce((x, e) => x + e.targetSets, 0) })
+    // 목업 05: "운동 1개 교체 · 무게 조정 2"처럼 무엇이 바뀌는지
+    const rows = diffRoutine(routines.find((r) => r.id === p.routineId)?.exercises, p.exercises)
+    const ins = rows.filter((r) => r.kind === 'in').length, outs = rows.filter((r) => r.kind === 'out').length, chg = rows.filter((r) => r.kind === 'chg').length
+    const swap = Math.min(ins, outs)
+    const parts = [swap && t('rc.sum.swap', { n: swap }), ins - swap && t('rc.sum.add', { n: ins - swap }), outs - swap && t('rc.sum.remove', { n: outs - swap }), chg && t('rc.sum.adjust', { n: chg })].filter(Boolean)
+    return parts.length ? parts.join(' · ') : t('rc.sum.keep')
   }
   const pill = (op: Proposal['operation']) => <span className={`rc-pill ${op}`}>{t(`rc.op.${op}` as 'rc.op.keep')}</span>
 

@@ -23,7 +23,7 @@ it('AI sheet shows the change unchecked with an AI tag; applying changes only to
  vi.mocked(native.requestChatGPT).mockImplementation(async () => JSON.stringify({ kind: 'changes', changes: [{ type: 'update', exerciseId: eid, targets: [{ weight: 22.5, reps: 8 }], reason: 'Recent performance' }] }))
  renderSelected(); expect(await screen.findByText('오늘 운동 제안')).toBeInTheDocument()
  const box = await screen.findByRole('checkbox'); expect(box).toHaveAttribute('aria-checked', 'false')
- expect(screen.getByText(/22.5kg × 8/)).toBeInTheDocument(); expect(screen.getByText('AI')).toBeInTheDocument()
+ expect(screen.getByText('20kg')).toHaveClass('ss-was'); expect(screen.getByText('22.5kg')).toHaveClass('ss-new'); expect(screen.getByText(/목표 8회|Target 8/)).toBeInTheDocument(); // 목업 04: 원래 값 → 새 값 expect(screen.getByText('AI')).toBeInTheDocument()
  expect(screen.queryByText('Recent performance')).not.toBeInTheDocument() // 이유는 상세에만
  fireEvent.click(box); fireEvent.click(screen.getByText('선택한 1개 적용하고 시작'))
  await waitFor(() => expect(loadActiveWorkout()?.work[0].drafts).toEqual([{ weight: 22.5, reps: 8 }])); expect((await db.routines.get(rid))?.exercises[0].targetWeight).toBe(20)

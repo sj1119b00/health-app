@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { StartSuggestionRow } from '../logic/startSuggestions'
 import NumberField from './NumberField'
 import { t, tn } from '../i18n'
@@ -12,6 +12,8 @@ import { staggerDelay } from '../lib/motion'
 import ExercisePicker from './ExercisePicker'
 import { clearAIError, recordAIError } from '../ai/lastError'
 import type { Equipment, Exercise, Muscle } from '../types'
+import { LineChart } from '../home/charts'
+import { muscleLabel } from '../i18n/labels'
 import '../home/home-widgets.css'
 
 /**
@@ -46,7 +48,8 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
   const [weights, setWeights] = useState<Record<number, number>>(() => Object.fromEntries(rows.map((r) => [r.exerciseId, r.suggestedWeight])))
   const [reps, setReps] = useState<Record<number, number>>(() => Object.fromEntries(rows.filter((r) => r.targetReps != null).map((r) => [r.exerciseId, r.targetReps!])))
   const [picked, setPicked] = useState<Set<string>>(() => new Set())
-  const [why, setWhy] = useState<{ title: string; name: string; text: string; ai: boolean } | null>(null)
+  // 이유 상세(목업 04 "행 상세"): 숫자 줄 + 최근 무게 추이 + 이유 + "적용할게요"
+  const [why, setWhy] = useState<{ title: string; name: string; text: string; ai: boolean; key: string; exerciseId: number; nums: ReactNode } | null>(null)
   const [error, setError] = useState(false)
   const [added, setAdded] = useState<Exercise[]>([])
   const [picking, setPicking] = useState(false)
@@ -91,8 +94,14 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
   function keep() { if (done.current) return; done.current = true; onKeep(added) }
 
   const check = (on: boolean, blue?: boolean) => <span className={`ss-ck${on ? ' on' : ''}${blue ? ' blue' : ''}`} aria-hidden="true">{on ? '✓' : ''}</span>
-  const whyBtn = (title: string, name: string, text: string, fromAI: boolean) => <button type="button" className="ss-why" onClick={(e) => { e.stopPropagation(); setWhy({ title, name, text, ai: fromAI }) }}>{t('ss.why')} ›</button>
-  const sets = (c: TrainerChange) => `${fmtWeight(c.targets[0].weight)} × ${c.targets[0].reps}${c.targets.length > 1 ? ` · ${tn('unit.setsN', c.targets.length)}` : ''}`
+  const whyBtn = (title: string, name: string, text: string, fromAI: boolean, key: string, exerciseId: number, nums: ReactNode) => <button type="button" className="ss-why" onClick={(e) => { e.stopPropagation(); setWhy({ title, name, text, ai: fromAI, key, exerciseId, nums }) }}>{t('ss.why')} ›</button>
+  // 최근 기록의 운동별 최고 무게(오래된 → 최근) — 이유 상세의 작은 추이 그래프
+  const series = (exerciseId: number): number[] => (context.recentSessions as { date: string; entries: { exerciseId: number; sets: { weight: number }[] }[] }[] ?? [])
+    .map((s) => ({ d: s.date, w: Math.max(0, ...(s.entries.find((e) => e.exerciseId === exerciseId)?.sets.map((x) => x.weight) ?? [])) }))
+    .filter((x) => x.w > 0).sort((a, b) => a.d.localeCompare(b.d)).map((x) => x.w)
+  // AI가 바꾸는 운동의 원래 목표(목업: ~~77.5kg~~ → 80kg)
+  const beforeOf = (exerciseId: number) => { const e = context.entries.find((x) => x.exerciseId === exerciseId); return e ? { weight: e.drafts?.[0]?.weight ?? e.targetWeight, reps: e.drafts?.[0]?.reps ?? e.targetReps } : null }
+  const exOf = (id: number) => catalog.find((e) => e.id === id)
 
   const engineRow = (r: StartSuggestionRow, i: number) => {
     const k = `e${r.exerciseId}`, on = picked.has(k)
@@ -108,7 +117,7 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
           <span className="ss-was">{fmtWeight(r.baseWeight)}</span><span className="ss-arrow">→</span>
           <span className="stepper suggest-box ss-box up"><NumberField decimal ariaLabel={t('suggest.aria.suggestedWeight', { name: exName(r.name) })} value={kgToDisplay(weights[r.exerciseId])} onChange={(n) => setWeights((v) => ({ ...v, [r.exerciseId]: displayToKg(n) }))} /><small>{unitLabel()}</small></span>
           {r.targetReps != null && <span className="stepper suggest-box ss-box"><small>{t('suggest.targetLabel')}</small><NumberField ariaLabel={t('suggest.aria.targetReps', { name: exName(r.name) })} value={reps[r.exerciseId]} onChange={(n) => setReps((v) => ({ ...v, [r.exerciseId]: n }))} /><small>{t('unit.reps')}</small></span>}
-          {whyBtn(t('ss.whyTitle.up'), exName(r.name), `${r.reason} ${t('ss.engineNote')}`, false)}
+          {whyBtn(t('ss.whyTitle.up'), exName(r.name), `${r.reason} ${t('ss.engineNote')}`, false, k, r.exerciseId, <><span className="ss-was">{fmtWeight(r.baseWeight)}</span><span className="ss-arrow">→</span><b className="ss-new">{fmtWeight(weights[r.exerciseId])}</b>{r.targetReps != null && <span className="ss-chip">{t('suggest.targetLabel')} {reps[r.exerciseId]}{t('unit.reps')}</span>}</>)}
         </div>
       </div>
     )
@@ -123,7 +132,14 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
           <span className="ai-tag">AI</span>
           <span className={`ss-pill ${isNew ? 'new' : 'edit'}`}>{t(isNew ? 'ss.pill.new' : 'ss.pill.change')}</span>
         </div>
-        <div className="ss-nums"><span className="ss-sets">{sets(c)}</span>{whyBtn(t(isNew ? 'ss.whyTitle.new' : 'ss.whyTitle.up'), name, c.reason, true)}</div>
+        {(() => {
+          const before = isNew ? null : beforeOf(c.exerciseId), ex = exOf(c.exerciseId), tg = c.targets[0]
+          // 수정: 원래 값 → 새 값(목업 04 올리기 탭). 새 운동: 부위 칩 + 세트×횟수(무게가 있으면 함께)
+          const nums = isNew
+            ? <>{ex && <span className="ss-chip">{muscleLabel(ex.muscle)}</span>}<span className="ss-chip">{tn('addAsk.setsReps', c.targets.length, { reps: tg.reps })}{tg.weight > 0 ? ` · ${fmtWeight(tg.weight)}` : ''}</span></>
+            : <>{before && before.weight !== tg.weight && <><span className="ss-was">{fmtWeight(before.weight)}</span><span className="ss-arrow">→</span></>}<b className="ss-new">{fmtWeight(tg.weight)}</b><span className="ss-chip">{t('suggest.targetLabel')} {tg.reps}{t('unit.reps')}{c.targets.length > 1 ? ` · ${tn('unit.setsN', c.targets.length)}` : ''}</span></>
+          return <div className="ss-nums">{nums}{whyBtn(t(isNew ? 'ss.whyTitle.new' : 'ss.whyTitle.up'), name, c.reason, true, k, c.exerciseId, nums)}</div>
+        })()}
       </div>
     )
   }
@@ -175,8 +191,12 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
           <div className="sheet" role="dialog" aria-modal="true" aria-label={why.title} onClick={(e) => e.stopPropagation()}>
             <div className="sheet-handle" />
             <div className="title-lg" style={{ marginBottom: 10 }}>{why.name}</div>
+            <div className="ss-nums" style={{ margin: '0 0 12px' }}>{why.nums}</div>
+            {(() => { const v = series(why.exerciseId); return v.length >= 2 ? <div className="ss-why-chart" style={{ marginBottom: 12 }}><LineChart vals={v} w={340} h={64} /></div> : null })()}
             <section className="hw-ai" style={{ marginTop: 0 }}><div className="h">{why.ai && <span className="ai-tag">AI</span>}{why.title}</div><p>{why.text}</p></section>
-            <button className="ghost block" style={{ marginTop: 8, color: 'var(--muted)', fontWeight: 700 }} onClick={() => setWhy(null)}>{t('ss.close')}</button>
+            {/* 목업 04 "행 상세": 여기서 바로 체크(적용 목록에 넣기) */}
+            {!picked.has(why.key) && <button className="primary block" style={{ marginTop: 12 }} onClick={() => { toggle(why.key); setWhy(null) }}>✓ {t('ss.whyApply')}</button>}
+            <button className="ghost block" style={{ marginTop: 4, color: 'var(--muted)', fontWeight: 700 }} onClick={() => setWhy(null)}>{t('ss.close')}</button>
           </div>
         </div>
       )}

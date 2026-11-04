@@ -26,7 +26,7 @@
 .rc-chips .chip { min-height: 40px; padding: 0 16px; font-size: 14px; }
 .rc-chips .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* 하단 탭바 위에 붙인다(탭바에 가려지지 않게) */
-.rc-foot { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); z-index: 30; max-width: 480px; margin: 0 auto; padding: 12px 18px 10px; background: linear-gradient(to bottom, rgba(244, 246, 249, 0), var(--bg) 26%); display: grid; gap: 4px; }
+.rc-foot { position: fixed; left: 0; right: 0; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 30; max-width: 480px; margin: 0 auto; padding: 12px 18px 10px; background: linear-gradient(to bottom, rgba(244, 246, 249, 0), var(--bg) 26%); display: grid; gap: 4px; }
 .rc-empty { padding-top: 90px; text-align: center; }
 .rc-props { display: grid; gap: 10px; }
 .rc-prow { background: #fff; border: 1px solid var(--border); border-radius: 15px; padding: 14px 15px; cursor: pointer; }

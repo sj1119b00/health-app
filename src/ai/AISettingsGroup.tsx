@@ -92,14 +92,14 @@ export default function AISettingsGroup({ provider = nativeProvider }: { provide
             <span>{coachError(new Error(lastError.code))}</span>
           </div>
         )}
-        <button className="menurow" disabled={busy} onClick={() => void toggleLink()}>
+        {(consent || conn.connected) && <button className="menurow" disabled={busy} onClick={() => void toggleLink()}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><ShieldIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="mr-label">{t('aiSet.link')}</span>
             <span className="mr-sub" style={{ display: 'block' }}>{conn.connected ? (conn.account ? t('aiSet.linkedAs', { account: conn.account }) : t('aiSet.linked')) : t('aiSet.notLinked')}</span>
           </span>
           {conn.connected ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{t('aiSet.unlink')}</span> : <span className="mr-chev">›</span>}
-        </button>
+        </button>}
         {(connError || conn.connected) && <button className="menurow" disabled={busy} onClick={() => void resetLink()}>
           <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><RefreshIcon /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
