@@ -2,12 +2,23 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Home from './Home'
-const state = vi.hoisted(() => ({ lang: false, guide: false, boundary: vi.fn() }))
-vi.mock('../i18n', () => ({ hasChosenLang: () => state.lang, t: (key: string) => key, tn: (key: string) => key }))
+const state = vi.hoisted(() => ({ lang: false, guide: false, ai: false }))
+vi.mock('../i18n', () => ({ hasChosenLang: () => state.lang, t: (key: string) => key, tn: (key: string) => key, getLang: () => 'ko' }))
 vi.mock('../lib/tour', () => ({ isTourSeen: () => state.guide }))
-vi.mock('../agent/AgentHome', () => ({ AgentHomeBoundary: (props: { fallback: unknown }) => { state.boundary(props); return <p>Agent boundary</p> } }))
+vi.mock('../home/useAIReady', () => ({ useAIReady: () => state.ai }))
+vi.mock('../home/HomeGrid', () => ({ AIHomeSection: () => <p>AI section</p> }))
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 function mount() { render(<MemoryRouter><Routes><Route path="/" element={<Home />} /><Route path="/language" element={<p>Choose language</p>} /><Route path="/guide" element={<p>Read guide</p>} /></Routes></MemoryRouter>) }
-it('gates language before mounting the AI boundary', () => { state.lang = false; state.guide = false; mount(); expect(screen.getByText('Choose language')).toBeInTheDocument(); expect(state.boundary).not.toHaveBeenCalled() })
-it('gates guide before mounting the AI boundary', () => { state.lang = true; state.guide = false; mount(); expect(screen.getByText('Read guide')).toBeInTheDocument(); expect(state.boundary).not.toHaveBeenCalled() })
-it('mounts the boundary with preserved original home fallback after onboarding', () => { state.lang = true; state.guide = true; mount(); expect(screen.getByText('Agent boundary')).toBeInTheDocument(); expect(state.boundary.mock.calls[0][0].fallback).toBeTruthy() })
+it('gates language before showing any home', () => { state.lang = false; state.guide = false; mount(); expect(screen.getByText('Choose language')).toBeInTheDocument(); expect(screen.queryByText('AI section')).not.toBeInTheDocument() })
+it('gates guide before showing any home', () => { state.lang = true; state.guide = false; mount(); expect(screen.getByText('Read guide')).toBeInTheDocument(); expect(screen.queryByText('AI section')).not.toBeInTheDocument() })
+it('keeps the fixed top (start button) and swaps only the card area when AI is ready', async () => {
+  state.lang = true; state.guide = true; state.ai = true; mount()
+  expect(await screen.findByText('AI section')).toBeInTheDocument()
+  expect(screen.getByText('workout.start.title')).toBeInTheDocument()
+  expect(screen.queryByText('home.week.loggedSets')).not.toBeInTheDocument()
+})
+it('shows the original basic cards when AI is not ready', async () => {
+  state.lang = true; state.guide = true; state.ai = false; mount()
+  expect(await screen.findByText('home.week.loggedSets')).toBeInTheDocument()
+  expect(screen.queryByText('AI section')).not.toBeInTheDocument()
+})

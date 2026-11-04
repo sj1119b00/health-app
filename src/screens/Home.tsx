@@ -17,7 +17,9 @@ import { GUIDE_TOUR_ID } from './Guide'
 import GritCard from '../components/GritCard'
 import BackupNudge from '../components/BackupNudge'
 
-import { AgentHomeBoundary } from '../agent/AgentHome'
+import { AIHomeSection } from '../home/HomeGrid'
+import { useAIReady } from '../home/useAIReady'
+import { useHomeData } from '../home/useHomeData'
 
 // 홈 화면 안내는 종합 사용 설명서(Guide, /guide)로 일원화했다. 별도 홈 코치마크는 없다.
 
@@ -45,7 +47,8 @@ export default function Home() {
   const [needGuide] = useState(() => !isTourSeen(GUIDE_TOUR_ID))
   if (needLang) return <Navigate to="/language" replace />
   if (needGuide) return <Navigate to="/guide" replace />
-  return <AgentHomeBoundary fallback={<BasicHome />} />
+  // 홈은 항상 같은 뼈대(헤더·그릿·운동 시작). AI가 켜져 있으면 그 아래 카드만 AI 구성 홈으로 바뀐다.
+  return <BasicHome />
 }
 
 export function BasicHome() {
@@ -55,6 +58,8 @@ export function BasicHome() {
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const exercises = useLiveQuery(listExercises, [], [])
   const navigate = useNavigate()
+  const aiReady = useAIReady()
+  const homeData = useHomeData()
 
   // 진행 중인 운동(체크마다 저장됨). 운동 종료/삭제 전까지 유지된다. 홈 진입(재마운트) 때 읽는다.
   const [active] = useState<ActiveWorkout | null>(() => loadActiveWorkout())
@@ -171,6 +176,7 @@ export function BasicHome() {
         </span>
       </button>
 
+      {aiReady ? <AIHomeSection data={homeData} /> : <>
       {/* 이번 주 요약(밝은 카드) */}
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="between">
@@ -241,6 +247,8 @@ export function BasicHome() {
           </div>
         </div>
       )}
+
+      </>}
 
       {/* 체험 진행 중 */}
       {demoRoutine && !demoDone && (

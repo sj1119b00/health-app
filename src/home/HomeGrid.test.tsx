@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import type { Exercise, Session } from '../types'
+import type { HomeLayout } from './blueprint'
+import { AIHomeSection } from './HomeGrid'
+import { saveLayout, loadLayout } from './layoutStore'
+import type { HomeData } from './widgets'
+
+const m = vi.hoisted(() => ({ compose: vi.fn(), layout: null as unknown }))
+vi.mock('../agent/service', () => ({ AgentService: class { composeHome = m.compose; dispose() {} } }))
+vi.mock('../agent/facts', () => ({ collectAgentContext: async () => ({ date: '2026-11-04', facts: [], catalog: [], routines: [], sessions: [], consultation: [] }) }))
+
+const EX: Exercise[] = [{ id: 1, name: '벤치프레스', muscle: '가슴', equipment: 'freeweight', incrementKg: 2.5 }, { id: 2, name: '스쿼트', muscle: '하체', equipment: 'freeweight', incrementKg: 5 }] // i18n-ok: 테스트 데이터
+const NOW = new Date(2026, 10, 4, 9)
+function sessions(): Session[] {
+  const out: Session[] = []
+  for (let w = 0; w < 10; w++) for (const [day, id] of [[0, 1], [2, 2]] as const) {
+    const d = new Date(2026, 10, 2 - w * 7 + day, 19)
+    if (d > NOW) continue
+    out.push({ id: out.length + 1, routineId: 1, date: d.toISOString(), note: '', entries: [{ exerciseId: id, targetWeight: 60, targetReps: 8, targetSets: 2, sets: [{ status: 'done', weight: 60 + (10 - w) * 2.5, reps: 8 }, { status: 'done', weight: 60, reps: 8 }] }] })
+  }
+  return out
+}
+const data: HomeData = { sessions: sessions(), exercises: EX, body: [], now: NOW, exName: (id) => EX.find((e) => e.id === id)!.name, routineName: () => 'Routine A' }
+const ANALYSIS = '벤치프레스가 꾸준히 올라가고 있어요' // i18n-ok: 테스트 데이터
+const LAYOUT: HomeLayout = {
+  items: [{ type: 'numberGroup', size: 'l' }, { type: 'lineEx', size: 'm', exerciseId: 1, analysis: ANALYSIS }, { type: 'partSets', size: 'm' }, { type: 'tableRecent', size: 'm' }],
+  composedAt: new Date(2026, 10, 3).toISOString(), hidden: [], pinned: [],
+}
+function mount() {
+  return render(<MemoryRouter><Routes><Route path="/" element={<AIHomeSection data={data} />} /><Route path="/home/card/:key" element={<p>detail</p>} /></Routes></MemoryRouter>)
+}
+beforeEach(() => { localStorage.clear(); m.compose.mockReset() })
+afterEach(cleanup)
+
+it('renders AI layout cards without AI prose on the card face', () => {
+  saveLayout(LAYOUT); mount()
+  expect(screen.getAllByRole('button', { name: /hw.menu.aria|카드 메뉴|Card menu/ })).toHaveLength(4)
+  expect(screen.queryByText(ANALYSIS)).not.toBeInTheDocument()
+  expect(m.compose).not.toHaveBeenCalled() // 7일이 안 지났다
+})
+
+it('hide moves a card to the hidden row and restore brings it back to its place', async () => {
+  saveLayout(LAYOUT); mount()
+  const card = () => document.querySelector('[data-key="partSets:"]')
+  fireEvent.click(within(card() as HTMLElement).getByRole('button', { name: /카드 메뉴|Card menu/ }))
+  fireEvent.click(screen.getByRole('button', { name: /숨기기|Hide/ }))
+  await waitFor(() => expect(card()).toBeNull())
+  expect(loadLayout()?.hidden).toEqual(['partSets:'])
+  fireEvent.click(screen.getByRole('button', { name: /숨긴 카드|Hidden cards/ }))
+  fireEvent.click(screen.getByRole('button', { name: /다시 보이기|Show again/ }))
+  await waitFor(() => expect(card()).not.toBeNull())
+  const keys = [...document.querySelectorAll('[data-key]')].map((e) => e.getAttribute('data-key'))
+  expect(keys.indexOf('partSets:')).toBe(2) // 숨기기 전 자리
+})
+
+it('pin marks the card and survives a recomposition', async () => {
+  saveLayout(LAYOUT); mount()
+  fireEvent.click(within(document.querySelector('[data-key="lineEx:1"]') as HTMLElement).getByRole('button', { name: /카드 메뉴|Card menu/ }))
+  fireEvent.click(screen.getByRole('button', { name: /이 자리에 고정|Pin here/ }))
+  await waitFor(() => expect(within(document.querySelector('[data-key="lineEx:1"]') as HTMLElement).getByLabelText(/고정됨|Pinned/)).toBeInTheDocument())
+  expect(loadLayout()?.pinned).toEqual(['lineEx:1'])
+})
+
+it('opening a card navigates to its detail screen', async () => {
+  saveLayout(LAYOUT); mount()
+  fireEvent.click(document.querySelector('[data-key="lineEx:1"]') as HTMLElement)
+  expect(await screen.findByText('detail')).toBeInTheDocument()
+})
+
+it('falls back to the default layout when fewer than three cards can be drawn', () => {
+  saveLayout({ ...LAYOUT, items: [{ type: 'tablePR', size: 'm' }, { type: 'bodyTrend', size: 's' }, { type: 'partSets', size: 'm' }] }); mount()
+  expect(document.querySelector('[data-key="numberGroup:"]')).not.toBeNull()
+  expect(document.querySelector('[data-key="tablePR:"]')).toBeNull()
+})
+
+it('composes the first time and keeps the default layout when AI fails', async () => {
+  m.compose.mockRejectedValue(new Error('TIMEOUT')); mount()
+  await waitFor(() => expect(m.compose).toHaveBeenCalledTimes(1))
+  expect(document.querySelector('[data-key="numberGroup:"]')).not.toBeNull()
+  expect(document.querySelector('[data-key="tableRecent:"]')).not.toBeNull()
+  expect(loadLayout()).toBeNull()
+})
+
+it('saves a successful composition', async () => {
+  m.compose.mockResolvedValue([{ type: 'weeklyVolume', size: 'm' }, { type: 'partSets', size: 'm' }, { type: 'weekDots', size: 'm' }]); mount()
+  await waitFor(() => expect(loadLayout()?.items.map((i) => i.type)).toEqual(['weeklyVolume', 'partSets', 'weekDots']))
+  await waitFor(() => expect(document.querySelector('[data-key="weeklyVolume:"]')).not.toBeNull())
+})

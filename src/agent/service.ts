@@ -2,6 +2,8 @@ import type { Provider, Connection } from '../ai/controller'
 import { loadCoach, getCoachAccessRevision } from '../ai/storage'
 import { makeAgentPrompt, parseAgentReply } from './model'
 import type { AgentContext, AgentReply } from './types'
+import { parseBlueprint, type BlueprintItem } from '../home/blueprint'
+import { makeBlueprintPrompt } from '../home/composePrompt'
 type History={role:'user'|'assistant';text:string}[]
 function connectionOK(c:Connection):void {if(!c.supported)throw new Error('UNSUPPORTED');if(!c.connected)throw new Error('NOT_CONNECTED');if(!c.planEnabled)throw new Error('PLAN_REQUIRED');if(!c.account&&!c.registrationId)throw new Error('IDENTITY_REQUIRED')}
 /** Subscription bridge only. No execution, fixture fallback or credentials in JS. */
@@ -18,9 +20,22 @@ export class AgentService {
   if(typeof text!=='string'||!text.trim()||text.length>2000)return Promise.reject(new Error('INVALID_INPUT'))
   return this.run(context,[...history,{role:'user',text:text.trim()}],'chat')
  }
+ /** AI 구성 홈: 위젯 설계도만 받는다(행동·메시지 불가). 검증 실패는 INVALID_RESPONSE. */
+ composeHome(context:AgentContext,mainExercises:{id:number;name:string}[]):Promise<BlueprintItem[]>{
+  const ids=new Set(context.catalog.map(e=>e.id).filter((id):id is number=>typeof id==='number'))
+  return this.exec(()=>makeBlueprintPrompt(context,mainExercises),raw=>parseBlueprint(raw,ids))
+ }
  cancel():void {this.epoch++;this.rejectPending?.(new Error('CANCELLED'))}
  dispose():void {this.disposed=true;this.cancel()}
- private async run(context:AgentContext,history:History,intent:'home'|'chat'):Promise<AgentReply>{
+ private run(context:AgentContext,history:History,intent:'home'|'chat'):Promise<AgentReply>{
+  return this.exec(()=>makeAgentPrompt(context,history,intent),raw=>{
+   const reply=parseAgentReply(raw,context)
+   if(intent==='home'&&reply.kind!=='view'&&reply.kind!=='question')throw new Error('INVALID_RESPONSE')
+   return reply
+  })
+ }
+ /** 연결·동의·모델·계정 확인을 앞뒤로 하고 한 번의 구독 요청을 보낸다. 같은 안전장치를 모든 AI 용도가 공유한다. */
+ private async exec<T>(build:()=>string,parse:(raw:string)=>T):Promise<T>{
   if(this.disposed)throw new Error('DISPOSED')
   if(this.busy||this.nativePending)throw new Error('BUSY')
   const state=loadCoach()
@@ -38,7 +53,7 @@ export class AgentService {
    if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
    const current=await this.provider.getChatGPTConnection();check();connectionOK(current)
    if(current.account!==before.account||current.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
-   const prompt=makeAgentPrompt(context,history,intent)
+   const prompt=build()
    check();this.nativePending=true
    // Cancellation cannot abort the native bridge: retain the lock until it settles.
    let raw:string
@@ -46,9 +61,7 @@ export class AgentService {
    check()
    const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
    if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
-   const reply=parseAgentReply(raw,context)
-   if(intent==='home'&&reply.kind!=='view'&&reply.kind!=='question')throw new Error('INVALID_RESPONSE')
-   return reply
+   return parse(raw)
   }
   try{return await Promise.race([work(),stopped])}finally{if(timer)clearTimeout(timer);this.rejectPending=undefined;this.busy=false}
  }

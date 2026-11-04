@@ -20,6 +20,7 @@ import Trend from './screens/Trend'
 import Grit from './screens/Grit'
 import AICoach from './screens/AICoach'
 import RoutineManager from './agent/RoutineManager'
+import CardDetail from './home/CardDetail'
 
 // 하단 탭이 가리키는 최상위 경로(여기로 이동하면 탭 전환=페이드, 그 외=드릴인=슬라이드)
 const ROOT_PATHS = new Set(['/', '/routines', '/history', '/settings'])
@@ -52,6 +53,7 @@ function AnimatedRoutes() {
     <div className="screen-anim" ref={frameRef} key={location.pathname}>
       <Routes location={location}>
         <Route path="/" element={<Home />} />
+        <Route path="/home/card/:key" element={<CardDetail />} />
         <Route path="/routines" element={<Routines />} />
         <Route path="/ai-coach" element={<AICoach />} />
         <Route path="/ai-routines" element={<RoutineManager />} />
