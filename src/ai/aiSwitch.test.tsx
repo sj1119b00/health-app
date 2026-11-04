@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Connection, Provider } from './controller'
 import { loadCoach, saveCoach } from './storage'
-import { enableAI, disableAI, shouldOfferAI, wasAIAsked } from './aiSwitch'
+import { enableAI, disableAI, shouldOfferAI, wasAIAsked, ensureModel } from './aiSwitch'
+import { recordAIError } from './lastError'
 import AIFirstOffer from './AIFirstOffer'
 import AISettingsGroup from './AISettingsGroup'
 import { loadLayout, saveLayout } from '../home/layoutStore'
@@ -106,5 +107,36 @@ describe('AISettingsGroup', () => {
     render(<AISettingsGroup provider={fake()} />)
     fireEvent.click(await screen.findByRole('button', { name: /홈 배치 처음으로|Reset home layout/ }))
     await waitFor(() => expect(loadLayout()).toMatchObject({ items: DEFAULT_BLUEPRINT, hidden: [], pinned: [] }))
+  })
+})
+
+describe('진단·자동 복구', () => {
+  it('켜져 있는데 모델이 비었으면 첫 모델로 채운다(이미 있으면 그대로)', async () => {
+    saveCoach({ ...loadCoach(), consent: true, model: '' })
+    await ensureModel(fake({ connected: true, planEnabled: true }))
+    expect(loadCoach().model).toBe('gpt-a')
+    saveCoach({ ...loadCoach(), model: 'gpt-b' })
+    await ensureModel(fake({ connected: true, planEnabled: true }))
+    expect(loadCoach().model).toBe('gpt-b')
+  })
+  it('설정 › AI에 최근 AI 오류를 보여 준다', async () => {
+    saveCoach({ ...loadCoach(), consent: true, model: 'gpt-a' })
+    recordAIError('home', new Error('MODEL_UNAVAILABLE'))
+    render(<AISettingsGroup provider={fake({ connected: true, planEnabled: true })} />)
+    expect(await screen.findByText(/최근 AI 오류 · 홈 배치|Last AI error · Home layout/)).toBeInTheDocument()
+    expect(screen.getByText(/MODEL_UNAVAILABLE/)).toBeInTheDocument()
+  })
+})
+
+describe('연결 확인 실패', () => {
+  it('상태 확인이 실패해도 AI 그룹을 숨기지 않고 원인과 연결 초기화를 보여 준다', async () => {
+    const p = fake()
+    p.getChatGPTConnection.mockRejectedValueOnce(new Error('ChatGPT connection storage is unavailable. Reconnect your account.'))
+    const reset = vi.fn(async () => {})
+    render(<AISettingsGroup provider={{ ...p, resetChatGPT: reset }} />)
+    expect(await screen.findByText(/storage is unavailable/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /연결 초기화|Reset connection/ }))
+    await waitFor(() => expect(reset).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByText(/storage is unavailable/)).not.toBeInTheDocument())
   })
 })

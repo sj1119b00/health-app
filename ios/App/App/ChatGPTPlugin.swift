@@ -15,6 +15,7 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "disconnect", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listModels", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
     ]
 
     // AI_BETA = TestFlight 테스트 빌드에서만 켜는 표시(scripts/ios-testflight.command가 넣는다). 스토어 정식 빌드는 표시 없이 잠금.
@@ -39,6 +40,7 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func getConnection(_ call: CAPPluginCall) { run(call, requireEnabled: false) { try self.client.connection() } }
     @objc func connect(_ call: CAPPluginCall) { run(call) { try await self.client.connect(browser: self.browser) } }
     @objc func disconnect(_ call: CAPPluginCall) { run(call) { try await self.client.disconnect(); return [:] } }
+    @objc func reset(_ call: CAPPluginCall) { run(call, requireEnabled: false) { self.client.reset(); return [:] } }
     @objc func listModels(_ call: CAPPluginCall) { run(call) { ["models": try await self.client.listModels()] } }
     @objc func request(_ call: CAPPluginCall) {
         run(call) { ["text": try await self.client.request(input: call.getString("input"), model: call.getString("model"))] }

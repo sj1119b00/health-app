@@ -218,6 +218,14 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
         }
     }
 
+    /// 연결 초기화: 진행 중인 로그인·요청을 끊고 키체인 항목을 지운다. 원격 철회는 하지 않는다(읽을 수 없는 상태에서도 동작해야 함).
+    func reset() {
+        let server: ChatGPTLoopback? = locked { generation += 1; return loopback }
+        server?.cancel()
+        http.cancel()
+        locked { store.delete() }
+    }
+
     func disconnect() async throws {
         let server: ChatGPTLoopback? = locked { generation += 1; return loopback }
         server?.cancel()

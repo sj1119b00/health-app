@@ -869,6 +869,16 @@ export const ko = {
   'rc.detail.add': "운동 추가",
   'rc.swap.which': "어떤 운동을 바꿀까요?",
   'rc.swap.title': "{name} 대신 넣을 운동",
+  'aiSet.lastError': "최근 AI 오류 · {where} · {date} {time}",
+  'aiSet.where.home': "홈 배치",
+  'aiSet.where.start': "시작 추천",
+  'aiSet.where.routines': "루틴 변경",
+  'aiSet.where.connection': "연결 확인",
+  'aiSet.connError': "ChatGPT 연결 상태를 확인하지 못했어요",
+  'aiSet.resetLink': "연결 초기화",
+  'aiSet.resetLinkSub': "저장된 연결을 지우고 다시 로그인해요",
+  'aiSet.resetLinkQ': "ChatGPT 연결을 초기화할까요?",
+  'aiSet.resetLinkMsg': "이 기기에 저장된 연결 정보만 지워요. 운동 기록과 루틴은 그대로고, 다시 로그인하면 AI를 이어서 써요.",
 } as const
 
 export type MsgKey = keyof typeof ko

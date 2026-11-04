@@ -29,6 +29,15 @@ export async function enableAI(provider: Provider): Promise<Connection> {
   return c
 }
 
+/** 켜져 있는데 모델이 비었으면(연결 직후 플랜 확인이 늦어 고르지 못한 경우 등) 첫 모델로 채운다 */
+export async function ensureModel(provider: Provider): Promise<void> {
+  const s = loadCoach()
+  if (!s.consent || s.model) return
+  const models = await provider.listChatGPTModels()
+  const now = loadCoach()
+  if (now.consent && !now.model && models[0]) saveCoach({ ...now, model: models[0].slug })
+}
+
 export function disableAI(): void {
   saveCoach({ ...loadCoach(), consent: false, autoDaily: false })
 }

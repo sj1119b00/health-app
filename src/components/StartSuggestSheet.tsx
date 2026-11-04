@@ -10,6 +10,7 @@ import { reviewPreWorkout, type PreWorkoutContext, type TrainerChange } from '..
 import { getCoachAccessRevision } from '../ai/storage'
 import { staggerDelay } from '../lib/motion'
 import ExercisePicker from './ExercisePicker'
+import { clearAIError, recordAIError } from '../ai/lastError'
 import type { Equipment, Exercise, Muscle } from '../types'
 import '../home/home-widgets.css'
 
@@ -59,6 +60,7 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
     window.addEventListener('gritset-coach', revoke)
     void reviewPreWorkout(context, provider, { signal: abort.signal }).then((r) => {
       if (abort.signal.aborted || done.current) return
+      clearAIError()
       if (r.kind === 'changes') {
         // 엔진 행과 같은 운동의 AI 수정은 엔진 값이 이긴다
         const changes = r.changes.filter((c) => !(c.type === 'update' && rows.some((row) => row.exerciseId === c.exerciseId)))
@@ -67,7 +69,7 @@ export default function StartSuggestSheet({ rows, context, provider = native, ex
         if (changes.some((c) => c.type === 'add') && !changes.some((c) => c.type === 'update') && !rows.length) { setTab('new'); setSwapped(true) }
       } else if (!rows.length && !addedRef.current.length) { done.current = true; onNothing() }
       else setAI({ kind: 'none' })
-    }).catch(() => { if (!abort.signal.aborted && !done.current) setAI({ kind: 'failed' }) })
+    }).catch((e) => { if (!abort.signal.aborted && !done.current) { recordAIError('start', e); setAI({ kind: 'failed' }) } })
     return () => { abort.abort(); window.removeEventListener('gritset-coach', revoke) }
     // 이 시트는 루틴 하나를 고른 순간의 점검이다 — 렌더마다 다시 요청하지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps

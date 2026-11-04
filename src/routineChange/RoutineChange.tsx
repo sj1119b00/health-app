@@ -5,6 +5,7 @@ import { listRoutines, listAllSessions, listExercises, addExercise } from '../re
 import type { Equipment, Exercise, Muscle, Routine, RoutineExercise, Session } from '../types'
 import { incrementFor } from '../types'
 import ExercisePicker from '../components/ExercisePicker'
+import { clearAIError, recordAIError } from '../ai/lastError'
 import { equipLabel } from '../i18n/labels'
 import { t } from '../i18n'
 import { exName } from '../data/exerciseNamesEn'
@@ -74,8 +75,8 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       const out = await service.planRoutines(ctx, { ...a, notes: a.notes.filter(Boolean) })
       setProposals(out)
       setChecked(new Set(out.map((p, i) => (p.operation === 'keep' ? -1 : i)).filter((i) => i >= 0)))
-      setStep('list')
-    } catch { setStep('failed') }
+      setStep('list'); clearAIError()
+    } catch (e) { recordAIError('routines', e); setStep('failed') }
     finally { setWorking(false); service.dispose() }
   }
 

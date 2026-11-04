@@ -5,6 +5,7 @@ export interface Connection { supported: boolean; connected: boolean; planEnable
 export interface Provider {
  getChatGPTConnection(): Promise<Connection>; connectChatGPT(): Promise<Connection>; disconnectChatGPT(): Promise<void>;
  listChatGPTModels(): Promise<{ slug: string; displayName: string }[]>; requestChatGPT(input: string, model: string): Promise<string>;
+ resetChatGPT?(): Promise<void>;
 }
 export class CoachController {
  state: CoachState = loadCoach()

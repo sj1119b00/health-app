@@ -28,6 +28,11 @@ final class ChatGPTSecureStore {
         return value
     }
 
+    /// 저장된 연결을 통째로 지운다(읽을 수 없게 깨진 경우에도 다시 로그인할 수 있게).
+    func delete() {
+        SecItemDelete(baseQuery as CFDictionary)
+    }
+
     func write(_ value: [String: Any]) throws {
         let data = try JSONSerialization.data(withJSONObject: value)
         let update: [String: Any] = [kSecValueData as String: data,

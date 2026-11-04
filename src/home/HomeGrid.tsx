@@ -12,6 +12,7 @@ import { WIDGET_DEFS, renderable, type HomeData } from './widgets'
 import { mainExercises } from './homeData'
 import { CountUpContext } from './countUp'
 import { exit, measure, playFlip, type Rects } from '../lib/motion'
+import { clearAIError, recordAIError } from '../ai/lastError'
 import './home-widgets.css'
 
 const Dots = () => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7" fill="currentColor" /><circle cx="12" cy="12" r="1.7" fill="currentColor" /><circle cx="18.5" cy="12" r="1.7" fill="currentColor" /></svg>
@@ -99,8 +100,8 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
     setComposing(true)
     collectAgentContext()
       .then((ctx) => service.composeHome(ctx, main))
-      .then((items) => saveLayout(mergeLayout(loadLayout(), items, new Date())))
-      .catch(() => { /* AI 실패·오프라인: 마지막 배치 또는 기본 배치를 그대로 보여준다 */ })
+      .then((items) => { saveLayout(mergeLayout(loadLayout(), items, new Date())); clearAIError() })
+      .catch((e) => { recordAIError('home', e) /* 화면은 마지막 배치 또는 기본 배치를 그대로 — 원인은 설정 › AI에 */ })
       .finally(() => { setComposing(false); service.dispose() })
   }, [layout, lastWorkoutAt, data, provider])
 
