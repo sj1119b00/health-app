@@ -63,7 +63,7 @@ it('shows a truthful provider error and a basic fallback', async () => { m.analy
 it('does not mount AI without consent', async () => { m.consent = false; mount(); expect(await screen.findByText('Basic home')).toBeInTheDocument(); expect(m.analyze).not.toHaveBeenCalled() })
 it('keeps original routine, history and settings routes available', async () => { mount(); await refresh(); expect(screen.getByRole('link', { name: /^(Routines|루틴)$/ })).toHaveAttribute('href', '/routines'); expect(screen.getByRole('link', { name: /History|기록/ })).toHaveAttribute('href', '/history'); expect(screen.getByRole('link', { name: /^(Settings|설정)$/ })).toHaveAttribute('href', '/settings') })
 it('refresh recollects the current dated context before analysis', async () => {
- mount(); await screen.findByRole('textbox'); await waitFor(() => expect(m.collect).toHaveBeenCalled()); const count = m.collect.mock.calls.length; m.now = '2026-11-04'; await refresh(); await screen.findByText('Bench trend'); expect(m.collect.mock.calls.length).toBeGreaterThan(count); expect(m.analyze.mock.calls[0][0].date).toBe('2026-11-04')
+ mount(); await screen.findByRole('button', { name: /Refresh analysis|분석 새로고침/ }); await waitFor(() => expect(m.collect).toHaveBeenCalled()); const count = m.collect.mock.calls.length; m.now = '2026-11-04'; await refresh(); await screen.findByText('Bench trend'); expect(m.collect.mock.calls.length).toBeGreaterThan(count); expect(m.analyze.mock.calls[0][0].date).toBe('2026-11-04')
 })
 it('executes only when the trusted confirm control is clicked', async () => { m.chat.mockResolvedValue({ kind: 'action', operation: 'create', name: 'Upper' }); m.prepare.mockResolvedValue({ id: 'confirm-p', title: 'Create Upper', action: { kind: 'action', operation: 'create' }, after: { name: 'Upper', exercises: [] }, expiresAt: Date.now() + 60000 }); m.execute.mockResolvedValue(5); mount(true); fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Create Upper' } }); const send = screen.getByRole('button', { name: /Send|보내기/ }); await waitFor(() => expect(send).toBeEnabled()); fireEvent.click(send); expect(await screen.findByRole('dialog')).toHaveTextContent('Upper'); expect(m.execute).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole('button', { name: /Confirm and apply|변경 확인/ })); await waitFor(() => expect(m.execute).toHaveBeenCalledWith('confirm-p')); await waitFor(() => expect(m.collect.mock.calls.length).toBeGreaterThan(1)); expect(m.analyze).not.toHaveBeenCalled() })
 it('names an unusable model response truthfully instead of calling it blocked', async () => { m.analyze.mockRejectedValue(new Error('INVALID_RESPONSE')); mount(); await refresh(); const alert = await screen.findByRole('alert'); expect(alert).toHaveTextContent(/could not be used|사용할 수 없어요/); expect(alert).not.toHaveTextContent(/blocked|허용되지/) })
@@ -80,4 +80,10 @@ it('preview compares each set side by side, marks changes and keeps confirm reac
  expect([...changed].map(n => n.textContent).join(' ')).not.toMatch(/50 kg × 8/)
  expect(dialog).toHaveTextContent('30 kg × 12')
  expect(dialog.querySelector('.agent-preview-actions')).toContainElement(screen.getByRole('button', { name: /Confirm and apply|변경 확인/ }))
+})
+it('home has no chat composer; only the routine manager keeps one', async () => {
+ mount(); await screen.findByRole('button', { name: /Refresh analysis|분석 새로고침/ })
+ expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+ expect(screen.queryByRole('button', { name: /Send|보내기/ })).not.toBeInTheDocument()
+ cleanup(); mount(true); expect(await screen.findByRole('textbox')).toBeInTheDocument()
 })
