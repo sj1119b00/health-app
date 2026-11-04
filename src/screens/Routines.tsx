@@ -5,7 +5,6 @@ import { listRoutines } from '../repo'
 import { getDemoRoutineId } from '../lib/demo'
 import { StarIcon, CameraIcon, ClipboardIcon } from '../components/icons'
 import { t, tn } from '../i18n'
-import { coachTitle } from '../ai/copy'
 import type { RoutineFx } from '../routineChange/plan'
 import { DUR, enter, exit, measure, playFlip, pop, type Rects } from '../lib/motion'
 import '../routineChange/routine-change.css'
@@ -63,7 +62,7 @@ export default function Routines() {
           : t('routine.desc.empty')}
       </p>
 
-      <button className="block tint" style={{ marginBottom: 16 }} onClick={() => navigate('/ai-coach')}>{coachTitle()}</button>
+      {/* AI 운동 상담(/ai-coach)은 화면·경로는 두고 진입 버튼만 숨김(사용자 결정 2026-11-04) */}
       <button className="block" style={{ marginBottom: 16 }} onClick={() => navigate('/ai-routines')}>{t('rc.title')}</button>
 
       {/* 만들기 · 추천 가져오기 */}

@@ -115,6 +115,23 @@ describe('Settings 무게추천·체성분 토글', () => {
   })
 })
 
+// 화면은 기본값으로 먼저 그려지고 저장값은 비동기로 온다 — 그 사이에 누른 토글이
+// 늦게 온 저장값에 덮이거나, 기본값 전체를 저장해 다른 설정을 지우면 안 된다.
+describe('Settings 불러오기 전 토글', () => {
+  it('저장값을 읽기 전에 눌러도 누른 값이 남고 다른 설정은 그대로다', async () => {
+    const stored = await db.settings.get(1)
+    await db.settings.put({ ...stored!, id: 1, defaultRestSeconds: 150, goal: 'strength' })
+    renderSettings()
+    fireEvent.click(screen.getByText('운동 시작 시 체성분 입력').closest('button')!) // 첫 렌더 직후, 불러오기 전
+    await waitFor(async () => expect((await db.settings.get(1))?.bodyLogEnabled).toBe(true))
+    const saved = await db.settings.get(1)
+    expect(saved).toMatchObject({ defaultRestSeconds: 150, goal: 'strength' })
+    await new Promise((r) => setTimeout(r, 50)) // 늦게 온 저장값이 화면을 되돌리지 않는지
+    expect(screen.getByText('운동 시작 시 체성분 입력').closest('button')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('몸무게')).toBeInTheDocument()
+  })
+})
+
 // 네이티브는 자산이 앱에 박혀 있어 "네트워크에서 최신 버전"을 받아올 수 없다 —
 // 할 수 없는 일을 약속하면 안 된다(할 수 있는 건 화면 다시 불러오기).
 describe('Settings 완전 새로고침 문구', () => {

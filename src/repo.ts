@@ -41,6 +41,11 @@ export async function saveSettings(s: Settings): Promise<void> {
   await db.settings.put({ ...s, id: 1 })
 }
 
+/** 바뀐 필드만 저장 — 화면이 들고 있는 값이 오래됐어도(불러오기 전 등) 다른 설정을 덮어쓰지 않는다 */
+export async function updateSettings(patch: Partial<Settings>): Promise<void> {
+  await db.transaction('rw', db.settings, async () => { await saveSettings({ ...(await getSettings()), ...patch }) })
+}
+
 export async function addExercise(ex: Omit<Exercise, 'id'>): Promise<number> {
   return db.exercises.add(ex as Exercise)
 }

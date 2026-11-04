@@ -1,8 +1,8 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Settings as SettingsT, TrainingGoal } from '../types'
 import { DEFAULT_SETTINGS, TRAINING_GOAL_LABELS } from '../types'
-import { getSettings, saveSettings, exportAllJson, mergeBackupSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
+import { getSettings, updateSettings, exportAllJson, mergeBackupSafely, undoLastImport, exportAll, listAllSessions } from '../repo'
 import { parseBackup, summarizeBackup } from '../logic/backup'
 import { hasPreImportSnapshot } from '../lib/importSnapshot'
 import { Capacitor } from '@capacitor/core'
@@ -66,23 +66,23 @@ export default function Settings() {
   const [driveBackups, setDriveBackups] = useState<DriveFile[] | null>(null) // null = 목록 안 불러옴
   const [driveBusy, setDriveBusy] = useState(false)
 
-  useEffect(() => { void getSettings().then(setS) }, [])
+  // 불러오기 전에 바꾼 값은 불러온 값 위에 얹는다(늦게 온 저장값이 방금 누른 값을 되돌리지 않게)
+  const edited = useRef<Partial<SettingsT>>({})
+  useEffect(() => { void getSettings().then((v) => setS({ ...v, ...edited.current })) }, [])
 
   // 드라이브 패널을 열면 GIS를 미리 불러둔다 — 연결 팝업이 탭 제스처 안에서 열려 차단을 피한다.
   useEffect(() => { if (dataPanel === 'drive') preloadGis() }, [dataPanel])
 
   // 목표 세그먼트는 누르면 바로 저장한다.
   async function selectGoal(g: TrainingGoal) {
-    const next = { ...s, goal: g }
-    setS(next)
-    await saveSettings(next)
+    await patchSettings({ goal: g })
   }
 
-  // 토글류는 바뀐 필드만 받아 s에 병합·저장한다(다른 설정 덮어쓰기 방지).
+  // 설정 변경은 모두 바뀐 필드만 화면·DB에 병합한다(다른 설정 덮어쓰기 방지).
   function patchSettings(patch: Partial<SettingsT>) {
-    const next = { ...s, ...patch }
-    setS(next)
-    void saveSettings(next)
+    edited.current = { ...edited.current, ...patch }
+    setS((cur) => ({ ...cur, ...patch }))
+    return updateSettings(patch)
   }
 
   async function doExport() {
@@ -250,7 +250,7 @@ export default function Settings() {
           <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.restTime.label')}</span>
           <Stepper
             value={s.defaultRestSeconds}
-            onChange={(n) => { const next = { ...s, defaultRestSeconds: n }; setS(next); void saveSettings(next) }}
+            onChange={(n) => { void patchSettings({ defaultRestSeconds: n }) }}
             step={5}
             unit={t('unit.seconds')}
             ariaLabel={t('settings.restTime.label')}
