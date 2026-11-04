@@ -24,12 +24,49 @@ export interface HomeData {
   now: Date
   exName: (id: number) => string
   routineName: (routineId: number) => string
+  /** 카드 상세에서 고른 기간(목업 03 기간 칩). 홈 카드는 비워 두고 위젯마다 기본 기간으로 그린다 */
+  period?: Period
 }
+export type Period = '3m' | '6m' | 'all' | '4w'
+export interface SumCell { v: string; label: string; warn?: boolean }
 interface Def {
   title: (it: BlueprintItem, d: HomeData) => string
   /** 데이터로 그릴 수 있나 — 못 그리면 홈에서 조용히 뺀다(스펙 §4.1) */
   ok: (it: BlueprintItem, d: HomeData) => boolean
   body: (it: BlueprintItem, d: HomeData) => ReactNode
+  /** 상세 화면 그래프 아래 요약 숫자 3칸(목업 03) */
+  summary?: (it: BlueprintItem, d: HomeData) => SumCell[]
+}
+
+/** 상세 기간 칩: 추이는 3·6개월·전체, 부위는 최근 4주·3개월. def = 홈 카드와 같은 기간 */
+const TREND = { options: ['3m', '6m', 'all'] as Period[], def: '6m' as Period }
+const PART_SPAN = { options: ['4w', '3m'] as Period[], def: '4w' as Period }
+export const PERIODS: Partial<Record<keyof typeof WIDGETS, { options: Period[]; def: Period }>> = {
+  lineEx: TREND, lineMulti: TREND, sparkline: TREND, bodyTrend: { ...TREND, def: 'all' },
+  partSets: PART_SPAN, donutParts: PART_SPAN, radarParts: PART_SPAN, rankBars: PART_SPAN,
+}
+const DAY = 864e5
+/** 추이 위젯이 보는 주 수(기본 26주 = 홈 카드) */
+function spanWeeks(d: HomeData): number {
+  if (d.period === '3m') return 13
+  if (d.period !== 'all') return 26
+  const first = d.sessions.reduce((a, s) => (s.date < a ? s.date : a), d.now.toISOString())
+  return Math.min(520, Math.max(26, Math.ceil((d.now.getTime() - new Date(first).getTime()) / (7 * DAY)) + 1))
+}
+const partDays = (d: HomeData, base: number) => (d.period === '3m' ? 91 : base)
+function bodyIn(d: HomeData) {
+  const days = d.period === '3m' ? 91 : d.period === '6m' ? 182 : 0
+  return days ? d.body.filter((m) => new Date(m.date).getTime() >= d.now.getTime() - days * DAY) : d.body
+}
+const signed = (v: number) => `${v >= 0 ? '+' : '−'}${fmtWeight(Math.abs(Math.round(v * 10) / 10))}`
+function partSummary(tot: Partial<Record<Part, number>>): SumCell[] {
+  const arr = PARTS.map((p) => [p, tot[p] ?? 0] as const).sort((a, b) => b[1] - a[1]), low = arr[arr.length - 1]
+  return [...arr.slice(0, 2).map(([p, v]) => ({ v: String(v), label: t('hw.sum.partSets', { part: partName(p) }) })), { v: String(low[1]), label: t('hw.sum.partSets', { part: partName(low[0]) }), warn: low[1] === 0 }]
+}
+function trendSummary(v: number[], latestLabel: string): SumCell[] {
+  if (!v.length) return []
+  const first = v[0], last = v[v.length - 1]
+  return [{ v: kg(latestLabel === 'best' ? Math.max(...v) : last), label: t(latestLabel === 'best' ? 'hw.sum.best' : 'hw.sum.latest') }, { v: kg(first), label: t('hw.sum.first') }, { v: signed(last - first), label: t('hw.sum.change') }]
 }
 
 const chartWidth = (s: WidgetSize) => (s === 's' ? 150 : 338)
@@ -81,9 +118,10 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
   },
   // ── 추이 ──
   lineEx: {
-    title: (it, d) => d.exName(exId(it, d)), ok: (it, d) => { const id = exId(it, d); return id !== undefined && exerciseSeries(d.sessions, id, d.now).length >= 4 },
+    title: (it, d) => d.exName(exId(it, d)), ok: (it, d) => { const id = exId(it, d); return id !== undefined && exerciseSeries(d.sessions, id, d.now, spanWeeks(d)).length >= 4 },
+    summary: (it, d) => trendSummary(exerciseSeries(d.sessions, exId(it, d), d.now, spanWeeks(d)), 'best'),
     body: (it, d) => {
-      const v = exerciseSeries(d.sessions, exId(it, d), d.now), first = v[0], last = v[v.length - 1]
+      const v = exerciseSeries(d.sessions, exId(it, d), d.now, spanWeeks(d)), first = v[0], last = v[v.length - 1]
       if (it.size === 's') return <><Num v={kg(last)} size="md" /><LineChart vals={v} w={150} h={52} /></>
       if (it.size === 'm') return <><div className="hw-inline"><Num v={kg(last)} /><Delta cur={last} prev={first} unit="kg" /></div><LineChart vals={v} w={338} h={62} /></>
       const p = linePath(v, 338, 150, { pad: 10, x1: 28 }), ticks = [Math.ceil(Math.min(...v) / 5) * 5, Math.floor(Math.max(...v) / 5) * 5]
@@ -91,30 +129,31 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
     },
   },
   lineMulti: {
-    title: () => t('hw.title.lineMulti'), ok: (_, d) => mainExercises(d.sessions, d.now).slice(0, 3).filter((id) => exerciseSeries(d.sessions, id, d.now).length >= 4).length >= 2,
+    title: () => t('hw.title.lineMulti'), ok: (_, d) => mainExercises(d.sessions, d.now).slice(0, 3).filter((id) => exerciseSeries(d.sessions, id, d.now, spanWeeks(d)).length >= 4).length >= 2,
     body: (it, d) => {
-      const ids = mainExercises(d.sessions, d.now).filter((id) => exerciseSeries(d.sessions, id, d.now).length >= 4).slice(0, 3)
+      const ids = mainExercises(d.sessions, d.now).filter((id) => exerciseSeries(d.sessions, id, d.now, spanWeeks(d)).length >= 4).slice(0, 3)
       const styles: [string, string | undefined][] = [[C.accent, undefined], [C.ink, '5 4'], [C.slate, '1.5 4']]
-      const h = it.size === 'l' ? 160 : 92, all = ids.flatMap((id) => exerciseSeries(d.sessions, id, d.now)), lo = Math.min(...all) - 5, hi = Math.max(...all) + 5
+      const h = it.size === 'l' ? 160 : 92, all = ids.flatMap((id) => exerciseSeries(d.sessions, id, d.now, spanWeeks(d))), lo = Math.min(...all) - 5, hi = Math.max(...all) + 5
       return <svg className="hw-chart" viewBox={`0 0 338 ${h}`} style={{ height: h }} aria-hidden="true">{ids.map((id, i) => {
-        const v = exerciseSeries(d.sessions, id, d.now), p = linePath(v, 338, h, { lo, hi, pad: 6, x1: 80 })
+        const v = exerciseSeries(d.sessions, id, d.now, spanWeeks(d)), p = linePath(v, 338, h, { lo, hi, pad: 6, x1: 80 })
         return <g key={id}><path d={p.d} fill="none" stroke={styles[i][0]} strokeWidth={2} strokeDasharray={styles[i][1]} strokeLinecap="round" /><text x={262} y={p.y(v[v.length - 1]) + 4} className="hw-lbl-ko">{d.exName(id).slice(0, 7)} <tspan className="hw-lbl">{v[v.length - 1]}</tspan></text></g>
       })}</svg>
     },
   },
   sparkline: {
-    title: () => t('hw.title.sparkline'), ok: (_, d) => mainExercises(d.sessions, d.now).some((id) => exerciseSeries(d.sessions, id, d.now).length >= 4),
+    title: () => t('hw.title.sparkline'), ok: (_, d) => mainExercises(d.sessions, d.now).some((id) => exerciseSeries(d.sessions, id, d.now, spanWeeks(d)).length >= 4),
     body: (it, d) => {
-      const ids = mainExercises(d.sessions, d.now).filter((id) => exerciseSeries(d.sessions, id, d.now).length >= 4).slice(0, it.size === 'l' ? 5 : 3)
-      return <div className="hw-list">{ids.map((id) => { const v = exerciseSeries(d.sessions, id, d.now).slice(-10); return <div key={id} className="hw-listrow"><b className="ell">{d.exName(id)}</b><div style={{ width: 92 }}><LineChart vals={v} w={92} h={24} area={false} sw={1.8} pad={3} /></div><span className="hw-val">{kg(v[v.length - 1])}</span></div> })}</div>
+      const ids = mainExercises(d.sessions, d.now).filter((id) => exerciseSeries(d.sessions, id, d.now, spanWeeks(d)).length >= 4).slice(0, it.size === 'l' ? 5 : 3)
+      return <div className="hw-list">{ids.map((id) => { const v = exerciseSeries(d.sessions, id, d.now, spanWeeks(d)).slice(d.period ? 0 : -10); return <div key={id} className="hw-listrow"><b className="ell">{d.exName(id)}</b><div style={{ width: 92 }}><LineChart vals={v} w={92} h={24} area={false} sw={1.8} pad={3} /></div><span className="hw-val">{kg(v[v.length - 1])}</span></div> })}</div>
     },
   },
   bodyTrend: {
-    title: () => t('hw.title.bodyTrend'), ok: (_, d) => bodySeries(d.body, 'weightKg').length >= 4,
+    title: () => t('hw.title.bodyTrend'), ok: (_, d) => bodySeries(bodyIn(d), 'weightKg').length >= 4,
+    summary: (_, d) => trendSummary(bodySeries(bodyIn(d), 'weightKg'), 'latest'),
     body: (it, d) => {
-      const v = bodySeries(d.body, 'weightKg'), last = v[v.length - 1], head = <div className="hw-inline"><Num v={last} unit="kg" size={it.size === 's' ? 'md' : 'lg'} /><Delta cur={last} prev={v[0]} unit="kg" /></div>
+      const v = bodySeries(bodyIn(d), 'weightKg'), last = v[v.length - 1], head = <div className="hw-inline"><Num v={last} unit="kg" size={it.size === 's' ? 'md' : 'lg'} /><Delta cur={last} prev={v[0]} unit="kg" /></div>
       if (it.size !== 'l') return <>{head}<LineChart vals={v} w={chartWidth(it.size)} h={it.size === 's' ? 44 : 60} /></>
-      const m = bodySeries(d.body, 'skeletalMuscleKg')
+      const m = bodySeries(bodyIn(d), 'skeletalMuscleKg')
       return <>{head}<LineChart vals={v} w={338} h={130} pad={12} x1={60} />{m.length >= 4 && <div className="hw-sub">{t('hw.muscle')} <b className="hw-lbl-plain">{m[m.length - 1]}kg</b></div>}</>
     },
   },
@@ -129,8 +168,9 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
   },
   partSets: {
     title: () => t('hw.title.partSets'), ok: (_, d) => d.sessions.length > 0,
+    summary: (it, d) => partSummary(partTotals(d.sessions, d.exercises, d.now, partDays(d, it.size === 'l' ? 28 : 7))),
     body: (it, d) => {
-      const tot = partTotals(d.sessions, d.exercises, d.now, it.size === 'l' ? 28 : 7)
+      const tot = partTotals(d.sessions, d.exercises, d.now, partDays(d, it.size === 'l' ? 28 : 7))
       const rows = PARTS.map((p) => [p, tot[p] ?? 0] as const).sort((a, b) => b[1] - a[1]).slice(0, it.size === 's' ? 3 : 6), max = Math.max(1, ...rows.map((r) => r[1]))
       return <div className="hw-bars">{rows.map(([p, v]) => <div key={p} className="hw-barrow"><span className="name ell">{partName(p)}</span><span className="track"><span style={{ width: `${(v / max) * 100}%`, background: v === max ? C.accent : C.soft }} /></span><span className={`n${v ? '' : ' zero'}`}>{v}</span></div>)}</div>
     },
@@ -204,9 +244,10 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
   },
   // ── 비중·균형 ──
   donutParts: {
-    title: () => t('hw.title.donutParts'), ok: (_, d) => Object.keys(partTotals(d.sessions, d.exercises, d.now, 28)).length >= 2,
+    title: () => t('hw.title.donutParts'), ok: (_, d) => Object.keys(partTotals(d.sessions, d.exercises, d.now, partDays(d, 28))).length >= 2,
+    summary: (_, d) => partSummary(partTotals(d.sessions, d.exercises, d.now, partDays(d, 28))),
     body: (it, d) => {
-      const tot = partTotals(d.sessions, d.exercises, d.now, 28), arr = PARTS.map((p) => [p, tot[p] ?? 0] as const).filter((x) => x[1]).sort((a, b) => b[1] - a[1])
+      const tot = partTotals(d.sessions, d.exercises, d.now, partDays(d, 28)), arr = PARTS.map((p) => [p, tot[p] ?? 0] as const).filter((x) => x[1]).sort((a, b) => b[1] - a[1])
       const top = arr.slice(0, 4), rest = arr.slice(4).reduce((a, x) => a + x[1], 0), vals = [...top.map((x) => x[1]), ...(rest ? [rest] : [])], sum = vals.reduce((a, b) => a + b, 0)
       const name = (i: number) => (i < top.length ? partName(top[i][0]) : t('hw.etc'))
       const center = <><text x="50%" y="46%" textAnchor="middle" className="hw-donut-lab">{name(0)}</text><text x="50%" y="66%" textAnchor="middle" className="hw-donut-num">{Math.round((vals[0] / sum) * 100)}%</text></>
@@ -216,8 +257,9 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
   },
   radarParts: {
     title: () => t('hw.title.radarParts'), ok: (_, d) => d.sessions.length >= 8,
+    summary: (_, d) => partSummary(partTotals(d.sessions, d.exercises, d.now, partDays(d, 28))),
     body: (it, d) => {
-      const now = partTotals(d.sessions, d.exercises, d.now, 28), two = partTotals(d.sessions, d.exercises, d.now, 56)
+      const span = partDays(d, 28), now = partTotals(d.sessions, d.exercises, d.now, span), two = partTotals(d.sessions, d.exercises, d.now, span * 2)
       const prev = Object.fromEntries(PARTS.map((p) => [p, (two[p] ?? 0) - (now[p] ?? 0)])) as Record<Part, number>
       const max = Math.max(1, ...PARTS.map((p) => Math.max(now[p] ?? 0, prev[p])))
       const size = it.size === 's' ? 110 : it.size === 'm' ? 120 : 190, c = size / 2, R = c - (it.size === 's' ? 14 : 22)
@@ -230,7 +272,7 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
           <polygon points={poly(PARTS.map((p) => now[p] ?? 0))} fill="rgba(37,99,235,.14)" stroke={C.accent} strokeWidth={2} strokeLinejoin="round" />
           {it.size !== 's' && PARTS.map((p, i) => { const [x, y] = pt(i, 1.2); return <text key={p} x={x} y={y + 3.5} textAnchor="middle" className={`hw-axis-ko${(now[p] ?? 0) === 0 ? ' warn' : ''}`}>{partName(p)}</text> })}
         </svg>
-        {it.size !== 's' && <div className="hw-legend-row"><span><i className="solid" />{t('hw.thisMonth')}</span><span><i className="dash" />{t('hw.lastMonth')}</span></div>}
+        {it.size !== 's' && <div className="hw-legend-row"><span><i className="solid" />{t(d.period === '3m' ? 'hw.recent3m' : 'hw.thisMonth')}</span><span><i className="dash" />{t(d.period === '3m' ? 'hw.prev3m' : 'hw.lastMonth')}</span></div>}
       </>
     },
   },
@@ -299,9 +341,10 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
     },
   },
   rankBars: {
-    title: () => t('hw.title.rankBars'), ok: (_, d) => exerciseSetTotals(d.sessions, d.now, 30).length >= 3,
+    title: () => t('hw.title.rankBars'), ok: (_, d) => exerciseSetTotals(d.sessions, d.now, partDays(d, 30)).length >= 3,
+    summary: (_, d) => exerciseSetTotals(d.sessions, d.now, partDays(d, 30)).slice(0, 3).map((x) => ({ v: String(x.sets), label: d.exName(x.exerciseId) })),
     body: (it, d) => {
-      const arr = exerciseSetTotals(d.sessions, d.now, 30).slice(0, it.size === 'l' ? 6 : 3), max = arr[0].sets
+      const arr = exerciseSetTotals(d.sessions, d.now, partDays(d, 30)).slice(0, it.size === 'l' ? 6 : 3), max = arr[0].sets
       return <div className="hw-rank">{arr.map((x, i) => <div key={x.exerciseId}><span className={`r${i ? '' : ' first'}`}>{i + 1}</span><span className="track"><span style={{ width: `${(x.sets / max) * 100}%`, background: i ? 'var(--accent-tint)' : 'rgba(37,99,235,.16)' }} /><b className="ell">{d.exName(x.exerciseId)}</b></span><span className="n">{x.sets}</span></div>)}</div>
     },
   },
