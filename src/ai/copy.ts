@@ -5,7 +5,7 @@ export function aiText(key: keyof typeof AI_MESSAGES): string { return getLang()
 export const coachTitle = () => aiText("AI workout coach (optional)")
 export function connectionReason(connection: { supported: boolean; reason?: string }): string {
  if (/release|eligibility|approval|disabled/i.test(connection.reason || '')) return aiText("Release subscription linking is gated pending service eligibility verification. Manual features remain available.")
- if (!connection.supported) return aiText("ChatGPT subscription linking requires the Android app. Use manual routines and records on web or iOS.")
+ if (!connection.supported) return aiText("ChatGPT subscription linking requires the GritSet app (Android or iPhone). On the web, use manual routines and records.")
  return aiText("Check your ChatGPT connection and reconnect if needed.")
 }
 export function coachError(error: unknown): string {

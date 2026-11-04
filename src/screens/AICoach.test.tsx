@@ -72,7 +72,7 @@ it('welcome is first-link only and plan badge reflects actual plan entitlement',
 it('unsupported platform honestly explains unavailability without inference', async () => {
  const unsupported = { ...p, getChatGPTConnection: vi.fn(async () => ({ supported: false, connected: false, planEnabled: false, reason: 'Native connection unavailable' })) }
  render(<AICoach provider={unsupported} />)
- await screen.findByText(/Android 앱에서만/)
+ await screen.findByText(/안드로이드·아이폰\)에서만/)
  expect(screen.getByRole('button', { name: 'ChatGPT 연결' })).toBeDisabled()
  expect(p.requestChatGPT).not.toHaveBeenCalled()
 })

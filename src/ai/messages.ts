@@ -13,7 +13,7 @@ export const AI_MESSAGES = {
   "Your current workout is good to go.": "현재 구성으로 진행하면 됩니다",
   "AI workout coach (optional)": "AI 운동 상담 (선택)",
   "Release subscription linking is gated pending service eligibility verification. Manual features remain available.": "배포용 구독 연결은 서비스 자격 확인 전까지 제한됩니다. 기본 기능은 그대로 이용할 수 있습니다.",
-  "ChatGPT subscription linking requires the Android app. Use manual routines and records on web or iOS.": "ChatGPT 구독 연결은 Android 앱에서만 지원합니다. 웹·iOS에서는 기본 루틴과 기록을 이용하세요.",
+  "ChatGPT subscription linking requires the GritSet app (Android or iPhone). On the web, use manual routines and records.": "ChatGPT 구독 연결은 GritSet 앱(안드로이드·아이폰)에서만 돼요. 웹에서는 기본 루틴과 기록을 이용하세요.",
   "Check your ChatGPT connection and reconnect if needed.": "ChatGPT 연결 상태를 확인하세요. 필요하면 다시 연결해 주세요.",
   "Your full history exceeds the transfer limit. Nothing was truncated or sent. Records and drafts are retained.": "전체 기록이 전송 한도를 넘었습니다. 기록을 자르거나 보내지 않았습니다. 기존 기록과 초안은 유지됩니다.",
   "Confirm unknown loads yourself before applying. We do not silently substitute 0 kg.": "모르는 중량을 먼저 직접 확인해 입력하세요. 임의로 0kg을 적용하지 않습니다.",

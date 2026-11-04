@@ -10,7 +10,7 @@ it('localizes every message and keeps English fallbacks free of Korean text', ()
 })
 it('localizes unavailable and gated connection states without exposing raw provider English', () => {
   chooseLang('ko')
-  expect(connectionReason({ supported: false, reason: 'Android native required' })).toContain('Android 앱')
+  expect(connectionReason({ supported: false, reason: 'Android native required' })).toContain('안드로이드·아이폰')
   expect(connectionReason({ supported: false, reason: 'release eligibility disabled' })).toContain('서비스 자격')
   expect(coachError(new Error('HISTORY_TOO_LARGE'))).toContain('자르거나 보내지 않았습니다')
 })

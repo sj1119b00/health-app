@@ -1,0 +1,96 @@
+import Foundation
+
+/// 네이티브 HTTPS만(허용 엔드포인트·리다이렉트 거부·쿠키/캐시 없음·로그 없음). 안드로이드 ChatGPTTransport.java와 같은 계약.
+final class ChatGPTTransport: NSObject, URLSessionTaskDelegate {
+    private lazy var session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.timeoutIntervalForRequest = 20
+        return URLSession(configuration: config, delegate: self, delegateQueue: nil)
+    }()
+    private let lock = NSLock()
+    private var tasks: [Int: Task<String, Error>] = [:]
+    private var nextId = 0
+    private var generation = 0
+
+    // 리다이렉트 거부
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+
+    func cancel() {
+        lock.lock(); generation += 1; let running = tasks.values; tasks.removeAll(); lock.unlock()
+        running.forEach { $0.cancel() }
+    }
+
+    func send(_ url: String, method: String, bearer: String? = nil, body: String? = nil, stream: Bool = false) async throws -> String {
+        try ChatGPTSecurity.requireEndpoint(url)
+        lock.lock(); let epoch = generation; nextId += 1; let id = nextId; lock.unlock()
+        let task = Task<String, Error> { try await self.perform(url, method: method, bearer: bearer, body: body, stream: stream) }
+        lock.lock(); tasks[id] = task; lock.unlock()
+        defer { lock.lock(); tasks[id] = nil; lock.unlock() }
+        do {
+            let result = try await task.value
+            lock.lock(); let current = generation; lock.unlock()
+            if current != epoch { throw ChatGPTFailure.message("ChatGPT request canceled.") }
+            return result
+        } catch let failure as ChatGPTFailure { throw failure }
+        catch { throw ChatGPTFailure.message("ChatGPT network request failed or was canceled. No partial response was saved. Try again.") }
+    }
+
+    private func perform(_ url: String, method: String, bearer: String?, body: String?, stream: Bool) async throws -> String {
+        var request = URLRequest(url: URL(string: url)!)
+        request.httpMethod = method
+        request.timeoutInterval = stream ? 90 : 20
+        request.setValue(stream ? "text/event-stream" : "application/json", forHTTPHeaderField: "Accept")
+        if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
+        if let body {
+            let form = url == ChatGPTSecurity.token || url == ChatGPTSecurity.revoke
+            request.setValue(form ? "application/x-www-form-urlencoded; charset=utf-8" : "application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data(body.utf8)
+        }
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ChatGPTFailure.message(ChatGPTProtocol.errorMessage("")) }
+        if !(200..<300).contains(http.statusCode) {
+            var code = http.statusCode == 401 ? "invalid_token" : ""
+            if let raw = try? await readBounded(bytes, limit: 65536),
+               let payload = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
+                if let detail = payload["error"] as? [String: Any] { code = (detail["code"] as? String) ?? code }
+                else if let e = payload["error"] as? String { code = e }
+            }
+            throw ChatGPTFailure.message(ChatGPTProtocol.errorMessage(code), reconnect: http.statusCode == 401 || code == "invalid_grant" || code == "invalid_token")
+        }
+        if !stream {
+            let raw = try await readBounded(bytes, limit: 4 * 1024 * 1024)
+            return String(decoding: raw, as: UTF8.self)
+        }
+        // AsyncBytes.lines는 빈 줄(SSE 이벤트 경계)을 건너뛰므로 직접 줄을 나눈다.
+        var reader = ChatGPTProtocol.StreamReader()
+        var line = Data()
+        for try await byte in bytes {
+            if byte == 0x0A {
+                if line.last == 0x0D { line.removeLast() }
+                if let text = try reader.feed(String(decoding: line, as: UTF8.self)) { return text }
+                line.removeAll(keepingCapacity: true)
+            } else {
+                line.append(byte)
+                if line.count > 4 * 1024 * 1024 { throw ChatGPTFailure.message("ChatGPT response exceeded the safe local size limit.") }
+            }
+        }
+        if !line.isEmpty, let text = try reader.feed(String(decoding: line, as: UTF8.self)) { return text }
+        if let text = try reader.feed("") { return text }
+        try reader.finish()
+    }
+
+    private func readBounded(_ bytes: URLSession.AsyncBytes, limit: Int) async throws -> Data {
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > limit { throw ChatGPTFailure.message("ChatGPT response exceeded the safe local size limit.") }
+        }
+        return data
+    }
+}
