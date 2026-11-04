@@ -18,6 +18,7 @@
 		1633D54EEBC7BFC7C66B7D7B /* ChatGPTClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACCE04237638B1C4D74810D3 /* ChatGPTClient.swift */; };
 		AA0AF692F15450D74F65F6C9 /* ChatGPTPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 595FF4379DF73F98BC0F2503 /* ChatGPTPlugin.swift */; };
 		A4C108590038867FA08C20B4 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2047B674A9A0E164288AD79D /* MainViewController.swift */; };
+		6FE917A134580F255A4A3956 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBACA0E061E8E40BF09588A /* SceneDelegate.swift */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
@@ -37,6 +38,7 @@
 		ACCE04237638B1C4D74810D3 /* ChatGPTClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTClient.swift; sourceTree = "<group>"; };
 		595FF4379DF73F98BC0F2503 /* ChatGPTPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTPlugin.swift; sourceTree = "<group>"; };
 		2047B674A9A0E164288AD79D /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
+		ABBACA0E061E8E40BF09588A /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -80,6 +82,7 @@
 			children = (
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				ABBACA0E061E8E40BF09588A /* SceneDelegate.swift */,
 				3471FE16F46E2C8AD326BCC5 /* ChatGPTSecurity.swift */,
 				BCB1FEFC10BDC96144EFFCD0 /* ChatGPTProtocol.swift */,
 				5EB9E08BE472ED4D0733EAF6 /* ChatGPTTransport.swift */,
@@ -180,6 +183,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				6FE917A134580F255A4A3956 /* SceneDelegate.swift in Sources */,
 				9DED2D2ABA8387EFD52B4391 /* ChatGPTSecurity.swift in Sources */,
 				0DD3887A8E4F154786737399 /* ChatGPTProtocol.swift in Sources */,
 				FB9C926E9283D0B7632812BA /* ChatGPTTransport.swift in Sources */,
@@ -328,6 +332,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7RNQN3LPR4;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -350,6 +355,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7RNQN3LPR4;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
