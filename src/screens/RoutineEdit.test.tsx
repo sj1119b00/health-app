@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
-import { ensureSettings, ensureDefaultExercises, saveSettings } from '../repo'
+import { ensureSettings, ensureDefaultExercises, saveSettings, saveRoutine, listExercises } from '../repo'
 import { DEFAULT_SETTINGS } from '../types'
 import RoutineEdit from './RoutineEdit'
 import AppDialog from '../components/AppDialog'
@@ -97,6 +97,37 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     await swapByName('데드리프트')
     expect(asCard('데드리프트')).toBeInTheDocument()
     expect(asCard('벤치프레스')).not.toBeInTheDocument()
+  })
+
+  it('종목 변경을 연달아 할 수 있다 — A→B→C (한 번 바꾸면 못 바꾸던 회귀 방지)', async () => {
+    renderNew()
+    await addByName('벤치프레스')
+    await swapByName('데드리프트')
+    expect(asCard('데드리프트')).toBeInTheDocument()
+    await swapByName('백스쿼트')
+    expect(asCard('백스쿼트')).toBeInTheDocument()
+    await swapByName('벤치프레스') // 원래 운동으로 되돌리기도 된다
+    expect(asCard('벤치프레스')).toBeInTheDocument()
+  })
+
+  it('저장한 루틴을 다시 열어도 종목 변경이 또 된다', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    const rid = await saveRoutine({
+      name: '가슴 루틴', order: 0,
+      exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }],
+    })
+    render(
+      <MemoryRouter initialEntries={[`/routine/${rid}`]}>
+        <Routes><Route path="/routine/:id" element={<RoutineEdit />} /></Routes>
+        <AppDialog />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+    await swapByName('데드리프트')
+    expect(asCard('데드리프트')).toBeInTheDocument()
+    await swapByName('백스쿼트')
+    expect(asCard('백스쿼트')).toBeInTheDocument()
   })
 
   it('종목 변경 후보에서 다른 카드에 담긴 운동은 빠진다(자기 자신은 보인다)', async () => {

@@ -51,7 +51,7 @@ function tabs(): { to: string; label: string; Icon: () => ReactElement }[] {
 /** 현재 경로가 속한 탭(상세 화면도 소속 섹션을 활성으로). */
 function activeTab(p: string): string {
   // AI 루틴 가져오기(/import·/import/guide)는 루틴 탭에서만 들어온다
-  if (p.startsWith('/routine') || p === '/recommended' || p.startsWith('/import')) return '/routines'
+  if (p === '/ai-routines' || p.startsWith('/routine') || p === '/recommended' || p.startsWith('/import')) return '/routines'
   if (p.startsWith('/history') || p.startsWith('/stats') || p.startsWith('/trend')) return '/history'
   if (p.startsWith('/settings') || p === '/body') return '/settings'
   return '/' // 홈·운동·세션·가이드 등

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -37,5 +38,12 @@ describe('Grit 화면', () => {
     })
     const second = screen.getByTestId('grit-spin')
     expect(second).not.toBe(first) // key가 바뀌어 새 요소 → 애니메이션 재생
+  })
+
+  it('회전은 정확히 한 바퀴 단위로 끝난다 — 반 바퀴에서 멈추면 숫자가 거울처럼 뒤집힌 채 남는다', () => {
+    const css = readFileSync('src/index.css', 'utf8')
+    const end = css.match(/@keyframes gritSpin\b[\s\S]*?to\s*\{[^}]*rotateY\((-?[\d.]+)deg\)/)
+    expect(end).not.toBeNull()
+    expect(Number(end![1]) % 360).toBe(0)
   })
 })

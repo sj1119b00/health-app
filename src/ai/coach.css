@@ -1,0 +1,18 @@
+.ai-coach p { line-height: 1.65; overflow-wrap: anywhere; }
+.ai-coach h2 { font-size: 18px; margin-top: 0; }
+.ai-coach h3 { font-size: 16px; }
+.ai-coach label { display: block; line-height: 1.6; }
+.ai-coach textarea, .ai-coach select, .ai-coach input[type=number] { display: block; box-sizing: border-box; width: 100%; border: 1px solid var(--border); background: var(--surface, #fff); color: var(--ink); border-radius: 10px; padding: 12px; font: inherit; margin: 8px 0 12px; }
+.ai-coach textarea { min-height: 100px; resize: vertical; }
+.ai-coach .ai-toggle { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0; }
+.ai-coach input[type=checkbox] { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--accent); }
+.ai-coach .ai-choices, .ai-coach .ai-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai-coach button { min-height: 44px; }
+.ai-coach button:disabled { opacity: .55; cursor: not-allowed; }
+.ai-coach :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.ai-coach .ai-message { padding: 12px; border-radius: 12px; background: var(--surface-50, #f5f6f8); white-space: pre-wrap; }
+.ai-coach .ai-user { border-left: 3px solid var(--accent); }
+.ai-coach .ai-exercise { border-bottom: 1px solid var(--border); padding: 12px 0; }
+.ai-coach .ai-error { border: 1px solid var(--amber, #b45309); padding: 12px; border-radius: 12px; }
+.ai-daily-card { margin: 14px 0; }
+.ai-daily-card p { line-height: 1.6; white-space: pre-wrap; }

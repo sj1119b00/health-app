@@ -1,0 +1,15 @@
+{
+  "source": "C:/health-app",
+  "tracked_content_aggregate": {
+    "count": 490,
+    "sha256": "f0bcff8fdea793855e8a7e65debd379bca12c0ffbc8ea8081093b33f8ac23fa3"
+  },
+  "algorithm": "sorted git ls-files, concatenate path:SHA256-or-deleted + newline, UTF8 SHA256",
+  "baseline_tests": {
+    "files": 74,
+    "tests": 617,
+    "command": "npm test -- --maxWorkers=2 --reporter=dot",
+    "log": "C:/bmai/gritset-original-baseline-tests.log"
+  },
+  "note": "Only isolated feature worktree receives feature writes; preserve existing original dirty state."
+}

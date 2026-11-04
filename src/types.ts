@@ -69,6 +69,9 @@ export interface Routine {
   name: string
   order: number
   exercises: RoutineExercise[]
+  /** AI removal hides the routine without breaking historical references. */
+  aiArchived?: boolean
+  aiArchivedAt?: string
 }
 
 export type SetStatus = 'done' | 'modified' | 'skipped'

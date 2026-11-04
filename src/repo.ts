@@ -62,6 +62,11 @@ export function getRoutine(id: number): Promise<Routine | undefined> {
 }
 
 export function listRoutines(): Promise<Routine[]> {
+  return db.routines.orderBy('order').filter(r => !r.aiArchived).toArray()
+}
+
+/** Historical label lookup only; archived routines are not start suggestions. */
+export function listRoutinesIncludingArchived(): Promise<Routine[]> {
   return db.routines.orderBy('order').toArray()
 }
 

@@ -4,6 +4,8 @@ import { listRoutines } from '../repo'
 import { getDemoRoutineId } from '../lib/demo'
 import { StarIcon, CameraIcon, ClipboardIcon } from '../components/icons'
 import { t, tn } from '../i18n'
+import { coachTitle } from '../ai/copy'
+import { routineManagerTitle } from '../agent/AgentHome'
 
 // 루틴 탭: 루틴 목록을 보고 만들거나 추천을 가져오고, 골라서 편집(이름·운동·무게 변경·삭제)한다.
 export default function Routines() {
@@ -20,6 +22,9 @@ export default function Routines() {
           ? t('routine.desc.hasRoutines')
           : t('routine.desc.empty')}
       </p>
+
+      <button className="block tint" style={{ marginBottom: 16 }} onClick={() => navigate('/ai-coach')}>{coachTitle()}</button>
+      <button className="block primary" style={{ marginBottom: 16 }} onClick={() => navigate('/ai-routines')}>{routineManagerTitle()}</button>
 
       {/* 만들기 · 추천 가져오기 */}
       <div className="row" style={{ gap: 11, marginBottom: 22 }}>

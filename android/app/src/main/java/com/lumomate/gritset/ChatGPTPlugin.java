@@ -1,0 +1,59 @@
+package com.lumomate.gritset;
+
+import android.content.Intent;
+import android.net.Uri;
+import com.getcapacitor.*;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.Set;
+import java.util.concurrent.*;
+
+@CapacitorPlugin(name = "ChatGPT")
+public final class ChatGPTPlugin extends Plugin {
+    private final ExecutorService workers = Executors.newFixedThreadPool(2);
+    private final Set<PluginCall> pending = ConcurrentHashMap.newKeySet();
+    private volatile boolean destroyed;
+    private ChatGPTClient client;
+    @Override public void load() {
+        client = new ChatGPTClient(new ChatGPTSecureStore(getContext()), new ChatGPTTransport(), url -> {
+            FutureTask<Void> open = new FutureTask<>(() -> {
+                if (destroyed) throw new IllegalStateException();
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                getActivity().startActivity(intent);
+                return null;
+            });
+            getActivity().runOnUiThread(open);
+            try { open.get(10, TimeUnit.SECONDS); } finally { open.cancel(false); }
+        }, BuildConfig.DEBUG);
+    }
+    private interface Work { JSObject run() throws Exception; }
+    private void submit(PluginCall call, boolean requireEnabled, Work work) {
+        if (destroyed) { call.reject("ChatGPT operation canceled."); return; }
+        if (requireEnabled && !BuildConfig.DEBUG) { call.reject(ChatGPTClient.RELEASE_REASON); return; }
+        pending.add(call);
+        try {
+            workers.execute(() -> {
+                try {
+                    JSObject result = work.run();
+                    if (pending.remove(call)) { if (destroyed) call.reject("ChatGPT operation canceled."); else call.resolve(result); }
+                } catch (Exception failure) {
+                    // Only authored, sanitized failures may cross the bridge. Never attach raw Throwable.
+                    String safe = failure instanceof ChatGPTFailure ? failure.getMessage() : "ChatGPT operation could not complete securely. Try reconnecting your account.";
+                    if (pending.remove(call)) call.reject(safe);
+                }
+            });
+        } catch (RejectedExecutionException stopped) { if (pending.remove(call)) call.reject("ChatGPT operation canceled."); }
+    }
+    @PluginMethod public void getConnection(PluginCall call) { submit(call, false, () -> JSObject.fromJSONObject(client.connection())); }
+    @PluginMethod public void connect(PluginCall call) { submit(call, true, () -> JSObject.fromJSONObject(client.connect())); }
+    @PluginMethod public void disconnect(PluginCall call) { submit(call, true, () -> { client.disconnect(); return new JSObject(); }); }
+    @PluginMethod public void listModels(PluginCall call) { submit(call, true, () -> { JSObject result = new JSObject(); result.put("models", client.listModels()); return result; }); }
+    @PluginMethod public void request(PluginCall call) { submit(call, true, () -> { JSObject result = new JSObject(); result.put("text", client.request(call.getString("input"), call.getString("model"))); return result; }); }
+    @Override protected void handleOnDestroy() {
+        destroyed = true;
+        if (client != null) client.cancel();
+        workers.shutdownNow();
+        for (PluginCall call : pending) if (pending.remove(call)) call.reject("ChatGPT operation canceled.");
+        super.handleOnDestroy();
+    }
+}

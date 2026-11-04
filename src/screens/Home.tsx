@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listRoutines, countSessions, listAllSessions, listExercises } from '../repo'
+import { listRoutines, listRoutinesIncludingArchived, countSessions, listAllSessions, listExercises } from '../repo'
 import { FREE_ROUTINE_ID, type Session } from '../types'
 import { computeHomeStats } from '../logic/homeStats'
 import { sessionDateKey, dateKey } from '../logic/calendar'
@@ -16,6 +16,8 @@ import { exName } from '../data/exerciseNamesEn'
 import { GUIDE_TOUR_ID } from './Guide'
 import GritCard from '../components/GritCard'
 import BackupNudge from '../components/BackupNudge'
+
+import { AgentHomeBoundary } from '../agent/AgentHome'
 
 // 홈 화면 안내는 종합 사용 설명서(Guide, /guide)로 일원화했다. 별도 홈 코치마크는 없다.
 
@@ -39,7 +41,17 @@ function demoEndTour(): CoachStep[] {
 }
 
 export default function Home() {
+  const [needLang] = useState(() => !hasChosenLang() && !isTourSeen(GUIDE_TOUR_ID))
+  const [needGuide] = useState(() => !isTourSeen(GUIDE_TOUR_ID))
+  if (needLang) return <Navigate to="/language" replace />
+  if (needGuide) return <Navigate to="/guide" replace />
+  return <AgentHomeBoundary fallback={<BasicHome />} />
+}
+
+export function BasicHome() {
   const routines = useLiveQuery(listRoutines, [], [])
+  // Historical labels include archived plans; start/demo choices remain active-only.
+  const historicalRoutines = useLiveQuery(listRoutinesIncludingArchived, [], [])
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const exercises = useLiveQuery(listExercises, [], [])
   const navigate = useNavigate()
@@ -78,7 +90,7 @@ export default function Home() {
 
   const now = new Date()
   const exNameById = (eid: number) => exName(exercises.find((e) => e.id === eid)?.name ?? t('history.exercise.fallback'))
-  const routineNameById = (rid: number) => (rid === FREE_ROUTINE_ID ? t('workout.freeTitle') : routines.find((r) => r.id === rid)?.name ?? t('workout.finishTitleFallback'))
+  const routineNameById = (rid: number) => (rid === FREE_ROUTINE_ID ? t('workout.freeTitle') : historicalRoutines.find((r) => r.id === rid)?.name ?? t('workout.finishTitleFallback'))
   const stats = computeHomeStats(sessions.filter((s) => !demoRoutineIds.has(s.routineId)), routineNameById, exNameById, now)
   const { daysWorked, sets, days } = stats
   const deltaLabel = (cur: number, prev: number) => (cur === prev ? '±0' : cur > prev ? `+${cur - prev}` : `${cur - prev}`)
@@ -127,6 +139,7 @@ export default function Home() {
       )}
 
       {/* 백업 안내: 첫 자동저장 안내 또는 7일 경과 넛지 (조건 아닐 땐 안 뜸) */}
+
       <BackupNudge sessions={sessions.filter((s) => !demoRoutineIds.has(s.routineId))} now={now} />
 
       {/* 진행 중인 운동 (있을 때만) */}

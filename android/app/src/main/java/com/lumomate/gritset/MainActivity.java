@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(RestOverlayPlugin.class);
         registerPlugin(LocalBackupPlugin.class);
+        registerPlugin(ChatGPTPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

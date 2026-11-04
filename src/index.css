@@ -684,9 +684,9 @@ button.cal-cell {
 }
 .grit-celebrate-hint.show { opacity: 1; }
 
-/* 그릿 화면 히어로 숫자: 화면이 보일 때마다 코인처럼 한 바퀴 반 회전(1.8초) */
+/* 그릿 화면 히어로 숫자: 화면이 보일 때마다 코인처럼 한 바퀴 회전(1.8초) */
 .grit-spin { display: inline-block; animation: gritSpin 1.8s cubic-bezier(.2, .8, .25, 1) both; }
-@keyframes gritSpin { from { transform: perspective(600px) rotateY(0deg); } to { transform: perspective(600px) rotateY(540deg); } }
+@keyframes gritSpin { from { transform: perspective(600px) rotateY(0deg); } to { transform: perspective(600px) rotateY(360deg); } }
 
 /* 세트 완료 순간: 버튼 누른 자리(화면 고정)에서 작은 폭죽 조각들이 위로 튀었다가 살짝 떨어지며 사라진다 */
 .set-burst { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 60; }

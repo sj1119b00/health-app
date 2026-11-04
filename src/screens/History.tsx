@@ -1,9 +1,9 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Session, Routine, Exercise } from '../types'
 import {
-  listAllSessions, listRoutines, listExercises, deleteSession, updateSession,
+  listAllSessions, listRoutinesIncludingArchived, listExercises, deleteSession, updateSession,
   listBodyMetrics, addBodyMetricSynced, deleteBodyMetric,
 } from '../repo'
 import { monthCells, dateKey, sessionDateKey, type CalendarCell } from '../logic/calendar'
@@ -55,7 +55,7 @@ function BurstIcon({ stroke, size = 21 }: { stroke: string; size?: number }) {
 
 export default function History() {
   const sessions = useLiveQuery(listAllSessions, [], [])
-  const routines = useLiveQuery(listRoutines, [], [])
+  const routines = useLiveQuery(listRoutinesIncludingArchived, [], [])
   const exercises = useLiveQuery(listExercises, [], [])
   const [params] = useSearchParams()
 
@@ -69,6 +69,25 @@ export default function History() {
 
   const demoId = getDemoRoutineId()
   const real = useMemo(() => sessions.filter((s) => s.routineId !== demoId), [sessions, demoId])
+  const sourceId = params.get('session')
+  const openedSource = useRef<string | null>(null)
+  useEffect(() => {
+    if (openedSource.current === sourceId) return
+    openedSource.current = null
+    if (!sourceId || !/^\d+$/.test(sourceId)) return
+    const id = Number(sourceId)
+    if (!Number.isSafeInteger(id)) return
+    const source = real.find((s) => s.id === id)
+    if (!source) return // Live queries initially return []; retry when records arrive.
+    const day = sessionDateKey(source.date)
+    // Synchronize an explicit deep-link navigation after its async source record becomes available.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTab('date')
+    setSelected(day)
+    setYm({ y: +day.slice(0, 4), m: +day.slice(5, 7) - 1 })
+    setSheetId(id)
+    openedSource.current = sourceId
+  }, [sourceId, real])
 
   const byDay = useMemo(() => {
     const m = new Map<string, Session[]>()

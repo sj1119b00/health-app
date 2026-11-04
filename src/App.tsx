@@ -18,6 +18,8 @@ import LanguageSelect from './screens/LanguageSelect'
 import Stats from './screens/Stats'
 import Trend from './screens/Trend'
 import Grit from './screens/Grit'
+import AICoach from './screens/AICoach'
+import RoutineManager from './agent/RoutineManager'
 
 // 하단 탭이 가리키는 최상위 경로(여기로 이동하면 탭 전환=페이드, 그 외=드릴인=슬라이드)
 const ROOT_PATHS = new Set(['/', '/routines', '/history', '/settings'])
@@ -51,6 +53,8 @@ function AnimatedRoutes() {
       <Routes location={location}>
         <Route path="/" element={<Home />} />
         <Route path="/routines" element={<Routines />} />
+        <Route path="/ai-coach" element={<AICoach />} />
+        <Route path="/ai-routines" element={<RoutineManager />} />
         <Route path="/routine/new" element={<RoutineEdit />} />
         <Route path="/routine/:id" element={<RoutineEdit />} />
         <Route path="/recommended" element={<Recommended />} />

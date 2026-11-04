@@ -9,6 +9,7 @@ import { join, relative } from 'node:path'
 // 사전·데이터·언어선택 화면은 한국어가 "데이터"이므로 허용한다.
 const ALLOW = new Set([
   'src/i18n/ko.ts',
+  'src/ai/messages.ts',          // Scoped KO dictionary with English keys; no UI exemptions.
   'src/i18n/labels.ts',            // 한국어 부위명이 매핑의 "키"
   'src/lib/dateFmt.ts',            // DOW_KO 등 ko 표기 데이터
   'src/data/defaultExercises.ts',

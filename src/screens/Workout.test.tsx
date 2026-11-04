@@ -91,14 +91,122 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await waitFor(() => expect(screen.queryByTestId('set-burst')).not.toBeInTheDocument(), { timeout: 2000 })
   })
 
-  it('세트를 기록하면 그 카드의 종목 변경과 픽커가 닫히고 더 못 바꾼다', async () => {
+  it('교체를 연달아 할 수 있다 — A→B→C (한 번 바꾸면 못 바꾸던 회귀 방지)', async () => {
+    renderWorkout()
+    await addExercise()
+    await swapByName('데드리프트')
+    expect(asCard('데드리프트')).toBeInTheDocument()
+    await swapByName('백스쿼트')
+    expect(asCard('백스쿼트')).toBeInTheDocument()
+    await swapByName('벤치프레스') // 원래 운동으로 되돌리기도 된다
+    expect(asCard('벤치프레스')).toBeInTheDocument()
+  })
+
+  it('교체한 뒤 나갔다 다시 들어와도 또 바꿀 수 있다', async () => {
+    const { unmount } = renderWorkout()
+    await addExercise()
+    await swapByName('데드리프트')
+    unmount(); cleanup()
+    renderWorkout()
+    expect(await screen.findByText('데드리프트', { selector: '.title-lg' })).toBeInTheDocument()
+    await swapByName('백스쿼트')
+    expect(asCard('백스쿼트')).toBeInTheDocument()
+  })
+
+  it('세트를 완료해도 교체가 남고, 픽커가 열린 채 완료해도 닫히지 않는다', async () => {
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getByText(/교체/)) // 변경 픽커 열기
     expect(screen.getByText('운동 바꾸기')).toBeInTheDocument()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    expect(screen.queryByText(/교체/)).not.toBeInTheDocument()
-    expect(screen.queryByText('운동 바꾸기')).not.toBeInTheDocument()
+    expect(screen.getByText('운동 바꾸기')).toBeInTheDocument() // 열려 있던 픽커는 그대로
+    fireEvent.click(await screen.findByText('데드리프트', { selector: '.picker-name' }))
+    expect(asCard('데드리프트')).toBeInTheDocument()
+    expect(screen.getByText(/교체/)).toBeInTheDocument() // 완료 세트가 있어도 또 바꿀 수 있다
+  })
+
+  it('완료 세트가 있어도 ⋯ 메뉴에 다른 운동으로 교체가 남는다', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getByLabelText('운동 메뉴'))
+    expect(screen.getByText('다른 운동으로 교체')).toBeInTheDocument()
+  })
+
+  /** 완료행(↩ 있는 행)을 ⋯ → 수정하기로 무게·횟수를 고친다 */
+  function editDoneSet(weight: string, reps?: string) {
+    const doneRow = screen.getAllByLabelText('완료 취소')[0].closest('div')!
+    fireEvent.click(within(doneRow).getByLabelText('세트 메뉴'))
+    fireEvent.click(screen.getByText('수정하기 (무게·횟수)'))
+    fireEvent.change(screen.getByLabelText('수정 무게'), { target: { value: weight } })
+    if (reps) fireEvent.change(screen.getByLabelText('수정 횟수'), { target: { value: reps } })
+    fireEvent.click(screen.getByText('수정 완료'))
+  }
+
+  it('완료 세트를 두고 A→B→C로 바꿔도 무게·횟수·세트 수·완료 상태가 그대로 저장된다', async () => {
+    renderWorkout()
+    await addExercise() // 벤치프레스 3세트
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 1세트 완료
+    editDoneSet('90', '7')
+
+    await swapByName('데드리프트')
+    await swapByName('백스쿼트')
+    expect(asCard('백스쿼트')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('완료 취소')).toHaveLength(1) // 완료 1 + 미완료 2 그대로
+
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getByText('운동 종료'))
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+
+    const squat = (await listExercises()).find((e) => e.name === '백스쿼트')!
+    const entry = (await db.sessions.toArray())[0].entries[0]
+    expect(entry.exerciseId).toBe(squat.id) // 바꾼 종목으로 기록된다
+    expect(entry.sets).toHaveLength(3)
+    expect(entry.sets[0].weight).toBe(90) // 교체가 적어둔 값을 지우지 않는다
+    expect(entry.sets[0].reps).toBe(7)
+  })
+
+  it('완료 세트를 두고 원래 운동으로 되돌려도 값과 완료 상태가 그대로다', async () => {
+    renderWorkout()
+    await addExercise() // 벤치프레스
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    editDoneSet('85', '6')
+    await swapByName('데드리프트')
+    await swapByName('벤치프레스') // 원래 운동으로 복귀
+    expect(asCard('벤치프레스')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('완료 취소')).toHaveLength(1)
+    // 되돌리기(완료 취소)도 교체 뒤 그대로 동작한다
+    fireEvent.click(screen.getAllByLabelText('완료 취소')[0])
+    expect(screen.queryAllByLabelText('완료 취소')).toHaveLength(0)
+    expect(screen.getAllByLabelText('이 세트 완료')).toHaveLength(1) // 다시 입력 가능한 상태
+  })
+
+  it('맨몸 운동을 거쳐 다시 웨이트로 돌아와도 적어둔 무게가 남는다', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    editDoneSet('80')
+    await swapByName('풀업')       // 맨몸
+    await swapByName('데드리프트') // 다시 웨이트
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    fireEvent.click(screen.getByText('운동 종료'))
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(80)
+  })
+
+  it('완료 세트를 두고 교체한 뒤 나갔다 들어와도 그대로고 또 바꿀 수 있다', async () => {
+    const { unmount } = renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    await swapByName('데드리프트')
+    unmount(); cleanup()
+    renderWorkout()
+    expect(await screen.findByText('데드리프트', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(screen.getAllByLabelText('완료 취소')).toHaveLength(1) // 완료 상태 유지
+    await swapByName('백스쿼트')
+    expect(asCard('백스쿼트')).toBeInTheDocument()
   })
 
   it('운동 시작 직후 내 루틴 목록이 보이고, 누르면 그 루틴으로 시작한다', async () => {

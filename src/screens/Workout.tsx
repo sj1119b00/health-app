@@ -11,6 +11,10 @@ import { gritToday, gritGainForSave } from '../logic/grit'
 import { formatElapsed } from '../lib/duration'
 import { appConfirm } from '../lib/dialog'
 import { t, tn } from '../i18n'
+import PreWorkoutReview from '../components/PreWorkoutReview'
+import { loadCoach } from '../ai/storage'
+
+import type { PreWorkoutContext } from '../ai/preWorkout'
 import { exName } from '../data/exerciseNamesEn'
 import { fmtWeight, kgToDisplay, displayToKg, unitLabel, stepInDisplay } from '../lib/weight'
 import { useRestTimer } from '../hooks/useRestTimer'
@@ -125,6 +129,10 @@ export default function Workout() {
   const [lastPerf, setLastPerf] = useState<Record<number, { weight: number; reps: number }>>({})
 
   // 시작 제안 모달: 대기 중인 루틴 시작 정보
+  const [trainer, setTrainer] = useState<{ built: { id: number; name: string; entries: WorkEntry[] }; context: PreWorkoutContext; rows: StartSuggestionRow[]; bodyEnabled: boolean } | null>(null)
+
+  const startEpoch = useRef(0)
+  useEffect(() => () => { startEpoch.current++ }, [])
   const [pending, setPending] = useState<{ built: { id: number; name: string; entries: WorkEntry[] }; rows: StartSuggestionRow[] } | null>(null)
   // §4.2: 부위는 계속 훈련 중인데 이 종목만 오래 쉰 경우 카드에 보일 중립 한 줄. 닫으면 이번 운동 동안 숨김.
   const [cardNotes, setCardNotes] = useState<Record<number, string>>({})
@@ -347,19 +355,16 @@ export default function Workout() {
     return addedIds
   }, [pickerFor, addedIds, work])
 
-  /** ei 카드의 운동을 ex로 교체(목표 무게·횟수는 새 운동의 최근 수행값으로) */
+  /**
+   * ei 카드의 운동을 ex로 교체. 적어둔 무게·횟수·세트 수·순서·완료 상태는 하나도 건드리지 않고
+   * 종목만 바꾼다(종목을 잘못 골랐을 때 다시 적지 않아도 되게). 완료한 세트가 있어도 바꿀 수 있다.
+   * 완료 기록(SetRecord)은 운동 id를 따로 들고 있지 않고 이 항목 안에 들어 있어서, exerciseId 한 곳만
+   * 바꾸면 화면·되돌리기·종료 저장이 한 번에 같이 따라온다(지난 기록은 건드리지 않는다).
+   */
   function swapExercise(ei: number, ex: Exercise) {
     setWork((w) => {
       const next = w.slice()
-      const fresh = entryFor(ex)
-      const count = next[ei].sets.length
-      next[ei] = {
-        ...next[ei],
-        exerciseId: fresh.exerciseId,
-        targetWeight: fresh.targetWeight,
-        targetReps: fresh.targetReps,
-        drafts: Array.from({ length: count }, () => ({ weight: fresh.targetWeight, reps: fresh.targetReps })),
-      }
+      next[ei] = { ...next[ei], exerciseId: ex.id! }
       return next
     })
   }
@@ -440,8 +445,9 @@ export default function Workout() {
     now: number,
   ) {
     unlockAudio(); requestNotifyPermission()
+    const epoch = ++startEpoch.current
     const r = await getRoutine(rid)
-    if (!r?.id) return
+    if (!r?.id || epoch !== startEpoch.current) return
     const built = { id: r.id, name: r.name, entries: buildEntriesFrom(r, perf) }
     // 무게 추천 끔(suggestWeight===false)이면 시작 제안 모달을 띄우지 않는다(지난번 무게로 미리채움·참고표시는 유지).
     // now(현재 시각)는 호출부(effect·핸들러)에서 넘긴다 — 렌더 중 Date.now() 호출을 피한다.
@@ -449,6 +455,10 @@ export default function Workout() {
       ? { rows: [], cardNotes: {} }
       : buildStartSuggestions(r, sessions, exMap, settings, now, perf)
     setCardNotes(sugg.cardNotes)
+    if (loadCoach().consent && settings.suggestWeight !== false) {
+      setTrainer({ built, rows: sugg.rows, bodyEnabled: settings.bodyLogEnabled === true, context: { routine: { id: r.id, name: r.name }, entries: built.entries, catalog: Object.values(exMap).map(e => ({ id: e.id, name: exName(e.name), equipment: e.equipment })), localSuggestions: sugg.rows, recentSessions: [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12).map(s => ({ date: s.date, entries: s.entries.filter(e => r.exercises.some(re => re.exerciseId === e.exerciseId)).map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(set => set.status !== 'skipped').slice(0, 20).map(set => ({ weight: set.weight, reps: set.reps, ...(set.drops ? { drops: set.drops.map(d => ({ weight: d.weight, reps: d.reps })) } : {}) })) })) })), suggestWeight: true } })
+      return
+    }
     if (sugg.rows.length > 0) { setPending({ built, rows: sugg.rows }); return }
     commitStart(built, settings.bodyLogEnabled === true)
   }
@@ -878,6 +888,12 @@ export default function Workout() {
     )
   }
 
+  if (trainer) return <PreWorkoutReview context={trainer.context} onLegacy={() => {
+    if (trainer.rows.length) setPending({ built: trainer.built, rows: trainer.rows })
+    else commitStart(trainer.built, trainer.bodyEnabled)
+    setTrainer(null)
+  }} onStart={(entries) => { commitStart({ ...trainer.built, entries }, trainer.bodyEnabled); setTrainer(null) }} />
+
   if (pending) {
     return (
       <StartSuggestModal
@@ -985,7 +1001,6 @@ export default function Workout() {
   const fName = fx ? exName(fx.name) : `(${t('history.exercise.fallback')})`
   const fTotal = focusEx.sets.length
   const fDoneCount = focusEx.sets.filter((s) => s != null).length
-  const fNoSets = fDoneCount === 0 && focusEx.sets.every((s) => s == null)
   const fSubLine = (focusEx.setTargets ? t('workout.perSetTarget') : !fWeighted ? t('common.bodyweight') : isRoutine ? t('workout.targetWeight', { w: fmtWeight(focusEx.targetWeight) }) : t('workout.freeRecord'))
     + ` · ${tn('unit.setsN', fTotal)} · ${t('workout.doneOfTotal', { done: fDoneCount, total: fTotal })}`
 
@@ -1013,8 +1028,8 @@ export default function Workout() {
   const setMenuDraft = setMenuEntry && setMenuParts ? draftAt(setMenuEntry, setMenuParts[1]) : null
   const setMenuIsDrop = !!setMenuDraft?.drops && setMenuDraft.drops.length > 0
   const setMenuWeighted = setMenuEntry ? exById[setMenuEntry.exerciseId]?.equipment !== 'bodyweight' : false
-  // 운동 추가('add')·교체(포커스 운동, 세트 없을 때)는 오버레이 픽커로 띄운다.
-  const pickerOpen = pickerFor === 'add' || (pickerFor === focusIdx && fNoSets)
+  // 운동 추가('add')·교체(포커스 운동)는 오버레이 픽커로 띄운다. 세트를 완료했어도 바꿀 수 있다.
+  const pickerOpen = pickerFor === 'add' || pickerFor === focusIdx
 
   // 운동 탭 전환: 고른 운동을 맨 앞으로(FLIP). 선택은 비워 새 운동의 첫 미완료로 자동.
   function switchTab(i: number) {
@@ -1192,6 +1207,7 @@ export default function Workout() {
         </div>
       )}
 
+
       {/* 고정 상단: 헤더 + 진행바 + 휴식 타이머 + 포커스 바(지금 할 한 세트). 가운데 기록·관리만 스크롤. */}
       <div style={{ flex: '0 0 auto', background: 'var(--bg)' }}>
         <div style={{ background: '#fff', borderBottom: '1px solid var(--border)', paddingTop: 'env(safe-area-inset-top)' }}>
@@ -1258,20 +1274,13 @@ export default function Workout() {
         <p className="section-title" style={{ marginTop: 0 }}>{t('workout.tapToOpen')}</p>
         <div className="card" style={{ border: '1.5px solid var(--border)' }}>
         <div className="between" style={{ marginBottom: 4 }}>
-          {fNoSets ? (
-            <button type="button" className="exname" style={{ minWidth: 0 }} onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>
-              <span className="row" style={{ gap: 6, minWidth: 0 }}>
-                <span className="title-lg" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fName}</span>
-                {fx && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', borderRadius: 6, padding: '3px 7px', flex: '0 0 auto' }}>{t('workout.swap')}</span>}
-              </span>
-              {fx && <span className="small-muted" style={{ display: 'block', marginTop: 2 }}>{fSubLine}</span>}
-            </button>
-          ) : (
-            <div style={{ minWidth: 0 }}>
-              <div className="title-lg">{fName}</div>
-              {fx && <div className="small-muted" style={{ marginTop: 2 }}>{fSubLine}</div>}
-            </div>
-          )}
+          <button type="button" className="exname" style={{ minWidth: 0 }} onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>
+            <span className="row" style={{ gap: 6, minWidth: 0 }}>
+              <span className="title-lg" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fName}</span>
+              {fx && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', borderRadius: 6, padding: '3px 7px', flex: '0 0 auto' }}>{t('workout.swap')}</span>}
+            </span>
+            {fx && <span className="small-muted" style={{ display: 'block', marginTop: 2 }}>{fSubLine}</span>}
+          </button>
           <button className="small tap44" aria-label={t('workout.exerciseMenu')} onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}
             style={{ padding: '4px 9px', lineHeight: 1, fontWeight: 800, color: 'var(--muted)', flex: '0 0 auto' }}>⋯</button>
         </div>
@@ -1340,9 +1349,7 @@ export default function Workout() {
           <div onClick={(ev) => ev.stopPropagation()} style={{ width: '100%', maxWidth: 480, padding: 14, boxSizing: 'border-box' }}>
             <div style={{ background: '#fff', borderRadius: 18, overflow: 'hidden', marginBottom: 9 }}>
               <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 12, fontWeight: 700, color: 'var(--slate-400)' }}>{exName(exById[work[exMenu].exerciseId]?.name ?? t('history.exercise.fallback'))}</div>
-              {work[exMenu].sets.every((s) => s == null) && (
-                <button style={{ ...sheetItem, borderBottom: '1px solid var(--border)', color: 'var(--accent)' }} onClick={() => { const i = exMenu; setExMenu(null); setPickerFor(i) }}>{t('workout.replaceExercise')}</button>
-              )}
+              <button style={{ ...sheetItem, borderBottom: '1px solid var(--border)', color: 'var(--accent)' }} onClick={() => { const i = exMenu; setExMenu(null); setPickerFor(i) }}>{t('workout.replaceExercise')}</button>
               <button style={{ ...sheetItem, color: '#dc2626' }} onClick={() => { const i = exMenu; setExMenu(null); void removeExercise(i) }}>{t('workout.removeExerciseMenu')}</button>
             </div>
             <button style={{ ...sheetItem, background: '#fff', borderRadius: 16, textAlign: 'center' }} onClick={() => setExMenu(null)}>{t('common.cancel')}</button>
