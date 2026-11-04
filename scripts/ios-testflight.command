@@ -19,7 +19,7 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
   archive > "$OUT/archive.log" 2>&1 || { tail -40 "$OUT/archive.log"; echo "ARCHIVE FAILED — 로그: $OUT/archive.log"; exit 1; }
 
 # AI_BETA가 앱 코드 컴파일에 실제로 들어갔는지 확인(안 들어갔으면 AI가 꺼진 채 올라간다)
-grep -q -- "-D AI_BETA" "$OUT/archive.log" || { echo "AI_BETA 플래그가 컴파일에 없음 — 업로드 중단"; exit 1; }
+grep -- "-module-name App " "$OUT/archive.log" | grep -q -- "-DAI_BETA" || { echo "AI_BETA 플래그가 컴파일에 없음 — 업로드 중단"; exit 1; }
 echo "ARCHIVE OK (AI_BETA 포함)"
 
 cat > "$OUT/ExportOptions.plist" <<'PLIST'
