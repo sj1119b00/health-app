@@ -792,6 +792,7 @@ export const ko = {
   'rc.later': "나중에 할게요",
   'rc.applyFailed': "일부를 적용하지 못했어요. 다시 시도해 주세요.",
   'rc.needAI': "AI 연결과 데이터 전송 동의 후 질문 몇 개로 루틴을 바꿀 수 있어요. 직접 편집은 언제나 할 수 있어요.",
+  'rc.unsupported': "AI 루틴 변경은 GritSet 앱(안드로이드·iOS)에서 쓸 수 있어요. 루틴은 루틴 화면에서 직접 고칠 수 있어요.",
   'rc.connect': "AI 연결하기",
   'rc.close': "닫기",
   'fh.entry': "이전 기록에서 루틴 가져오기",

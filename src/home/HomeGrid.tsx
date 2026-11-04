@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { t } from '../i18n'
 import { shortMonthDay } from '../lib/dateFmt'
 import * as nativeProvider from '../lib/chatgptNative'
@@ -130,6 +130,8 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
         ))}
       </div>
       </CountUpContext.Provider>
+      {/* 기본 홈의 "추이 보기"처럼 진행 통계 화면으로 가는 길(AI 홈에서도 통계 화면이 고립되지 않게) */}
+      <Link to="/stats" data-key="__stats" className="tap44" style={{ display: 'block', textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--accent)', padding: '12px 10px' }}>{t('home.stats.viewTrend')}</Link>
       {hiddenItems.length > 0 && (
         <button className="hw-hidden-row" data-key="__hidden" onClick={() => setShowHidden(true)}>{icon(EYE_OFF, 16)} {t('hw.hidden.row', { n: hiddenItems.length })}</button>
       )}

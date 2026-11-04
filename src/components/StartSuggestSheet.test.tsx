@@ -90,3 +90,4 @@ it('does not auto-start when AI has nothing but the user already added an exerci
   expect(h.onNothing).not.toHaveBeenCalled()
   expect(screen.getByRole('button', { name: /1개 적용|Apply 1/ })).toBeEnabled()
 })
+

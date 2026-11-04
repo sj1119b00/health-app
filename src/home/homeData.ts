@@ -41,6 +41,17 @@ export interface WeekStat {
   soFar: { days: number; sets: number; volume: number }
 }
 
+/**
+ * 평소 주당 운동 일수: 지난 n주(이번 주 제외) 중 첫 기록이 있는 주부터만 평균낸다.
+ * 앱을 쓰기 전의 빈 주까지 0으로 넣으면 "평소 주 N회"가 실제보다 낮게 나온다(5주 내내 주 3회 → 8주 평균 2회).
+ */
+export function usualDaysPerWeek(sessions: Session[], now: Date, n = 8): number {
+  if (!sessions.length) return 0
+  const first = mondayOf(new Date(Math.min(...sessions.map((s) => Date.parse(s.date)))))
+  const active = weeks(sessions, now, n + 1).slice(0, n).filter((w) => w.start >= first)
+  return active.length ? Math.round(active.reduce((a, w) => a + w.days, 0) / active.length) : 0
+}
+
 export function weeks(sessions: Session[], now: Date, n: number): WeekStat[] {
   const w0 = mondayOf(now), today = dayIndex(now)
   return Array.from({ length: n }, (_, i) => {

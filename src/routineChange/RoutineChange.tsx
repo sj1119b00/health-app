@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useLayoutEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, listAllSessions, listExercises, addExercise } from '../repo'
 import type { Equipment, Exercise, Muscle, Routine, RoutineExercise, Session } from '../types'
@@ -16,11 +16,17 @@ import type { Provider } from '../ai/controller'
 import { AgentService } from '../agent/service'
 import { collectAgentContext } from '../agent/facts'
 import { prepareAgentAction, executeAgentAction, cancelAgentAction } from '../agent/actions'
-import { useAIReady } from '../home/useAIReady'
-import { weeks } from '../home/homeData'
+import { useAIStatus } from '../home/useAIReady'
+import { usualDaysPerWeek } from '../home/homeData'
 import { addExerciseTo, swapExerciseIn, diffRoutine, revertRow, toAction, type Answers, type Proposal, type RoutineFx, type Target } from './plan'
 import './routine-change.css'
 import '../home/home-widgets.css'
+
+/** 바뀐 운동 표시: 무게(없으면 총 반복)가 오르면 ↑, 내리면 ↓, 같으면 ~ */
+function changeSym(b: RoutineExercise, a: RoutineExercise): string {
+  const d = a.targetWeight !== b.targetWeight ? a.targetWeight - b.targetWeight : a.targetReps * a.targetSets - b.targetReps * b.targetSets
+  return d > 0 ? '↑' : d < 0 ? '↓' : '~'
+}
 
 type Step = 'q1' | 'q2' | 'q3' | 'qNew' | 'thinking' | 'failed' | 'list' | 'detail'
 
@@ -30,12 +36,14 @@ type Step = 'q1' | 'q2' | 'q3' | 'qNew' | 'thinking' | 'failed' | 'list' | 'deta
  * 적용은 Hermes trusted 실행기(미리보기·만료·계정/동의 재확인·삭제=보관 — 운동 기록은 지우지 않는다).
  */
 export default function RoutineChange({ provider = nativeProvider }: { provider?: Provider }) {
-  const ready = useAIReady(provider)
+  const status = useAIStatus(provider)
   const navigate = useNavigate()
+  const location = useLocation()
   const routines = useLiveQuery(listRoutines, [], [] as Routine[])
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const exercises = useLiveQuery(listExercises, [], [])
-  const [step, setStep] = useState<Step>('q1')
+  // 단계는 브라우저 기록(location.state)에 둔다 — 폰 뒤로가기가 흐름을 통째로 빠져나가지 않고 이전 질문으로 간다.
+  const navStep = (location.state as { rcStep?: Step } | null)?.rcStep ?? 'q1'
   const [a, setA] = useState<Answers>({ target: 'all', picked: [], notes: [] })
   const [freeOpen, setFreeOpen] = useState<Record<string, boolean>>({})
   const [proposals, setProposals] = useState<Proposal[]>([])
@@ -49,34 +57,51 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const name = (id: number) => exName(exercises.find((e) => e.id === id)?.name ?? t('history.exercise.fallback'))
   const routineName = (id?: number) => routines.find((r) => r.id === id)?.name ?? ''
   const newbie = sessions.length < 4
-  const perWeek = useMemo(() => Math.round(weeks(sessions, new Date(), 8).reduce((x, w) => x + w.days, 0) / 8), [sessions])
+  const perWeek = useMemo(() => usualDaysPerWeek(sessions, new Date()), [sessions])
   const steps: Step[] = ['q1', ...(a.target === 'new' ? [] : ['q2' as Step]), 'q3', ...(newbie ? ['qNew' as Step] : [])]
+  const [outcome, setOutcome] = useState<'list' | 'failed' | null>(null)
+  // 기록에 남은 단계가 지금 화면 상태와 맞지 않으면(새로고침·결과 없음) 처음 질문으로
+  const step: Step = (navStep === 'list' || navStep === 'detail') && !proposals.length ? 'q1'
+    : navStep === 'detail' && open === null ? 'list'
+    : navStep === 'thinking' && !working && !outcome ? (proposals.length ? 'list' : 'q1') : navStep
+  /** 앞으로 가는 단계 이동은 기록에 쌓고(뒤로가기 = 이전 단계), 결과 화면 전환(생각 중→목록/실패)은 바꿔 끼운다 */
+  const setStep = (next: Step, replace = false) => navigate(location.pathname, { state: { rcStep: next }, replace })
+  // AI 결과는 "생각 중" 화면에 있을 때만 그 자리를 결과 화면으로 바꿔 끼운다.
+  // 생각 중에 뒤로 가서 질문을 고치고 있으면 화면을 빼앗지 않는다(다시 "제안 받기"로 이어짐).
+  useLayoutEffect(() => {
+    if (outcome && navStep === 'thinking') navigate(location.pathname, { state: { rcStep: outcome }, replace: true })
+  }, [outcome, navStep, navigate, location.pathname])
   const qIndex = steps.indexOf(step)
 
-  if (!ready) return (
+  if (status !== 'ready') return (
     <div className="rc">
       <div className="topbar"><button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/routines')}>‹</button><h1 style={{ margin: 0 }}>{t('rc.title')}</h1></div>
-      <p className="muted">{t('rc.needAI')}</p>
-      <div style={{ display: 'grid', gap: 8 }}><Link className="primary-link" to="/settings">{t('rc.connect')}</Link><Link to="/routines">{t('tabbar.routines')}</Link></div>
+      {status === 'checking' ? [0, 1].map((i) => <div key={i} className="hw-skel" style={{ height: 66, marginBottom: 10 }} />)
+        : status === 'unsupported' ? <><p className="muted">{t('rc.unsupported')}</p><Link className="primary-link" to="/routines">{t('tabbar.routines')}</Link></>
+        : <>
+          <p className="muted">{t('rc.needAI')}</p>
+          {/* 설정의 AI 항목으로 바로 내려가게 */}
+          <div style={{ display: 'grid', gap: 8 }}><Link className="primary-link" to="/settings" state={{ focus: 'ai' }}>{t('rc.connect')}</Link><Link to="/routines">{t('tabbar.routines')}</Link></div>
+        </>}
     </div>
   )
 
   const set = (patch: Partial<Answers>) => setA((v) => ({ ...v, ...patch }))
   const note = (i: number, text: string) => setA((v) => { const notes = [...v.notes]; notes[i] = text; return { ...v, notes } })
   const next = () => { const i = steps.indexOf(step); if (i < steps.length - 1) setStep(steps[i + 1]); else void plan() }
-  const back = () => { const i = steps.indexOf(step); if (i > 0) setStep(steps[i - 1]); else navigate('/routines') }
+  const back = () => { const i = steps.indexOf(step); if (i > 0) navigate(-1); else navigate('/routines') }
 
-  async function plan() {
+  async function plan(retry = false) {
     if (working) return
-    setWorking(true); setStep('thinking')
+    setWorking(true); setOutcome(null); setStep('thinking', retry) // 다시 시도는 실패 화면 자리에서
     const service = new AgentService(provider)
     try {
       const ctx = await collectAgentContext()
       const out = await service.planRoutines(ctx, { ...a, notes: a.notes.filter(Boolean) })
       setProposals(out)
       setChecked(new Set(out.map((p, i) => (p.operation === 'keep' ? -1 : i)).filter((i) => i >= 0)))
-      setStep('list'); clearAIError()
-    } catch (e) { recordAIError('routines', e); setStep('failed') }
+      setOutcome('list'); clearAIError()
+    } catch (e) { recordAIError('routines', e); setOutcome('failed') }
     finally { setWorking(false); service.dispose() }
   }
 
@@ -177,7 +202,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   if (step === 'failed') return (
     <div className="rc">{head(true)}
       <div className="rc-empty"><h2 className="rc-title">{t('rc.failed')}</h2><p className="rc-sub">{t('rc.failedSub')}</p></div>
-      {foot(t('rc.retry'), false, () => void plan(), t('rc.later'), () => navigate('/routines'))}
+      {foot(t('rc.retry'), false, () => void plan(true), t('rc.later'), () => navigate('/routines'))}
     </div>
   )
 
@@ -209,10 +234,10 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     const canUndo = (kind: string) => kind !== 'same' && (p.operation === 'update' || (p.operation === 'create' && after.length > 1))
     return (
       <div className="rc">
-        <div className="rc-qhead"><button className="backbtn" aria-label={t('common.back')} onClick={() => setStep('list')}>‹</button><b className="rc-dtitle">{p.name ?? routineName(p.routineId)}</b>{pill(p.operation)}</div>
+        <div className="rc-qhead"><button className="backbtn" aria-label={t('common.back')} onClick={() => navigate(-1)}>‹</button><b className="rc-dtitle">{p.name ?? routineName(p.routineId)}</b>{pill(p.operation)}</div>
         {p.operation !== 'keep' && <div className="rc-diff">{rows.map((r) => (
           <div key={`${r.kind}${r.exerciseId}`} className={`rc-dr ${r.kind}`}>
-            <span className="sym">{({ same: '·', chg: '↑', out: '−', in: '+' } as const)[r.kind]}</span>
+            <span className="sym">{r.kind === 'chg' ? changeSym(r.before!, r.after!) : ({ same: '·', out: '−', in: '+' } as const)[r.kind]}</span>
             <span className="nm">{name(r.exerciseId)}</span>
             <span className="val">{r.kind === 'chg' ? <><s>{fmt(r.before)}</s> {fmt(r.after)}</> : fmt(r.after ?? r.before)}</span>
             {canUndo(r.kind) && <button type="button" className="rc-x" aria-label={`${t('rc.detail.undo')} · ${name(r.exerciseId)}`} onClick={() => update(revertRow(p.exercises ?? [], r))}>✕</button>}
@@ -223,7 +248,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
           <button type="button" className="small" onClick={() => setEdit('add')}><span aria-hidden="true">＋</span> {t('rc.detail.add')}</button>
         </div>}
         <section className="hw-ai"><div className="h"><span className="ai-tag">AI</span>{t('rc.detail.why')}</div><p>{p.reason}</p></section>
-        {foot(t('rc.detail.done'), false, () => setStep('list'))}
+        {foot(t('rc.detail.done'), false, () => navigate(-1))}
         {edit === 'which' && (
           <div className="sheet-backdrop" onClick={() => setEdit(null)}>
             <div className="sheet" role="dialog" aria-modal="true" aria-label={t('rc.swap.which')} onClick={(e) => e.stopPropagation()}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as nativeProvider from '../lib/chatgptNative'
 import type { Connection, Provider } from './controller'
 import { loadCoach } from './storage'
@@ -34,6 +34,14 @@ export default function AISettingsGroup({ provider = nativeProvider }: { provide
     return () => { alive = false; window.removeEventListener('gritset-coach', sync); window.removeEventListener(AI_ERROR_EVENT, onError) }
   }, [provider])
 
+  // 루틴 변경의 "AI 연결하기"로 들어오면(라우터 state.focus='ai') AI 항목까지 내려 준다
+  const headRef = useRef<HTMLDivElement>(null)
+  const supported = !!conn?.supported
+  useEffect(() => {
+    const focus = (window.history.state as { usr?: { focus?: string } } | null)?.usr?.focus
+    if (supported && focus === 'ai') headRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [supported])
+
   if (!conn?.supported) return null
   const linked = conn.connected && conn.planEnabled
   const sub = !consent ? t('aiSet.off') : linked ? t('aiSet.on') : t('aiSet.needLink')
@@ -62,7 +70,7 @@ export default function AISettingsGroup({ provider = nativeProvider }: { provide
 
   return (
     <>
-      <div className="section-title">AI</div>
+      <div className="section-title" ref={headRef} style={{ scrollMarginTop: 12 }}>AI</div>
       <div className="menu-group">
         <button className="menurow" aria-pressed={consent} disabled={busy} onClick={() => { if (consent) { disableAI(); setConsent(false) } else setSheet('ask') }}>
           <span className="mr-icon aic-badge">AI</span>

@@ -796,6 +796,7 @@ export const en: Record<MsgKey, Entry> = {
   'rc.later': "Later",
   'rc.applyFailed': "Some changes couldn’t be applied. Try again.",
   'rc.needAI': "Connect AI and consent to data sharing to change routines with a few questions. Manual editing is always available.",
+  'rc.unsupported': "AI routine changes are available in the GritSet app (Android/iOS). You can always edit routines yourself on the Routines screen.",
   'rc.connect': "Connect AI",
   'rc.close': "Close",
   'fh.entry': "Rebuild a routine from history",

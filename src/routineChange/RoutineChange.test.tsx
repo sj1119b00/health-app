@@ -6,7 +6,7 @@ import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } fr
 import RoutineChange from './RoutineChange'
 
 const m = vi.hoisted(() => ({ plan: vi.fn(), prepare: vi.fn(), execute: vi.fn(), cancel: vi.fn(), confirm: vi.fn() }))
-vi.mock('../home/useAIReady', () => ({ useAIReady: () => true }))
+vi.mock('../home/useAIReady', () => ({ useAIReady: () => true, useAIStatus: () => 'ready' }))
 vi.mock('../agent/facts', () => ({ collectAgentContext: async () => ({ date: '2026-11-04', facts: [], catalog: [], routines: [], sessions: [], consultation: [] }) }))
 vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; dispose() {} } }))
 vi.mock('../agent/actions', () => ({ prepareAgentAction: m.prepare, executeAgentAction: m.execute, cancelAgentAction: m.cancel }))
@@ -115,4 +115,29 @@ it('shows a retry screen when AI fails and keeps the answers', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /다시 시도|Try again/ }))
   await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(2))
   expect(m.plan.mock.calls[1][1]).toMatchObject({ degree: 'light', perWeek: '4' })
+})
+
+// 회귀(통합 QA 2026-11-04): 질문 단계가 브라우저 기록에 쌓여야 폰 뒤로가기가 흐름을 통째로 빠져나가지 않는다
+it('back from question 2 returns to question 1 with the answer kept (history-backed steps)', async () => {
+  mount()
+  expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /직접 고르기|Pick routines/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Upper A/ }))
+  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
+  expect(await screen.findByText(/어느 정도 바꾸고 싶어요|How much/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
+  expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Upper A/ })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByText(/^landed:/)).not.toBeInTheDocument()
+})
+
+it('detail back returns to the proposal list', async () => {
+  const re = (exerciseId: number, w = 50) => ({ exerciseId, targetWeight: w, targetReps: 8, targetSets: 3, restSeconds: 90 })
+  m.plan.mockResolvedValue([{ operation: 'update', routineId: a, name: 'Upper A', exercises: [re(e1, 45), re(e2)], reason: 'lighter' }])
+  await answer()
+  fireEvent.click(await screen.findByText('Upper A'))
+  expect(await screen.findByText('lighter')).toBeInTheDocument()
+  expect(await screen.findByText('↓')).toBeInTheDocument() // 무게가 내려가면 ↓(전엔 늘 ↑)
+  fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
+  expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
 })

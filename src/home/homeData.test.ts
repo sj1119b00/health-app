@@ -47,3 +47,18 @@ describe('homeData', () => {
     expect(t).toEqual({ chest: 1, arms: 1, core: 1 })
   })
 })
+
+// 회귀(통합 QA 2026-11-04): 앱을 쓰기 전의 빈 주까지 평균내 "평소 주 2회"(실제 주 3회)로 낮게 나오던 문제
+import { usualDaysPerWeek } from './homeData'
+describe('usualDaysPerWeek', () => {
+  const mk = (d: string) => s(d, [[1, 60, 8]])
+  it('averages only the weeks since the first workout, excluding the running week', () => {
+    // 5주 전부터 매주 월·수·금 3회(10/5 주~11/1 주까지 4주) + 이번 주 화요일 1회
+    const days = ['2026-10-05', '2026-10-07', '2026-10-09', '2026-10-12', '2026-10-14', '2026-10-16', '2026-10-19', '2026-10-21', '2026-10-23', '2026-10-26', '2026-10-28', '2026-10-30', '2026-11-03']
+    expect(usualDaysPerWeek(days.map(mk), NOW)).toBe(3)
+  })
+  it('is 0 with no history and with only this week', () => {
+    expect(usualDaysPerWeek([], NOW)).toBe(0)
+    expect(usualDaysPerWeek([mk('2026-11-03')], NOW)).toBe(0)
+  })
+})

@@ -1000,7 +1000,7 @@ export default function Workout() {
           </button>
         )}
         {routines.length === 0 && pickerFor !== 'add' && (
-          <button className="ghost block" style={{ marginTop: 12, color: 'var(--accent)', fontWeight: 700 }} onClick={() => navigate('/routine/new')}>
+          <button className="ghost block" style={{ marginTop: 12, color: 'var(--accent)', fontWeight: 700 }} onClick={() => navigate('/routine/new', { state: { from: '/workout' } })}>
             {t('workout.start.createRoutineFirst')}
           </button>
         )}

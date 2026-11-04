@@ -8,10 +8,13 @@ import { t, tn } from '../i18n'
 import type { RoutineFx } from '../routineChange/plan'
 import { DUR, enter, exit, measure, playFlip, pop, type Rects } from '../lib/motion'
 import '../routineChange/routine-change.css'
+import { useAIStatus } from '../home/useAIReady'
 
 // 루틴 탭: 루틴 목록을 보고 만들거나 추천을 가져오고, 골라서 편집(이름·운동·무게 변경·삭제)한다.
 export default function Routines() {
   const navigate = useNavigate()
+  // AI를 못 쓰는 환경(웹 등)에선 "루틴 변경"이 갈 곳 없는 화면이 되므로 버튼을 숨긴다
+  const aiStatus = useAIStatus()
   const routinesQ = useLiveQuery(listRoutines, [])
   const loaded = routinesQ !== undefined
   const demoId = getDemoRoutineId()
@@ -63,7 +66,7 @@ export default function Routines() {
       </p>
 
       {/* AI 운동 상담(/ai-coach)은 화면·경로는 두고 진입 버튼만 숨김(사용자 결정 2026-11-04) */}
-      <button className="block" style={{ marginBottom: 16 }} onClick={() => navigate('/ai-routines')}>{t('rc.title')}</button>
+      {aiStatus !== 'unsupported' && <button className="block" style={{ marginBottom: 16 }} onClick={() => navigate('/ai-routines')}>{t('rc.title')}</button>}
 
       {/* 만들기 · 추천 가져오기 */}
       <div className="row" style={{ gap: 11, marginBottom: 22 }}>

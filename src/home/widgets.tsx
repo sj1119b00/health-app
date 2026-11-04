@@ -5,7 +5,7 @@ import { dowLabel, shortMonthDay } from '../lib/dateFmt'
 import { fmtWeight } from '../lib/weight'
 import { WIDGETS, type BlueprintItem, type WidgetSize } from './blueprint'
 import {
-  PARTS, type Part, partOf, weeks, exerciseSeries, personalBests, partTotals, exerciseSetTotals, mainExercises, bodySeries, dayHourGrid, setCount, mondayOf,
+  PARTS, type Part, partOf, weeks, exerciseSeries, personalBests, partTotals, exerciseSetTotals, mainExercises, bodySeries, dayHourGrid, setCount, mondayOf, usualDaysPerWeek,
 } from './homeData'
 import { LineChart, Bars, Ring, Donut, Delta, Num, Dots } from './charts'
 import { C, PART_RAMP, linePath } from './chartMath'
@@ -195,7 +195,7 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
   goalRing: {
     title: () => t('hw.title.goalRing'), ok: (_, d) => weeks(d.sessions, d.now, 9).slice(0, 8).filter((w) => w.days).length >= 4,
     body: (it, d) => {
-      const w = weeks(d.sessions, d.now, 9), usual = Math.max(1, Math.round(w.slice(0, 8).reduce((a, x) => a + x.days, 0) / 8)), cur = w[8].days
+      const w = weeks(d.sessions, d.now, 9), usual = Math.max(1, usualDaysPerWeek(d.sessions, d.now)), cur = w[8].days
       const label = <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" className="hw-ringtext">{cur}<tspan className="hw-ringsub">/{usual}</tspan></text>
       if (it.size === 's') return <div className="hw-center"><Ring frac={cur / usual} size={84} sw={9}>{label}</Ring><div className="hw-sub">{t('hw.usual', { n: usual })}</div></div>
       return <div className="hw-inline gap"><Ring frac={cur / usual} size={92} sw={10}>{label}</Ring><div className="grow"><div className="hw-lab">{t('hw.usual', { n: usual })}</div><Dots on={w[8].dayIdx} small /></div></div>
