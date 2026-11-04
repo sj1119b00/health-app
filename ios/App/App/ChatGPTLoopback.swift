@@ -4,12 +4,13 @@ import Network
 /// 127.0.0.1 임시 포트에서 OAuth 콜백 한 번을 받는다(RFC 8252 루프백).
 /// 로그인 창(ASWebAuthenticationSession)은 앱 위에 떠 있어 앱이 중단되지 않으므로 수신이 유지된다.
 /// Host 헤더·경로·크기를 안드로이드 구현과 같은 규칙으로 검증한다.
-final class ChatGPTLoopback {
+final class ChatGPTLoopback: @unchecked Sendable { // 모든 상태는 queue 위에서만 바꾼다
     private let queue = DispatchQueue(label: "com.lumomate.gritset.chatgpt.loopback")
     private var listener: NWListener?
     private var waiter: CheckedContinuation<[String: String], Error>?
     private var validate: ((String) throws -> [String: String])?
     private var finished = false
+    private var readyResumed = false
     private(set) var port: UInt16 = 0
 
     /// 리스너를 열고 배정된 포트를 돌려준다.
@@ -21,20 +22,20 @@ final class ChatGPTLoopback {
         self.listener = listener
         listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
         return try await withCheckedThrowingContinuation { (ready: CheckedContinuation<UInt16, Error>) in
-            var resumed = false
             listener.stateUpdateHandler = { [weak self] state in
-                guard !resumed else {
-                    if case .failed = state { self?.finish(.failure(ChatGPTFailure.message("ChatGPT sign-in listener stopped. Start a new connection."))) }
+                guard let self else { return }
+                guard !self.readyResumed else {
+                    if case .failed = state { self.finish(.failure(ChatGPTFailure.message("ChatGPT sign-in listener stopped. Start a new connection."))) }
                     return
                 }
                 switch state {
                 case .ready:
-                    resumed = true
+                    self.readyResumed = true
                     let p = listener.port?.rawValue ?? 0
-                    self?.port = p
+                    self.port = p
                     ready.resume(returning: p)
                 case .failed, .cancelled:
-                    resumed = true
+                    self.readyResumed = true
                     ready.resume(throwing: ChatGPTFailure.message("ChatGPT sign-in could not start. Try again."))
                 default: break
                 }
@@ -50,8 +51,8 @@ final class ChatGPTLoopback {
                 if self.finished { continuation.resume(throwing: ChatGPTFailure.message("ChatGPT operation canceled because the connection changed.")); return }
                 self.waiter = continuation
                 self.validate = validate
-                self.queue.asyncAfter(deadline: .now() + 180) { [weak self] in
-                    self?.finish(.failure(ChatGPTFailure.message("ChatGPT sign-in timed out. Start a new connection.")))
+                self.queue.asyncAfter(deadline: .now() + 180) {
+                    self.finish(.failure(ChatGPTFailure.message("ChatGPT sign-in timed out. Start a new connection.")))
                 }
             }
         }

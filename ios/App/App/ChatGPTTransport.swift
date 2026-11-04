@@ -1,7 +1,7 @@
 import Foundation
 
 /// 네이티브 HTTPS만(허용 엔드포인트·리다이렉트 거부·쿠키/캐시 없음·로그 없음). 안드로이드 ChatGPTTransport.java와 같은 계약.
-final class ChatGPTTransport: NSObject, URLSessionTaskDelegate {
+final class ChatGPTTransport: NSObject, URLSessionTaskDelegate, @unchecked Sendable { // tasks·generation은 lock 안에서만
     private lazy var session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
@@ -21,21 +21,22 @@ final class ChatGPTTransport: NSObject, URLSessionTaskDelegate {
         completionHandler(nil)
     }
 
+    private func locked<T>(_ body: () -> T) -> T { lock.lock(); defer { lock.unlock() }; return body() }
+
     func cancel() {
-        lock.lock(); generation += 1; let running = tasks.values; tasks.removeAll(); lock.unlock()
+        let running: [Task<String, Error>] = locked { generation += 1; let r = Array(tasks.values); tasks.removeAll(); return r }
         running.forEach { $0.cancel() }
     }
 
     func send(_ url: String, method: String, bearer: String? = nil, body: String? = nil, stream: Bool = false) async throws -> String {
         try ChatGPTSecurity.requireEndpoint(url)
-        lock.lock(); let epoch = generation; nextId += 1; let id = nextId; lock.unlock()
+        let (epoch, id): (Int, Int) = locked { nextId += 1; return (generation, nextId) }
         let task = Task<String, Error> { try await self.perform(url, method: method, bearer: bearer, body: body, stream: stream) }
-        lock.lock(); tasks[id] = task; lock.unlock()
-        defer { lock.lock(); tasks[id] = nil; lock.unlock() }
+        locked { tasks[id] = task }
+        defer { locked { tasks[id] = nil } }
         do {
             let result = try await task.value
-            lock.lock(); let current = generation; lock.unlock()
-            if current != epoch { throw ChatGPTFailure.message("ChatGPT request canceled.") }
+            if locked({ generation }) != epoch { throw ChatGPTFailure.message("ChatGPT request canceled.") }
             return result
         } catch let failure as ChatGPTFailure { throw failure }
         catch { throw ChatGPTFailure.message("ChatGPT network request failed or was canceled. No partial response was saved. Try again.") }

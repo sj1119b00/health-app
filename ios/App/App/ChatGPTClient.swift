@@ -9,13 +9,13 @@ protocol ChatGPTBrowser: AnyObject {
 /// 안드로이드 ChatGPTClient.java와 같은 흐름·규칙:
 /// 동적 에이전트 클라이언트 등록 + PKCE 루프백 로그인 → 토큰 교환 → ID 토큰 서명 검증 → 키체인 저장.
 /// 갱신·만료·연결 해제(로컬 먼저 지우고 원격 철회는 최선) 동작도 같다.
-final class ChatGPTClient {
+final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stateLock 안에서만 바꾼다
     static let releaseReason = "ChatGPT subscription activation is disabled in release builds: commercial and mobile eligibility have not been verified."
     private let store: ChatGPTSecureStore
     private let http: ChatGPTTransport
     private let enabled: Bool
     private let stateLock = NSLock()
-    private let operation = NSLock()
+    private var busy = false // 한 번에 한 작업. 잠금을 await 동안 들고 있지 않도록 플래그로 둔다
     private var generation = 0
     private var loopback: ChatGPTLoopback?
 
@@ -30,6 +30,10 @@ final class ChatGPTClient {
         if epoch != currentGeneration() { throw ChatGPTFailure.message("ChatGPT operation canceled because the connection changed.") }
     }
     private func locked<T>(_ body: () throws -> T) rethrows -> T { stateLock.lock(); defer { stateLock.unlock() }; return try body() }
+    private func begin() throws {
+        try locked { if busy { throw ChatGPTFailure.message("Another ChatGPT operation is already in progress.") }; busy = true }
+    }
+    private func end() { locked { busy = false } }
 
     func connection() throws -> [String: Any] {
         var result: [String: Any] = ["supported": enabled, "connected": false, "planEnabled": false]
@@ -55,8 +59,8 @@ final class ChatGPTClient {
 
     func connect(browser: ChatGPTBrowser) async throws -> [String: Any] {
         try gate()
-        guard operation.try() else { throw ChatGPTFailure.message("Another ChatGPT operation is already in progress.") }
-        defer { operation.unlock() }
+        try begin()
+        defer { end() }
         let epoch: Int = locked { generation += 1; return generation }
         var saved: [String: Any] = try locked {
             var s = try store.read()
@@ -170,8 +174,8 @@ final class ChatGPTClient {
 
     func listModels() async throws -> [[String: String]] {
         try gate()
-        guard operation.try() else { throw ChatGPTFailure.message("Another ChatGPT operation is already in progress.") }
-        defer { operation.unlock() }
+        try begin()
+        defer { end() }
         let epoch = currentGeneration()
         do {
             let tokens = try await credentials(epoch)
@@ -186,8 +190,8 @@ final class ChatGPTClient {
         guard let input, !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, input.count <= 250_000, let model, !model.isEmpty else {
             throw ChatGPTFailure.message("Provide a model and a nonempty coach request under 250,000 characters. Nothing was truncated or sent.")
         }
-        guard operation.try() else { throw ChatGPTFailure.message("Another ChatGPT operation is already in progress.") }
-        defer { operation.unlock() }
+        try begin()
+        defer { end() }
         let epoch = currentGeneration()
         do {
             let tokens = try await credentials(epoch)
