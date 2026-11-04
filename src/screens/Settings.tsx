@@ -22,7 +22,7 @@ import { isDriveAvailable, getDriveAccount, connectDrive, disconnectDrive, prelo
 import { appConfirm, appAlert } from '../lib/dialog'
 import { uploadDriveBackup, listDriveBackups, downloadDriveBackup, getLastDriveErrorDetail } from '../lib/driveBackup'
 import type { DriveFile } from '../lib/driveApi'
-import { coachTitle } from '../ai/copy'
+import AISettingsGroup from '../ai/AISettingsGroup'
 
 // 언어 선호값 표시 라벨. 언어명(한국어/English)은 자기 언어로 표기(기존 결정), '시스템 기본값'만 t()로 번역.
 function langPrefLabel(pref: LangPref): string {
@@ -212,7 +212,6 @@ export default function Settings() {
   return (
     <div>
       <h1>{t('settings.pageTitle')}</h1>
-      <button className="menurow block" onClick={() => navigate('/ai-coach')}>{coachTitle()} ›</button>
 
       {/* ── 운동 ─────────────────────────────────────────── */}
       <div className="section-title">{t('settings.section.workout')}</div>
@@ -260,6 +259,8 @@ export default function Settings() {
 
         <RecommendBodyLogToggles settings={s} onPatch={patchSettings} />
       </div>
+
+      <AISettingsGroup />
 
       {/* ── 프로필 ───────────────────────────────────────── */}
       <div className="section-title">{t('settings.section.profile')}</div>

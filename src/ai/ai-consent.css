@@ -1,0 +1,6 @@
+/* AI 첫 사용 안내·설정 AI 그룹 — 목업 docs/design/ai/01-home.html 첫 사용 안내·설정 프레임 */
+.aic-rows { display: grid; gap: 12px; margin: 0 0 18px; }
+.aic-rows > div { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.5; }
+.aic-rows dt { color: var(--slate-600); font-weight: 700; }
+.aic-rows dd { margin: 0; color: var(--ink); font-weight: 600; }
+.aic-badge { background: var(--accent-tint); color: var(--accent); font-family: var(--font-num); font-size: 11px; font-weight: 900; }

@@ -10,7 +10,7 @@ it('routes the routine management entry separately while retaining manual and se
  // AI 미연결: 루틴 변경은 연결 안내만, 직접 관리는 언제나 가능
  fireEvent.click(screen.getByRole('button', { name: /^(루틴 변경|Change routines)$/ }))
  expect(await screen.findByRole('heading', { name: /루틴 변경|Change routines/ })).toBeInTheDocument()
- expect(screen.getByRole('link', { name: /AI 연결하기|Connect AI/ })).toHaveAttribute('href', '/ai-coach')
+ expect(screen.getByRole('link', { name: /AI 연결하기|Connect AI/ })).toHaveAttribute('href', '/settings')
  expect(screen.getAllByRole('link', { name: /^(루틴|Routines)$/ }).every(link => link.getAttribute('href') === '/routines')).toBe(true)
  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 })

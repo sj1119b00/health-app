@@ -20,6 +20,7 @@ import BackupNudge from '../components/BackupNudge'
 import { AIHomeSection } from '../home/HomeGrid'
 import { useAIReady } from '../home/useAIReady'
 import { useHomeData } from '../home/useHomeData'
+import AIFirstOffer from '../ai/AIFirstOffer'
 
 // 홈 화면 안내는 종합 사용 설명서(Guide, /guide)로 일원화했다. 별도 홈 코치마크는 없다.
 
@@ -120,6 +121,7 @@ export function BasicHome() {
 
   return (
     <div>
+      <AIFirstOffer workouts={sessions.filter((s) => !demoRoutineIds.has(s.routineId)).length} blocked={hasActive || !!resumeTo} />
       {/* 헤더: 로고 + 오늘 날짜 */}
       <div className="between" style={{ marginBottom: 18 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>

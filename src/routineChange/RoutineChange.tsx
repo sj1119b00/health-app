@@ -52,7 +52,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     <div className="rc">
       <div className="topbar"><button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/routines')}>‹</button><h1 style={{ margin: 0 }}>{t('rc.title')}</h1></div>
       <p className="muted">{t('rc.needAI')}</p>
-      <div style={{ display: 'grid', gap: 8 }}><Link className="primary-link" to="/ai-coach">{t('rc.connect')}</Link><Link to="/routines">{t('tabbar.routines')}</Link></div>
+      <div style={{ display: 'grid', gap: 8 }}><Link className="primary-link" to="/settings">{t('rc.connect')}</Link><Link to="/routines">{t('tabbar.routines')}</Link></div>
     </div>
   )
 
