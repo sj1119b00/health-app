@@ -154,7 +154,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       <h2 className="rc-title">{t('rc.q1')}</h2><p className="rc-sub">{t('rc.q1.sub')}</p>
       <div className="rc-opts">
         {opt(t('rc.opt.all'), t('rc.opt.allSub', { n: routines.length }), a.target === 'all', () => set({ target: 'all' }))}
-        {opt(t('rc.opt.pick'), t('rc.opt.pickSub'), a.target === 'pick', () => set({ target: 'pick' }))}
+        {opt(t('rc.opt.pick'), a.target === 'pick' && a.picked.length ? t('rc.opt.pickedN', { n: a.picked.length }) : t('rc.opt.pickSub'), a.target === 'pick', () => set({ target: 'pick' }))}
         {a.target === 'pick' && <div className="rc-picks">{routines.map((r) => { const on = a.picked.includes(r.id!); return <button type="button" key={r.id} className={`rc-pick${on ? ' on' : ''}`} aria-pressed={on} onClick={() => set({ picked: on ? a.picked.filter((x) => x !== r.id) : [...a.picked, r.id!] })}><span className={`ss-ck${on ? ' on blue' : ''}`}>{on ? '✓' : ''}</span><b>{r.name}</b></button> })}</div>}
         {opt(t('rc.opt.new'), t('rc.opt.newSub'), a.target === 'new', () => set({ target: 'new' as Target }))}
         {free('q1', 0)}
@@ -176,7 +176,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   if (step === 'q3') return (
     <div className="rc">{head()}
       <h2 className="rc-title">{t('rc.q3')}</h2><p className="rc-sub">{perWeek > 0 ? t('rc.q3.sub', { n: perWeek }) : t('rc.q3.sub0')}</p>
-      {chips([['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5+']], a.perWeek, (v) => set({ perWeek: a.perWeek === v ? undefined : v }))}
+      {chips([['2', t('rc.timesN', { n: 2 })], ['3', t('rc.timesN', { n: 3 })], ['4', t('rc.timesN', { n: 4 })], ['5+', t('rc.timesMore')]], a.perWeek, (v) => set({ perWeek: a.perWeek === v ? undefined : v }))}
       <h3 className="rc-h3">{t('rc.q3b')}</h3>
       {chips([['core', t('rc.focus.core')], ['legs', t('rc.focus.legs')], ['shoulder', t('rc.focus.shoulder')], ['arms', t('rc.focus.arms')], ['none', t('rc.focus.none')]], a.focus, (v) => set({ focus: (a.focus ?? []).includes(v) ? (a.focus ?? []).filter((x) => x !== v) : [...(a.focus ?? []), v] }))}
       {free('q3', 2)}

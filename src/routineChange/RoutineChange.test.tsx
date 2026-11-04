@@ -37,7 +37,7 @@ async function answer() {
   fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
   fireEvent.click(screen.getByRole('button', { name: /전체를 조금씩|A little everywhere/ }))
   fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^(4)$/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^(4회|4×)$/ }))
   fireEvent.click(screen.getByRole('button', { name: /제안 받기|Get suggestions|다음|Next/ }))
   // 기록이 적은 사용자(이 테스트 DB)는 목표·시간 질문이 하나 더 있다
   const more = screen.queryByText(/주로 어떤 걸 원해요|What are you after/)

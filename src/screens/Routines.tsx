@@ -66,7 +66,6 @@ export default function Routines() {
       </p>
 
       {/* AI 운동 상담(/ai-coach)은 화면·경로는 두고 진입 버튼만 숨김(사용자 결정 2026-11-04) */}
-      {aiStatus !== 'unsupported' && <button className="block" style={{ marginBottom: 16 }} onClick={() => navigate('/ai-routines')}>{t('rc.title')}</button>}
 
       {/* 만들기 · 추천 가져오기 */}
       <div className="row" style={{ gap: 11, marginBottom: 22 }}>
@@ -87,6 +86,14 @@ export default function Routines() {
         onClick={() => navigate('/import')}>
         <CameraIcon size={17} /> {t('routine.importPhotoCta')}
       </button>
+
+      {/* 목업 05-0: 루틴 변경은 사진 가져오기 아래, 강조 테두리 + ⇄ */}
+      {aiStatus !== 'unsupported' && (
+        <button className="block" style={{ marginTop: -10, marginBottom: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#fff', border: '1.5px solid var(--accent)', color: 'var(--ink)', fontWeight: 800 }}
+          onClick={() => navigate('/ai-routines')}>
+          <span aria-hidden="true" style={{ color: 'var(--accent)' }}>⇄</span>{t('rc.title')}
+        </button>
+      )}
 
       {myRoutines.length === 0 && ghosts.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '28px 18px' }}>
