@@ -4,6 +4,8 @@
  * 스펙: docs/superpowers/specs/2026-11-04-ai-personalization-ux-design.md §4
  */
 
+import { parseAIJson } from '../lib/aiJson'
+
 export type WidgetSize = 's' | 'm' | 'l'
 export const WIDGETS = {
   bigNumber: ['s', 'm'], numberGroup: ['m', 'l'], prBadge: ['s', 'm'],
@@ -56,7 +58,7 @@ export function modelCopy(v: unknown, max: number): string {
 export function parseBlueprint(raw: string, exerciseIds: Set<number>): BlueprintItem[] {
   try {
     if (raw.length > 16000) return invalid()
-    const v = obj(JSON.parse(raw))
+    const v = obj(parseAIJson(raw))
     onlyKeys(v, ['kind', 'items'], ['kind', 'items'])
     if (v.kind !== 'home' || !Array.isArray(v.items) || v.items.length < 3 || v.items.length > 10) return invalid()
     const seen = new Set<string>()

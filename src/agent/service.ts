@@ -24,11 +24,12 @@ export class AgentService {
  /** AI 구성 홈: 위젯 설계도만 받는다(행동·메시지 불가). 검증 실패는 INVALID_RESPONSE. */
  composeHome(context:AgentContext,mainExercises:{id:number;name:string}[]):Promise<BlueprintItem[]>{
   const ids=new Set(context.catalog.map(e=>e.id).filter((id):id is number=>typeof id==='number'))
-  return this.exec(()=>makeBlueprintPrompt(context,mainExercises),raw=>parseBlueprint(raw,ids))
+  return this.exec(()=>makeBlueprintPrompt(context,mainExercises),raw=>parseBlueprint(raw,ids),true)
  }
  /** 루틴 변경: 답변을 받아 루틴별 제안(유지·수정·삭제·새 루틴). 실행은 trusted 실행기만. */
  planRoutines(context:AgentContext,answers:Answers):Promise<Proposal[]>{
-  return this.exec(()=>makePlanPrompt(context,answers),raw=>parsePlan(raw,context,answers))
+  const snapshot=structuredClone(context),approvedAnswers=structuredClone(answers)
+  return this.exec(()=>makePlanPrompt(snapshot,approvedAnswers),raw=>parsePlan(raw,snapshot,approvedAnswers),true)
  }
  cancel():void {this.epoch++;this.rejectPending?.(new Error('CANCELLED'))}
  dispose():void {this.disposed=true;this.cancel()}
@@ -39,8 +40,8 @@ export class AgentService {
    return reply
   })
  }
- /** 연결·동의·모델·계정 확인을 앞뒤로 하고 한 번의 구독 요청을 보낸다. 같은 안전장치를 모든 AI 용도가 공유한다. */
- private async exec<T>(build:()=>string,parse:(raw:string)=>T):Promise<T>{
+ /** Shared guards; composition/planning may regenerate once, never execute mutations. */
+ private async exec<T>(build:()=>string,parse:(raw:string)=>T,repair=false):Promise<T>{
   if(this.disposed)throw new Error('DISPOSED')
   if(this.busy||this.nativePending)throw new Error('BUSY')
   const state=loadCoach()
@@ -58,15 +59,29 @@ export class AgentService {
    if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
    const current=await this.provider.getChatGPTConnection();check();connectionOK(current)
    if(current.account!==before.account||current.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
-   const prompt=build()
-   check();this.nativePending=true
-   // Cancellation cannot abort the native bridge: retain the lock until it settles.
-   let raw:string
-   try {raw=await this.provider.requestChatGPT(prompt,state.model)}finally{this.nativePending=false}
-   check()
-   const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
-   if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
-   return parse(raw)
+   let prompt=build()
+   for(let attempt=0;attempt<2;attempt++){
+    check();this.nativePending=true
+    // Cancellation cannot abort the native bridge: retain the lock until it settles.
+    let raw:string
+    try {raw=await this.provider.requestChatGPT(prompt,state.model)}finally{this.nativePending=false}
+    check()
+    const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
+    if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
+    try{return parse(raw)}catch(error){
+     // Only local validation failure is repairable, never transport/auth errors.
+     if(!repair||attempt!==0||!(error instanceof Error)||error.message!=='INVALID_RESPONSE')throw error
+    }
+    const models=await this.provider.listChatGPTModels();check()
+    if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
+    const retryConnection=await this.provider.getChatGPTConnection();check();connectionOK(retryConnection)
+    if(retryConnection.account!==before.account||retryConnection.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
+    // Reuse approved input only, never feed back/log an untrusted raw reply.
+    const original=JSON.parse(prompt)
+    original.instruction+=' FORMAT_REPAIR: The previous response failed validation. Generate a fresh complete object following the original schema and user scope. No prose or Markdown; no extra keys, nulls, numeric strings or invented IDs. Use no numeric characters or percent signs in analysis, flow nodes or reason; put measurements only in typed numeric fields. Check catalog sizes, unique items, array/text bounds and selected routine IDs. If setTargets are present their count must equal targetSets and their first weight/reps must equal targetWeight/targetReps. Do not invent facts, permissions or successful execution.'
+    prompt=JSON.stringify(original)
+   }
+   throw new Error('INVALID_RESPONSE')
   }
   try{return await Promise.race([work(),stopped])}finally{if(timer)clearTimeout(timer);this.rejectPending=undefined;this.busy=false}
  }

@@ -46,7 +46,7 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
   const [composing, setComposing] = useState(false)
   const [menu, setMenu] = useState<BlueprintItem | null>(null)
   const [showHidden, setShowHidden] = useState(false)
-  // 모션(목업 08 ①②⑤): 새 배치가 처음 보이는 순간에만 등장·카운트업. 평소 홈을 열 땐 움직이지 않는다.
+  // Fresh composition stamp remains truthful; visibility replay is independent.
   const [play, setPlay] = useState<string | null>(() => { const l = loadLayout(); return l && !isLayoutSeen(l.composedAt) ? l.composedAt : null })
   const fresh = !!layout && play === layout.composedAt
   const tried = useRef(false)
@@ -80,15 +80,10 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
     // 사라짐 모션 뒤에도 남은 카드(기본 배치로 돌아간 경우 등)는 다시 보이게
     exiting.current.forEach((el) => { if (el.isConnected) el.getAnimations?.().forEach((a) => a.cancel()) })
     exiting.current = []
-    if (rootRef.current && before.current) playFlip(rootRef.current, before.current)
+    if (rootRef.current && before.current) playFlip(rootRef.current, before.current, { enterNew: false })
     before.current = null
   }, [layout])
-  const entered = useRef(false)
-  useLayoutEffect(() => {
-    if (!play || !data.loaded || entered.current || !rootRef.current) return
-    entered.current = true
-    playFlip(rootRef.current, new Map()) // 새 배치를 처음 여는 순간: 고정 카드 빼고 읽기 순서대로 내려앉기
-  }, [play, data.loaded])
+
 
   const lastWorkoutAt = data.sessions.reduce<string | undefined>((a, s) => (!a || s.date > a ? s.date : a), undefined)
   useEffect(() => {
@@ -121,8 +116,8 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
           : layout && <span className={`hw-stamp${fresh ? ' new' : ''}`}>{t('hw.zone.stamp', { date: shortMonthDay(layout.composedAt.slice(0, 10)) })}</span>}
       </div>
       <div ref={rootRef} className="hw-flip">
-      <CountUpContext.Provider value={fresh}>
-      <div key={layout?.composedAt ?? 'none'} className={`hw-grid${fresh ? ' hw-animate' : ''}`}>
+      <CountUpContext.Provider value>
+      <div key={layout?.composedAt ?? 'none'} className="hw-grid hw-animate">
         {items.map((it) => (
           <WidgetCard key={itemKey(it)} item={it} data={data} pinned={pinned.includes(itemKey(it))} menuOpen={menu === it}
             onMenu={editable ? () => setMenu(it) : undefined}

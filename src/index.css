@@ -534,6 +534,8 @@ button.cal-cell {
 @keyframes slideInR  { from { opacity: .4; transform: translateX(38px); } to { opacity: 1; transform: translateX(0); } }
 .screen-anim.anim-fade  { animation: fadeScale var(--dur-base) var(--ease-out); }
 .screen-anim.anim-pushR { animation: slideInR var(--dur-base) var(--ease-out); }
+.screen-anim.anim-pushL { animation: slideInL var(--dur-base) var(--ease-out); }
+@keyframes slideInL { from { opacity: .4; transform: translateX(-38px); } to { opacity: 1; transform: translateX(0); } }
 
 /* ── 모션: 차트 그리기(기록 화면 진입·탭 전환 때마다 재생) ──── */
 /* 선그래프: pathLength=1 기준으로 dashoffset 1→0 으로 그려진다 */
@@ -551,10 +553,10 @@ button.cal-cell {
 
 /* ── 모션 줄이기 설정 존중(애니메이션 끄되 최종 상태는 보이게) ── */
 @media (prefers-reduced-motion: reduce) {
-  .screen-anim.anim-fade, .screen-anim.anim-pushR { animation: none; }
+  .screen-anim.anim-fade, .screen-anim.anim-pushR, .screen-anim.anim-pushL, .sheet { animation: none; }
   button:active:not(:disabled) { transform: none; }
   [role="button"]:active, .picker-item:active, .tab-item:active, .chip:active, .hchip:active { transform: none; }
-  .grit-spin { animation: none; }
+  .screen-anim .grit-spin { animation: none; }
   .set-burst { display: none; }
   .chart-line { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
   .chart-dot { opacity: 1; animation: none; }

@@ -1,28 +1,32 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import { reducedMotion } from '../lib/motion'
+import { createContext, useContext, useEffect, useState, type RefObject } from 'react'
+import { MOTION_VISIBLE, reducedMotion } from '../lib/motion'
 
-/**
- * 숫자 카운트업(목업 08 ⑤). 새 배치가 처음 보이는 순간·카드 상세를 열 때만 Provider가 true를 준다.
- * 마운트 때 한 번 0→최종값(700ms ease-out-cubic). 소수 자릿수·천단위 쉼표 유지, 숫자 폭은 tabular라 흔들리지 않는다.
- */
 export const CountUpContext = createContext(false)
 const MS = 700
 
-export function useCountUpText(text: string): string {
+/** Presentation only: preserve formatting and source data. */
+export function useCountUpText(text: string, ref?: RefObject<HTMLElement | null>): string {
   const play = useContext(CountUpContext)
-  const [k, setK] = useState(() => (play && !reducedMotion() && typeof requestAnimationFrame === 'function' && /\d/.test(text) ? 0 : 1))
+  const enabled = play && !reducedMotion() && typeof requestAnimationFrame === 'function'
+  const [frame, setFrame] = useState({ text, k: 0 })
+  const k = frame.text === text ? frame.k : 0
   useEffect(() => {
-    if (k >= 1) return
+    if (!enabled) return
     let raf = 0
-    raf = requestAnimationFrame((t0) => {
-      const tick = (now: number) => { const p = Math.min(1, (now - t0) / MS); setK(p); if (p < 1) raf = requestAnimationFrame(tick) }
-      tick(t0)
-    })
-    return () => cancelAnimationFrame(raf)
-    // 마운트 때 한 번만 굴린다(값이 바뀌어도 다시 굴리지 않음)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  if (k >= 1) return text
+    const start = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame((t0) => {
+        const tick = (now: number) => { const p = Math.min(1, (now - t0) / MS); setFrame({ text, k: p }); if (p < 1) raf = requestAnimationFrame(tick) }
+        tick(t0)
+      })
+    }
+    const replay = () => { setFrame({ text, k: 0 }); start() }
+    start()
+    const el = ref?.current
+    el?.addEventListener(MOTION_VISIBLE, replay)
+    return () => { cancelAnimationFrame(raf); el?.removeEventListener(MOTION_VISIBLE, replay) }
+  }, [enabled, text, ref])
+  if (!enabled || k >= 1) return text
   const m = text.match(/[\d,]*\.?\d+/)
   if (!m) return text
   const target = parseFloat(m[0].replace(/,/g, '')), decimals = (m[0].split('.')[1] ?? '').length
