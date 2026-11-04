@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 353.913 76.9" width="353.913" height="76.9" style="--bg:#ffffff;--fg:#0f172a;--line:#94a3b8;--accent:#2563eb;--muted:#5b6878;--surface:#eff6ff;--border:#bfd3fb">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Pretendard', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="P" data-to="U" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="135.09300000000002,28.900000000000002 157.09300000000002,28.900000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="U" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="247.949,28.900000000000002 269.949,28.900000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="P" data-label="정체 77.5kg × 8
+2번 달성" data-shape="rectangle">
+  <rect x="2" y="2" width="133.09300000000002" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="68.54650000000001" y="28.900000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="68.54650000000001" dy="-3.9000000000000012">정체 77.5kg × 8</tspan><tspan x="68.54650000000001" dy="16.900000000000002">2번 달성</tspan></text>
+</g>
+<g class="node" data-id="U" data-label="증량
+80kg × 8" data-shape="rectangle">
+  <rect x="157.09300000000002" y="2" width="90.856" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="202.52100000000002" y="28.900000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="202.52100000000002" dy="-3.9000000000000012">증량</tspan><tspan x="202.52100000000002" dy="16.900000000000002">80kg × 8</tspan></text>
+</g>
+<g class="node" data-id="N" data-label="다음
+82.5kg" data-shape="rectangle">
+  <rect x="269.949" y="2" width="81.964" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="310.93100000000004" y="28.900000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="310.93100000000004" dy="-3.9000000000000012">다음</tspan><tspan x="310.93100000000004" dy="16.900000000000002">82.5kg</tspan></text>
+</g>
+</svg>

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448.718 1013.363" width="448.718" height="1013.363" style="--bg:#ffffff;--fg:#0f172a;--line:#94a3b8;--accent:#2563eb;--muted:#5b6878;--surface:#eff6ff;--border:#bfd3fb">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Pretendard', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="R" data-to="Q1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="126.67100000000002,52.900000000000006 126.67100000000002,92.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q1" data-to="Q2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="전부 · 직접 고르기" points="107.08233333333337,129.8 107.08233333333337,157.8 76.989,157.8 76.989,230.10000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q1" data-to="Q3" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="새 루틴 추가" points="146.2596666666667,129.8 146.2596666666667,157.8 177.085,157.8 177.085,295 157.61716666666666,295 157.61716666666666,307" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q2" data-to="Q3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="76.989,267 76.989,295 96.45683333333335,295 96.45683333333335,307" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q3" data-to="T" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="127.037,360.8 127.037,380.80000000000007 257.0153333333334,380.80000000000007 257.0153333333334,400.80000000000007" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="T" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="실패" points="257.0153333333334,400.80000000000007 257.0153333333334,388.80000000000007 259.77750000000003,388.80000000000007 259.77750000000003,267" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="T" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="277.0196666666667,267 277.0196666666667,380.80000000000007 257.0153333333334,380.80000000000007 257.0153333333334,400.80000000000007" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="T" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="257.0153333333334,437.70000000000005 257.0153333333334,477.70000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P" data-to="D" data-style="solid" data-arrow-start="true" data-arrow-end="true" points="257.0153333333334,531.5 257.0153333333334,551.5 116.32750000000004,551.5 116.32750000000004,712.8630000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="P" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="257.0153333333334,531.5 257.0153333333334,551.5 296.165,551.5 296.165,571.5000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="K" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="예" points="273.68783333333334,683.8858333333334 273.68783333333334,734.3630000000002 243.25700000000003,734.3630000000002 243.25700000000003,806.6630000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="OK" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="아니오" points="318.6421666666667,683.8858333333334 318.6421666666667,734.3630000000002 349.07300000000004,734.3630000000002 349.07300000000004,871.5630000000001 315.01266666666675,871.5630000000001 315.01266666666675,883.5630000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K" data-to="OK" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="243.25700000000003,843.5630000000001 243.25700000000003,871.5630000000001 277.3173333333334,871.5630000000001 277.3173333333334,883.5630000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="OK" data-to="H" data-style="dotted" data-arrow-start="false" data-arrow-end="true" points="296.1650000000001,920.4630000000001 296.165,960.4630000000001" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="Q1" data-to="Q2" data-label="전부 · 직접 고르기">
+  <rect x="20.488999999999997" y="164.8" width="112.09600000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="76.537" y="179.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">전부 · 직접 고르기</text>
+</g>
+<g class="edge-label" data-from="Q1" data-to="Q3" data-label="새 루틴 추가">
+  <rect x="136.58499999999998" y="164.8" width="80.614" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="176.892" y="179.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">새 루틴 추가</text>
+</g>
+<g class="edge-label" data-from="T" data-to="F" data-label="실패">
+  <rect x="238.77750000000003" y="335.5" width="41.41" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="259.4825" y="350.65" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">실패</text>
+</g>
+<g class="edge-label" data-from="C" data-to="K" data-label="예">
+  <rect x="228.25700000000006" y="741.3630000000002" width="29.53" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="243.02200000000005" y="756.5130000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">예</text>
+</g>
+<g class="edge-label" data-from="C" data-to="OK" data-label="아니오">
+  <rect x="322.07300000000004" y="741.3630000000002" width="53.29" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="348.718" y="756.5130000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">아니오</text>
+</g>
+<g class="node" data-id="R" data-label="루틴 화면 · 루틴 변경" data-shape="rectangle">
+  <rect x="38.26500000000002" y="16" width="176.81199999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="126.67100000000002" y="34.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">루틴 화면 · 루틴 변경</text>
+</g>
+<g class="node" data-id="Q1" data-label="Q1 어떤 루틴" data-shape="rectangle">
+  <rect x="67.90500000000003" y="92.9" width="117.532" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="126.67100000000002" y="111.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Q1 어떤 루틴</text>
+</g>
+<g class="node" data-id="Q2" data-label="Q2 어느 정도" data-shape="rectangle">
+  <rect x="16" y="230.10000000000002" width="121.978" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="76.989" y="248.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Q2 어느 정도</text>
+</g>
+<g class="node" data-id="Q3" data-label="Q3 기록으로 모르는 것
+건너뛰기 가능" data-shape="rectangle">
+  <rect x="35.29650000000001" y="307" width="183.481" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="127.037" y="333.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="127.037" dy="-3.9000000000000012">Q3 기록으로 모르는 것</tspan><tspan x="127.037" dy="16.900000000000002">건너뛰기 가능</tspan></text>
+</g>
+<g class="node" data-id="T" data-label="AI 생각 중" data-shape="rectangle">
+  <rect x="205.65933333333336" y="400.80000000000007" width="102.71199999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="257.0153333333334" y="419.25000000000006" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">AI 생각 중</text>
+</g>
+<g class="node" data-id="F" data-label="다시 시도" data-shape="rectangle">
+  <rect x="225.29316666666668" y="230.10000000000002" width="103.453" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="277.0196666666667" y="248.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">다시 시도</text>
+</g>
+<g class="node" data-id="P" data-label="제안 목록
+유지 · 수정 · 삭제 · 새 루틴" data-shape="rectangle">
+  <rect x="150.45483333333337" y="477.70000000000005" width="213.12099999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="257.0153333333334" y="504.6" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="257.0153333333334" dy="-3.9000000000000012">제안 목록</tspan><tspan x="257.0153333333334" dy="16.900000000000002">유지 · 수정 · 삭제 · 새 루틴</tspan></text>
+</g>
+<g class="node" data-id="D" data-label="루틴 상세
+전후 비교 · 개별 수정" data-shape="rectangle">
+  <rect x="27.921500000000044" y="712.8630000000002" width="176.81199999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="116.32750000000004" y="739.7630000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="116.32750000000004" dy="-3.9000000000000012">루틴 상세</tspan><tspan x="116.32750000000004" dy="16.900000000000002">전후 비교 · 개별 수정</tspan></text>
+</g>
+<g class="node" data-id="C" data-label="삭제 포함?" data-shape="diamond">
+  <polygon points="296.165,571.5000000000001 363.5965,638.9315000000001 296.165,706.3630000000002 228.73350000000002,638.9315000000001" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="296.165" y="638.9315000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">삭제 포함?</text>
+</g>
+<g class="node" data-id="K" data-label="삭제 확인 · 기록은 남음" data-shape="rectangle">
+  <rect x="147.44100000000006" y="806.6630000000001" width="191.63199999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="243.25700000000006" y="825.1130000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">삭제 확인 · 기록은 남음</text>
+</g>
+<g class="node" data-id="OK" data-label="적용 · 완료" data-shape="rectangle">
+  <rect x="239.62200000000004" y="883.5630000000001" width="113.086" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="296.165" y="902.0130000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">적용 · 완료</text>
+</g>
+<g class="node" data-id="H" data-label="이전 기록에서 루틴 가져오기" data-shape="rectangle">
+  <rect x="182.93550000000002" y="960.4630000000001" width="226.459" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="296.165" y="978.9130000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">이전 기록에서 루틴 가져오기</text>
+</g>
+</svg>

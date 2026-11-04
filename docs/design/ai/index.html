@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 개인화 목업</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../../src/index.css">
+<link rel="stylesheet" href="assets/mockup.css">
+<style>
+  .doc-card .k { font-family: var(--font-num); font-size: 12px; font-weight: 800; color: var(--accent); display: block; margin-bottom: 8px; }
+  .decisions { max-width: 900px; margin-top: 8px; }
+  .decisions table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: #fff; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .decisions td { padding: 11px 14px; border-top: 1px solid var(--border); vertical-align: top; line-height: 1.5; }
+  .decisions tr:first-child td { border-top: 0; }
+  .decisions td:first-child { width: 190px; font-weight: 700; color: var(--slate-700); }
+  pre.cmd { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; font-size: 12.5px; overflow-x: auto; max-width: 900px; color: var(--slate-700); }
+</style>
+</head>
+<body class="stage">
+<header class="stage-head">
+  <h1>AI 개인화 목업</h1>
+  <p>GritSet에 AI를 "새 앱"이 아니라 기존 틀(홈 카드 · 시작 제안 시트 · 루틴 화면) 안의 고르고 배치하는 역할로 넣는 디자인. 스펙: <code>docs/superpowers/specs/2026-11-04-ai-personalization-ux-design.md</code></p>
+  <ul class="rules">
+    <li>모든 페이지는 <code>src/index.css</code>를 그대로 링크해 실제 토큰·버튼·시트·탭바를 쓴다. 새 색 없음.</li>
+    <li>데이터는 합성 데모(가짜). 폰 프레임 안은 스크롤된다.</li>
+  </ul>
+</header>
+
+<div class="doc-grid">
+  <a class="doc-card" href="01-home.html"><span class="k">01</span><b>AI 구성 홈</b><span>데이터 많은 사용자(눌러 보기) · 신규 · 배치 변경 직후 · ⋯ 메뉴 · 고정 · 숨긴 카드 · 영어 · AI 첫 사용 안내 · 설정 토글</span></a>
+  <a class="doc-card" href="02-widget-catalog.html"><span class="k">02</span><b>위젯 카탈로그</b><span>23종 위젯 × S/M/L + 머메이드 그림 카드, 영어·큰 숫자 점검, 머메이드 허용 목록</span></a>
+  <a class="doc-card" href="03-card-detail.html"><span class="k">03</span><b>카드 상세보기</b><span>큰 그래프 · 기간 칩 · AI 분석 블록 · 생각 중 · AI 꺼짐 · 머메이드 상세</span></a>
+  <a class="doc-card" href="04-start-suggest.html"><span class="k">04</span><b>운동 시작 추천</b><span>홈 → 루틴 → 시트 흐름 · 기본 추천 / AI 추천(올리기·새 운동) · 이유 상세 · 직접 추가 · 로딩·실패 · 종료 시 루틴 추가</span></a>
+  <a class="doc-card" href="05-routine-change.html"><span class="k">05</span><b>루틴 변경</b><span>진입 · 질문 3개 · AI 생각 중 · 제안 목록 · 전후 비교 · 삭제 확인 · 완료 · 실패 · 영어</span></a>
+  <a class="doc-card" href="06-import-from-history.html"><span class="k">06</span><b>기록에서 루틴 가져오기</b><span>지금 없는 루틴 기록 · 미리보기 · 새 루틴/덮어쓰기 · 완료 · 빈 상태</span></a>
+  <a class="doc-card" href="07-flows.html"><span class="k">07</span><b>사용자 흐름도</b><span>세 기능의 분기를 머메이드로</span></a>
+  <a class="doc-card" href="08-motion.html"><span class="k">08</span><b>모션 명세</b><span>배치 변경(고정 카드는 정지) · 숨기기/다시 보이기 · 시트와 AI 탭 도착 · 루틴 적용 · 숫자 카운트업. 눌러서 재생, 움직임 줄이기 모드</span></a>
+</div>
+
+<h2 class="group">디자인하며 정한 것 (스펙 §9 빌더 위임 항목 포함)</h2>
+<div class="decisions"><table>
+  <tr><td>위젯 크기</td><td>2열 그리드. S = 1칸, M = 전체폭·낮음(≈148px), L = 전체폭·높음(≈238px). 위젯마다 의미 있는 크기만 지원(예: 지난주 대비 표는 M만).</td></tr>
+  <tr><td>머메이드 허용 목록</td><td><b>flowchart만.</b> 렌더러(beautiful-mermaid 1.1)가 timeline·quadrant·pie·mindmap을 지원하지 않고, xychart·stateDiagram은 카드 크기에서 글자가 7px 이하로 줄어 탈락. 상태 흐름은 2줄 라벨 flowchart로 그린다.</td></tr>
+  <tr><td>상세보기 형태</td><td>전체 화면(← 뒤로 + 제목). 기존 추이·통계 화면과 같은 패턴이고 기간을 바꿔 오래 보는 화면이라.</td></tr>
+  <tr><td>이번 주 비교</td><td>이번 주(진행 중)는 지난주 전체가 아니라 <b>지난주 같은 요일까지</b>와 비교: "▼26" 같은 오해 방지.</td></tr>
+  <tr><td>숨긴 카드 되살리기</td><td>숨기기 전 자리로 바로 복귀(사용자 행동이라 "앱 열 때마다 배치가 바뀜"이 아님).</td></tr>
+  <tr><td>AI 추천 행 겉면</td><td>숫자·칩만, 이유는 "이유 ›" 상세에. 기본 추천은 지금처럼 엔진 고정 문구(AI 아님)를 겉면에 유지.</td></tr>
+  <tr><td>AI 늦음/실패(시작 시트)</td><td>시트는 기본 추천으로 즉시 열리고, AI가 오면 탭이 붙는다(체크 유지). 실패 시 재시도 버튼 없이 한 줄 안내.</td></tr>
+  <tr><td>루틴 변경 Q3</td><td>"일주일에 몇 번까지 할 수 있어요?"(요즘 횟수는 기록에서 읽어 문장에 넣음) + "더 하고 싶거나 피하고 싶은 부위". 둘 다 건너뛰기 가능.</td></tr>
+  <tr><td>몸 부위 지도</td><td>얼굴·근육 결 없는 추상 판 조각 실루엣, 많이 한 1~2부위만 진하게(머슬 아바타 기각 이력 반영).</td></tr>
+  <tr><td>AI 표시</td><td>텍스트 "AI" 태그 하나(반짝이 아이콘 없음). 상세 분석 블록, AI가 고른 새 운동(도감 밖이면 "도감에 없음" 추가), 새 루틴에만.</td></tr>
+</table></div>
+
+<h2 class="group">다시 만들기</h2>
+<pre class="cmd"># 1) 머메이드 원본(.mmd) → SVG  (Pretty-mermaid 스킬 CLI, 앱 토큰 색)
+node C:/Users/sj111/.claude/skills/pretty-mermaid/scripts/batch.mjs -i docs/design/ai/mermaid -o docs/design/ai/mermaid --bg "#ffffff" --fg "#0f172a" --line "#94a3b8" --accent "#2563eb" --muted "#5b6878" --surface "#eff6ff" --border "#bfd3fb" --font Pretendard --transparent --padding 4 --node-spacing 18 --layer-spacing 28
+node C:/Users/sj111/.claude/skills/pretty-mermaid/scripts/batch.mjs -i docs/design/ai/flows -o docs/design/ai/flows (같은 색 옵션) --transparent --padding 16
+# 2) SVG를 페이지용 JS로 묶기
+node docs/design/ai/mermaid/bundle.mjs</pre>
+</body>
+</html>

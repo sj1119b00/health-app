@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운동 시작 추천</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../../src/index.css">
+<link rel="stylesheet" href="assets/mockup.css">
+<style>
+  .wbox { display: inline-flex; align-items: baseline; gap: 2px; border-radius: 9px; padding: 6px 11px; font-family: var(--font-num); font-weight: 800; font-size: 17px; color: var(--ink); }
+  .wbox small { font-family: var(--font-sans); font-size: 11px; font-weight: 600; color: var(--muted); }
+  .wbox.up { background: var(--green-bg); border: 1.5px solid var(--green); }
+  .wbox.plain { background: var(--surface-50); border: 1.5px solid var(--border); }
+  .was { font-family: var(--font-num); font-weight: 700; font-size: 15px; color: var(--slate-400); text-decoration: line-through; }
+  .why { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 700; color: var(--slate-500); background: none; border: 0; min-height: 0; padding: 4px 0 4px 8px; box-shadow: none; }
+  .ncard .tags { display: flex; gap: 6px; margin: 7px 0 0 31px; flex-wrap: wrap; }
+  .tagp { font-size: 11px; font-weight: 700; color: var(--slate-600); background: var(--surface-50); border-radius: 6px; padding: 3px 7px; }
+  .pick { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 16px; box-shadow: var(--shadow-card); margin-bottom: 11px; }
+  .pick .bar { width: 5px; align-self: stretch; border-radius: 9px; background: var(--accent); }
+  .pick .t { flex: 1; } .pick .t b { display: block; font-size: 16px; font-weight: 700; } .pick .t span { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .pick .go { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; box-shadow: var(--shadow-blue); }
+  .tapring { box-shadow: 0 0 0 4px rgba(37, 99, 235, .25), var(--shadow-blue) !important; }
+</style>
+</head>
+<body class="stage">
+<header class="stage-head">
+  <a class="back" href="index.html">← AI 개인화 목업</a>
+  <h1>운동 시작 추천</h1>
+  <p>기존 시작 제안 시트(기본 전부 해제, 운동별 선택 적용)를 그대로 쓰고, AI가 연결돼 있으면 <b>올리기 / 새 운동</b> 탭과 이유 상세가 더해진다. 사용자는 방식을 고르지 않는다 — 연동 여부로 자동.</p>
+  <ul class="rules">
+    <li>"추천 없이 시작" 한 번 = 바로 운동 화면. 기존 거절 카운트(연속 3회면 끄기 팝업) 그대로 1회로 센다.</li>
+    <li>올리기 숫자(무게·횟수)는 v2 엔진 값. AI는 어떤 운동을 올릴지·무엇을 새로 넣을지만 고른다.</li>
+    <li>AI 추천 행 겉면엔 이유 문장 없음. "이유 ›"를 누르면 AI 설명.</li>
+  </ul>
+</header>
+
+<h2 class="group">홈에서 시작까지</h2>
+<div class="frames" id="flow"></div>
+<h2 class="group">두 가지 추천 방식</h2>
+<div class="frames" id="modes"></div>
+<h2 class="group">상세 · 직접 추가</h2>
+<div class="frames" id="more"></div>
+<h2 class="group">AI가 늦거나 실패할 때</h2>
+<p class="group-note">시트는 기다리지 않고 바로 기본 추천으로 열린다. AI 결과가 도착하면 탭이 생기고, 실패하면 한 줄 안내만 남긴다. 두 경우 모두 아래 두 버튼은 처음부터 눌린다.</p>
+<div class="frames" id="fail"></div>
+<h2 class="group">영어 · 운동 종료 후</h2>
+<div class="frames" id="etc"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/svgs.js"></script>
+<script src="assets/widgets.js"></script>
+<script>
+  const { phone, frame, homeTop, renderHome, ICON } = GW
+  const H = DEMO.heavy
+  const ck = (on, blue) => `<span class="ck${on ? ' on' : ''}${blue ? ' blue' : ''}">${on ? ICON.check(13) : ''}</span>`
+
+  const UP = [
+    { n: '벤치프레스', en: 'Bench Press', was: '77.5', to: '80', reps: 8, sel: true },
+    { n: '인클라인 덤벨프레스', en: 'Incline Dumbbell Press', was: '30', to: '32', reps: 10 },
+    { n: '케이블 플라이', en: 'Single-Arm Cable Crossover Fly', was: '27.5', to: '30', reps: 12, low: true },
+  ]
+  const NEW = [
+    { n: '데드버그', en: 'Dead Bug', part: '코어', pen: 'Core', sets: '3세트 × 12회', sen: '3 × 12', sel: true },
+    { n: '케이블 팔로프 프레스', en: 'Cable Pallof Press', part: '코어', pen: 'Core', sets: '3세트 × 10회', sen: '3 × 10', notInLib: true },
+  ]
+  const upRow = (r, o = {}) => `<div class="srow${r.sel ? ' sel' : ''}">
+    <div class="top">${ck(r.sel)}<span class="nm">${o.en ? r.en : r.n}</span>${r.low ? `<span class="badge warn">${o.en ? 'Rough' : '참고'}</span>` : ''}<span class="pill up">▲ ${o.en ? 'Increase' : '증량 추천'}</span></div>
+    <div style="display:flex;align-items:center;gap:9px;margin:10px 0 0 31px;flex-wrap:wrap"><span class="was">${r.was}kg</span><span style="color:var(--faint);font-weight:700">→</span><span class="wbox up">${r.to}<small>kg</small></span><span style="color:var(--faint);font-weight:700">·</span><span class="wbox plain"><small>${o.en ? 'Goal' : '목표'}</small>&nbsp;${r.reps}<small>${o.en ? 'reps' : '회'}</small></span>
+    ${o.reason ? '' : `<button class="why">${o.en ? 'Why' : '이유'} ${ICON.chev(14)}</button>`}</div>
+    ${o.reason ? `<div style="font-size:.72rem;font-weight:500;color:var(--muted);margin:9px 0 0 31px;line-height:1.5">${o.reason}</div>` : ''}
+  </div>`
+  const newRow = (r, o = {}) => `<div class="srow ncard${r.sel ? ' sel blue' : ''}">
+    <div class="top">${ck(r.sel, true)}<span class="nm">${o.en ? r.en : r.n}</span><span class="ai-tag">AI</span><span class="pill new">${o.en ? 'New' : '새 운동'}</span></div>
+    <div class="tags"><span class="tagp">${o.en ? r.pen : r.part}</span><span class="tagp" style="font-family:var(--font-num)">${o.en ? r.sen : r.sets}</span>${r.notInLib ? `<span class="tagp" style="color:var(--warn-text);background:var(--warn-bg)">${o.en ? 'Not in library · added as new' : '도감에 없음 · 새 운동으로 추가'}</span>` : ''}<button class="why" style="padding-left:0">${o.en ? 'Why' : '이유'} ${ICON.chev(14)}</button></div>
+  </div>`
+  const addRow = (en) => `<button style="width:100%;min-height:52px;border:1.5px dashed var(--faint);background:transparent;box-shadow:none;border-radius:15px;color:var(--accent);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px">${ICON.plus(17)} ${en ? 'Add your own' : '직접 추가'}</button>`
+
+  function sheet({ tabs, tab = 'up', rows, foot = true, status = '', title, desc, en, applyN = 1 }) {
+    return `<div class="sheet-backdrop"><div class="sheet" style="max-height:88%">
+      <div class="sheet-handle"></div>
+      <div class="title-lg" style="margin-bottom:4px">${title || (en ? 'Tweak today\'s plan?' : (tabs ? '오늘 운동 제안' : '오늘은 무게를 조정해볼까요?'))}</div>
+      <p class="muted" style="margin:0 0 14px;font-size:.81rem;line-height:1.55">${desc || (en ? 'Check what you want to apply. Unchecked items start as planned.' : '적용할 것만 골라 체크하세요. 체크 안 하면 원래대로 시작해요.')}</p>
+      ${status}
+      ${tabs ? `<div class="tabs2"><button class="${tab === 'up' ? 'on' : ''}">${en ? 'Increase' : '올리기'} <span class="n">${tabs[0]}</span></button><button class="${tab === 'new' ? 'on' : ''}">${en ? 'New exercises' : '새 운동'} <span class="n">${tabs[1]}</span></button></div>` : ''}
+      <div class="sheet-scroll"><div style="display:grid;gap:10px;padding-bottom:14px">${rows}</div></div>
+      ${foot ? `<div class="sheet-foot"><button class="primary block"${applyN ? '' : ' disabled'}>${en ? `Apply ${applyN} & start` : `선택한 ${applyN}개 적용하고 시작`}</button><button class="ghost block" style="margin-top:2px;color:var(--muted);font-weight:700">${en ? 'Start without changes' : '추천 없이 시작'}</button></div>` : ''}
+    </div></div>`
+  }
+  const workoutBehind = `<div style="padding-top:8px"><div class="between" style="margin-bottom:14px"><span class="backbtn">${ICON.back(20)}</span><b style="font-size:20px;flex:1;margin-left:10px">가슴·삼두 (A)</b><span class="hchip" style="background:var(--ink);color:#fff">운동 종료</span></div>${[1, 2, 3].map(() => '<div class="card" style="height:120px"></div>').join('')}</div>`
+  const startPicker = `<div class="topbar" style="margin-top:6px"><span class="backbtn">${ICON.back(20)}</span><h1 style="margin:0">운동 시작</h1></div><p class="muted" style="margin:-6px 0 18px">어떤 루틴으로 할까요?</p>
+    <div class="sec-label" style="margin-top:0">내 루틴으로 시작</div>
+    ${[['가슴·삼두 (A)', '4개 운동 · 13세트', true], ['등·이두 (B)', '4개 운동 · 13세트'], ['하체·어깨 (C)', '4개 운동 · 13세트']].map(([t, s, on]) => `<div class="pick"><span class="bar"></span><span class="t"><b>${t}</b><span>${s}</span></span><span class="go${on ? ' tapring' : ''}">${ICON.play(18)}</span></div>`).join('')}
+    <div style="display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:var(--slate-400);font-size:13px"><span style="flex:1;height:1px;background:var(--border)"></span>또는<span style="flex:1;height:1px;background:var(--border)"></span></div>
+    <div class="sec-label" style="margin-top:0">최근 한 운동</div><div class="chipset">${['벤치프레스', '스쿼트', '랫풀다운', '오버헤드프레스'].map((c) => `<span class="chip" style="display:inline-flex;align-items:center">＋ ${c}</span>`).join('')}</div>`
+
+  const homeTapped = (homeTop(H) + '<div class="ai-zone-head"><span class="t">내 기록</span></div>' + renderHome([{ type: 'numberGroup', size: 'l' }, { type: 'lineEx', size: 'm', config: { ex: 'bench' } }], H)).replace('class="bigstart"', 'class="bigstart tapring"')
+
+  document.getElementById('flow').innerHTML = [
+    frame('① 홈 · 운동 시작', 'AI가 배치를 바꿔도 이 버튼은 항상 같은 자리(AI 영역 밖).', phone(homeTapped)),
+    frame('② 루틴 고르기', '기존 화면 그대로. 루틴을 고르면 추천이 있을 때만 ③ 시트.', phone(startPicker, { tab: false })),
+    frame('③ 시작 추천 시트 (AI 연동)', 'AI가 이번엔 "새 운동"이 더 맞다고 보고 그 탭을 먼저 열었다(코어 0회).', phone(workoutBehind, { tab: false, overlay: sheet({ tabs: [3, 2], tab: 'new', rows: NEW.map((r) => newRow(r)).join('') + addRow(), applyN: 2 }) })),
+  ].join('')
+
+  document.getElementById('modes').innerHTML = [
+    frame('기본 추천 (AI 미연동)', '지금 시트 그대로: 올리기만, 이유는 엔진의 고정 문구(AI 아님). AI 꺼짐·미동의·오프라인·실패 공통.', phone(workoutBehind, { tab: false, overlay: sheet({ rows: UP.map((r, i) => upRow(r, { reason: ['77.5kg에서 8회로 정체됐어요(당신의 증량 기준 약 8회) → 2.5kg 올려요.', '30kg에서 10회를 두 번 채웠어요 → 2kg 올려요.', '이 무게 기록이 더 쌓이면 정확해져요 — 우선 반복수를 늘려봐요(목표 12회).'][i] })).join('') }) })),
+    frame('AI 추천 · 올리기 탭', '같은 틀 + 탭. 행 겉면은 숫자·칩까지, 이유는 "이유 ›" 안에. 적용 개수는 두 탭 합계.', phone(workoutBehind, { tab: false, overlay: sheet({ tabs: [3, 2], tab: 'up', rows: UP.map((r) => upRow(r)).join(''), applyN: 2 }) })),
+    frame('AI 추천 · 새 운동 탭', 'AI가 고른 새 운동은 모두 AI 태그. 도감 밖이면 "도감에 없음"이 더 붙고, 적용 시 새 운동으로 만들어 오늘 운동 맨 끝에.', phone(workoutBehind, { tab: false, overlay: sheet({ tabs: [3, 2], tab: 'new', rows: NEW.map((r) => newRow(r)).join('') + addRow(), applyN: 2 }) })),
+  ].join('')
+
+  const detail = `<div class="sheet-backdrop" style="background:rgba(15,23,42,.35)"><div class="sheet full">
+    <div class="sheet-handle"></div>
+    <div class="between" style="margin-bottom:12px"><div class="title-lg">벤치프레스</div><span class="pill up">▲ 증량 추천</span></div>
+    <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px"><span class="was">77.5kg</span><span style="color:var(--faint);font-weight:700">→</span><span class="wbox up">80<small>kg</small></span><span style="color:var(--faint);font-weight:700">·</span><span class="wbox plain"><small>목표</small>&nbsp;8<small>회</small></span></div>
+    <div style="margin-bottom:14px">${GW.lineChart(GW.exSeries(H, 'bench').slice(-10), 366, 64)}</div>
+    <section class="ai-block"><div class="h"><span class="ai-tag">AI</span>왜 이 운동을 올리나요</div><p>최근 2주 77.5kg × 8회를 <b>두 번 다 채웠어요.</b> 지난 정체 때도 이 시점에 올려서 8회를 지켰어요.</p><p>숫자(80kg · 8회)는 앱의 증량 계산 값이에요. AI는 오늘 올릴 운동만 골랐어요.</p></section>
+    <div style="display:grid;gap:4px;margin-top:14px"><button class="primary block">${ICON.check(14)} 적용할게요</button><button class="ghost block" style="color:var(--muted);font-weight:700">닫기</button></div>
+  </div></div>`
+  const search = `<div class="sheet-backdrop" style="background:rgba(15,23,42,.35)"><div class="sheet full">
+    <div class="sheet-handle"></div>
+    <div class="between" style="margin-bottom:12px"><div class="title-lg">운동 직접 추가</div><button class="hchip muted-chip">닫기</button></div>
+    <div class="free-input" style="margin-bottom:14px">${ICON.search(18).replace('<svg', '<svg style="color:var(--slate-400);flex:0 0 auto"')}<input value="플랭크" aria-label="운동 검색"><span class="caret"></span></div>
+    <div class="sec-label" style="margin-top:0">운동 도감</div>
+    ${[['플랭크', '코어 · 맨몸'], ['사이드 플랭크', '코어 · 맨몸'], ['플랭크 숄더 탭', '코어 · 맨몸']].map(([n, s], i) => `<div class="between" style="padding:12px 2px;border-top:${i ? '1px solid var(--border)' : '0'}"><span><b style="display:block;font-size:15px">${n}</b><span class="small-muted">${s}</span></span><button class="tint small" style="min-height:34px;font-size:13px">${ICON.plus(14)} 추가</button></div>`).join('')}
+    <div class="sec-label">도감에 없나요?</div>
+    <button class="srow" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;box-shadow:none"><span style="color:var(--accent)">${ICON.plus(18)}</span><span style="flex:1"><b style="display:block;font-size:15px">'플랭크' 새 운동으로 만들기</b><span class="small-muted">부위·장비는 다음 화면에서 골라요</span></span>${ICON.chev(16)}</button>
+  </div></div>`
+  document.getElementById('more').innerHTML = [
+    frame('행 상세 · AI 이유', '"이유 ›"를 누르면 시트 위 시트. AI 글은 여기에만.', phone(workoutBehind, { tab: false, overlay: sheet({ tabs: [3, 2], tab: 'up', rows: UP.map((r) => upRow(r)).join('') }) + detail })),
+    frame('직접 추가', '새 운동 탭 끝 "직접 추가" → 도감 검색 + 이름 직접 입력. 기존 운동 고르기 화면과 같은 검색.', phone(workoutBehind, { tab: false, overlay: sheet({ tabs: [3, 2], tab: 'new', rows: NEW.map((r) => newRow(r)).join('') }) + search })),
+  ].join('')
+
+  const loading = `<div class="thinking" style="margin:-4px 0 12px;padding:9px 12px;background:var(--accent-tint);border-radius:11px;color:var(--accent)"><span class="dots"><i></i><i></i><i></i></span>AI 제안 받는 중 · 기다리지 않고 시작해도 돼요</div>`
+  const failed = `<div style="display:flex;align-items:center;gap:8px;margin:-4px 0 12px;font-size:12.5px;font-weight:600;color:var(--muted)">${ICON.wifiOff(16)} AI에 연결하지 못해 기본 추천을 보여줘요</div>`
+  document.getElementById('fail').innerHTML = [
+    frame('AI 생각 중 → 기본 추천 먼저', '기본 추천 행이 즉시 보이고 바로 적용·시작 가능. AI가 도착하면 이 자리에 탭이 생김(체크한 건 유지).', phone(workoutBehind, { tab: false, overlay: sheet({ status: loading, rows: UP.map((r) => upRow(r, { reason: ' ' })).join('').replace(/<div style="font-size:.72rem[^>]*> <\/div>/g, '') }) })),
+    frame('AI 도착', '탭이 붙고 AI가 고른 탭이 열림. 사용자가 이미 체크한 벤치프레스는 그대로 체크.', phone(workoutBehind, { tab: false, overlay: sheet({ tabs: [3, 2], tab: 'up', rows: UP.map((r) => upRow(r)).join('') }) })),
+    frame('AI 실패 → 기본 추천', '재시도 버튼 없음(운동 시작 직전이라). 한 줄 안내만, 다음 시작 때 다시 시도.', phone(workoutBehind, { tab: false, overlay: sheet({ status: failed, rows: UP.map((r) => upRow(r, { reason: ' ' })).join('').replace(/<div style="font-size:.72rem[^>]*> <\/div>/g, '') }) })),
+  ].join('')
+
+  const endAsk = `<div class="sheet-backdrop"><div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="title-lg" style="margin-bottom:4px">오늘 넣은 새 운동, 루틴에도 넣을까요?</div>
+    <p class="muted" style="margin:0 0 14px;font-size:.81rem">가슴·삼두 (A)의 맨 끝에 추가돼요. 안 넣어도 오늘 기록은 남아요.</p>
+    <div style="display:grid;gap:10px;margin-bottom:16px">${newRow({ ...NEW[0], sel: true }).replace(/<button class="why"[\s\S]*?<\/button>/, '')}${newRow({ ...NEW[1], sel: false }).replace(/<button class="why"[\s\S]*?<\/button>/, '')}</div>
+    <button class="primary block">루틴에 1개 넣기</button><button class="ghost block" style="margin-top:2px;color:var(--muted);font-weight:700">넣지 않기</button>
+  </div></div>`
+  document.getElementById('etc').innerHTML = [
+    frame('영어 · AI 추천', '긴 운동 이름은 한 줄 말줄임, 칩은 줄지 않음.', phone(workoutBehind, { tab: false, lang: 'en', overlay: sheet({ en: true, tabs: [3, 2], tab: 'up', rows: UP.map((r) => upRow(r, { en: true })).join('') }) })),
+    frame('운동 종료 · 루틴에도 넣을까요?', '새 운동을 오늘 넣었을 때만, 종료 시 한 번. 그릿 연출이 끝난 뒤.', phone(workoutBehind, { tab: false, overlay: endAsk })),
+  ].join('')
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록에서 루틴 가져오기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../../src/index.css">
+<link rel="stylesheet" href="assets/mockup.css">
+<style>
+  .hrow { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--border); border-radius: 15px; padding: 12px 14px; margin-bottom: 8px; width: 100%; text-align: left; box-shadow: none; min-height: 0; }
+  .hrow .d { width: 34px; text-align: center; flex: 0 0 auto; }
+  .hrow .d b { display: block; font-family: var(--font-num); font-size: 18px; font-weight: 800; line-height: 1; color: var(--ink); }
+  .hrow .d span { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+  .hrow .m { flex: 1; min-width: 0; }
+  .hrow .m b { display: block; font-size: 14.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hrow .m span { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .hrow.sel { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+  .hrow .m .noname { display: inline; font-size: 10.5px; font-weight: 700; color: var(--slate-600); background: var(--surface-50); border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 1px; }
+  .exrow { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .exrow:first-child { border-top: 0; }
+  .exrow b { flex: 1; font-size: 14.5px; font-weight: 700; }
+  .exrow span { font-family: var(--font-num); font-size: 13px; font-weight: 700; color: var(--slate-600); }
+  .hscroll { display: flex; gap: 7px; overflow: hidden; margin: 0 -18px 14px; padding: 0 18px; }
+  .hscroll .chip { flex: 0 0 auto; display: inline-flex; align-items: center; }
+</style>
+</head>
+<body class="stage">
+<header class="stage-head">
+  <a class="back" href="index.html">← AI 개인화 목업</a>
+  <h1>이전 기록에서 루틴 가져오기</h1>
+  <p>루틴 스냅샷을 따로 저장하지 않는다. 과거 운동 기록(세션)의 운동·세트·무게·횟수로 루틴을 다시 만든다 — "되돌리기"이자 "그날처럼 다시 하기". AI를 쓰지 않는 기능이라 AI가 꺼져 있어도 동작한다.</p>
+  <ul class="rules">
+    <li>세션엔 루틴 이름이 없다(routineId만). 지금 없는 루틴의 기록은 "날짜 + 운동 요약"으로 보이고, 가져올 때 이름을 입력받는다.</li>
+    <li>진입: 루틴 화면 맨 아래 링크, 루틴 삭제 확인 시트의 안내, 루틴 변경 완료 후.</li>
+  </ul>
+</header>
+<div class="frames" id="f"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/svgs.js"></script>
+<script src="assets/widgets.js"></script>
+<script>
+  const { phone, frame, ICON } = GW
+  const head = (t) => `<div class="topbar" style="margin-top:6px"><span class="backbtn">${ICON.back(20)}</span><h1 style="margin:0;font-size:1.3rem">${t}</h1></div>`
+  const row = (d, wd, title, sub, o = {}) => `<button class="hrow${o.sel ? ' sel' : ''}"><span class="d"><b>${d}</b><span>${wd}</span></span><span class="m"><b>${title}${o.noname ? `<span class="noname">${o.en ? 'Not in your list' : '지금 없는 루틴'}</span>` : ''}</b><span>${sub}</span></span><span style="color:var(--slate-400)">${ICON.chev(16)}</span></button>`
+
+  const list = head('기록에서 가져오기') + `<p class="muted" style="margin:-8px 0 14px;font-size:.84rem">고른 날의 운동·세트·무게로 루틴을 만들어요.</p>
+    <div class="hscroll">${['전체', '지금 없는 루틴', '가슴·삼두 (A)', '등·이두 (B)'].map((c, i) => `<span class="chip${i === 1 ? ' on' : ''}">${c}</span>`).join('')}</div>
+    <div class="sec-label" style="margin-top:0">10월</div>
+    ${row(31, '토', '스쿼트 외 3개', '스쿼트 · 레그프레스 · 오버헤드프레스 · 레터럴 레이즈', { noname: true, sel: true })}
+    ${row(24, '토', '스쿼트 외 3개', '스쿼트 · 레그프레스 · 오버헤드프레스 · 레터럴 레이즈', { noname: true })}
+    ${row(17, '토', '스쿼트 외 3개', '스쿼트 · 레그프레스 · 오버헤드프레스 · 레터럴 레이즈', { noname: true })}
+    <div class="sec-label">9월</div>
+    ${row(29, '화', '스쿼트 외 2개', '스쿼트 · 레그프레스 · 오버헤드프레스', { noname: true })}
+    <p class="hint" style="text-align:center;margin-top:12px">같은 운동 구성은 가장 최근 기록이 맨 위에 와요.</p>`
+  const preview = head('10월 31일 기록') + `<div class="between" style="margin:-6px 0 14px"><span class="small-muted">지금 없는 루틴 · 4개 운동 · 13세트</span><span class="small-muted num-font">52분</span></div>
+    <div class="card" style="padding:4px 16px">
+      ${[['스쿼트', '4 × 6 · 105kg'], ['레그프레스', '3 × 10 · 190kg'], ['오버헤드프레스', '3 × 8 · 45kg'], ['사이드 레터럴 레이즈', '3 × 15 · 11kg']].map(([n, v]) => `<div class="exrow"><b>${n}</b><span>${v}</span></div>`).join('')}
+    </div>
+    <p class="hint" style="margin:2px 4px 0">세트마다 무게·횟수가 달랐다면 그날 그대로 가져와요(루틴의 세트별 목표).</p>
+    <div class="qfoot"><button class="primary block">이 기록으로 루틴 만들기</button></div>`
+  const saveSheet = `<div class="sheet-backdrop"><div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="title-lg" style="margin-bottom:12px">어떻게 저장할까요?</div>
+    <div class="opts" style="margin-bottom:14px">
+      <button class="opt on" style="min-height:56px"><span class="rad"></span><span class="ot"><b>새 루틴으로</b><span>지금 루틴은 그대로</span></span></button>
+      <button class="opt" style="min-height:56px"><span class="rad"></span><span class="ot"><b>기존 루틴 덮어쓰기</b><span>고른 루틴의 운동이 이 기록으로 바뀌어요</span></span></button>
+    </div>
+    <label class="field" style="margin-bottom:16px">루틴 이름<div class="free-input"><input value="하체·어깨 (C)" aria-label="루틴 이름"><span class="caret"></span></div><span style="font-weight:500;font-size:11.5px">이 기록의 루틴은 지금 없어서 이름을 모르는 상태예요.</span></label>
+    <button class="primary block">루틴 만들기</button>
+    <button class="ghost block" style="margin-top:2px;color:var(--muted);font-weight:700">취소</button>
+  </div></div>`
+  const overwrite = `<div class="sheet-backdrop"><div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="title-lg" style="margin-bottom:12px">어떻게 저장할까요?</div>
+    <div class="opts" style="margin-bottom:12px">
+      <button class="opt" style="min-height:56px"><span class="rad"></span><span class="ot"><b>새 루틴으로</b><span>지금 루틴은 그대로</span></span></button>
+      <button class="opt on" style="min-height:56px"><span class="rad"></span><span class="ot"><b>기존 루틴 덮어쓰기</b><span>고른 루틴의 운동이 이 기록으로 바뀌어요</span></span></button>
+    </div>
+    <div style="display:grid;gap:8px;margin:0 0 16px 14px;padding-left:14px;border-left:2px solid var(--accent-tint-border)">${[['가슴·삼두 (A)', false], ['등·이두 (B)', false], ['하체 (C1)', true], ['어깨·코어 (D)', false]].map(([t, on]) => `<div style="display:flex;align-items:center;gap:10px;background:#fff;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};border-radius:13px;padding:12px 14px"><span class="ck${on ? ' on blue' : ''}" style="border-radius:50%">${on ? ICON.check(13) : ''}</span><b style="font-size:14.5px">${t}</b></div>`).join('')}</div>
+    <button class="primary block">하체 (C1) 덮어쓰기</button>
+    <button class="ghost block" style="margin-top:2px;color:var(--muted);font-weight:700">취소</button>
+  </div></div>`
+  const done = `<div class="topbar" style="margin-top:6px"><h1 style="margin:0">루틴</h1></div><div class="sec-label" style="color:var(--slate-600);font-size:14px;margin-top:6px">내 루틴</div>
+    ${[['가슴·삼두 (A)', '4개 운동'], ['등·이두 (B)', '4개 운동'], ['하체 (C1)', '4개 운동'], ['어깨·코어 (D)', '4개 운동'], ['하체·어깨 (C)', '4개 운동', true]].map(([t, s, n]) => `<div style="display:flex;align-items:center;gap:12px;background:#fff;border:1px solid ${n ? 'var(--accent-soft)' : 'var(--border)'};border-radius:18px;padding:15px 16px;box-shadow:var(--shadow-card);margin-bottom:10px"><span style="width:5px;align-self:stretch;border-radius:9px;background:var(--accent)"></span><span style="flex:1"><b style="display:block;font-size:16px">${t}</b><span style="font-size:13px;color:var(--muted);font-weight:600">${s}</span></span>${n ? '<span class="pill new">새로</span>' : ''}<b style="font-size:14px">편집 ›</b></div>`).join('')}`
+  const listEn = head('Rebuild from history').replace('font-size:1.3rem', 'font-size:1.3rem;white-space:nowrap') + `<p class="muted" style="margin:-8px 0 14px;font-size:.84rem">Make a routine from the exercises, sets and weights of one workout.</p>
+    <div class="hscroll">${['All', 'Not in your list', 'Chest, Shoulders & Triceps (A)'].map((c, i) => `<span class="chip${i === 1 ? ' on' : ''}">${c}</span>`).join('')}</div>
+    <div class="sec-label" style="margin-top:0">October</div>
+    ${row(31, 'Sat', 'Squat + 3 more', 'Squat · Leg Press · Overhead Press · Single-Arm Cable Lateral Raise', { noname: true, sel: true, en: true })}
+    ${row(24, 'Sat', 'Squat + 3 more', 'Squat · Leg Press · Overhead Press · Single-Arm Cable Lateral Raise', { noname: true, en: true })}
+    ${row(17, 'Sat', 'Bulgarian Split Squat + 3 more', 'Bulgarian Split Squat · Leg Press · Overhead Press', { noname: true, en: true })}`
+  const empty = head('기록에서 가져오기') + `<div style="text-align:center;padding-top:130px"><div style="width:56px;height:56px;border-radius:18px;background:var(--surface-50);display:grid;place-items:center;margin:0 auto 16px;color:var(--slate-600)">${ICON.history(26)}</div><h2 class="qtitle" style="font-size:19px">아직 가져올 기록이 없어요</h2><p class="qsub">운동을 한 번 마치면 그날 기록으로 루틴을 만들 수 있어요.</p></div>`
+
+  document.getElementById('f').innerHTML = [
+    frame('기록 목록', '"지금 없는 루틴" 칩으로 지운 루틴의 기록만. 이름 대신 "첫 운동 외 N개" + 운동 요약.', phone(list, { tab: false })),
+    frame('기록 미리보기', '그날 실제로 한 세트 그대로. 건너뛴 세트는 빼고 가져온다.', phone(preview, { tab: false })),
+    frame('저장 · 새 루틴 + 이름 입력', '지금 없는 루틴이면 이름을 꼭 입력(비어 있으면 만들기 버튼 비활성). 예시는 입력한 뒤 모습.', phone(preview, { tab: false, overlay: saveSheet })),
+    frame('저장 · 기존 루틴 덮어쓰기', '덮어쓸 루틴을 하나 고른다. 덮어써도 그 루틴의 과거 기록은 그대로.', phone(preview, { tab: false, overlay: overwrite })),
+    frame('완료', '루틴 목록 맨 아래에 새로 생김.', phone(done, { tab: 1, overlay: `<div class="toast">${ICON.check(16)} 하체·어깨 (C) 루틴을 만들었어요</div>` })),
+    frame('빈 상태', '기록이 하나도 없을 때.', phone(empty, { tab: false })),
+    frame('영어 · 긴 이름', '긴 운동·루틴 이름은 한 줄 말줄임, 태그는 줄바꿈되지 않음.', phone(listEn, { tab: false, lang: 'en' })),
+  ].join('')
+</script>
+</body>
+</html>

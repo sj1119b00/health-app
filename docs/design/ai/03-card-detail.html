@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카드 상세보기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../../src/index.css">
+<link rel="stylesheet" href="assets/mockup.css">
+<style>
+  .detail .wcard { box-shadow: none; }
+  .sum { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border: 1px solid var(--border); border-radius: 16px; margin: 12px 0; }
+  .sum div { padding: 13px 12px; border-left: 1px solid var(--border); }
+  .sum div:first-child { border-left: 0; }
+  .sum b { display: block; font-family: var(--font-num); font-size: 18px; font-weight: 800; color: var(--ink); }
+  .sum span { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+</style>
+</head>
+<body class="stage animate-charts">
+<header class="stage-head">
+  <a class="back" href="index.html">← AI 개인화 목업</a>
+  <h1>카드 상세보기</h1>
+  <p>홈 카드를 누르면 열리는 전체 화면. 큰 그래프 · 기간 칩 · 요약 숫자 아래에 <b>AI 분석</b> 블록이 온다. AI가 쓴 문장은 앱 전체에서 여기(와 시작 추천·루틴 변경의 상세)에만 나온다.</p>
+  <ul class="rules">
+    <li>전체 화면으로 결정: 기존 추이·통계 화면과 같은 패턴(← 뒤로 + 제목), 기간을 바꾸며 오래 보는 화면이라 시트보다 낫다.</li>
+    <li>분석이 아직 없거나 AI를 못 쓰면 분석 블록만 사라지고 그래프는 그대로.</li>
+  </ul>
+</header>
+<div class="frames" id="f"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/svgs.js"></script>
+<script src="assets/widgets.js"></script>
+<script>
+  const { phone, frame, render, ICON } = GW
+  const H = DEMO.heavy
+  const tb = (title) => `<div class="topbar" style="margin-top:6px"><button class="backbtn" aria-label="뒤로">${ICON.back(20)}</button><h1 style="margin:0;font-size:1.3rem">${title}</h1></div>`
+  const chips = (on, list = ['3개월', '6개월', '전체']) => `<div class="seg" style="margin-bottom:12px">${list.map((c) => `<button class="seg-item${c === on ? ' on' : ''}" style="padding:10px 4px;box-shadow:none"><span class="t" style="font-size:13px">${c}</span></button>`).join('')}</div>`
+  const ai = (paras, src) => `<section class="ai-block"><div class="h"><span class="ai-tag">AI</span>AI 분석</div>${paras.map((p) => `<p>${p}</p>`).join('')}<div class="src">${src}</div></section>`
+  const aiLoading = `<section class="ai-block"><div class="h"><span class="ai-tag">AI</span>AI 분석</div><div class="thinking" style="margin-bottom:12px"><span class="dots"><i></i><i></i><i></i></span>기록을 읽는 중</div><div class="skel" style="height:12px;width:96%;margin-bottom:9px"></div><div class="skel" style="height:12px;width:88%;margin-bottom:9px"></div><div class="skel" style="height:12px;width:64%"></div></section>`
+  const sum = (items) => `<div class="sum">${items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`
+  const big = (spec) => `<div class="wgrid detail">${render({ ...spec, size: 'l', noMenu: true }, H)}</div>`
+
+  const benchAi = ai([
+    '6주마다 <b>2주씩 같은 무게에 머무는</b> 흐름이 반복돼요. 머문 뒤에는 매번 2.5kg씩 올라갔어요.',
+    '최근 2주는 77.5kg × 8회를 두 번 다 채웠어요. 지금까지 패턴이면 <b>다음 가슴 운동에서 80kg</b>을 시도해 볼 만한 기록이에요. 시작 전 추천에도 같은 값이 떠요.',
+  ], '최근 26주 기록 기준 · 11/2 분석')
+  const balanceAi = ai([
+    '이번 달은 가슴·등이 전체의 절반이고, <b>코어 운동 기록은 0회</b>예요. 지난달도 같았어요.',
+    '하체는 지난달보다 세트가 줄었어요(28 → 21). 하체·어깨 루틴을 건너뛴 날이 두 번 있었어요.',
+  ], '최근 8주 기록 기준 · 11/2 분석')
+  const mermaidAi = ai([
+    '77.5kg × 8회를 <b>두 번 채워서</b> 정체 구간을 지났어요. 그래서 지금 단계를 "증량 80kg × 8회"로 그렸어요. 시작 전 추천과 같은 값이에요.',
+    '80kg에서 8회를 두 번 채우면 다음은 82.5kg이에요. 지난 세 번의 증량이 모두 이 순서였어요.',
+  ], 'AI가 그린 그림 카드 · 11/2')
+  const benchAiEn = ai([
+    'Every six weeks you <b>hold the same weight for about two weeks</b>, then move up 2.5 kg.',
+    'You hit 77.5 kg × 8 twice in the last two weeks. Based on that pattern, <b>80 kg is worth trying at your next chest session</b>. The pre-workout suggestion shows the same number.',
+  ], 'Based on the last 26 weeks · analyzed Nov 2').replace('AI 분석', 'AI analysis')
+
+  document.getElementById('f').innerHTML = [
+    frame('운동별 추이 · 분석 있음', '홈의 "벤치프레스" 카드를 누른 화면. 기간 칩은 위젯마다 다름(추이는 3·6개월·전체).',
+      phone(tb('벤치프레스') + chips('6개월') + big({ type: 'lineEx', config: { ex: 'bench' } }) + sum([['77.5kg', '최고'], ['60kg', '6개월 전'], ['+17.5kg', '변화']]) + benchAi, { tab: false })),
+    frame('부위 균형 · 분석 있음', '레이더 상세. 분석은 숫자·사실 위주, 훈계·칭찬 문구 없음.',
+      phone(tb('부위 균형') + chips('이번 달', ['이번 달', '3개월']) + big({ type: 'radarParts' }) + sum([['40', '등(세트)'], ['30', '가슴'], ['0', '코어']]).replace('<b>0</b>', '<b style="color:var(--warn-text)">0</b>') + balanceAi, { tab: false })),
+    frame('AI 생각 중', '분석만 스켈레톤. 그래프·숫자는 먼저 다 보인다(기다리게 하지 않음).',
+      phone(tb('벤치프레스') + chips('6개월') + big({ type: 'lineEx', config: { ex: 'bench' } }) + sum([['77.5kg', '최고'], ['60kg', '6개월 전'], ['+17.5kg', '변화']]) + aiLoading, { tab: false })),
+    frame('AI 꺼짐 · 오프라인', '분석 블록 자체를 숨김. 빈 자리·"AI를 켜 보세요" 유도 문구 없음.',
+      phone(tb('벤치프레스') + chips('6개월') + big({ type: 'lineEx', config: { ex: 'bench' } }) + sum([['77.5kg', '최고'], ['60kg', '6개월 전'], ['+17.5kg', '변화']]), { tab: false })),
+    frame('영어 · 긴 분석 문단', '영어 문단 길이에서도 블록이 화면 안에 들어옴(스크롤 없이 첫 단락).',
+      phone(tb('Single-Arm Cable Crossover Fly').replace('font-size:1.3rem', 'font-size:1.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0') + chips('6 months', ['3 months', '6 months', 'All']) + `<div class="wgrid detail">${render({ type: 'lineEx', size: 'l', config: { ex: 'bench' }, noMenu: true }, H, 'en')}</div>` + sum([['77.5kg', 'Best'], ['60kg', '6 mo ago'], ['+17.5kg', 'Change']]) + benchAiEn, { tab: false, lang: 'en' })),
+    frame('머메이드 카드 상세', 'AI 그림 카드는 기간 칩 없이 그림 + 왜 이렇게 그렸는지.',
+      phone(tb('벤치프레스 다음 단계') + `<div class="wgrid detail">${render({ type: 'mermaid', size: 'l', config: { key: 'mermaid/plateau-state' }, noMenu: true }, H)}</div><div style="height:12px"></div>` + mermaidAi, { tab: false })),
+  ].join('')
+</script>
+</body>
+</html>

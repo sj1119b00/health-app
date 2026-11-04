@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 구성 홈</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../../src/index.css">
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body class="stage animate-charts">
+<header class="stage-head">
+  <a class="back" href="index.html">← AI 개인화 목업</a>
+  <h1>AI 구성 홈</h1>
+  <p>위쪽 고정 영역(헤더·그릿·운동 시작)은 그대로 두고, 그 아래 카드 그리드만 AI가 설계도로 고른다. 주 1회, 지난 구성 후 7일이 지나 처음 운동을 마쳤을 때만 다시 짠다.</p>
+  <ul class="rules">
+    <li>첫 프레임은 눌러 볼 수 있다: 카드 ⋯ → 고정·숨기기, 맨 아래 "숨긴 카드" → 다시 보이기, 카드 탭 → 상세보기.</li>
+    <li>카드 겉면에 AI 문장 없음. AI 표시는 홈 어디에도 없다(상세보기 분석 블록에만).</li>
+  </ul>
+</header>
+
+<h2 class="group">홈 상태</h2>
+<div class="frames" id="homes"></div>
+
+<h2 class="group">편집: 숨기기·고정</h2>
+<p class="group-note">순서 끌어 옮기기는 이번 범위 밖. 고정한 카드는 AI가 다시 짜도 그 자리·크기 그대로, 숨긴 카드는 다시 나오지 않는다.</p>
+<div class="frames" id="edits"></div>
+
+<h2 class="group">AI 첫 사용 안내 · 설정</h2>
+<p class="group-note">로컬 우선 앱이라 기록이 처음 기기 밖으로 나가기 직전에 한 번 묻는다. 끄면 "AI 사용 불가" 상태와 같다(홈 = 마지막 배치 또는 기본 배치, 시작 시트 = 기본 추천). 안내 문구·법적 세부는 2단계에서 확정 — 여기 문구는 초안.</p>
+<div class="frames" id="consent"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/svgs.js"></script>
+<script src="assets/widgets.js"></script>
+<script src="assets/motion.js"></script>
+<script>
+  const { phone, frame, homeTop, renderHome, ICON } = GW
+  const H = DEMO.heavy, N = DEMO.newbie
+
+  // AI가 낸 홈 설계도(목업용 예시). 앱은 이걸 검증해 카탈로그 위젯으로 그린다.
+  const BP_HEAVY = [
+    { type: 'numberGroup', size: 'l' },
+    { type: 'lineEx', size: 'm', config: { ex: 'bench' } },
+    { type: 'prBadge', size: 's' }, { type: 'goalRing', size: 's' },
+    { type: 'partSets', size: 'm' },
+    { type: 'heatGrass', size: 'm' },
+    { type: 'mermaid', size: 'm', config: { key: 'mermaid/split-cycle' } },
+    { type: 'bodyTrend', size: 's' }, { type: 'donutParts', size: 's' },
+    { type: 'tableRecent', size: 'm' },
+  ]
+  // 다음 주 재구성: 고정한 두 장(이번 주·벤치프레스)은 그대로, 나머지만 바뀜
+  const BP_NEXT = [
+    { type: 'numberGroup', size: 'l', pinned: true },
+    { type: 'lineEx', size: 'm', config: { ex: 'bench' }, pinned: true },
+    { type: 'bodyMap', size: 'm' },
+    { type: 'weeklyVolume', size: 's' }, { type: 'miniCalendar', size: 's' },
+    { type: 'mermaid', size: 'm', config: { key: 'mermaid/plateau-state' } },
+    { type: 'rankBars', size: 'm' },
+    { type: 'tableRecent', size: 'm' },
+  ]
+  const zoneHead = (lang, stamp) => `<div class="ai-zone-head"><span class="t">${lang === 'en' ? 'My training' : '내 기록'}</span>${stamp ? `<span class="stamp${stamp === 'new' ? ' new' : ''}">${lang === 'en' ? "This week's layout · 11/2" : '이번 주 배치 · 11/2'}</span>` : ''}</div>`
+  const home = (user, bp, o = {}) => homeTop(user, o.lang) + zoneHead(o.lang, o.stamp) + renderHome(bp, user, o)
+
+  /* 홈 상태 */
+  document.getElementById('homes').innerHTML = [
+    frame('데이터 많은 사용자 (눌러 보기)', '26주 기록. AI 설계도 10장 중 검증을 통과한 카드만. 폰 안에서 스크롤된다.', phone(home(H, BP_HEAVY, { hidden: 0 }), { overlay: '' }).replace('class="phone"', 'class="phone" id="live"')),
+    frame('같은 홈 · 아래쪽', '머메이드 카드(분할 순환)와 표 카드. 맨 아래는 숨긴 카드가 있을 때만 줄이 생긴다.', phone(home(H, BP_HEAVY, { hidden: 2 }), {}).replace('class="phone"', 'class="phone" data-scroll="bottom"')),
+    frame('신규 사용자 (기록 2회)', '기록이 적으면 기본 배치 = 지금 홈과 같은 카드. 데이터로 못 그리는 위젯(무게 변화·추이)은 앱이 뺀다.', phone(home(N, GW.DEFAULT, {}))),
+    frame('배치 변경 직후', '설명 없이 "이번 주 배치 · 11/2" 라벨만 잠깐 강조. 핀이 붙은 두 장은 고정이라 자리 그대로.', phone(home(H, BP_NEXT, { stamp: 'new' }))),
+    frame('영어 · 긴 문구', '같은 설계도를 en으로. 1칸 제목은 말줄임, 숫자는 잘리지 않음.', phone(home(H, BP_HEAVY, { lang: 'en' }), { lang: 'en' })),
+  ].join('')
+
+  /* 메뉴·숨김 시트 */
+  const menuSheet = (title, pinned) => `<div class="sheet-backdrop"><div class="sheet"><div class="sheet-handle"></div>
+    <div class="title-lg" style="margin-bottom:10px">${title}</div>
+    <button class="mrow" data-act="pin">${pinned ? ICON.pinOff(20) : ICON.pin(20)}<span style="flex:1"><span style="display:block">${pinned ? '고정 풀기' : '이 자리에 고정'}</span><span style="display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:1px">${pinned ? 'AI가 다음에 다시 고를 수 있어요' : 'AI가 다시 짜도 자리·크기 그대로'}</span></span></button>
+    <button class="mrow" data-act="hide">${ICON.eyeOff(20)}<span style="flex:1"><span style="display:block">숨기기</span><span style="display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:1px">다시 나오지 않아요 · 홈 맨 아래에서 되살리기</span></span></button>
+    <button class="ghost block" data-act="close" style="margin-top:8px;color:var(--muted);font-weight:700">닫기</button></div></div>`
+  const hiddenSheet = (titles) => `<div class="sheet-backdrop"><div class="sheet"><div class="sheet-handle"></div>
+    <div class="title-lg" style="margin-bottom:4px">숨긴 카드 ${titles.length}개</div><p class="small-muted" style="margin:0 0 12px">다시 보이면 숨기기 전 자리로 돌아와요.</p>
+    ${titles.map((t) => `<div class="between" style="padding:11px 0;border-top:1px solid var(--border)"><span style="font-size:15px;font-weight:700">${t}</span><button class="tint small" data-act="unhide" data-t="${t}" style="min-height:36px;font-size:13px">${ICON.eye(16).replace('<svg', '<svg style="vertical-align:-3px;margin-right:4px"')}다시 보이기</button></div>`).join('')}
+    <button class="ghost block" data-act="close" style="margin-top:6px;color:var(--muted);font-weight:700">닫기</button></div></div>`
+
+  // 정적 프레임용: 특정 카드에 메뉴가 열린 모습
+  const withMenu = (html, type) => html.replace(`data-type="${type}"`, `data-type="${type}" style="z-index:1"`).replace(new RegExp(`(<article class="wcard[^"]*)("[^>]*data-type="${type}"[\\s\\S]*?class="more)`), '$1 lifted$2 on')
+  const editHome = withMenu(home(H, BP_HEAVY, {}), 'heatGrass')
+  document.getElementById('edits').innerHTML = [
+    frame('카드 ⋯ 메뉴', '카드 오른쪽 위 ⋯ 또는 길게 누르기. 메뉴는 두 줄: 고정 / 숨기기.', phone(editHome, { overlay: menuSheet('운동 잔디', false) }).replace('class="phone"', 'class="phone" data-scroll="focus"')),
+    frame('고정된 카드', '제목 앞 작은 핀. 메뉴는 "고정 풀기"로 바뀐다.', phone(withMenu(home(H, BP_NEXT, {}), 'lineEx'), { overlay: menuSheet('벤치프레스', true) }).replace('class="phone"', 'class="phone" data-scroll="focus"')),
+    frame('숨긴 카드 목록', '홈 맨 아래 "숨긴 카드 N개"를 누르면. 다시 보이기는 숨기기 전 자리로 바로 복귀(사용자가 바꾼 것이라 "앱 열 때마다 배치가 바뀜"에 해당하지 않음).', phone(home(H, BP_HEAVY, { hidden: 2 }), { overlay: hiddenSheet(['체중', '부위 비중']) }).replace('class="phone"', 'class="phone" data-scroll="bottom"')),
+  ].join('')
+
+  /* 첫 사용 안내 · 설정 */
+  const consent = `<div class="sheet-backdrop"><div class="sheet"><div class="sheet-handle"></div>
+    <div class="title-lg" style="font-size:1.2rem;margin-bottom:6px">AI로 내 기록을 정리할까요?</div>
+    <p class="muted" style="margin:0 0 16px;font-size:.86rem">켜면 홈 카드 배치, 운동 시작 추천, 루틴 변경 제안을 AI가 만들어요.</p>
+    <div style="display:grid;gap:12px;margin-bottom:18px">
+      ${[['보내는 것', '운동 이름·무게·횟수·날짜, 체중(입력한 경우)'], ['보내지 않는 것', '이름·사진·연락처·위치'], ['언제든', '설정 › AI 기능에서 끌 수 있어요. 끄면 지금처럼 기본 기능만 써요']].map(([k, v]) => `<div style="display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:13.5px;line-height:1.5"><b style="color:var(--slate-600);font-weight:700">${k}</b><span style="color:var(--ink);font-weight:600">${v}</span></div>`).join('')}
+    </div>
+    <button class="primary block">AI 켜기</button>
+    <button class="ghost block" style="margin-top:2px;color:var(--muted);font-weight:700">지금은 안 할게요</button></div></div>`
+  const settings = `<div class="topbar" style="margin-top:6px"><h1 style="margin:0">설정</h1></div>
+    <div class="section-title">운동</div>
+    <div class="menu-group">
+      <div class="menurow" style="display:flex;align-items:center;gap:12px;padding:13px 14px"><span class="mr-icon" style="background:var(--surface-50);color:var(--slate-600);display:grid;place-items:center">${ICON.dumbbell(18)}</span><span style="flex:1;min-width:0"><span class="mr-label" style="display:block">무게·횟수 추천</span><span class="mr-sub" style="display:block">운동 시작 전에 제안을 보여줘요</span></span><span class="switch on"></span></div>
+    </div>
+    <div class="section-title">AI</div>
+    <div class="menu-group">
+      <div class="menurow" style="display:flex;align-items:center;gap:12px;padding:13px 14px;border-color:var(--accent-tint-border)"><span class="mr-icon" style="background:var(--accent-tint);color:var(--accent);display:grid;place-items:center;font-family:var(--font-num);font-size:11px;font-weight:900">AI</span><span style="flex:1;min-width:0"><span class="mr-label" style="display:block">AI 기능</span><span class="mr-sub" style="display:block">홈 배치 · 시작 추천 · 루틴 변경</span></span><span class="switch on"></span></div>
+      <div class="menurow" style="display:flex;align-items:center;gap:12px;padding:13px 14px"><span class="mr-icon" style="background:var(--surface-50);color:var(--slate-600);display:grid;place-items:center">${ICON.eye(18)}</span><span class="mr-label" style="flex:1">AI에 보내는 정보</span><span style="color:var(--slate-400)">${ICON.chev(16)}</span></div>
+      <div class="menurow" style="display:flex;align-items:center;gap:12px;padding:13px 14px"><span class="mr-icon" style="background:var(--surface-50);color:var(--slate-600);display:grid;place-items:center">${ICON.refresh(18)}</span><span style="flex:1;min-width:0"><span class="mr-label" style="display:block">홈 배치 처음으로</span><span class="mr-sub" style="display:block">고정·숨김을 풀고 기본 배치로 돌아가요</span></span></div>
+    </div>`
+  const settingsOff = settings.replace('AI 기능</span><span class="mr-sub" style="display:block">홈 배치 · 시작 추천 · 루틴 변경</span></span><span class="switch on">', 'AI 기능</span><span class="mr-sub" style="display:block">꺼짐 · 기본 홈과 기본 추천만 써요</span></span><span class="switch">')
+  document.getElementById('consent').innerHTML = [
+    frame('첫 사용 안내 (초안)', '처음으로 AI 홈 구성이 돌기 직전(운동 종료 후)에 한 번. "지금은 안 할게요" = AI 꺼짐, 다시 묻지 않음.', phone(home(H, GW.DEFAULT, {}), { overlay: consent })),
+    frame('설정 › AI 기능 켜짐', '기존 설정 단일 페이지에 "AI" 그룹 하나만 추가.', phone(settings, { tab: 3 })),
+    frame('설정 › AI 기능 꺼짐', '끄면 AI 관련 하위 행은 그대로 두되 홈·시트는 기본 동작.', phone(settingsOff, { tab: 3 })),
+  ].join('')
+
+  /* 스크롤 위치 */
+  document.querySelectorAll('.phone[data-scroll]').forEach((p) => { const b = p.querySelector('.body'), v = p.dataset.scroll, t = p.querySelector('.wcard.lifted, .wcard .pin'); b.scrollTop = v === 'bottom' ? b.scrollHeight : v === 'focus' && t ? t.closest('.wcard').offsetTop - 120 : +v })
+
+  /* 첫 프레임 프로토타입 */
+  const live = document.getElementById('live'), scr = live.querySelector('.screen')
+  let hidden = []
+  const close = () => scr.querySelectorAll('.sheet-backdrop').forEach((n) => n.remove())
+  function renderHiddenRow() {
+    let row = scr.querySelector('.hidden-row')
+    if (!hidden.length) { row && row.remove(); return }
+    if (!row) { scr.querySelector('.wgrid').insertAdjacentHTML('afterend', '<button class="hidden-row"></button>'); row = scr.querySelector('.hidden-row'); row.style.cssText = 'margin-top:14px;width:100%;min-height:46px;border:1px dashed var(--faint);background:transparent;box-shadow:none;border-radius:14px;color:var(--muted);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px' }
+    row.innerHTML = `${ICON.eyeOff(16)} 숨긴 카드 ${hidden.length}개`
+  }
+  let target = null
+  scr.addEventListener('click', (e) => {
+    const more = e.target.closest('.more'), act = e.target.closest('[data-act]'), cardEl = e.target.closest('.wcard'), hrow = e.target.closest('.hidden-row')
+    if (more) { e.stopPropagation(); target = more.closest('.wcard'); scr.insertAdjacentHTML('beforeend', menuSheet(target.querySelector('.wt').childNodes[0].textContent, !!target.querySelector('.pin'))); return }
+    if (act) {
+      const a = act.dataset.act
+      if (a === 'pin' && target) { const p = target.querySelector('.pin'); if (p) p.remove(); else target.querySelector('.wh').insertAdjacentHTML('afterbegin', `<span class="pin">${ICON.pin(13)}</span>`) }
+      const body = scr.querySelector('.body')
+      if (a === 'hide' && target) { const el = target; close(); M.exit(el).then(() => M.flip(body, () => { hidden.push({ el, t: el.querySelector('.wt').childNodes[0].textContent }); el.style.display = 'none'; renderHiddenRow() })); return }
+      if (a === 'unhide') { const i = hidden.findIndex((h) => h.t === act.dataset.t); if (i >= 0) { const el = hidden[i].el; close(); M.flip(body, () => { el.getAnimations().forEach((x) => x.cancel()); el.style.display = ''; el.style.opacity = '0'; hidden.splice(i, 1); renderHiddenRow() }, { skip: (n) => n === el }).then(() => { el.style.opacity = ''; M.enter(el) }) } return }
+      close(); return
+    }
+    if (hrow) { scr.insertAdjacentHTML('beforeend', hiddenSheet(hidden.map((h) => h.t))); return }
+    if (e.target.classList.contains('sheet-backdrop')) { close(); return }
+    if (cardEl) location.href = '03-card-detail.html#' + cardEl.dataset.type
+  })
+</script>
+</body>
+</html>

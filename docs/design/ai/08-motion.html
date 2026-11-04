@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모션 명세</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../../src/index.css">
+<link rel="stylesheet" href="assets/mockup.css">
+<style>
+  .rr { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 15px 16px; box-shadow: var(--shadow-card); margin-bottom: 10px; }
+  .rr .bar { width: 5px; align-self: stretch; border-radius: 9px; background: var(--accent); }
+  .rr .t { flex: 1; min-width: 0; } .rr .t b { display: block; font-size: 16px; } .rr .t span { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .wbox { display: inline-flex; align-items: baseline; gap: 2px; border-radius: 9px; padding: 6px 11px; font-family: var(--font-num); font-weight: 800; font-size: 17px; }
+  .wbox small { font-family: var(--font-sans); font-size: 11px; font-weight: 600; color: var(--muted); }
+  .wbox.up { background: var(--green-bg); border: 1.5px solid var(--green); }
+  .was { font-family: var(--font-num); font-weight: 700; font-size: 15px; color: var(--slate-400); text-decoration: line-through; }
+  .toggle-rm { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--slate-700); margin-top: 16px; cursor: pointer; }
+</style>
+</head>
+<body class="stage">
+<header class="stage-head">
+  <a class="back" href="index.html">← AI 개인화 목업</a>
+  <h1>모션 명세</h1>
+  <p>모션은 상태가 바뀌었다는 걸 설명할 때만 쓴다. 평소 앱을 열 때는 아무것도 움직이지 않는다. 대표 장면은 <b>배치 변경</b> — 고정한 카드는 제자리에 있고, 나머지만 새 자리로 미끄러진다. 각 폰 아래 버튼으로 재생.</p>
+  <label class="toggle-rm"><input type="checkbox" id="rm"> 움직임 줄이기 모드로 보기 (기기 설정 "동작 줄이기"와 같음)</label>
+</header>
+
+<div class="frames" id="f"></div>
+
+<h2 class="group">구현 명세</h2>
+<p class="group-note">곡선은 앱 토큰 <code>--ease-out</code> 계열 + 도착용 감속 곡선 하나. 레이아웃 속성 대신 transform만 움직이고(FLIP), 끝나면 아무것도 움직이지 않는다. 구현 참고 코드: <code>assets/motion.js</code>.</p>
+<table class="mspec">
+  <tr><th>모션</th><th>언제</th><th>무엇이 어떻게</th><th>시간 · 곡선</th><th>움직임 줄이기</th></tr>
+  <tr><td>① 배치 변경</td><td>새 배치가 적용된 뒤 홈을 처음 열 때 한 번(평소엔 없음)</td><td>빠지는 카드 작아지며 사라짐 → 남는 카드는 새 자리로 이동(FLIP), <b>고정 카드는 정지</b> → 새 카드 위에서 내려앉음(읽기 순서 70ms 간격) → 새 차트 선 그리기, 숫자 카운트업, "이번 주 배치" 라벨 강조</td><td>사라짐 200ms ease-in · 이동 420ms <code>(.45,0,.1,1)</code> · 등장 460ms <code>(.16,1,.3,1)</code> · 총 지연 상한 420ms</td><td>이동·확대 없이 150ms 크로스페이드, 숫자는 최종값</td></tr>
+  <tr><td>② 숨기기 · 다시 보이기</td><td>⋯ 메뉴에서 숨기기 / 숨긴 카드 목록에서 다시 보이기</td><td>숨기기: 카드 작아지며 사라짐 → 아래 카드가 빈자리로 당겨 올라옴 → "숨긴 카드 N개" 줄 내려앉음. 다시 보이기: 원래 자리가 벌어지고 카드가 내려앉음</td><td>200ms → 420ms · 등장 460ms</td><td>페이드만</td></tr>
+  <tr><td>③ 시작 추천 시트</td><td>루틴으로 운동 시작 시</td><td>시트 아래에서 올라옴(기존 앱과 같음) → AI 결과 도착 시 "받는 중" 줄이 사라지고 탭이 위에서 내려앉음 → AI가 고른 탭으로 흰 판이 미끄러지고 목록이 교체. 체크는 유지</td><td>시트 280ms <code>--ease-out</code> · 탭 판 280ms · 행 등장 70ms 간격</td><td>시트·탭 즉시, 행 페이드</td></tr>
+  <tr><td>④ 루틴 변경 적용</td><td>제안 적용 직후 루틴 목록으로 돌아올 때</td><td>지운 루틴 사라지고 목록이 닫힘 → 새 루틴이 맨 아래에 내려앉음 → "수정됨·새로" 칩만 살짝 튀며 등장(카드는 튀지 않음) → 토스트 아래에서 올라와 2.4초 후 내려감</td><td>200 → 420 → 460ms · 칩 360ms 오버슈트 · 토스트 280ms</td><td>칩·토스트 페이드</td></tr>
+  <tr><td>⑤ 숫자 카운트업</td><td>①과 같은 순간, 그리고 상세보기 첫 진입</td><td>0에서 최종값까지. 소수 자릿수·쉼표 유지, 숫자 폭 고정(tabular)이라 옆 글자가 흔들리지 않음. 홈 그릿 숫자와 같은 방식</td><td>700ms ease-out-cubic</td><td>최종값 즉시</td></tr>
+</table>
+
+<script src="assets/data.js"></script>
+<script src="assets/svgs.js"></script>
+<script src="assets/widgets.js"></script>
+<script src="assets/motion.js"></script>
+<script>
+  const { phone, frame, homeTop, renderHome, render, ICON } = GW
+  const H = DEMO.heavy
+  document.getElementById('rm').addEventListener('change', (e) => { window.__forceReduced = e.target.checked })
+
+  const BP_A = [
+    { type: 'numberGroup', size: 'l', pinned: true }, { type: 'lineEx', size: 'm', config: { ex: 'bench' }, pinned: true },
+    { type: 'prBadge', size: 's' }, { type: 'goalRing', size: 's' },
+    { type: 'partSets', size: 'm' }, { type: 'mermaid', size: 'm', config: { key: 'mermaid/split-cycle' } }, { type: 'tableRecent', size: 'm' },
+  ]
+  const BP_B = [
+    { type: 'numberGroup', size: 'l', pinned: true }, { type: 'lineEx', size: 'm', config: { ex: 'bench' }, pinned: true },
+    { type: 'tableRecent', size: 'm' },
+    { type: 'weeklyVolume', size: 's' }, { type: 'prBadge', size: 's' },
+    { type: 'bodyMap', size: 'm' }, { type: 'mermaid', size: 'm', config: { key: 'mermaid/plateau-state' } },
+  ]
+  const zone = (stamp) => `<div class="ai-zone-head"><span class="t">내 기록</span>${stamp ? '<span class="stamp">이번 주 배치 · 11/2</span>' : '<span class="stamp" style="visibility:hidden">이번 주 배치 · 11/2</span>'}</div>`
+  const ctl = (id, btns) => `<div class="replay" data-for="${id}">${btns.map(([k, t, cls]) => `<button class="${cls || ''}" data-act="${k}">${t}</button>`).join('')}</div>`
+  const P = (id) => document.querySelector(`#${id} .screen`)
+  const B = (id) => document.querySelector(`#${id} .body`)
+  const toAiZone = (id) => { const b = B(id), z = b.querySelector('.ai-zone-head'); b.scrollTop = z.offsetTop - 62 }
+
+  /* ① 배치 변경 */
+  const homeHtml = (bp, stamp) => homeTop(H) + zone(stamp) + renderHome(bp, H)
+  let layoutB = false
+  async function playLayout() {
+    const scr = P('m1'), grid = scr.querySelector('.wgrid'), next = layoutB ? BP_A : BP_B
+    layoutB = !layoutB
+    const tmp = document.createElement('div'); tmp.innerHTML = renderHome(next, H)
+    const newGrid = tmp.querySelector('.wgrid'), newKeys = new Set([...newGrid.children].map((c) => c.dataset.key))
+    const oldKeys = new Set([...grid.children].map((c) => c.dataset.key))
+    // 1) 빠지는 카드
+    await Promise.all([...grid.children].filter((c) => !newKeys.has(c.dataset.key)).map((c) => M.exit(c)))
+    // 2) 남는 카드 이동(고정은 자리 같아 그대로)
+    await M.flip(grid, () => {
+      grid.innerHTML = newGrid.innerHTML
+      grid.querySelectorAll('.wcard').forEach((c) => { if (!oldKeys.has(c.dataset.key)) c.style.opacity = '0' })
+    })
+    // 3) 새 카드 내려앉기 + 차트·숫자
+    const fresh = [...grid.children].filter((c) => !oldKeys.has(c.dataset.key))
+    fresh.forEach((c, i) => { c.style.opacity = ''; M.enter(c, { delay: M.staggerDelay(i) }); M.drawCharts(c, M.staggerDelay(i) + 120); M.countUp(c, { delay: M.staggerDelay(i) }) })
+    const st = scr.querySelector('.stamp'); st.style.visibility = 'visible'
+    st.animate([{ background: 'var(--accent)', color: '#fff' }, { background: 'var(--accent-tint)', color: 'var(--accent)' }], { duration: 1200, easing: M.EASE.out })
+  }
+
+  /* ② 숨기기 · 다시 보이기 */
+  const BP_HIDE = [{ type: 'numberGroup', size: 'l' }, { type: 'prBadge', size: 's' }, { type: 'goalRing', size: 's' }, { type: 'bodyTrend', size: 's' }, { type: 'donutParts', size: 's' }, { type: 'tableRecent', size: 'm' }]
+  let hiddenEl = null
+  const hiddenRow = (n) => `<button class="hidden-row" data-key="hidden-row" style="margin-top:14px;width:100%;min-height:46px;border:1px dashed var(--faint);background:transparent;box-shadow:none;border-radius:14px;color:var(--muted);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px">${ICON.eyeOff(16)} 숨긴 카드 ${n}개</button>`
+  async function hide() {
+    if (hiddenEl) return
+    const scr = P('m2'), body = B('m2'), card = scr.querySelector('[data-type="goalRing"]')
+    card.querySelector('.more').classList.add('on')
+    await M.wait(250)
+    await M.exit(card)
+    await M.flip(body, () => { card.style.display = 'none'; card.querySelector('.more').classList.remove('on'); scr.querySelector('.wgrid').insertAdjacentHTML('afterend', hiddenRow(1)) }, { skip: (el) => el.dataset.key === 'hidden-row' })
+    await M.enter(scr.querySelector('.hidden-row'), { dy: -8 })
+    hiddenEl = card
+  }
+  async function unhide() {
+    if (!hiddenEl) return
+    const scr = P('m2'), body = B('m2'), card = hiddenEl, row = scr.querySelector('.hidden-row')
+    await M.exit(row)
+    await M.flip(body, () => { row.remove(); card.style.display = ''; card.getAnimations().forEach((a) => a.cancel()); card.style.opacity = '0' }, { skip: (el) => el === card })
+    card.style.opacity = ''
+    await M.enter(card)
+    hiddenEl = null
+  }
+
+  /* ③ 시작 추천 시트 */
+  const ck = (on, blue) => `<span class="ck${on ? ' on' : ''}${blue ? ' blue' : ''}">${on ? ICON.check(13) : ''}</span>`
+  const upRows = [['벤치프레스', '77.5', '80', 8, true], ['인클라인 덤벨프레스', '30', '32', 10], ['케이블 플라이', '27.5', '30', 12]].map(([n, a, b, r, on], i) => `<div class="srow${on ? ' sel' : ''}" data-key="up${i}"><div class="top">${ck(on)}<span class="nm">${n}</span><span class="pill up">▲ 증량 추천</span></div><div style="display:flex;align-items:center;gap:9px;margin:10px 0 0 31px"><span class="was">${a}kg</span><span style="color:var(--faint)">→</span><span class="wbox up">${b}<small>kg</small></span><span class="small-muted" style="font-weight:700">목표 ${r}회</span></div></div>`)
+  const newRows = [['데드버그', '코어 · 3세트 × 12회', true], ['케이블 팔로프 프레스', '코어 · 3세트 × 10회 · 도감에 없음']].map(([n, s, on]) => `<div class="srow${on ? ' sel blue' : ''}"><div class="top">${ck(on, true)}<span class="nm">${n}</span><span class="ai-tag">AI</span><span class="pill new">새 운동</span></div><div class="meta">${s}</div></div>`)
+  const workoutBg = `<div style="padding-top:8px"><div class="between" style="margin-bottom:14px"><span class="backbtn">${ICON.back(20)}</span><b style="font-size:20px;flex:1;margin-left:10px">가슴·삼두 (A)</b><span class="hchip" style="background:var(--ink);color:#fff">운동 종료</span></div>${[1, 2, 3].map(() => '<div class="card" style="height:120px"></div>').join('')}</div>`
+  let sheetBusy = false
+  async function openSheet(fail) {
+    if (sheetBusy) return; sheetBusy = true
+    const scr = P('m3'); scr.querySelector('.sheet-backdrop')?.remove()
+    scr.insertAdjacentHTML('beforeend', `<div class="sheet-backdrop"><div class="sheet" style="max-height:88%"><div class="sheet-handle"></div>
+      <div class="title-lg" style="margin-bottom:4px">오늘 운동 제안</div><p class="muted" style="margin:0 0 14px;font-size:.81rem">적용할 것만 골라 체크하세요.</p>
+      <div class="status-slot"><div class="thinking ai-wait" style="margin:-4px 0 12px;padding:9px 12px;background:var(--accent-tint);border-radius:11px;color:var(--accent)"><span class="dots"><i></i><i></i><i></i></span>AI 제안 받는 중 · 기다리지 않고 시작해도 돼요</div></div>
+      <div class="sheet-scroll"><div class="rows" style="display:grid;gap:10px;padding-bottom:14px">${upRows.join('')}</div></div>
+      <div class="sheet-foot"><button class="primary block apply">선택한 1개 적용하고 시작</button><button class="ghost block" style="margin-top:2px;color:var(--muted);font-weight:700">추천 없이 시작</button></div></div></div>`)
+    const bd = scr.querySelector('.sheet-backdrop'), sh = bd.querySelector('.sheet')
+    if (!M.reduced()) { bd.animate([{ background: 'rgba(15,23,42,0)' }, { background: 'rgba(15,23,42,.5)' }], { duration: 280 }); sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 280, easing: M.EASE.out }) }
+    await M.wait(1600)
+    const slot = sh.querySelector('.status-slot'), wait = slot.firstElementChild, list = sh.querySelector('.rows')
+    if (fail) {
+      await M.exit(wait)
+      slot.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin:-4px 0 12px;font-size:12.5px;font-weight:600;color:var(--muted)">${ICON.wifiOff(16)} AI에 연결하지 못해 기본 추천을 보여줘요</div>`
+      await M.enter(slot.firstElementChild, { dy: -6 })
+      sheetBusy = false; return
+    }
+    await M.exit(wait)
+    // 탭이 들어설 자리를 행들이 밀려 내려가며 내준다(행은 FLIP으로 이동)
+    await M.flip(sh, () => { slot.innerHTML = `<div class="tabs2"><button class="on">올리기 <span class="n">3</span></button><button>새 운동 <span class="n">2</span></button></div>`; slot.firstElementChild.style.opacity = '0' }, { duration: 300 })
+    slot.firstElementChild.style.opacity = ''
+    await M.enter(slot.firstElementChild, { dy: -10 })
+    await M.wait(450)
+    const tabs = slot.querySelector('.tabs2')
+    M.slideTab(tabs, 1)
+    await Promise.all([...list.children].map((r) => M.exit(r, { duration: 140 })))
+    list.innerHTML = newRows.join('')
+    ;[...list.children].forEach((r, i) => M.enter(r, { delay: M.staggerDelay(i), dy: -8 }))
+    sh.querySelector('.apply').textContent = '선택한 2개 적용하고 시작'
+    sheetBusy = false
+  }
+
+  /* ④ 루틴 변경 적용 */
+  const rrow = (key, t, s, chip) => `<div class="rr" data-key="${key}"><span class="bar"></span><span class="t"><b>${t}</b><span>${s}</span></span><span class="chip-slot">${chip ? `<span class="pill ${chip === '새로' ? 'new' : 'edit'}">${chip}</span>` : ''}</span><b style="font-size:14px">편집 ›</b></div>`
+  const routinesHtml = () => `<div class="topbar" style="margin-top:6px"><h1 style="margin:0">루틴</h1></div><div class="sec-label" style="color:var(--slate-600);font-size:14px;margin-top:6px">내 루틴</div><div class="rlist">${rrow('A', '가슴·삼두 (A)', '4개 운동')}${rrow('B', '등·이두 (B)', '4개 운동')}${rrow('C', '하체·어깨 (C)', '4개 운동')}</div>`
+  let applied = false
+  async function applyRoutine() {
+    if (applied) return; applied = true
+    const scr = P('m4'), list = scr.querySelector('.rlist'), c = list.querySelector('[data-key="C"]')
+    await M.exit(c)
+    await M.flip(list, () => { c.remove(); list.insertAdjacentHTML('beforeend', rrow('C1', '하체 (C1)', '4개 운동', '새로') + rrow('D', '어깨·코어 (D)', '4개 운동', '새로')); list.querySelectorAll('[data-key="C1"],[data-key="D"]').forEach((n) => (n.style.opacity = '0')) })
+    const news = [...list.querySelectorAll('[data-key="C1"],[data-key="D"]')]
+    news.forEach((n, i) => { n.style.opacity = ''; M.enter(n, { delay: M.staggerDelay(i) }); M.pop(n.querySelector('.pill'), { delay: M.staggerDelay(i) + 260 }) })
+    const a = list.querySelector('[data-key="A"] .chip-slot'); a.innerHTML = '<span class="pill edit">수정됨</span>'; M.pop(a.firstElementChild, { delay: 120 })
+    scr.insertAdjacentHTML('beforeend', `<div class="toast">${ICON.check(16)} 루틴 4개를 바꿨어요<b>기록은 그대로</b></div>`)
+    const toast = scr.querySelector('.toast')
+    await M.enter(toast, { dy: 16, delay: 300, duration: 280 })
+    await M.wait(2400)
+    await M.exit(toast); toast.remove()
+  }
+  function resetRoutine() { B('m4').innerHTML = routinesHtml(); applied = false }
+
+  /* ⑤ 카운트업 */
+  const BP_NUM = [{ type: 'numberGroup', size: 'l' }, { type: 'prBadge', size: 's' }, { type: 'bodyTrend', size: 's' }, { type: 'weeklyVolume', size: 'm' }]
+  function playCount() { const b = B('m5'); M.countUp(b); M.drawCharts(b, 100) }
+
+  document.getElementById('f').innerHTML = [
+    frame('① 배치 변경 (대표 장면)', '핀 두 장(이번 주·벤치프레스)은 꼼짝하지 않고, 최근 기록은 위로 이동, 빠진 카드는 사라지고 새 카드가 내려앉는다.', phone(homeHtml(BP_A, false)).replace('class="phone"', 'class="phone" id="m1"') + ctl('m1', [['layout', '▶ 새 배치 적용 (다시 누르면 되돌림)', 'primary']])),
+    frame('② 숨기기 · 다시 보이기', '"이번 주 운동" 카드를 숨긴다. 빈자리를 아래 카드가 채우고, 되살리면 원래 자리가 벌어진다.', phone(homeTop(H) + zone(false) + renderHome(BP_HIDE, H)).replace('class="phone"', 'class="phone" id="m2"') + ctl('m2', [['hide', '▶ 숨기기', 'primary'], ['unhide', '다시 보이기']])),
+    frame('③ 시작 추천 시트', '시트는 바로 열리고 기본 추천이 먼저. 1.6초 뒤 AI 도착 → 탭이 생기고 AI가 고른 "새 운동" 탭으로 이동.', phone(workoutBg, { tab: false }).replace('class="phone"', 'class="phone" id="m3"') + ctl('m3', [['sheet', '▶ 시트 열기 (AI 도착)', 'primary'], ['sheetFail', 'AI 실패로 보기']])),
+    frame('④ 루틴 변경 적용', '하체·어깨 (C)가 빠지고 새 루틴 2개가 들어온다. 칩만 살짝 튀고 카드는 튀지 않는다.', phone(routinesHtml(), { tab: 1 }).replace('class="phone"', 'class="phone" id="m4"') + ctl('m4', [['apply', '▶ 변경 적용', 'primary'], ['reset', '처음으로']])),
+    frame('⑤ 숫자 카운트업', '소수·쉼표가 유지되고 숫자 폭이 고정이라 옆 글자가 흔들리지 않는다.', phone(homeTop(H) + zone(false) + renderHome(BP_NUM, H)).replace('class="phone"', 'class="phone" id="m5"') + ctl('m5', [['count', '▶ 다시 보기', 'primary']])),
+  ].join('')
+
+  ;['m1', 'm2'].forEach(toAiZone)
+  document.querySelectorAll('.replay').forEach((r) => r.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]')?.dataset.act
+    ;({ layout: playLayout, hide, unhide, sheet: () => openSheet(false), sheetFail: () => openSheet(true), apply: applyRoutine, reset: resetRoutine, count: playCount })[a]?.()
+  }))
+  // 첫 화면에서 카운트업 한 번(⑤)
+  playCount()
+</script>
+</body>
+</html>

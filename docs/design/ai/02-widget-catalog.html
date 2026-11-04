@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위젯 카탈로그</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../../src/index.css">
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body class="stage">
+<header class="stage-head">
+  <a class="back" href="index.html">← AI 개인화 목업</a>
+  <h1>위젯 카탈로그</h1>
+  <p>AI가 홈 설계도에 고를 수 있는 위젯 전부. 각 위젯의 지원 크기를 실제 폰 폭(콘텐츠 366px, 2열 그리드)으로 나란히 둔다. 데이터는 합성 데모(26주, 주 3~4회 분할)이다.</p>
+  <ul class="rules">
+    <li>크기: <b>S</b> = 2열 중 1칸, <b>M</b> = 전체폭·낮은 카드, <b>L</b> = 전체폭·높은 카드.</li>
+    <li>겉면은 제목(고정 문구)·숫자·라벨·그림·짧은 칩까지. 문장은 상세보기 "AI 분석"에만.</li>
+    <li>앱이 설계도를 검증해 데이터로 못 그리는 위젯(예: 4점 미만 추이)은 조용히 뺀다.</li>
+  </ul>
+</header>
+<main id="cat"></main>
+
+<h2 class="group">영어 긴 문구 · 큰 숫자 점검</h2>
+<p class="group-note">en 제목이 1칸에서 말줄임으로 끝나는지, 4자리·소수 무게가 잘리지 않는지 확인용.</p>
+<div class="cat-section"><div class="cat-cells" id="en" style="padding:18px 0"></div></div>
+
+<h2 class="group">머메이드 허용 목록</h2>
+<p class="group-note">AI 자유 그림 카드에 쓸 다이어그램 종류. Pretty-mermaid(beautiful-mermaid 1.1) 렌더러가 실제로 지원하고 카드 안에서 읽히는 것만 남긴다.</p>
+<div class="note-box">
+  <table>
+    <tr><th>종류</th><th>판정</th><th>근거</th></tr>
+    <tr><td>flowchart (LR · TB)</td><td class="ok">허용</td><td>분할 순환·주간 흐름·루틴 구성. 노드 3~5개까지 카드 M에서 읽힘.</td></tr>
+    <tr><td>stateDiagram-v2</td><td class="no">제외</td><td>세로 기본값은 카드 높이를 넘고, 가로(LR)는 전이 라벨 때문에 폭이 커져 글자가 7px로 줄어 탈락. 같은 내용은 2줄 라벨 flowchart로 그린다(벤치프레스 다음 단계).</td></tr>
+    <tr><td>xychart-beta (bar · line)</td><td class="no">제외</td><td>렌더는 되지만 카드 크기로 줄이면 축 글자가 6px 이하(위 탈락 예시). 막대·선은 기본 위젯이 더 잘 그린다.</td></tr>
+    <tr><td>sequence · class · ER</td><td class="no">제외</td><td>렌더는 되지만 운동 기록에 맞는 쓰임이 없음.</td></tr>
+    <tr><td>timeline · quadrant · pie · mindmap</td><td class="no">제외</td><td>렌더러 미지원(스펙 §4.3 후보였음). pie는 도넛 위젯으로 대체.</td></tr>
+  </table>
+  <p class="hint" style="margin:12px 0 0">렌더 실패·허용 밖 종류·노드 6개 초과면 앱이 카드를 뺀다. 클릭·링크·스타일 지시문은 렌더 전에 제거.</p>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/svgs.js"></script>
+<script src="assets/widgets.js"></script>
+<script>
+  const u = DEMO.heavy
+  const NOTE = {
+    bigNumber: 'M은 8주 막대를 곁들임.', numberGroup: '기본 배치의 "이번 주" 카드(L = 지금 홈 카드).', prBadge: '가장 최근 갱신 기록.',
+    lineEx: '운동은 설계도 config.ex로 지정.', lineMulti: '계열 3개 · 실선/점선/점 + 끝 라벨.', sparkline: 'M·L은 운동 목록형.',
+    bodyTrend: 'L은 체중·골격근 두 계열.', weeklyVolume: '현재 주만 강조색.', partSets: 'L은 이번 달 기준.', stackedParts: '마지막 막대 옆 직접 라벨.',
+    goalRing: '목표 = 최근 8주 평균(앱에 목표 설정이 없으므로).', heatGrass: '세트 수 3단계 명도.', weekDots: '', miniCalendar: '월초에는 지난달 끝 2주를 함께.',
+    dayHourHeat: '요일 × 시간대 4칸.', donutParts: '상위 4 + 기타.', radarParts: '0인 부위는 라벨 경고색.', bodyMap: '추상 판 조각 실루엣(얼굴·근육 결 없음).',
+    tableRecent: '기본 배치 "최근 기록".', tablePR: '', tableWeekCompare: 'config.mode="weights"면 기본 배치의 "지난주 대비 무게 변화".',
+    beforeAfter: '12주 전 vs 지금.', rankBars: '최근 30일 세트 수.', mermaid: '아래 "머메이드" 섹션 참고.'
+  }
+  const cfg = { lineEx: { ex: 'bench' } }
+  let html = ''
+  for (const [cat, ko] of GW.CATS) {
+    const items = Object.values(GW.TYPES).filter((t) => t.cat === cat)
+    html += `<h2 class="group">${ko}</h2><div class="cat-section">`
+    if (cat === 'mermaid') {
+      html += `<div class="cat-row"><div class="cat-meta"><b>AI 그림 카드</b><code>mermaid</code><p>기본 위젯으로 표현하기 어려운 관계·흐름을 AI가 머메이드로 그린다. 앱 토큰 테마로 렌더.</p></div><div class="cat-cells">` +
+        ['split-cycle', 'week-flow', 'plateau-state', 'routine-tree'].map((k) => `<div class="cat-cell"><div class="sz">M · ${k}</div><div class="wgrid">${GW.render({ type: 'mermaid', size: 'm', config: { key: 'mermaid/' + k } }, u)}</div></div>`).join('') +
+        `<div class="cat-cell"><div class="sz">L · routine-tree</div><div class="wgrid">${GW.render({ type: 'mermaid', size: 'l', config: { key: 'mermaid/routine-tree' } }, u)}</div></div></div></div>` +
+        `<div class="cat-row"><div class="cat-meta"><b>탈락 예시</b><code>xychart-beta</code><p>카드 크기에서 축 글자가 읽히지 않아 허용 목록에서 뺐다.</p></div><div class="cat-cells">` +
+        ['part-sets', 'squat-volume'].map((k) => `<div class="cat-cell" style="opacity:.6"><div class="sz">탈락 · ${k}</div><div class="wgrid">${GW.render({ type: 'mermaid', size: 'm', config: { key: 'mermaid/' + k } }, u)}</div></div>`).join('') + `</div></div>`
+    } else {
+      for (const t of items) {
+        html += `<div class="cat-row"><div class="cat-meta"><b>${t.ko}</b><code>${t.key}</code><p>${NOTE[t.key] || ''}</p></div><div class="cat-cells">` +
+          t.sizes.map((s) => `<div class="cat-cell ${s}"><div class="sz">${s.toUpperCase()}</div><div class="wgrid">${GW.render({ type: t.key, size: s, config: cfg[t.key] }, u)}</div></div>`).join('') + `</div></div>`
+      }
+    }
+    html += `</div>`
+  }
+  document.getElementById('cat').innerHTML = html
+  document.getElementById('en').innerHTML = [
+    ['prBadge', 's'], ['bigNumber', 's'], ['partSets', 's'], ['weeklyVolume', 's'], ['bodyTrend', 's'], ['goalRing', 's'],
+    ['numberGroup', 'l'], ['beforeAfter', 'm'], ['sparkline', 'm'], ['tableRecent', 'm'], ['partSets', 'm'], ['dayHourHeat', 'm'],
+  ].map(([k, s]) => `<div class="cat-cell ${s}"><div class="sz">${s.toUpperCase()} · EN</div><div class="wgrid">${GW.render({ type: k, size: s, config: k === 'prBadge' ? {} : undefined }, u, 'en')}</div></div>`).join('')
+</script>
+</body>
+</html>
