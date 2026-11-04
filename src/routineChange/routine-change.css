@@ -81,3 +81,6 @@
 @media (prefers-reduced-motion: reduce) {
   .rc-toast { animation: rcFade .15s both, rcFadeOut .15s 2.6s forwards; }
 }
+/* 상세에서 직접 고치기: 운동 바꿔 넣기 · 운동 추가(목업 05) */
+.rc-edit { display: flex; gap: 8px; margin: 10px 0 16px; }
+.rc-edit button { flex: 1; box-shadow: none; font-size: 13px; }

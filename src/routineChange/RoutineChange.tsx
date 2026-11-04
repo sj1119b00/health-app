@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listRoutines, listAllSessions, listExercises } from '../repo'
-import type { Routine, RoutineExercise, Session } from '../types'
+import { listRoutines, listAllSessions, listExercises, addExercise } from '../repo'
+import type { Equipment, Exercise, Muscle, Routine, RoutineExercise, Session } from '../types'
+import { incrementFor } from '../types'
+import ExercisePicker from '../components/ExercisePicker'
 import { t } from '../i18n'
 import { exName } from '../data/exerciseNamesEn'
 import { fmtWeight } from '../lib/weight'
@@ -14,7 +16,7 @@ import { collectAgentContext } from '../agent/facts'
 import { prepareAgentAction, executeAgentAction, cancelAgentAction } from '../agent/actions'
 import { useAIReady } from '../home/useAIReady'
 import { weeks } from '../home/homeData'
-import { diffRoutine, revertRow, toAction, type Answers, type Proposal, type RoutineFx, type Target } from './plan'
+import { addExerciseTo, swapExerciseIn, diffRoutine, revertRow, toAction, type Answers, type Proposal, type RoutineFx, type Target } from './plan'
 import './routine-change.css'
 import '../home/home-widgets.css'
 
@@ -37,6 +39,8 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const [proposals, setProposals] = useState<Proposal[]>([])
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [open, setOpen] = useState<number | null>(null)
+  // 상세에서 사용자가 직접 고치기(목업 05): 'add' = 운동 추가, 숫자 = 바꿀 운동 id, 'which' = 바꿀 운동 고르는 중
+  const [edit, setEdit] = useState<'add' | 'which' | number | null>(null)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
 
@@ -189,6 +193,16 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     const rows = p.operation === 'delete' ? diffRoutine(before?.exercises, []) : diffRoutine(before?.exercises, p.exercises)
     const fmt = (e?: RoutineExercise) => (e ? `${e.targetSets} × ${e.targetReps} · ${fmtWeight(e.targetWeight)}` : '')
     const update = (exercisesNext: RoutineExercise[]) => setProposals((list) => list.map((x, i) => (i === open ? { ...x, exercises: exercisesNext } : x)))
+    const editable = p.operation === 'update' || p.operation === 'create'
+    const after = p.exercises ?? []
+    const put = (ex: Exercise) => { update(edit === 'add' ? addExerciseTo(after, ex, sessions) : swapExerciseIn(after, edit as number, ex, sessions)); setEdit(null) }
+    const createAndPut = async (draft: { name: string; muscle: Muscle; equipment: Equipment }) => {
+      const ex: Exercise = { name: draft.name, muscle: draft.muscle, equipment: draft.equipment, incrementKg: incrementFor(draft.muscle, false, draft.equipment) }
+      ex.id = await addExercise(ex)
+      put(ex)
+    }
+    // 새 루틴은 운동이 하나는 남아야 한다(빈 루틴은 적용 검증에서 막힘)
+    const canUndo = (kind: string) => kind !== 'same' && (p.operation === 'update' || (p.operation === 'create' && after.length > 1))
     return (
       <div className="rc">
         <div className="rc-qhead"><button className="backbtn" aria-label={t('common.back')} onClick={() => setStep('list')}>‹</button><b className="rc-dtitle">{p.name ?? routineName(p.routineId)}</b>{pill(p.operation)}</div>
@@ -197,11 +211,33 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
             <span className="sym">{({ same: '·', chg: '↑', out: '−', in: '+' } as const)[r.kind]}</span>
             <span className="nm">{name(r.exerciseId)}</span>
             <span className="val">{r.kind === 'chg' ? <><s>{fmt(r.before)}</s> {fmt(r.after)}</> : fmt(r.after ?? r.before)}</span>
-            {r.kind !== 'same' && p.operation === 'update' && <button type="button" className="rc-x" aria-label={`${t('rc.detail.undo')} · ${name(r.exerciseId)}`} onClick={() => update(revertRow(p.exercises ?? [], r))}>✕</button>}
+            {canUndo(r.kind) && <button type="button" className="rc-x" aria-label={`${t('rc.detail.undo')} · ${name(r.exerciseId)}`} onClick={() => update(revertRow(p.exercises ?? [], r))}>✕</button>}
           </div>
         ))}</div>}
+        {editable && <div className="rc-edit">
+          <button type="button" className="small" onClick={() => setEdit('which')}><span aria-hidden="true">⇄</span> {t('rc.detail.swap')}</button>
+          <button type="button" className="small" onClick={() => setEdit('add')}><span aria-hidden="true">＋</span> {t('rc.detail.add')}</button>
+        </div>}
         <section className="hw-ai"><div className="h"><span className="ai-tag">AI</span>{t('rc.detail.why')}</div><p>{p.reason}</p></section>
         {foot(t('rc.detail.done'), false, () => setStep('list'))}
+        {edit === 'which' && (
+          <div className="sheet-backdrop" onClick={() => setEdit(null)}>
+            <div className="sheet" role="dialog" aria-modal="true" aria-label={t('rc.swap.which')} onClick={(e) => e.stopPropagation()}>
+              <div className="sheet-handle" />
+              <div className="title-lg" style={{ marginBottom: 10 }}>{t('rc.swap.which')}</div>
+              {after.map((e) => (
+                <button type="button" key={e.exerciseId} className="rc-pick" style={{ width: '100%', marginBottom: 8 }} onClick={() => setEdit(e.exerciseId)}>
+                  <b style={{ flex: 1 }}>{name(e.exerciseId)}</b><span className="rc-chev" aria-hidden="true">›</span>
+                </button>
+              ))}
+              <button className="ghost block" style={{ color: 'var(--muted)', fontWeight: 700 }} onClick={() => setEdit(null)}>{t('fh.cancel')}</button>
+            </div>
+          </div>
+        )}
+        {(edit === 'add' || typeof edit === 'number') && (
+          <ExercisePicker title={edit === 'add' ? t('rc.detail.add') : t('rc.swap.title', { name: name(edit) })} catalog={exercises}
+            excludeIds={new Set(after.map((e) => e.exerciseId))} onPick={put} onClose={() => setEdit(null)} onCreate={(d) => void createAndPut(d)} />
+        )}
       </div>
     )
   }

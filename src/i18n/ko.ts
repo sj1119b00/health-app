@@ -865,6 +865,10 @@ export const ko = {
   'ss.addTitle': "운동 직접 추가",
   'ss.pill.mine': "직접 추가",
   'ss.removeMine': "{name} 빼기",
+  'rc.detail.swap': "운동 바꿔 넣기",
+  'rc.detail.add': "운동 추가",
+  'rc.swap.which': "어떤 운동을 바꿀까요?",
+  'rc.swap.title': "{name} 대신 넣을 운동",
 } as const
 
 export type MsgKey = keyof typeof ko

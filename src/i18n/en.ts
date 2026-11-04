@@ -869,4 +869,8 @@ export const en: Record<MsgKey, Entry> = {
   'ss.addTitle': "Add an exercise",
   'ss.pill.mine': "Added",
   'ss.removeMine': "Remove {name}",
+  'rc.detail.swap': "Swap an exercise",
+  'rc.detail.add': "Add exercise",
+  'rc.swap.which': "Which exercise to swap?",
+  'rc.swap.title': "Replace {name} with",
 }

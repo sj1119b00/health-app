@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parsePlan, diffRoutine, revertRow, toAction, type Answers } from './plan'
+import { parsePlan, diffRoutine, revertRow, toAction, addExerciseTo, swapExerciseIn, type Answers } from './plan'
+import type { Exercise, Session } from '../types'
 import type { AgentContext } from '../agent/types'
 
 const ex = (exerciseId: number, targetWeight = 50) => ({ exerciseId, targetWeight, targetReps: 8, targetSets: 3, restSeconds: 90 })
@@ -44,5 +45,27 @@ describe('diff', () => {
     expect(revertRow(after, rows[3]).map((e) => e.exerciseId)).toEqual([1, 2])
     expect(revertRow(after, rows[1]).find((e) => e.exerciseId === 2)?.targetWeight).toBe(50)
     expect(revertRow(after, rows[2]).map((e) => e.exerciseId)).toEqual([1, 2, 4, 3])
+  })
+})
+
+describe('사용자 편집(운동 바꿔 넣기·추가)', () => {
+  const bar = { id: 5, name: 'Row', muscle: '등', equipment: 'freeweight', incrementKg: 2.5 } as Exercise // i18n-ok: 부위 키
+  const dip = { id: 6, name: 'Dip', muscle: '삼두', equipment: 'bodyweight', incrementKg: 0 } as Exercise // i18n-ok
+  const sessions = [
+    { id: 1, routineId: 1, date: '2026-10-01T10:00:00.000Z', note: '', entries: [{ exerciseId: 5, targetWeight: 0, targetReps: 0, targetSets: 0, sets: [{ status: 'done', weight: 50, reps: 10 }] }] },
+    { id: 2, routineId: 1, date: '2026-10-20T10:00:00.000Z', note: '', entries: [{ exerciseId: 5, targetWeight: 0, targetReps: 0, targetSets: 0, sets: [{ status: 'done', weight: 60, reps: 8 }, { status: 'done', weight: 55, reps: 10 }, { status: 'skipped', weight: 90, reps: 1 }] }] },
+  ] as Session[]
+  const after = [{ exerciseId: 1, targetWeight: 40, targetReps: 12, targetSets: 4, restSeconds: 75 }]
+  it('추가: 최근 기록의 가장 무거운 세트로 시작, 3세트, 같은 루틴의 휴식', () => {
+    expect(addExerciseTo(after, bar, sessions)).toEqual([...after, { exerciseId: 5, targetWeight: 60, targetReps: 8, targetSets: 3, restSeconds: 75 }])
+  })
+  it('기록 없는 운동: 맨몸 0kg · 기구 20kg, 10회', () => {
+    expect(addExerciseTo([], dip, sessions)[0]).toMatchObject({ exerciseId: 6, targetWeight: 0, targetReps: 10, restSeconds: 90 })
+    expect(addExerciseTo([], { ...bar, id: 8 }, sessions)[0]).toMatchObject({ targetWeight: 20, targetReps: 10 })
+  })
+  it('바꿔 넣기: 같은 자리·세트·휴식 유지, 무게는 새 운동 기준(기록 없으면 횟수는 원래 값)', () => {
+    const two = [...after, { exerciseId: 2, targetWeight: 30, targetReps: 10, targetSets: 3, restSeconds: 60 }]
+    expect(swapExerciseIn(two, 1, dip, sessions)).toEqual([{ exerciseId: 6, targetWeight: 0, targetReps: 12, targetSets: 4, restSeconds: 75 }, two[1]])
+    expect(diffRoutine(two, swapExerciseIn(two, 1, bar, sessions)).map((r) => r.kind)).toEqual(['out', 'same', 'in'])
   })
 })

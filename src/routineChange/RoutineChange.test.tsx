@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } from '../repo'
@@ -69,6 +69,32 @@ it('asks questions, then shows per-routine proposals; detail lets the user undo 
   const landed = JSON.parse((await screen.findByText(/^landed:/)).textContent!.slice(7))
   expect(landed).toMatchObject({ n: 1, updated: [a], deleted: [] })
   expect(landed.prev.map((r: { name: string }) => r.name)).toEqual(['Upper A', 'Lower B'])
+})
+
+it('detail: the user can swap an exercise and add one before applying', async () => {
+  const re = (exerciseId: number, w = 50) => ({ exerciseId, targetWeight: w, targetReps: 8, targetSets: 3, restSeconds: 90 })
+  m.plan.mockImplementation(async () => [{ operation: 'update', routineId: a, name: 'Upper A', exercises: [re(e1, 52.5), re(e2)], reason: 'reason-a' }, { operation: 'keep', routineId: b, reason: 'r' }])
+  await answer()
+  fireEvent.click(await screen.findByText('Upper A'))
+  const all = await listExercises(), pickName = (id: number) => all.find((x) => x.id === id)!.name
+  const free = all.filter((x) => ![e1, e2, e3].includes(x.id!))
+  const item = (nm: string) => screen.getAllByRole('button').find((b) => b.classList.contains('picker-item') && b.textContent!.includes(nm))!
+  // 바꿔 넣기: e2 자리에 다른 운동
+  fireEvent.click(screen.getByRole('button', { name: /운동 바꿔 넣기|Swap an exercise/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: /어떤 운동을 바꿀까요|Which exercise/ })).getAllByRole('button')[1])
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: free[0].name } })
+  fireEvent.click(item(free[0].name))
+  // 추가
+  fireEvent.click(screen.getByRole('button', { name: /^.?\s*(운동 추가|Add exercise)$/ }))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: free[1].name } })
+  fireEvent.click(item(free[1].name))
+  expect(screen.getAllByText(new RegExp(pickName(free[0].id!))).length).toBeGreaterThan(0)
+  fireEvent.click(screen.getByRole('button', { name: /이대로 둘게요|Looks good/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /체크한 1개 적용|Apply 1 checked/ }))
+  await waitFor(() => expect(m.execute).toHaveBeenCalledTimes(1))
+  const action = m.prepare.mock.calls[0][0] as { exercises: { exerciseId: number; targetSets: number }[] }
+  expect(action.exercises.map((x) => x.exerciseId)).toEqual([e1, free[0].id, free[1].id]) // e2 자리에 바꿔 넣고, 끝에 추가
+  expect(action.exercises[1].targetSets).toBe(3) // 바꿔 넣어도 세트 수는 그대로
 })
 
 it('asks for confirmation before archiving and stops when cancelled', async () => {

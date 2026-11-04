@@ -6,7 +6,7 @@
 import type { AgentAction, AgentContext } from '../agent/types'
 import { parseAgentReply } from '../agent/model'
 import { modelCopy } from '../home/blueprint'
-import type { RoutineExercise } from '../types'
+import type { Exercise, RoutineExercise, Session } from '../types'
 
 export type Target = 'all' | 'pick' | 'new'
 export interface Answers {
@@ -84,6 +84,29 @@ export function revertRow(after: RoutineExercise[], row: DiffRow): RoutineExerci
   if (row.kind === 'out') return [...after, row.before!]
   if (row.kind === 'chg') return after.map((e) => (e.exerciseId === row.exerciseId ? row.before! : e))
   return after
+}
+
+/** 새로 넣는 운동의 시작 값 — 운동 화면과 같은 기준(가장 최근 기록의 가장 무거운 세트, 없으면 기구 20kg·맨몸 0kg) */
+function seedFor(ex: Exercise, sessions: Session[]): { targetWeight: number; reps?: number } {
+  let top: { weight: number; reps: number } | undefined, at = ''
+  for (const s of sessions) for (const e of s.entries) {
+    if (e.exerciseId !== ex.id || s.date < at) continue
+    const done = e.sets.filter((x) => x.status !== 'skipped')
+    if (done.length) { top = done.reduce((a, b) => (b.weight > a.weight ? b : a)); at = s.date }
+  }
+  return { targetWeight: top ? top.weight : ex.equipment === 'bodyweight' ? 0 : 20, reps: top?.reps }
+}
+
+/** 상세에서 "운동 추가" — 3세트, 같은 루틴의 휴식 시간 */
+export function addExerciseTo(after: RoutineExercise[], ex: Exercise, sessions: Session[]): RoutineExercise[] {
+  const { targetWeight, reps } = seedFor(ex, sessions)
+  return [...after, { exerciseId: ex.id!, targetWeight, targetReps: reps ?? 10, targetSets: 3, restSeconds: after[0]?.restSeconds ?? 90 }]
+}
+
+/** 상세에서 "운동 바꿔 넣기" — 같은 자리·세트·휴식은 두고 운동과 무게만(무게는 운동마다 달라 새 운동 기준) */
+export function swapExerciseIn(after: RoutineExercise[], fromId: number, ex: Exercise, sessions: Session[]): RoutineExercise[] {
+  const { targetWeight, reps } = seedFor(ex, sessions)
+  return after.map((e) => (e.exerciseId === fromId ? { exerciseId: ex.id!, targetWeight, targetReps: reps ?? e.targetReps, targetSets: e.targetSets, restSeconds: e.restSeconds } : e))
 }
 
 export function makePlanPrompt(context: AgentContext, answers: Answers): string {
