@@ -26,8 +26,10 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
     private var now: Int64 { Int64(Date().timeIntervalSince1970) }
     private func gate() throws { if !enabled { throw ChatGPTFailure.message(Self.releaseReason) } }
     private func currentGeneration() -> Int { stateLock.lock(); defer { stateLock.unlock() }; return generation }
-    private func check(_ epoch: Int) throws {
-        if epoch != currentGeneration() { throw ChatGPTFailure.message("ChatGPT operation canceled because the connection changed.") }
+    private func check(_ epoch: Int) throws { try locked { try checkLocked(epoch) } }
+    /// Caller must hold stateLock, keeping the generation check atomic with state/store access.
+    private func checkLocked(_ epoch: Int) throws {
+        if epoch != generation { throw ChatGPTFailure.message("ChatGPT operation canceled because the connection changed.") }
     }
     private func locked<T>(_ body: () throws -> T) rethrows -> T { stateLock.lock(); defer { stateLock.unlock() }; return try body() }
     private func begin() throws {
@@ -96,7 +98,7 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
         browser.close()
 
         let client = callback["client_id"]!
-        try locked { try check(epoch); saved["client_id"] = client; try store.write(saved) }
+        try locked { try checkLocked(epoch); saved["client_id"] = client; try store.write(saved) }
         let grant = ChatGPTSecurity.form([("grant_type", "authorization_code"), ("client_id", client), ("code", callback["code"]!),
                                           ("code_verifier", verifier), ("redirect_uri", redirect), ("resource", ChatGPTSecurity.resource)])
         try check(epoch)
@@ -113,7 +115,7 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
         try applyTokens(&next, tokens, refresh: false)
         next["reconnect_required"] = nil
         next["registration_id"] = UUID().uuidString.lowercased() // 새 인증 = 새 등록 세션
-        try locked { try check(epoch); try store.write(next) }
+        try locked { try checkLocked(epoch); try store.write(next) }
         return try connection()
     }
 
@@ -148,7 +150,7 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
     }
 
     private func credentials(_ epoch: Int) async throws -> [String: Any] {
-        var saved: [String: Any] = try locked { try check(epoch); var s = try store.read(); try ensureRegistrationId(&s); return s }
+        var saved: [String: Any] = try locked { try checkLocked(epoch); var s = try store.read(); try ensureRegistrationId(&s); return s }
         guard saved["access_token"] != nil, saved["refresh_token"] != nil else { throw ChatGPTFailure.message("Connect ChatGPT before requesting a coach response.") }
         guard ChatGPTSecurity.planEnabled((saved["scope"] as? String) ?? "") else { throw ChatGPTFailure.message("ChatGPT plan use was not granted. Reconnect and enable plan permission.") }
         if ((saved["expires_at"] as? NSNumber)?.int64Value ?? 0) <= now + 60 {
@@ -161,7 +163,7 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
             }
             try applyTokens(&saved, tokens, refresh: true)
             let snapshot = saved
-            try locked { try check(epoch); try store.write(snapshot) }
+            try locked { try checkLocked(epoch); try store.write(snapshot) }
             guard ChatGPTSecurity.planEnabled((saved["scope"] as? String) ?? "") else { throw ChatGPTFailure.message("ChatGPT plan permission is no longer granted. Reconnect.") }
         }
         try check(epoch)
@@ -210,7 +212,7 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
     private func expireIfNeeded(_ epoch: Int, _ failure: ChatGPTFailure) throws {
         guard failure.reconnect else { return }
         try locked {
-            try check(epoch)
+            try checkLocked(epoch)
             var clean = try store.read()
             for key in ["access_token", "refresh_token", "id_token", "expires_at", "scope"] { clean[key] = nil }
             clean["reconnect_required"] = true

@@ -1,9 +1,17 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { observeVisibleMotion, setGlobalMotionOverlay } from '../lib/motion'
 import { subscribeDialog, currentDialog, answerDialog } from '../lib/dialog'
 
 // GritSet 확인창·알림창 호스트 — 앱의 시트 언어(.sheet-backdrop/.sheet)로 렌더.
 // App에 딱 한 번 마운트한다. 다른 시트(z-50)·코치마크(z-1000~1001) 위에서도
 // 항상 최상단이어야 해서(막는 질문이 안내보다 우선) z-1100.
+
+function observeGlobalDialog(el: HTMLDivElement | null) {
+  setGlobalMotionOverlay(el)
+  if (!el) return
+  const stop = observeVisibleMotion(el)
+  return () => { stop(); setGlobalMotionOverlay(null) }
+}
 
 export default function AppDialog() {
   const req = useSyncExternalStore(subscribeDialog, currentDialog)
@@ -19,7 +27,7 @@ export default function AppDialog() {
   if (!req) return null
 
   return (
-    <div className="sheet-backdrop" style={{ zIndex: 1100 }} onClick={() => answerDialog(false)}>
+    <div ref={observeGlobalDialog} className="sheet-backdrop" style={{ zIndex: 1100 }} onClick={() => answerDialog(false)}>
       <div className="sheet" role="alertdialog" aria-modal="true" aria-label={req.title}
         onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />

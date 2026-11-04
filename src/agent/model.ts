@@ -1,4 +1,5 @@
 import type { AgentContext, AgentReply } from './types'
+import { parseAIJson } from '../lib/aiJson'
 type Obj=Record<string,unknown>
 const invalid=():never=>{throw new Error('INVALID_RESPONSE')}
 function obj(v:unknown):Obj { if(!v||typeof v!=='object'||Array.isArray(v)) return invalid(); return v as Obj }
@@ -18,7 +19,7 @@ function choices(v:unknown):string[] {return list(v,1,5).map(x=>text(x,60))}
 export function parseAgentReply(raw:string,context:AgentContext):AgentReply {
  try {
  if(raw.length>16000)return invalid()
- const v=obj(JSON.parse(raw))
+ const v=obj(parseAIJson(raw))
  if(v.kind==='message'){keys(v,['kind','text']);return {kind:'message',text:viewCopy(v.text)}}
  if(v.kind==='question'){keys(v,['kind','text','choices']);return {kind:'question',text:viewCopy(v.text),choices:choices(v.choices)}}
  if(v.kind==='view') {
@@ -52,7 +53,7 @@ export function parseAgentReply(raw:string,context:AgentContext):AgentReply {
    const exerciseId=num(e.exerciseId,1,Number.MAX_SAFE_INTEGER,true);if(!context.catalog.some(x=>x.id===exerciseId))return invalid()
    const targetSets=num(e.targetSets,1,20,true)
    const setTargets=e.setTargets===undefined?undefined:list(e.setTargets,1,20).map(value=>{const t=obj(value);keys(t,['weight','reps','drops'],['weight','reps']);return {weight:num(t.weight,0,500),reps:num(t.reps,1,100,true),...(t.drops===undefined?{}:{drops:list(t.drops,1,5).map(value=>{const d=obj(value);keys(d,['weight','reps']);return {weight:num(d.weight,0,500),reps:num(d.reps,1,100,true)}})})}})
-   if(setTargets&&setTargets.length!==targetSets)return invalid()
+   if(setTargets&&(setTargets.length!==targetSets||setTargets[0].weight!==e.targetWeight||setTargets[0].reps!==e.targetReps))return invalid()
    return {exerciseId,targetWeight:num(e.targetWeight,0,500),targetReps:num(e.targetReps,1,100,true),targetSets,restSeconds:num(e.restSeconds,15,600,true),...(setTargets?{setTargets}:{})}
   })
   if(new Set(exercises.map(e=>e.exerciseId)).size!==exercises.length)return invalid()

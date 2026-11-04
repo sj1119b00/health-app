@@ -147,11 +147,11 @@
 .hw-skel { background: linear-gradient(90deg, var(--surface-50) 0%, var(--border) 40%, var(--surface-50) 80%); background-size: 300% 100%; animation: hwSkel 1.4s linear infinite; border-radius: 18px; }
 @keyframes hwSkel { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 
-/* 차트 그리기 — 새 배치가 처음 그려질 때 한 번 */
-.hw-animate .hw-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hwDraw 1s var(--ease-out) .25s forwards; }
+/* Chart drawing — each visible entry, independent of AI composition freshness. */
+.hw-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hwDraw 1s var(--ease-out) .25s forwards; }
 @keyframes hwDraw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .hw-animate .hw-draw { animation: none; stroke-dashoffset: 0; }
+  .hw-draw { animation: none; stroke-dashoffset: 0; }
   .hw-stamp.new, .hw-skel { animation: none; }
 }
 

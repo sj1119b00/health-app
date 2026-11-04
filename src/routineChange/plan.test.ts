@@ -13,6 +13,14 @@ const all: Answers = { target: 'all', picked: [], notes: [] }
 const json = (proposals: unknown[]) => JSON.stringify({ kind: 'plan', proposals })
 
 describe('parsePlan', () => {
+  it('rejects first-set targets that disagree with headers before reaching the executor', () => {
+    for (const first of [{ weight: 55, reps: 8 }, { weight: 50, reps: 9 }]) {
+      const proposal = { operation: 'update', routineId: 10, name: 'A', exercises: [{ ...ex(1), targetSets: 1, setTargets: [first] }], reason: 'Adjust the routine' }
+      expect(() => parsePlan(json([proposal]), ctx, all)).toThrow('INVALID_RESPONSE')
+    }
+    const proposal = { operation: 'update', routineId: 10, name: 'A', exercises: [{ ...ex(1), targetSets: 1, setTargets: [{ weight: 50, reps: 8 }] }], reason: 'Adjust the routine' }
+    expect(parsePlan(json([proposal]), ctx, all)[0].exercises).toEqual(proposal.exercises)
+  })
   it('accepts keep/update/delete/create proposals validated by the agent action schema', () => {
     const out = parsePlan(json([
       { operation: 'update', routineId: 10, name: 'A', exercises: [ex(1, 52.5), ex(4)], reason: '케이블 대신 딥스로 바꿔요' }, // i18n-ok: 테스트 데이터
@@ -75,6 +83,22 @@ import { makePlanPrompt } from './plan'
 import { makeBlueprintPrompt } from '../home/composePrompt'
 import { buildAgentFacts } from '../agent/facts'
 describe('prompts carry real numbers', () => {
+  it('home prompt states the parser limits and requires flow.cycle rather than calling it optional', () => {
+    const prompt = JSON.parse(makeBlueprintPrompt(ctx, []))
+    expect(prompt.catalog.flow.about).not.toContain('optional cycle')
+    expect(prompt.instruction).toContain('cycle is required')
+    expect(prompt.instruction).toContain('analysis: at most 240 characters')
+    expect(prompt.instruction).toContain('Do not repeat the same type/exerciseId pair')
+  })
+  it('plan prompt states exact cardinality, text and per-set consistency constraints', () => {
+    const { instruction } = JSON.parse(makePlanPrompt(ctx, all))
+    expect(instruction).toContain('1..12 proposals')
+    expect(instruction).toContain('1..20 exercises')
+    expect(instruction).toContain('name: 1..80 characters')
+    expect(instruction).toContain('reason: 1..240 characters')
+    expect(instruction).toContain('first weight/reps must equal targetWeight/targetReps')
+    expect(instruction).toContain('No other keys, never null')
+  })
   const catalog = [{ id: 1, name: 'Bench', muscle: '가슴', equipment: 'freeweight', incrementKg: 2.5 }] as Exercise[] // i18n-ok: 데이터 키
   const ses = (id: number, date: string, w: number): Session => ({ id, routineId: 1, date, note: '', entries: [{ exerciseId: 1, targetWeight: w, targetReps: 8, targetSets: 2, sets: [{ status: 'done', weight: w, reps: 8 }, { status: 'skipped', weight: w, reps: 0 }] }] })
   const sessions = [ses(2, '2026-11-03T10:00:00Z', 72.5), ses(1, '2026-10-28T10:00:00Z', 70)]

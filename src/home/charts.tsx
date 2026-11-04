@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 
 import { dowLabel } from '../lib/dateFmt'
 import { C, PART_RAMP, linePath } from './chartMath'
@@ -70,7 +70,7 @@ export function Delta({ cur, prev, unit = '' }: { cur: number; prev: number; uni
 export function Num({ v, unit, size = 'lg', accent }: { v: ReactNode; unit?: string; size?: 'xl' | 'lg' | 'md'; accent?: boolean }) {
   return <span className={`hw-num ${size}${accent ? ' accent' : ''}`}>{typeof v === 'string' || typeof v === 'number' ? <CountText text={String(v)} /> : v}{unit && <span className="u">{unit}</span>}</span>
 }
-function CountText({ text }: { text: string }) { return <>{useCountUpText(text)}</> }
+function CountText({ text }: { text: string }) { const ref = useRef<HTMLSpanElement>(null); return <span ref={ref} data-motion-count>{useCountUpText(text, ref)}</span> }
 /** 월~일 7칸 도트(기존 홈 이번 주 카드와 같은 모양). on·today는 월요일=0 인덱스 */
 export function Dots({ on, today, small }: { on: number[]; today?: number; small?: boolean }) {
   return <div className={`hw-dots${small ? ' small' : ''}`}>{Array.from({ length: 7 }, (_, i) => <div key={i} className={`c${on.includes(i) ? ' on' : ''}${i === today ? ' today' : ''}`}><i /><span>{dowLabel((i + 1) % 7)}</span></div>)}</div>

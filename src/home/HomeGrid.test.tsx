@@ -34,6 +34,16 @@ function mount() {
 beforeEach(() => { localStorage.clear(); m.compose.mockReset() })
 afterEach(cleanup)
 
+it('revisiting a seen layout replays presentation without recomposition or a false fresh stamp', () => {
+  saveLayout(LAYOUT)
+  const first = mount(); first.unmount()
+  mount()
+  expect(document.querySelector('.hw-grid.hw-animate')).not.toBeNull()
+  expect(document.querySelector('.hw-stamp.new')).toBeNull()
+  expect(loadLayout()).toEqual(LAYOUT)
+  expect(m.compose).not.toHaveBeenCalled()
+})
+
 it('renders AI layout cards without AI prose on the card face', () => {
   saveLayout(LAYOUT); mount()
   expect(screen.getAllByRole('button', { name: /hw.menu.aria|카드 메뉴|Card menu/ })).toHaveLength(4)
