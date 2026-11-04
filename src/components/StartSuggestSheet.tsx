@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react'
+import type { StartSuggestionRow } from '../logic/startSuggestions'
+import NumberField from './NumberField'
+import { t, tn } from '../i18n'
+import { exName } from '../data/exerciseNamesEn'
+import { fmtWeight, kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
+import * as native from '../lib/chatgptNative'
+import type { Provider } from '../ai/controller'
+import { reviewPreWorkout, type PreWorkoutContext, type TrainerChange } from '../ai/preWorkout'
+import { getCoachAccessRevision } from '../ai/storage'
+import '../home/home-widgets.css'
+
+/**
+ * 운동 시작 추천 시트(AI 연동). 목업 docs/design/ai/04-start-suggest.html.
+ * - 열리는 즉시 기본 추천(v2 엔진 행)을 보여 주고, AI는 뒤에서 점검한다 — 기다리지 않고 시작할 수 있다.
+ * - AI가 도착하면 올리기/새 운동 탭이 붙는다. 이미 체크한 건 유지. 같은 운동은 엔진 값이 우선(엔진 단일 권위).
+ * - 행 겉면은 숫자·칩까지, AI 이유는 "이유 ›" 상세에만.
+ * - AI 실패는 한 줄 안내만(시작 직전이라 재시도 버튼 없음).
+ */
+export interface SheetResult { engine: Record<number, { weight: number; reps?: number }>; ai: TrainerChange[]; aiSelected: Set<number> }
+// changes = 보여줄 것(엔진과 겹치는 수정 제외), original = 적용 승인에 쓰는 원래 배열(Hermes authorizeTrainerApply가 이 배열에 묶여 있다)
+type AIState = { kind: 'pending' } | { kind: 'failed' } | { kind: 'none' } | { kind: 'changes'; changes: TrainerChange[]; original: TrainerChange[] }
+
+export default function StartSuggestSheet({ rows, context, provider = native, exerciseName, onApply, onKeep, onNothing }: {
+  rows: StartSuggestionRow[]
+  context: PreWorkoutContext
+  provider?: Provider
+  exerciseName: (id: number) => string
+  onApply: (r: SheetResult) => Promise<void>
+  onKeep: () => void
+  /** 기본 추천도 없고 AI도 바꿀 게 없을 때 — 시트 없이 바로 시작 */
+  onNothing: () => void
+}) {
+  const [ai, setAI] = useState<AIState>({ kind: 'pending' })
+  const [tab, setTab] = useState<'up' | 'new'>('up')
+  const [weights, setWeights] = useState<Record<number, number>>(() => Object.fromEntries(rows.map((r) => [r.exerciseId, r.suggestedWeight])))
+  const [reps, setReps] = useState<Record<number, number>>(() => Object.fromEntries(rows.filter((r) => r.targetReps != null).map((r) => [r.exerciseId, r.targetReps!])))
+  const [picked, setPicked] = useState<Set<string>>(() => new Set())
+  const [why, setWhy] = useState<{ title: string; name: string; text: string; ai: boolean } | null>(null)
+  const [error, setError] = useState(false)
+  const done = useRef(false)
+
+  useEffect(() => {
+    const abort = new AbortController(), revision = getCoachAccessRevision()
+    const revoke = () => { if (getCoachAccessRevision() !== revision) abort.abort() }
+    window.addEventListener('gritset-coach', revoke)
+    void reviewPreWorkout(context, provider, { signal: abort.signal }).then((r) => {
+      if (abort.signal.aborted || done.current) return
+      if (r.kind === 'changes') {
+        // 엔진 행과 같은 운동의 AI 수정은 엔진 값이 이긴다
+        const changes = r.changes.filter((c) => !(c.type === 'update' && rows.some((row) => row.exerciseId === c.exerciseId)))
+        if (!changes.length && !rows.length) { done.current = true; onNothing(); return }
+        setAI(changes.length ? { kind: 'changes', changes, original: r.changes } : { kind: 'none' })
+        if (changes.some((c) => c.type === 'add') && !changes.some((c) => c.type === 'update') && !rows.length) setTab('new')
+      } else if (!rows.length) { done.current = true; onNothing() }
+      else setAI({ kind: 'none' })
+    }).catch(() => { if (!abort.signal.aborted && !done.current) setAI({ kind: 'failed' }) })
+    return () => { abort.abort(); window.removeEventListener('gritset-coach', revoke) }
+    // 이 시트는 루틴 하나를 고른 순간의 점검이다 — 렌더마다 다시 요청하지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const changes = ai.kind === 'changes' ? ai.changes : []
+  const upAI = changes.filter((c) => c.type === 'update'), addAI = changes.filter((c) => c.type === 'add')
+  const hasTabs = addAI.length > 0
+  const toggle = (k: string) => setPicked((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+
+  async function apply() {
+    if (done.current) return
+    const engine: SheetResult['engine'] = {}
+    for (const r of rows) if (picked.has(`e${r.exerciseId}`)) engine[r.exerciseId] = { weight: weights[r.exerciseId], reps: reps[r.exerciseId] > 0 ? reps[r.exerciseId] : undefined }
+    const aiSelected = new Set(changes.filter((c) => picked.has(`a${c.exerciseId}`)).map((c) => c.exerciseId))
+    try { done.current = true; await onApply({ engine, ai: ai.kind === 'changes' ? ai.original : [], aiSelected }) }
+    catch { done.current = false; setError(true) }
+  }
+  function keep() { if (done.current) return; done.current = true; onKeep() }
+
+  const check = (on: boolean, blue?: boolean) => <span className={`ss-ck${on ? ' on' : ''}${blue ? ' blue' : ''}`} aria-hidden="true">{on ? '✓' : ''}</span>
+  const whyBtn = (title: string, name: string, text: string, fromAI: boolean) => <button type="button" className="ss-why" onClick={(e) => { e.stopPropagation(); setWhy({ title, name, text, ai: fromAI }) }}>{t('ss.why')} ›</button>
+  const sets = (c: TrainerChange) => `${fmtWeight(c.targets[0].weight)} × ${c.targets[0].reps}${c.targets.length > 1 ? ` · ${tn('unit.setsN', c.targets.length)}` : ''}`
+
+  const engineRow = (r: StartSuggestionRow) => {
+    const k = `e${r.exerciseId}`, on = picked.has(k)
+    return (
+      <div key={k} className={`ss-row${on ? ' sel' : ''}`}>
+        <div className="ss-top">
+          <button type="button" role="checkbox" aria-checked={on} aria-label={t('suggest.aria.apply', { name: exName(r.name) })} className="ss-ckbtn" onClick={() => toggle(k)}>{check(on)}</button>
+          <span className="ss-name">{exName(r.name)}</span>
+          {r.lowConfidence && <span className="badge warn">{t('suggest.lowConfidence')}</span>}
+          <span className="ss-pill up">▲ {t('suggest.increaseLabel')}</span>
+        </div>
+        <div className="ss-nums">
+          <span className="ss-was">{fmtWeight(r.baseWeight)}</span><span className="ss-arrow">→</span>
+          <span className="stepper suggest-box ss-box up"><NumberField decimal ariaLabel={t('suggest.aria.suggestedWeight', { name: exName(r.name) })} value={kgToDisplay(weights[r.exerciseId])} onChange={(n) => setWeights((v) => ({ ...v, [r.exerciseId]: displayToKg(n) }))} /><small>{unitLabel()}</small></span>
+          {r.targetReps != null && <span className="stepper suggest-box ss-box"><small>{t('suggest.targetLabel')}</small><NumberField ariaLabel={t('suggest.aria.targetReps', { name: exName(r.name) })} value={reps[r.exerciseId]} onChange={(n) => setReps((v) => ({ ...v, [r.exerciseId]: n }))} /><small>{t('unit.reps')}</small></span>}
+          {whyBtn(t('ss.whyTitle.up'), exName(r.name), `${r.reason} ${t('ss.engineNote')}`, false)}
+        </div>
+      </div>
+    )
+  }
+  const aiRow = (c: TrainerChange) => {
+    const k = `a${c.exerciseId}`, on = picked.has(k), isNew = c.type === 'add', name = exerciseName(c.exerciseId)
+    return (
+      <div key={k} className={`ss-row${on ? ' sel blue' : ''}`}>
+        <div className="ss-top">
+          <button type="button" role="checkbox" aria-checked={on} aria-label={name} className="ss-ckbtn" onClick={() => toggle(k)}>{check(on, isNew)}</button>
+          <span className="ss-name">{name}</span>
+          <span className="ai-tag">AI</span>
+          <span className={`ss-pill ${isNew ? 'new' : 'edit'}`}>{t(isNew ? 'ss.pill.new' : 'ss.pill.change')}</span>
+        </div>
+        <div className="ss-nums"><span className="ss-sets">{sets(c)}</span>{whyBtn(t(isNew ? 'ss.whyTitle.new' : 'ss.whyTitle.up'), name, c.reason, true)}</div>
+      </div>
+    )
+  }
+  const count = picked.size
+
+  return (
+    <div className="sheet-backdrop">
+      <div className="sheet ss-sheet" role="dialog" aria-modal="true" aria-label={t('ss.title.ai')}>
+        <div className="sheet-handle" />
+        <div className="title-lg" style={{ marginBottom: 4 }}>{t('ss.title.ai')}</div>
+        <p className="muted" style={{ margin: '0 0 12px', fontSize: '.81rem', lineHeight: 1.55 }}>{t('ss.desc')}</p>
+        {ai.kind === 'pending' && <div className="ss-status thinking" role="status"><span className="ss-dots"><i /><i /><i /></span>{t('ss.thinking')}</div>}
+        {ai.kind === 'failed' && <div className="ss-status failed" role="status">{t('ss.failed')}</div>}
+        {error && <p className="ss-error" role="alert">{t('ss.applyFailed')}</p>}
+        {hasTabs && (
+          <div className="ss-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'up'} className={tab === 'up' ? 'on' : ''} onClick={() => setTab('up')}>{t('ss.tab.up')} <span className="n">{rows.length + upAI.length}</span></button>
+            <button role="tab" aria-selected={tab === 'new'} className={tab === 'new' ? 'on' : ''} onClick={() => setTab('new')}>{t('ss.tab.new')} <span className="n">{addAI.length}</span></button>
+          </div>
+        )}
+        <div className="ss-scroll">
+          {(!hasTabs || tab === 'up') && <>{rows.map(engineRow)}{upAI.map(aiRow)}</>}
+          {hasTabs && tab === 'new' && addAI.map(aiRow)}
+        </div>
+        <div className="ss-foot">
+          <button className="primary block" disabled={count === 0} onClick={() => void apply()}>{t('ss.apply', { n: count })}</button>
+          <button className="ghost block" style={{ marginTop: 2, color: 'var(--muted)', fontWeight: 700 }} onClick={keep}>{t('suggest.startWithoutRec')}</button>
+        </div>
+      </div>
+      {why && (
+        <div className="sheet-backdrop ss-why-back" onClick={() => setWhy(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={why.title} onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
+            <div className="title-lg" style={{ marginBottom: 10 }}>{why.name}</div>
+            <section className="hw-ai" style={{ marginTop: 0 }}><div className="h">{why.ai && <span className="ai-tag">AI</span>}{why.title}</div><p>{why.text}</p></section>
+            <button className="ghost block" style={{ marginTop: 8, color: 'var(--muted)', fontWeight: 700 }} onClick={() => setWhy(null)}>{t('ss.close')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

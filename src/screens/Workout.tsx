@@ -11,7 +11,8 @@ import { gritToday, gritGainForSave } from '../logic/grit'
 import { formatElapsed } from '../lib/duration'
 import { appConfirm } from '../lib/dialog'
 import { t, tn } from '../i18n'
-import PreWorkoutReview from '../components/PreWorkoutReview'
+import StartSuggestSheet, { type SheetResult } from '../components/StartSuggestSheet'
+import { authorizeTrainerApply, applyTrainerChanges } from '../ai/preWorkout'
 import { loadCoach } from '../ai/storage'
 
 import type { PreWorkoutContext } from '../ai/preWorkout'
@@ -474,10 +475,9 @@ export default function Workout() {
     void saveSettings(next)
   }
 
-  // 모달 "선택 적용하고 시작": 선택한 운동 무게·목표횟수 반영 + 거절 연속 리셋(수락)
-  function applyPending(applyById: Record<number, { weight: number; reps?: number }>) {
-    if (!pending) return
-    const entries = pending.built.entries.map((e) => {
+  // 엔진 추천 반영(선택한 운동의 무게·목표 횟수) — 기본 시트·AI 시트 공용
+  function applyEngine(entries: WorkEntry[], applyById: Record<number, { weight: number; reps?: number }>): WorkEntry[] {
+    return entries.map((e) => {
       const a = applyById[e.exerciseId]
       if (a == null || a.weight <= 0 || e.setTargets) return e
       const nr = a.reps
@@ -485,7 +485,12 @@ export default function Workout() {
         .map((d, i) => (e.sets[i] == null ? { weight: a.weight, reps: nr ?? d.reps } : d))
       return { ...e, targetWeight: a.weight, ...(nr != null && nr > 0 ? { targetReps: nr } : {}), drafts }
     })
-    commitStart({ ...pending.built, entries })
+  }
+
+  // 모달 "선택 적용하고 시작": 선택한 운동 무게·목표횟수 반영 + 거절 연속 리셋(수락)
+  function applyPending(applyById: Record<number, { weight: number; reps?: number }>) {
+    if (!pending) return
+    commitStart({ ...pending.built, entries: applyEngine(pending.built.entries, applyById) })
     setPending(null)
     if (goalSettings) persistSettings(onRecAccept(goalSettings))
   }
@@ -888,11 +893,19 @@ export default function Workout() {
     )
   }
 
-  if (trainer) return <PreWorkoutReview context={trainer.context} onLegacy={() => {
-    if (trainer.rows.length) setPending({ built: trainer.built, rows: trainer.rows })
-    else commitStart(trainer.built, trainer.bodyEnabled)
-    setTrainer(null)
-  }} onStart={(entries) => { commitStart({ ...trainer.built, entries }, trainer.bodyEnabled); setTrainer(null) }} />
+  // AI 연동 시작 추천: 기본 추천을 바로 보여 주고 AI는 뒤에서(목업 04). 적용 전 동의·계정을 다시 확인한다.
+  if (trainer) return <StartSuggestSheet rows={trainer.rows} context={trainer.context} exerciseName={(id) => trainer.context.catalog.find((e) => e.id === id)?.name ?? t('history.exercise.fallback')}
+    onApply={async ({ engine, ai, aiSelected }: SheetResult) => {
+      let entries = applyEngine(trainer.built.entries, engine)
+      if (aiSelected.size) { await authorizeTrainerApply(ai); entries = applyTrainerChanges(entries, ai, aiSelected) }
+      commitStart({ ...trainer.built, entries }, trainer.bodyEnabled); setTrainer(null)
+      if (goalSettings && Object.keys(engine).length) persistSettings(onRecAccept(goalSettings))
+    }}
+    onKeep={() => {
+      commitStart(trainer.built, trainer.bodyEnabled); setTrainer(null)
+      if (goalSettings && trainer.rows.length) { const { next, ask } = onRecDecline(goalSettings); persistSettings(next); if (ask) setAskDisableRec(true) }
+    }}
+    onNothing={() => { commitStart(trainer.built, trainer.bodyEnabled); setTrainer(null) }} />
 
   if (pending) {
     return (

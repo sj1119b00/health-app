@@ -713,6 +713,22 @@ export const ko = {
   'hw.detail.ai': 'AI 분석',
   'hw.detail.basis': '{date} 분석',
   'hw.pinned': '고정됨',
+  'ss.title.ai': "오늘 운동 제안",
+  'ss.desc': "적용할 것만 골라 체크하세요. 체크 안 하면 원래대로 시작해요.",
+  'ss.tab.up': "올리기",
+  'ss.tab.new': "새 운동",
+  'ss.thinking': "AI 제안 받는 중 · 기다리지 않고 시작해도 돼요",
+  'ss.failed': "AI에 연결하지 못해 기본 추천을 보여줘요",
+  'ss.apply': "선택한 {n}개 적용하고 시작",
+  'ss.why': "이유",
+  'ss.pill.change': "변경",
+  'ss.pill.new': "새 운동",
+  'ss.whyTitle.up': "왜 이 운동을 바꾸나요",
+  'ss.whyTitle.new': "왜 이 운동을 넣나요",
+  'ss.applyOne': "적용할게요",
+  'ss.close': "닫기",
+  'ss.applyFailed': "변경을 적용하지 못했어요. 원래 구성으로 시작할 수 있어요.",
+  'ss.engineNote': "숫자는 앱의 증량 계산 값이에요.",
 } as const
 
 export type MsgKey = keyof typeof ko
