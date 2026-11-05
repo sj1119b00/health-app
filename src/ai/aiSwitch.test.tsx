@@ -7,7 +7,7 @@ import { recordAIError } from './lastError'
 import AIFirstOffer from './AIFirstOffer'
 import AISettingsGroup from './AISettingsGroup'
 import { loadLayout, saveLayout } from '../home/layoutStore'
-import { DEFAULT_BLUEPRINT } from '../home/blueprint'
+import { DEFAULT_BLUEPRINT, HOME_RULE } from '../home/blueprint'
 
 const m = vi.hoisted(() => ({ confirm: vi.fn(), alert: vi.fn() }))
 vi.mock('../lib/dialog', () => ({ appConfirm: m.confirm, appAlert: m.alert }))
@@ -106,7 +106,7 @@ describe('AISettingsGroup', () => {
     saveLayout({ items: [{ type: 'prBadge', size: 's' }], composedAt: '2026-01-01T00:00:00.000Z', hidden: ['x:'], pinned: ['y:'] })
     render(<AISettingsGroup provider={fake()} />)
     fireEvent.click(await screen.findByRole('button', { name: /홈 배치 처음으로|Reset home layout/ }))
-    await waitFor(() => expect(loadLayout()).toMatchObject({ items: DEFAULT_BLUEPRINT, hidden: [], pinned: [] }))
+    await waitFor(() => expect(loadLayout()).toMatchObject({ items: DEFAULT_BLUEPRINT, hidden: [], pinned: [], rule: HOME_RULE })) // 규칙 판이 있어야 곧바로 다시 짜지 않는다
   })
 })
 

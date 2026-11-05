@@ -177,3 +177,35 @@ describe('home composition shows AI and the routine interview',()=>{
   expect(sent(p)[0].data.interview).toEqual([{question:'첫 질문',choices:[{label:'가'},{label:'나'}],answer:['나']}])
  })
 })
+// 회귀(리뷰 2026-11-05): 네이티브는 한 번에 하나만 받는다 — 버린 서비스의 호출이 남아 있으면 새 서비스는 실패하지 말고 기다린다
+describe('native bridge takes one call at a time across services',()=>{
+ const next=JSON.stringify({kind:'question',text:'무엇을 원해요?',choices:[{label:'근육'},{label:'힘'}]})
+ /** 네이티브 클라이언트처럼: 목록·요청이 진행 중이면 다른 목록·요청을 바로 거절한다 */
+ function locked(){
+  const p=provider(),pending:((raw:string)=>void)[]=[];let busy=false
+  const lock=<T,>(f:()=>Promise<T>)=>async()=>{if(busy)throw new Error('Another ChatGPT operation is already in progress.');busy=true;try{return await f()}finally{busy=false}}
+  vi.mocked(p.listChatGPTModels).mockImplementation(lock(async()=>[{slug:'model',displayName:'Model'}]))
+  vi.mocked(p.requestChatGPT).mockImplementation(lock(()=>new Promise<string>(r=>{pending.push(r)})))
+  return {p,pending}
+ }
+ const tick=()=>new Promise(r=>setTimeout(r,10))
+ it('a new service waits for the call an abandoned one left in the bridge, then asks',async()=>{
+  const {p,pending}=locked()
+  const first=new AgentService(p),abandoned=expect(first.nextRoutineQuestion(context,[])).rejects.toThrow('CANCELLED')
+  await vi.waitFor(()=>expect(pending).toHaveLength(1));first.dispose();await abandoned
+  const second=new AgentService(p).nextRoutineQuestion(context,[])
+  await tick();expect(p.listChatGPTModels).toHaveBeenCalledTimes(1) // 앞 요청이 아직 네이티브에 있다
+  pending[0](next)
+  await vi.waitFor(()=>expect(pending).toHaveLength(2));pending[1](next)
+  await expect(second).resolves.toMatchObject({kind:'question'})
+ })
+ it('never sends a queued call whose service was dropped while waiting',async()=>{
+  const {p,pending}=locked()
+  const first=new AgentService(p).nextRoutineQuestion(context,[])
+  await vi.waitFor(()=>expect(pending).toHaveLength(1))
+  const waiting=new AgentService(p),dropped=expect(waiting.nextRoutineQuestion(context,[])).rejects.toThrow('CANCELLED')
+  await tick();waiting.dispose();await dropped
+  pending[0](next);await expect(first).resolves.toMatchObject({kind:'question'})
+  await tick();expect(p.listChatGPTModels).toHaveBeenCalledTimes(1);expect(p.requestChatGPT).toHaveBeenCalledTimes(1)
+ })
+})

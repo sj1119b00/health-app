@@ -101,11 +101,17 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
     if (tried.current || data.loaded === false || (!shouldRecompose(layout, lastWorkoutAt, data.now) && !needsRuleUpgrade(layout, makeRule))) return
     tried.current = true
     const rule = makeRule()
+    // 짜는 동안 사용자가 설정에서 처음으로 돌렸으면(또는 다른 구성이 먼저 끝났으면) 그 배치를 덮지 않는다 — 고정·숨기기는 composedAt을 안 바꿔 그대로 합친다
+    const startedFrom = loadLayout()?.composedAt
     const service = new AgentService(provider)
     setComposing(true)
     collectAgentContext()
       .then((ctx) => service.composeHome(ctx, main, rule))
-      .then((items) => { saveLayout(mergeLayout(loadLayout(), items, new Date())); clearAIError() })
+      .then((items) => {
+        const cur = loadLayout()
+        if (cur?.composedAt === startedFrom) saveLayout(mergeLayout(cur, items, new Date()))
+        clearAIError()
+      })
       .catch((e) => { recordAIError('home', e) /* 화면은 마지막 배치 또는 기본 배치를 그대로 — 원인은 설정 › AI에 */ })
       .finally(() => { setComposing(false); service.dispose() })
   }, [layout, lastWorkoutAt, data, provider])

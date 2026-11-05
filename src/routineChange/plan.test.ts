@@ -66,11 +66,19 @@ describe('parseQuestion', () => {
     ['newRoutine other than true/false', { ...good, choices: [{ label: 'X', newRoutine: 'yes' }, { label: 'Y' }] }],
     ['one choice', { ...good, choices: [{ label: 'X' }] }],
     ['seven choices', { ...good, choices: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ label: `c${n}` })) }],
+    ['more routine buttons than routines', { ...good, choices: [{ label: 'A', routineId: 10 }, { label: 'A again', routineId: 10 }, { label: 'B', routineId: 11 }, { label: 'Z' }] }],
     ['duplicate buttons', { ...good, choices: [{ label: 'X' }, { label: 'X' }] }],
     ['extra keys', { ...good, onClick: 'x' }],
     ['code in a button', { ...good, choices: [{ label: '<b>X</b>' }, { label: 'Y' }] }],
     ['multi that is not a boolean', { ...good, multi: 'yes' }],
   ])('rejects %s', (_, v) => expect(() => parseQuestion(raw(v), ctx, 0)).toThrow('INVALID_RESPONSE'))
+  // 회귀(리뷰 2026-11-05): 루틴이 5개 이상이면 "루틴마다 버튼 + 전체 + 새 루틴"이 7개를 넘어 첫 질문부터 막혔다
+  it('lets the routine-picking question list every routine plus "all" and "new"', () => {
+    const many = { ...ctx, routines: Array.from({ length: 8 }, (_, i) => ({ id: 20 + i, name: `R${i}`, order: i, exercises: [] })) }
+    const choices = [{ label: 'All' }, ...many.routines.map((r) => ({ label: r.name, routineId: r.id })), { label: 'New', newRoutine: true }]
+    expect(parseQuestion(raw({ ...good, choices }), many, 0)).toMatchObject({ kind: 'question', question: { choices } })
+    expect(() => parseQuestion(raw({ ...good, choices: [...choices, ...[1, 2, 3, 4, 5].map((n) => ({ label: `c${n}` }))] }), many, 0)).toThrow('INVALID_RESPONSE') // 루틴 아닌 버튼은 6개까지
+  })
   it('treats harmless empties (null, "", false) as absent instead of stopping the interview', () => {
     const v = { kind: 'question', text: 'Q', sub: '', multi: null, choices: [{ label: 'X', sub: null, routineId: null, newRoutine: false }, { label: 'Y', sub: ' ' }] }
     expect(parseQuestion(raw(v), ctx, 0)).toEqual({ kind: 'question', question: { text: 'Q', multi: false, choices: [{ label: 'X' }, { label: 'Y' }] } })

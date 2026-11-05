@@ -91,10 +91,10 @@ describe('needsRuleUpgrade', () => {
     expect(needsRuleUpgrade(layout(['numberGroup', 'tableRecent', 'weightChange']), () => rule)).toBe(true)
     expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'heatGrass']), () => rule)).toBe(true) // 새 카드 하나는 못 그린다
   })
-  it('keeps old layouts that already show AI (pinned AI cards count) and every layout made under the rule', () => {
+  it('keeps old layouts that AI made with new cards (pinned or hidden by the user still count) and every layout made under the rule', () => {
     expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap']), () => rule)).toBe(false)
     expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap'], { pinned: ['partSets:'] }), () => rule)).toBe(false)
-    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap'], { hidden: ['bodyMap:'] }), () => rule)).toBe(true)
+    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap'], { hidden: ['bodyMap:'] }), () => rule)).toBe(false) // 숨기기 한 번에 홈 전체를 다시 짜지 않는다
     expect(needsRuleUpgrade(layout(['numberGroup', 'tableRecent', 'weightChange'], { rule: HOME_RULE }), () => rule)).toBe(false) // 사용자가 숨긴 결과는 주기 전에 되돌리지 않는다
     expect(needsRuleUpgrade(null, () => rule)).toBe(false)
     const make = vi.fn(() => rule) // 규칙 뒤 배치·배치 없음은 그릴 수 있는 위젯을 훑지 않는다

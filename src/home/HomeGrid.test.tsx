@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { Exercise, Session } from '../types'
-import { defaultLayout, type HomeLayout } from './blueprint'
+import { defaultLayout, type BlueprintItem, type HomeLayout } from './blueprint'
 import { AIHomeSection } from './HomeGrid'
 import { saveLayout, loadLayout } from './layoutStore'
 import type { HomeData } from './widgets'
@@ -58,6 +58,7 @@ it('hide moves a card to the hidden row and restore brings it back to its place'
   fireEvent.click(screen.getByRole('button', { name: /숨기기|Hide/ }))
   await waitFor(() => expect(card()).toBeNull())
   expect(loadLayout()?.hidden).toEqual(['partSets:'])
+  expect(m.compose).not.toHaveBeenCalled() // 규칙 전 배치라도 숨기기 한 번에 홈 전체를 다시 짜지 않는다(회귀: 리뷰 2026-11-05)
   fireEvent.click(screen.getByRole('button', { name: /숨긴 카드|Hidden cards/ }))
   fireEvent.click(screen.getByRole('button', { name: /다시 보이기|Show again/ }))
   await waitFor(() => expect(card()).not.toBeNull())
@@ -130,6 +131,26 @@ it('re-composes once, without waiting a week, when an older layout shows only ba
   cleanup(); m.compose.mockClear(); mount() // 새 규칙으로 짠 배치는 다시 주 1회
   await new Promise((r) => setTimeout(r, 20))
   expect(m.compose).not.toHaveBeenCalled()
+})
+
+// 회귀(리뷰 2026-11-05): 짜는 동안 설정에서 처음으로 돌리면, 늦게 온 AI 응답이 그 배치를 덮으면 안 된다
+it('a composition that finishes after a reset in settings does not overwrite it; hides made meanwhile still merge', async () => {
+  let answer!: (items: BlueprintItem[]) => void
+  const next: BlueprintItem[] = [{ type: 'weeklyVolume', size: 'm' }, { type: 'partSets', size: 'm' }, { type: 'bodyMap', size: 'm' }, { type: 'numberGroup', size: 'l' }]
+  m.compose.mockImplementation(() => new Promise((r) => { answer = r })); mount()
+  await waitFor(() => expect(m.compose).toHaveBeenCalledTimes(1))
+  const reset = defaultLayout(new Date(2026, 10, 4, 9, 30)); saveLayout(reset)
+  answer(next); await new Promise((r) => setTimeout(r, 20))
+  expect(loadLayout()).toEqual(reset)
+
+  cleanup(); m.compose.mockClear(); localStorage.clear()
+  saveLayout({ ...LAYOUT, composedAt: new Date(2026, 9, 1).toISOString() }); mount() // 주 1회 재구성 차례
+  await waitFor(() => expect(m.compose).toHaveBeenCalledTimes(1))
+  fireEvent.click(within(document.querySelector('[data-key="partSets:"]') as HTMLElement).getByRole('button', { name: /카드 메뉴|Card menu/ }))
+  fireEvent.click(screen.getByRole('button', { name: /숨기기|Hide/ }))
+  await waitFor(() => expect(loadLayout()?.hidden).toEqual(['partSets:']))
+  answer(next)
+  await waitFor(() => expect(loadLayout()?.items.map((i) => i.type)).toEqual(['weeklyVolume', 'bodyMap', 'numberGroup']))
 })
 
 it('keeps the default cards after a reset in settings instead of re-composing right away', async () => {

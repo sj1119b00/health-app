@@ -82,6 +82,7 @@ export function scopeOf(turns: Turn[]): Scope {
  * GPT의 다음 질문 검증. answered = 지금까지 받은 답 수.
  * MIN개 전엔 "준비 완료"를 받지 않고, MAX개를 넘는 질문도 받지 않는다. 질문·설명은 숫자 금지(측정값은 앱이 보여 준다),
  * 버튼 문구는 "주 3회"처럼 답으로 고르는 숫자를 허용한다. 없는 루틴을 가리키는 버튼·중복 버튼·모르는 키는 거부.
+ * 버튼은 6개까지, 루틴 버튼(routineId)은 그와 따로 루틴 수까지 — 바꿀 루틴을 고르는 첫 질문이 루틴마다 버튼을 내기 때문.
  */
 export function parseQuestion(raw: string, context: AgentContext, answered: number): NextStep {
   try {
@@ -95,7 +96,10 @@ export function parseQuestion(raw: string, context: AgentContext, answered: numb
     if (v.kind !== 'question' || answered >= MAX_QUESTIONS) return invalid()
     if (Object.keys(v).some((k) => !['kind', 'text', 'sub', 'multi', 'choices'].includes(k))) return invalid()
     if (v.multi !== undefined && v.multi !== null && typeof v.multi !== 'boolean') return invalid()
-    if (!Array.isArray(v.choices) || v.choices.length < 2 || v.choices.length > 6) return invalid()
+    if (!Array.isArray(v.choices) || v.choices.length < 2) return invalid()
+    // 버튼은 6개까지 — 루틴을 고르는 질문은 루틴마다 버튼 하나(+전체·새 루틴)라 루틴 버튼은 루틴 수까지 따로 받는다(루틴이 많아도 다 고를 수 있게)
+    const routineButtons = v.choices.filter((c) => isObj(c) && c.routineId !== undefined && c.routineId !== null).length
+    if (v.choices.length - routineButtons > 6 || routineButtons > context.routines.length) return invalid()
     const choices = v.choices.map((value): Choice => {
       if (!isObj(value) || Object.keys(value).some((k) => !['label', 'sub', 'routineId', 'newRoutine'].includes(k))) return invalid()
       const choice: Choice = { label: modelCopy(value.label, 40, true) }
@@ -137,7 +141,7 @@ export function makeQuestionPrompt(context: AgentContext, turns: Turn[], lang: L
     'You interview the user before revising their stored GritSet workout routines. Ask exactly ONE question now. Output ONLY JSON.',
     `Ask ${MIN_QUESTIONS} to ${MAX_QUESTIONS} questions in total; ${n} answered so far (data.interview). Build each question on the previous answers: follow up on what the user just chose or wrote, never run a fixed questionnaire.`,
     n < MIN_QUESTIONS ? 'Return the next question now.' : 'Return the next question, or {"kind":"ready"} if you already know enough to propose concrete routine changes.',
-    'Question schema: {"kind":"question","text":s,"sub"?:s,"multi":boolean,"choices":[{"label":s,"sub"?:s,"routineId"?:n,"newRoutine"?:true}]} with 2 to 6 choices. No other keys, never null.',
+    'Question schema: {"kind":"question","text":s,"sub"?:s,"multi":boolean,"choices":[{"label":s,"sub"?:s,"routineId"?:n,"newRoutine"?:true}]} with 2 to 6 choices, plus one routineId choice per routine when the question picks routines. No other keys, never null.',
     'You only declare the answer buttons (like Mermaid text that an app renders); the app draws them and always adds its own free-text and skip buttons, so never offer "other", "type your own" or "skip" choices.',
     'Unless already settled, first establish what to change (multi=true): one choice per existing routine carrying its routineId, a plain choice for all routines, and a choice for adding a new routine with newRoutine:true. A choice carries routineId or newRoutine, never both. If the user has no routines, start with what the new routine is for.',
     'Do not ask what the records already show (data.routines, data.facts, data.recentSessions); use them for sharper follow-ups: goals, weekly days and time, equipment, muscles to focus on or avoid, discomfort (no diagnosis), how big a change. Never repeat an answered or skipped question.',

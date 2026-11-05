@@ -169,14 +169,15 @@ export function defaultLayout(now: Date): HomeLayout {
 }
 
 /**
- * 새 카드 규칙 전에 짠 배치가 지금 새 카드를 못 보이면(기본 카드뿐 등) 주 1회를 기다리지 않고 한 번 다시 짠다 — 업데이트 직후에도 연동이 보이게.
- * 사용자가 고정한 카드도 눈에는 AI 카드라 새 카드로 센다. 규칙 뒤에 짠 배치는 사용자가 숨겨도 주기 전엔 다시 짜지 않는다.
+ * 새 카드 규칙 전에 짠 배치가 새 카드를 못 보이면(기본 카드뿐 등) 주 1회를 기다리지 않고 한 번 다시 짠다 — 업데이트 직후에도 연동이 보이게.
+ * AI가 짠 카드 그대로 본다: 고정한 카드도 새 카드로 세고, 숨긴 카드도 그대로 센다 — 숨기기는 사용자의 선택이라 그 한 번에 홈 전체를 다시 짜지 않게.
+ * 규칙 뒤에 짠 배치·설정에서 처음으로 돌린 배치(defaultLayout)는 주기 전엔 다시 짜지 않는다.
  * makeRule은 규칙 전 배치일 때만 부른다 — 그릴 수 있는 위젯 판정은 기록 전체를 훑어 비싸다.
  */
 export function needsRuleUpgrade(layout: HomeLayout | null, makeRule: () => ComposeRule): boolean {
   if (!layout || layout.rule === HOME_RULE) return false
   const rule = makeRule()
-  try { checkComposition(layout.items, { ...rule, pinned: [], hidden: layout.hidden }); return false } catch { return true }
+  try { checkComposition(layout.items, { ...rule, pinned: [], hidden: [] }); return false } catch { return true }
 }
 
 /** 처음이거나, 지난 구성 후 7일이 지났고 그 뒤에 운동을 끝냈을 때만 다시 짠다(쉬는 주엔 아무 일도 없음). */

@@ -10,6 +10,16 @@ type History={role:'user'|'assistant';text:string}[]
 type Repair=(code:string)=>string|undefined
 const FORMAT_REPAIR='FORMAT_REPAIR: The previous response failed validation. Generate a fresh complete object following the original schema and user scope. No prose or Markdown; no extra keys, nulls, numeric strings or invented IDs. Use no numeric characters or percent signs in analysis, flow nodes, reason or question text; put measurements only in typed numeric fields. Check catalog sizes, unique items, array/text bounds and selected routine IDs. If setTargets are present their count must equal targetSets and their first weight/reps must equal targetWeight/targetReps. Do not invent facts, permissions or successful execution.'
 const formatRepair:Repair=code=>code==='INVALID_RESPONSE'?FORMAT_REPAIR:undefined
+/**
+ * 네이티브 ChatGPT는 한 번에 호출 하나만 받는다(진행 중이면 다른 호출을 바로 거절). 서비스를 버려도 네이티브 호출은 끝까지 가므로
+ * (답을 고쳐 다시 묻기·홈 구성 중 루틴 변경 등) 공급자마다 앞 호출이 끝나길 기다렸다가, 그때도 유효할 때(check)만 보낸다.
+ */
+const nativeQueue=new WeakMap<Provider,Promise<unknown>>()
+function nativeCall<T>(provider:Provider,check:()=>void,call:()=>Promise<T>):Promise<T>{
+ const run=(nativeQueue.get(provider)??Promise.resolve()).then(()=>{check();return call()})
+ nativeQueue.set(provider,run.catch(()=>undefined))
+ return run
+}
 function connectionOK(c:Connection):void {if(!c.supported)throw new Error('UNSUPPORTED');if(!c.connected)throw new Error('NOT_CONNECTED');if(!c.planEnabled)throw new Error('PLAN_REQUIRED');if(!c.account&&!c.registrationId)throw new Error('IDENTITY_REQUIRED')}
 /** Subscription bridge only. No execution, fixture fallback or credentials in JS. */
 export class AgentService {
@@ -69,7 +79,7 @@ export class AgentService {
   const stopped=new Promise<never>((_,reject)=>{this.rejectPending=reject;timer=setTimeout(()=>{this.epoch++;reject(new Error('TIMEOUT'))},60000)})
   const work=async()=>{
    const before=await this.provider.getChatGPTConnection();check();connectionOK(before)
-   const models=await this.provider.listChatGPTModels();check()
+   const models=await nativeCall(this.provider,check,()=>this.provider.listChatGPTModels());check()
    if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
    const current=await this.provider.getChatGPTConnection();check();connectionOK(current)
    if(current.account!==before.account||current.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -78,7 +88,7 @@ export class AgentService {
     check();this.nativePending=true
     // Cancellation cannot abort the native bridge: retain the lock until it settles.
     let raw:string
-    try {raw=await this.provider.requestChatGPT(prompt,state.model)}finally{this.nativePending=false}
+    try {raw=await nativeCall(this.provider,check,()=>this.provider.requestChatGPT(prompt,state.model))}finally{this.nativePending=false}
     check()
     const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
     if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -88,7 +98,7 @@ export class AgentService {
      note=attempt===0&&error instanceof Error?repair?.(error.message):undefined
      if(!note)throw error
     }
-    const models=await this.provider.listChatGPTModels();check()
+    const models=await nativeCall(this.provider,check,()=>this.provider.listChatGPTModels());check()
     if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
     const retryConnection=await this.provider.getChatGPTConnection();check();connectionOK(retryConnection)
     if(retryConnection.account!==before.account||retryConnection.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
