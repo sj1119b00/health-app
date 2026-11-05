@@ -29,6 +29,9 @@ final class ChatGPTProtocol {
     static String readCompleted(java.io.Reader source) throws Exception {
         java.io.BufferedReader reader = new java.io.BufferedReader(source);
         StringBuilder data = new StringBuilder();
+        // store:false 응답은 response.completed의 output이 비어 있고, 완료된 메시지는 response.output_item.done으로만 온다.
+        // 결과는 여전히 response.completed가 와야만 낸다(부분 응답은 버림).
+        JSONArray doneItems = new JSONArray();
         int total = 0;
         String line;
         while ((line = reader.readLine()) != null) {
@@ -48,15 +51,23 @@ final class ChatGPTProtocol {
                 JSONObject error = response == null ? event.optJSONObject("error") : response.optJSONObject("error");
                 throw new ChatGPTFailure(errorMessage(error == null ? event.optString("code") : error.optString("code")));
             }
+            if ("response.output_item.done".equals(type)) {
+                JSONObject item = event.optJSONObject("item");
+                if (item != null) doneItems.put(item);
+                continue;
+            }
             if ("response.completed".equals(type)) {
                 JSONObject response = event.getJSONObject("response");
                 if (!"completed".equals(response.getString("status"))) throw new ChatGPTFailure("ChatGPT did not complete the response.");
                 StringBuilder text = new StringBuilder();
                 JSONArray output = response.getJSONArray("output");
+                if (output.length() == 0) output = doneItems;
                 for (int i = 0; i < output.length(); i++) {
                     JSONObject item = output.getJSONObject(i);
                     if (!"message".equals(item.optString("type"))) continue;
-                    JSONArray content = item.getJSONArray("content");
+                    if (!"completed".equals(item.optString("status", "completed"))) continue;
+                    JSONArray content = item.optJSONArray("content");
+                    if (content == null) continue;
                     for (int j = 0; j < content.length(); j++) {
                         JSONObject part = content.getJSONObject(j);
                         if ("output_text".equals(part.optString("type"))) text.append(part.getString("text"));

@@ -548,7 +548,7 @@ button.cal-cell {
 @media (prefers-reduced-motion: reduce) {
   button:active:not(:disabled) { transform: none; }
   [role="button"]:active, .picker-item:active, .tab-item:active, .chip:active, .hchip:active { transform: none; }
-  .grit-spin { animation: none; }
+  .screen-anim .grit-spin { animation: none; }
   .set-burst { display: none; }
   .chart-line { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
   .chart-dot { opacity: 1; animation: none; }

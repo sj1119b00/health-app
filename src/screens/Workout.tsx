@@ -29,6 +29,8 @@ import ExerciseMemo from '../components/ExerciseMemo'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
 import RestTimerBar, { RestOverBanner } from '../components/RestTimerBar'
+import RoutineAddAsk, { type RoutineAddItem } from '../components/RoutineAddAsk'
+import { getDemoRoutineId } from '../lib/demo'
 import RestPermissionBanner from '../components/RestPermissionBanner'
 import {
   WorkoutTop, ExerciseTabs, ExerciseHead, ValueRow, StaticValueRow, DropEditor, ActiveSetCard,
@@ -84,6 +86,8 @@ function normalizeWork(work: WorkEntry[]): WorkEntry[] {
 
 interface FinishedSummary {
   title: string; doneSets: number; totalVolume: number; durationSec?: number
+  /** 루틴에 없던 운동을 오늘 했으면 종료 후 "루틴에도 넣을까요?"(목업 04) */
+  addAsk?: { routineId: number; routineName: string; items: RoutineAddItem[] }
   /** 이번 완료로 오른 그릿(0이면 오늘 이미 적립됨 → 연출 생략). */
   gritGain?: number
   /** 완료 직후 현재 그릿 총점. */
@@ -862,7 +866,23 @@ export default function Workout() {
     const afterSessions = await listAllSessions()
     const gritScore = gritToday(afterSessions, now)
     const gritGain = gritGainForSave(beforeSessions, afterSessions, now)
-    setFinished({ title: routineName || t('workout.finishTitleFallback'), doneSets, totalVolume, durationSec, gritGain, gritScore })
+    // 저장된 루틴으로 한 운동이고, 루틴에 없던 운동을 오늘 했으면 종료 후 한 번 묻는다(자유 운동·체험 제외)
+    let addAsk: FinishedSummary['addAsk']
+    if (routineId != null && routineId !== FREE_ROUTINE_ID && routineId !== getDemoRoutineId()) {
+      const r = await getRoutine(routineId)
+      if (r) {
+        const items = routineExercises.filter((e) => !r.exercises.some((x) => x.exerciseId === e.exerciseId)).flatMap((e): RoutineAddItem[] => {
+          const ex = exById[e.exerciseId]
+          if (!ex) return []
+          // 오늘 한 세트 중 가장 무거운 세트를 목표로(다음에 루틴으로 시작할 때 그대로 이어지게)
+          const done = entries.find((x) => x.exerciseId === e.exerciseId)?.sets.filter((x) => x.status !== 'skipped') ?? []
+          const top = done.reduce<SetRecord | null>((a, b) => (!a || b.weight > a.weight ? b : a), null)
+          return [{ exercise: { exerciseId: e.exerciseId, targetWeight: top?.weight ?? e.targetWeight, targetReps: top?.reps ?? e.targetReps, targetSets: e.targetSets, restSeconds: e.restSeconds ?? 90 }, name: ex.name, muscle: ex.muscle, bodyweight: ex.equipment === 'bodyweight' }]
+        })
+        if (items.length) addAsk = { routineId, routineName: r.name, items }
+      }
+    }
+    setFinished({ title: routineName || t('workout.finishTitleFallback'), doneSets, totalVolume, durationSec, gritGain, gritScore, addAsk })
   }
 
   // 뒤로/나가기는 진행상태를 지우지 않는다. 홈으로만 이동(나중에 이어하기).
@@ -875,6 +895,17 @@ export default function Workout() {
   if (finished) {
     // 완료 화면(캔버스 fin)이 그릿 상승 연출을 겸한다: 저장 전 점수 → 지금 점수 카운트업 + "+N GRIT" 칩.
     return (
+      <>
+      {finished.addAsk && (
+        <RoutineAddAsk routineName={finished.addAsk.routineName} items={finished.addAsk.items}
+          onSkip={() => setFinished((f) => (f ? { ...f, addAsk: undefined } : f))}
+          onAdd={async (picked) => {
+            const ask = finished.addAsk!
+            const r = await getRoutine(ask.routineId)
+            if (r) await saveRoutine({ ...r, exercises: [...r.exercises, ...picked.filter((p) => !r.exercises.some((x) => x.exerciseId === p.exerciseId))] })
+            setFinished((f) => (f ? { ...f, addAsk: undefined } : f))
+          }} />
+      )}
       <FinishCard
         title={finished.title}
         doneSets={finished.doneSets}
@@ -885,13 +916,25 @@ export default function Workout() {
         onHome={() => navigate('/')}
         onHistory={() => navigate('/history')}
       />
+      </>
     )
   }
 
   // AI 연동 시작 추천: 기본 추천을 바로 보여 주고 AI는 뒤에서(목업 04). 적용 전 동의·계정을 다시 확인한다.
   // 시트에서 직접 추가한 운동은 루틴 뒤에 붙인다(이미 담긴 운동은 건너뜀)
+  // 시트 뒤에 운동 화면 윤곽을 깐다(목업 04: 시트는 운동 화면 위에 뜬다 — 빈 회색 화면이 아니라)
+  const behind = (name: string) => (
+    <div aria-hidden="true" style={{ pointerEvents: 'none' }}>
+      <div className="topbar" style={{ marginBottom: 14 }}>
+        <span className="backbtn">‹</span>
+        <h1 style={{ margin: 0, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</h1>
+        <span className="hchip" style={{ background: 'var(--ink)', color: '#fff' }}>{t('workout.finishButton')}</span>
+      </div>
+      {[110, 200, 64].map((h, i) => <div key={i} className="hw-skel" style={{ height: h, marginBottom: 12, animation: 'none' }} />)}
+    </div>
+  )
   const withAdded = (entries: WorkEntry[], added: Exercise[]) => [...entries, ...added.filter((ex) => !entries.some((e) => e.exerciseId === ex.id)).map(entryFor)]
-  if (trainer) return <StartSuggestSheet rows={trainer.rows} context={trainer.context} exerciseName={(id) => trainer.context.catalog.find((e) => e.id === id)?.name ?? t('history.exercise.fallback')}
+  if (trainer) return <>{behind(trainer.built.name)}<StartSuggestSheet rows={trainer.rows} context={trainer.context} exerciseName={(id) => trainer.context.catalog.find((e) => e.id === id)?.name ?? t('history.exercise.fallback')}
     catalog={catalog} onCreateExercise={makeExercise}
     onApply={async ({ engine, ai, aiSelected, added }: SheetResult) => {
       let entries = applyEngine(trainer.built.entries, engine)
@@ -903,16 +946,19 @@ export default function Workout() {
       commitStart({ ...trainer.built, entries: withAdded(trainer.built.entries, added) }, trainer.bodyEnabled); setTrainer(null)
       if (goalSettings && trainer.rows.length) { const { next, ask } = onRecDecline(goalSettings); persistSettings(next); if (ask) setAskDisableRec(true) }
     }}
-    onNothing={() => { commitStart(trainer.built, trainer.bodyEnabled); setTrainer(null) }} />
+    onNothing={() => { commitStart(trainer.built, trainer.bodyEnabled); setTrainer(null) }} /></>
 
   if (pending) {
     return (
+      <>
+      {behind(pending.built.name)}
       <StartSuggestModal
         rows={pending.rows}
         routineName={pending.built.name}
         onAccept={applyPending}
         onKeep={keepOriginal}
       />
+      </>
     )
   }
 
@@ -990,7 +1036,7 @@ export default function Workout() {
           </button>
         )}
         {routines.length === 0 && pickerFor !== 'add' && (
-          <button className="ghost block" style={{ marginTop: 12, color: 'var(--accent)', fontWeight: 700 }} onClick={() => navigate('/routine/new')}>
+          <button className="ghost block" style={{ marginTop: 12, color: 'var(--accent)', fontWeight: 700 }} onClick={() => navigate('/routine/new', { state: { from: '/workout' } })}>
             {t('workout.start.createRoutineFirst')}
           </button>
         )}

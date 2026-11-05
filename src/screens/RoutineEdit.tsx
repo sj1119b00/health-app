@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, SetTarget, Equipment, Muscle } from '../types'
 import { incrementForMuscle, incrementFor } from '../types'
 import {
@@ -54,6 +54,9 @@ const emptyRoutine = (): Routine => ({ name: '', order: 0, exercises: [] })
 export default function RoutineEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
+  // 저장·취소·삭제 뒤 돌아갈 곳: 루틴 관리는 루틴 탭이 기본, 운동 시작 화면에서 만들러 왔으면 그리로
+  const location = useLocation()
+  const backTo = (location.state as { from?: string } | null)?.from === '/workout' ? '/workout' : '/routines'
   const [routine, setRoutine] = useState<Routine>(emptyRoutine())
   const [catalog, setCatalog] = useState<Exercise[]>([])
   const [defaultRest, setDefaultRest] = useState(90)
@@ -318,19 +321,20 @@ export default function RoutineEdit() {
         ? { ...re, targetSets: re.setTargets.length, targetWeight: re.setTargets[0].weight, targetReps: re.setTargets[0].reps }
         : re)
     await saveRoutine({ ...routine, order, exercises: normalized })
-    navigate('/')
+    navigate(backTo, { replace: true })
   }
 
   async function remove() {
     if (!id) return
     if (!(await appConfirm(t('routine.delete.confirm'), { confirmText: t('common.delete'), danger: true }))) return
     await deleteRoutine(Number(id))
-    navigate('/')
+    navigate(backTo, { replace: true })
   }
 
   return (
     <div>
-      <PageTop title={id ? t('routine.editTitle') : t('routine.create')} backLabel={t('common.cancel')} onBack={() => navigate('/')} />
+      <PageTop title={id ? t('routine.editTitle') : t('routine.create')} backLabel={t('common.cancel')} onBack={() => navigate(backTo, { replace: true })} />
+
 
       <div className="rdo-label m-rise">{t('routine.nameLabel')}</div>
       <input className="m-rise" placeholder={t('routine.namePlaceholder')} aria-label={t('routine.name')} data-tour="routine-name" value={routine.name}

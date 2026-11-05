@@ -22,7 +22,7 @@ export default function Recommended() {
       const name = getLang() === 'en' ? rec.routineNameEn : rec.routine.name
       const [id] = await importRoutines([{ ...rec.routine, name }])
       await appAlert(t('rec.added.title', { name }), { message: t('rec.added.msg') })
-      navigate(`/routine/${id}`)
+      navigate(`/routine/${id}`, { replace: true }) // 편집 화면에서 저장하면 루틴 목록으로 — 뒤로가기에 추천 목록이 끼지 않게
     } catch (err) {
       await appAlert(t('rec.addFailed.title'), { message: (err as Error).message })
       setBusy(false)

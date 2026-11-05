@@ -8,7 +8,7 @@ import AIFirstOffer from './AIFirstOffer'
 import AISettingsGroupRaw from './AISettingsGroup'
 import { MemoryRouter } from 'react-router-dom'
 import { loadLayout, saveLayout } from '../home/layoutStore'
-import { DEFAULT_BLUEPRINT } from '../home/blueprint'
+import { DEFAULT_BLUEPRINT, HOME_RULE } from '../home/blueprint'
 
 // 나 탭 AI 묶음은 연결 알림의 "열기"로 이동하므로 라우터 안에서 그린다
 const AISettingsGroup = (props: { provider: Provider }) => <MemoryRouter><AISettingsGroupRaw {...props} /></MemoryRouter>
@@ -110,7 +110,7 @@ describe('AISettingsGroup', () => {
     saveLayout({ items: [{ type: 'prBadge', size: 's' }], composedAt: '2026-01-01T00:00:00.000Z', hidden: ['x:'], pinned: ['y:'] })
     render(<AISettingsGroup provider={fake()} />)
     fireEvent.click(await screen.findByRole('button', { name: /홈 배치 처음으로|Reset home layout/ }))
-    await waitFor(() => expect(loadLayout()).toMatchObject({ items: DEFAULT_BLUEPRINT, hidden: [], pinned: [] }))
+    await waitFor(() => expect(loadLayout()).toMatchObject({ items: DEFAULT_BLUEPRINT, hidden: [], pinned: [], rule: HOME_RULE })) // 규칙 판이 있어야 곧바로 다시 짜지 않는다
   })
 })
 

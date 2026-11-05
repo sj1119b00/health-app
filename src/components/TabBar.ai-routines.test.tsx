@@ -13,8 +13,11 @@ it('shows the routines tab active on the routines root', () => {
   cleanup()
 })
 
-it('hides the tab bar on full-screen pages like AI routines', () => {
-  cleanup(); render(<MemoryRouter initialEntries={['/ai-routines']}><TabBar /></MemoryRouter>)
-  expect(screen.queryByRole('navigation')).toBeNull()
+// 목업 05·06: 루틴 변경·기록에서 가져오기 흐름(그리고 다른 상세 화면)은 탭바 없이 ✕/‹ 로 나간다
+it('hides the tab bar on full-screen flows', () => {
+  for (const path of ['/ai-routines', '/routines/from-history', '/routine/1']) {
+    cleanup(); render(<MemoryRouter initialEntries={[path]}><TabBar /></MemoryRouter>)
+    expect(screen.queryByRole('navigation')).toBeNull()
+  }
   cleanup()
 })

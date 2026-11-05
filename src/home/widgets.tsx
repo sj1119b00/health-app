@@ -3,9 +3,9 @@ import type { BodyMetric, Exercise, Session } from '../types'
 import { t, tn } from '../i18n'
 import { dowLabel, monthDayLabel, localeTag } from '../lib/dateFmt'
 import { fmtWeight } from '../lib/weight'
-import { WIDGETS, type BlueprintItem, type WidgetSize } from './blueprint'
+import { WIDGETS, type BlueprintItem, type DrawableWidget, type WidgetSize, type WidgetType } from './blueprint'
 import {
-  PARTS, type Part, partOf, weeks, exerciseSeries, personalBests, partTotals, exerciseSetTotals, mainExercises, bodySeries, dayHourGrid, setCount,
+  PARTS, type Part, partOf, weeks, exerciseSeries, personalBests, partTotals, exerciseSetTotals, mainExercises, bodySeries, dayHourGrid, setCount, usualDaysPerWeek,
 } from './homeData'
 import { Num, Line, VBars, Ring, Rows, WeekDots, Medal, Arrow, LineBody } from './charts'
 import { W, CH, ms } from './chartMath'
@@ -84,7 +84,8 @@ const upTone = (v: number): Sub['tone'] => (v > 0 ? 'up' : 'dim')
 
 const exId = (it: BlueprintItem, d: HomeData) => it.exerciseId ?? mainExercises(d.sessions, d.now)[0]
 /** 평소 주 횟수(지난 8주 평균, 최소 1) */
-function usualDays(d: HomeData) { const w = weeks(d.sessions, d.now, 9); return { usual: Math.max(1, Math.round(w.slice(0, 8).reduce((a, x) => a + x.days, 0) / 8)), cur: w[8] } }
+// 평소 주 N회 = 첫 운동 이후 주만 평균(main 3fa780d) — 처음 쓰는 사람이 0으로 끌려 내려가지 않게
+function usualDays(d: HomeData) { const w = weeks(d.sessions, d.now, 9); return { usual: Math.max(1, usualDaysPerWeek(d.sessions, d.now)), cur: w[8] } }
 
 /** 부위 비중 색(진한 파랑 → 연한 파랑, 마지막은 기타) */
 const RAMP = [W.deep, W.mid, W.soft, W.line]
@@ -457,4 +458,20 @@ export function weightChanges(d: HomeData): { id: number; a: number; b: number }
 /** 홈에 실제로 그릴 항목만 — 카탈로그 밖·지원하지 않는 크기·데이터 부족 위젯은 뺀다 */
 export function renderable(items: BlueprintItem[], d: HomeData): BlueprintItem[] {
   return items.filter((it) => it.type in WIDGET_DEFS && (WIDGETS[it.type] as readonly WidgetSize[]).includes(it.size) && WIDGET_DEFS[it.type].ok(it, d))
+}
+
+/**
+ * AI 홈 요청용 "지금 그릴 수 있는 위젯" — 모델이 못 그리는 카드를 골라 홈이 기본 배치로 돌아가지 않게.
+ * 운동 하나를 다루는 위젯(lineEx·beforeAfter)은 그릴 수 있는 운동 id까지, flow는 그림을 AI가 직접 쓰므로 늘 가능.
+ */
+export function drawableWidgets(d: HomeData, exerciseIds: number[]): DrawableWidget[] {
+  return (Object.keys(WIDGETS) as WidgetType[]).flatMap((type): DrawableWidget[] => {
+    const size = WIDGETS[type][0]
+    if (type === 'flow') return [{ type }]
+    if (type === 'lineEx' || type === 'beforeAfter') {
+      const ids = exerciseIds.filter((exerciseId) => WIDGET_DEFS[type].ok({ type, size, exerciseId }, d))
+      return ids.length ? [{ type, exerciseIds: ids }] : []
+    }
+    return WIDGET_DEFS[type].ok({ type, size }, d) ? [{ type }] : []
+  })
 }

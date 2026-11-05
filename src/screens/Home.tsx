@@ -46,8 +46,8 @@ function demoEndTour(): CoachStep[] {
   ]
 }
 
-const AI_CHIP: Record<Exclude<AIStatus, 'hidden'>, [ChipKind, 'rdh.ai.on' | 'rdh.ai.off' | 'rdh.ai.needLink' | 'rdh.ai.fail']> = {
-  ok: ['ok', 'rdh.ai.on'], off: ['off', 'rdh.ai.off'], needLink: ['off', 'rdh.ai.needLink'], fail: ['fail', 'rdh.ai.fail'],
+const AI_CHIP: Record<Exclude<AIStatus, 'checking' | 'unsupported'>, [ChipKind, 'rdh.ai.on' | 'rdh.ai.off' | 'rdh.ai.needLink' | 'rdh.ai.fail']> = {
+  ready: ['ok', 'rdh.ai.on'], off: ['off', 'rdh.ai.off'], needLink: ['off', 'rdh.ai.needLink'], fail: ['fail', 'rdh.ai.fail'],
 }
 
 /** 다음 차례 루틴: 마지막으로 한 루틴의 다음(목록 순서대로 돌아감). 루틴 기록이 없으면 첫 루틴. */
@@ -79,7 +79,7 @@ export function BasicHome() {
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const navigate = useNavigate()
   const aiStatus = useAIStatus()
-  const aiReady = aiStatus === 'ok'
+  const aiReady = aiStatus === 'ready'
   const homeData = useHomeData()
 
   // 진행 중인 운동(체크마다 저장됨). 운동 종료/삭제 전까지 유지된다. 홈 진입(재마운트) 때 읽는다.
@@ -126,7 +126,7 @@ export function BasicHome() {
   const next = nextRoutine(routines.filter((r) => !demoRoutineIds.has(r.id)), mine)
   const since = daysSince(mine, now)
   const startSub = !next ? t('home.bigStart.sub') : since ? tn('rdh.start.nextAfter', since, { name: next.name }) : t('rdh.start.next', { name: next.name })
-  const chip = aiStatus === 'hidden' ? null : AI_CHIP[aiStatus]
+  const chip = aiStatus === 'checking' || aiStatus === 'unsupported' ? null : AI_CHIP[aiStatus]
   const basicItems = homeData.loaded === false ? [] : renderable(DEFAULT_BLUEPRINT, homeData)
 
   return (
@@ -135,7 +135,7 @@ export function BasicHome() {
       {/* 헤더: 오늘 날짜 + AI 상태(앱에서 AI를 쓸 수 있을 때만) */}
       <div className="rdh-head m-rise" style={{ '--d': '0ms' } as CSSProperties}>
         <span className="ell rdh-date">{t('rdh.date', { md: monthDayLabel(dateKey(now)), dow: dowLabel(now.getDay()) })}</span>
-        {chip && <Link to="/settings" className="rdh-ai-link m-press"><StatusChip kind={chip[0]} label={t(chip[1])} className={aiStatus === 'ok' ? 'rdh-ai-ok' : ''} /></Link>}
+        {chip && <Link to="/settings" className="rdh-ai-link m-press"><StatusChip kind={chip[0]} label={t(chip[1])} className={aiStatus === 'ready' ? 'rdh-ai-ok' : ''} /></Link>}
       </div>
 
       {/* 떠돌이 체험 기록 자동 정리 안내 */}

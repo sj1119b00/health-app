@@ -19,6 +19,7 @@ import type { RoutineFx } from '../routineChange/plan'
 import { DUR, enter, exit, measure, playFlip, pop, type Rects } from '../lib/motion'
 import '../routineChange/routine-change.css'
 import '../styles/rd-routines.css'
+import { useAIStatus } from '../home/useAIReady'
 
 /** AI 기능이 이 빌드(기기)에서 되는지 — 설정의 AI 그룹과 같은 규칙(ChatGPT 네이티브 연결 지원 여부). 웹에선 숨긴다. */
 function useAISupported(provider: Provider): boolean {
@@ -34,6 +35,8 @@ function useAISupported(provider: Provider): boolean {
 // 루틴 탭(캔버스 App.dc.html routines): 제목 + "루틴 추가"(만드는 길 다섯 개를 한 시트에) + AI 배너 + 루틴 카드(누르면 편집, ▶는 바로 시작).
 export default function Routines({ provider = nativeProvider }: { provider?: Provider }) {
   const navigate = useNavigate()
+  // AI를 못 쓰는 환경(웹 등)에선 "루틴 변경"이 갈 곳 없는 화면이 되므로 버튼을 숨긴다
+  const aiStatus = useAIStatus()
   const routinesQ = useLiveQuery(listRoutines, [])
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const loaded = routinesQ !== undefined
@@ -119,6 +122,14 @@ export default function Routines({ provider = nativeProvider }: { provider?: Pro
           <span className="rdo-ai nw" aria-hidden>AI</span>
           <span className="rdo-banner-t"><b className="ell">{t('rdo.banner.title')}</b><span className="ell">{t('rdo.banner.sub')}</span></span>
           <span className="m-nudge rdo-banner-go"><ChevIcon size={18} w={2.6} /></span>
+        </button>
+      )}
+
+      {/* 목업 05-0: 루틴 변경은 사진 가져오기 아래, 강조 테두리 + ⇄ */}
+      {aiStatus !== 'unsupported' && (
+        <button className="block" style={{ marginTop: -10, marginBottom: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#fff', border: '1.5px solid var(--accent)', color: 'var(--ink)', fontWeight: 800 }}
+          onClick={() => navigate('/ai-routines')}>
+          <span aria-hidden="true" style={{ color: 'var(--accent)' }}>⇄</span>{t('rc.title')}
         </button>
       )}
 

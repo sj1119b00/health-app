@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, listRoutinesIncludingArchived, listAllSessions, listExercises, getSettings, saveRoutine } from '../repo'
 import type { Routine, Session } from '../types'
+import { RefreshIcon } from '../components/icons'
 import { t } from '../i18n'
 import { exName } from '../data/exerciseNamesEn'
 import { dowLabel, monthTitle } from '../lib/dateFmt'
@@ -63,6 +64,8 @@ export default function FromHistory() {
     return (
       <div className="rc">
         <PageTop title={`${d.getMonth() + 1}/${d.getDate()} · ${title(pick)}`} backLabel={t('common.back')} onBack={() => setPick(null)} />
+        {/* 목업 06 미리보기: 루틴 상태 · 운동 수 · 세트 · 시간 */}
+        <p className="small-muted" style={{ margin: '-4px 4px 10px' }}>{[orphan ? t('fh.orphan') : null, t('fh.summary', { n: preview.length, sets: preview.reduce((x, e) => x + e.targetSets, 0) }), pick.durationSec ? t('fh.minutes', { n: Math.max(1, Math.round(pick.durationSec / 60)) }) : null].filter(Boolean).join(' · ')}</p>
         <div className="card m-rise" style={{ padding: '4px 16px' }}>{preview.map((e, i) => (
           <div key={e.exerciseId} className="between" style={{ padding: '12px 0', borderTop: i ? '1px solid var(--border)' : 0 }}>
             <b className="ell" style={{ fontSize: 14.5 }}>{exLabel(e.exerciseId)}</b>
@@ -106,7 +109,7 @@ export default function FromHistory() {
     <div className="rc">
       <PageTop title={t('fh.title')} backLabel={t('common.back')} onBack={() => navigate('/routines')} />
       {sessions.length === 0 ? (
-        <div className="rc-empty"><h2 className="rc-title" style={{ fontSize: 19 }}>{t('fh.empty')}</h2><p className="rc-sub">{t('fh.emptySub')}</p></div>
+        <div className="rc-empty"><div aria-hidden="true" style={{ width: 44, height: 44, margin: '0 auto 12px', borderRadius: 14, background: 'var(--surface-50)', color: 'var(--slate-600)', display: 'grid', placeItems: 'center' }}><RefreshIcon size={20} /></div><h2 className="rc-title" style={{ fontSize: 19 }}>{t('fh.empty')}</h2><p className="rc-sub">{t('fh.emptySub')}</p></div>
       ) : <>
         <p className="m-rise" style={{ margin: '0 0 14px', fontSize: 14, color: 'var(--slate-600)' }}>{t('fh.sub')}</p>
         <div className="fh-chips">{chips.map(([v, label]) => <button type="button" key={String(v)} className={`chip nw${filter === v ? ' on' : ''}`} aria-pressed={filter === v} onClick={() => setFilter(v)}>{label}</button>)}</div>

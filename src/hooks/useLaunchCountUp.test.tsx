@@ -21,14 +21,14 @@ describe('useLaunchCountUp (앱 켤 때마다 그릿 숫자 굴러가기)', () =
     await waitFor(() => expect(screen.getByTestId('n').textContent).toBe('120'), { timeout: 3000 })
   })
 
-  it('끝까지 굴러간 뒤 화면 이동으로 다시 마운트되면 즉시 target을 보여준다', async () => {
+  it('replays after a completed animation and screen revisit', async () => {
     const { unmount } = render(<Probe target={50} />)
     await waitFor(() => expect(screen.getByTestId('n').textContent).toBe('50'), { timeout: 3000 })
     // 반올림 때문에 표시가 50이어도 아직 완주(p=1) 전일 수 있다 → 남은 재생 시간만큼 기다린다
     await act(() => new Promise((r) => setTimeout(r, 500)))
     unmount()
     render(<Probe target={50} />)
-    expect(screen.getByTestId('n').textContent).toBe('50')
+    expect(screen.getByTestId('n').textContent).toBe('0')
   })
 
   it('StrictMode 이중 마운트에서도 숫자가 끝까지 굴러간다(k=0 멈춤 회귀 방지)', async () => {
@@ -44,6 +44,14 @@ describe('useLaunchCountUp (앱 켤 때마다 그릿 숫자 굴러가기)', () =
     setVis('hidden')
     setVis('visible')
     expect(Number(screen.getByTestId('n').textContent)).toBeLessThan(80)
+    await waitFor(() => expect(screen.getByTestId('n').textContent).toBe('80'), { timeout: 3000 })
+  })
+
+  it('late score data starts a fresh presentation count without remount', async () => {
+    const { rerender } = render(<Probe target={0} />)
+    await act(() => new Promise((r) => setTimeout(r, 1000)))
+    rerender(<Probe target={80} />)
+    expect(screen.getByTestId('n').textContent).toBe('0')
     await waitFor(() => expect(screen.getByTestId('n').textContent).toBe('80'), { timeout: 3000 })
   })
 

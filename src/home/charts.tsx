@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { dowLabel } from '../lib/dateFmt'
 import type { WidgetSize } from './blueprint'
@@ -11,7 +11,7 @@ import { useCountUpText } from './countUp'
 export function Num({ v, unit, fs, className = '' }: { v: ReactNode; unit?: string; fs: number; className?: string }) {
   return <span className={`hw-n num nw ${className}`} style={{ fontSize: fs }}>{typeof v === 'string' || typeof v === 'number' ? <CountText text={String(v)} /> : v}{unit && <span className="u">{unit}</span>}</span>
 }
-function CountText({ text }: { text: string }) { return <>{useCountUpText(text)}</> }
+function CountText({ text }: { text: string }) { const ref = useRef<HTMLSpanElement>(null); return <span ref={ref} data-motion-count>{useCountUpText(text, ref)}</span> }
 
 /** 그려지는 선(여러 줄 가능). viewBox 300×100을 카드 폭에 맞춰 늘린다 — 선 굵기는 그대로. */
 export function Line({ series, h, w, grid, lo, hi, sw = 3, fixed }: { series: { vals: number[]; color?: string; dash?: string }[]; h: number; w?: number; grid?: boolean; lo?: number; hi?: number; sw?: number; fixed?: boolean }) {

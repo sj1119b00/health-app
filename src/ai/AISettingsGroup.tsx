@@ -9,7 +9,7 @@ import { coachError, connectionReason } from './copy'
 import AIConsentSheet from './AIConsentSheet'
 import { AI_ERROR_EVENT, loadAIError } from './lastError'
 import { shortMonthDay } from '../lib/dateFmt'
-import { DEFAULT_BLUEPRINT } from '../home/blueprint'
+import { defaultLayout } from '../home/blueprint'
 import { saveLayout } from '../home/layoutStore'
 import { appConfirm } from '../lib/dialog'
 import { StatusChip, Switch, type ChipKind } from '../components/rd/ui'
@@ -62,6 +62,13 @@ export default function AISettingsGroup({ provider = nativeProvider, heading, ch
     return () => clearInterval(id)
   }, [run])
   useEffect(() => () => { clearTimeout(toastTimer.current); attempt.current++ }, [])
+  // 루틴 변경의 "AI 연결하기"로 들어오면(라우터 state.focus='ai') 연결 카드까지 내려 준다(main #12)
+  const cardRef = useRef<HTMLElement>(null)
+  const supported = !!conn?.supported
+  useEffect(() => {
+    const focus = (window.history.state as { usr?: { focus?: string } } | null)?.usr?.focus
+    if (supported && focus === 'ai') cardRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [supported])
 
   if (!conn?.supported) return heading || children ? <>{heading && <div className="me-head">{heading}</div>}{children}</> : null
   const linked = conn.connected && conn.planEnabled
@@ -131,7 +138,7 @@ export default function AISettingsGroup({ provider = nativeProvider, heading, ch
   }
   async function resetLayout() {
     if (!(await appConfirm(t('aiSet.resetQ'), { message: t('aiSet.resetMsg'), confirmText: t('aiSet.resetCta') }))) return
-    saveLayout({ items: DEFAULT_BLUEPRINT, composedAt: new Date().toISOString(), hidden: [], pinned: [] })
+    saveLayout(defaultLayout(new Date()))
   }
   function toggleAI(on: boolean) {
     if (!on) { disableAI(); setConsent(false); setFailMsg(null) } else openSheet('connect')
@@ -152,7 +159,7 @@ export default function AISettingsGroup({ provider = nativeProvider, heading, ch
     <>
       <div className="me-head">{heading}<StatusChip kind={CHIP[phase]} label={chipLabel} /></div>
 
-      <section className="aic-card m-rise" style={{ '--d': '50ms' } as CSSProperties} aria-label={t('aiSet.link')}>
+      <section ref={cardRef} className="aic-card m-rise" style={{ '--d': '50ms', scrollMarginTop: 12 } as CSSProperties} aria-label={t('aiSet.link')}>
         <div className="aic-top">
           <span className="aic-logo nw" aria-hidden>AI</span>
           <div className="aic-name">

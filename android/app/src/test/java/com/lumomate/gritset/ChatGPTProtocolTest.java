@@ -41,6 +41,10 @@ public final class ChatGPTProtocolTest {
         String empty = "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]}}\n\n";
         try { ChatGPTProtocol.readCompleted(new StringReader(empty)); throw new AssertionError(); }
         catch (IOException error) { ChatGPTSecurityTest.check(error.getMessage().contains("output items=0"), "empty completed diagnostic contains counts, not response contents"); }
+        // 실제 서버 형식(store:false): completed.output은 비고 글은 output_item.done에만 온다 (통합 QA 2026-11-04)
+        String item = "data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"{\\\"ok\\\":true}\"}]}}\n\n";
+        ChatGPTSecurityTest.check(ChatGPTProtocol.readCompleted(new StringReader(delta + item + empty)).equals("{\"ok\":true}"), "store:false completed uses output_item.done");
+        ChatGPTSecurityTest.rejects(() -> ChatGPTProtocol.readCompleted(new StringReader(delta + item))); // completed 없이는 여전히 거부
         JSONArray models = ChatGPTProtocol.models(new JSONObject("{\"models\":[{\"slug\":\"a\",\"display_name\":\"A\",\"visibility\":\"list\"},{\"slug\":\"hidden\",\"display_name\":\"H\",\"visibility\":\"hidden\"}]}"));
         ChatGPTSecurityTest.check(models.length() == 1 && models.getJSONObject(0).getString("displayName").equals("A"), "visible catalog only");
         System.out.println("PASS: completed-only SSE, EOF/DONE/failure/incomplete/error rejection, usage errors, model filtering");

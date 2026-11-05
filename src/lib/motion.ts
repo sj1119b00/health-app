@@ -1,6 +1,6 @@
 /**
  * AI 개인화 모션(목업 docs/design/ai/08-motion.html · assets/motion.js 포팅). Web Animations API, 의존성 없음.
- * - 상태 변화가 있을 때만 움직인다. 평소 화면을 열 때는 움직이지 않는다.
+ * - 화면·영역이 보일 때 등장 모션을 재생한다. 삭제·성공 피드백은 실제 상태 변화에만 재생한다.
  * - 같은 카드는 사라졌다 생기지 않고 새 자리로 이동(FLIP). transform·opacity만 쓰고 끝나면 아무것도 움직이지 않는다.
  * - 나타남은 위에서 살짝 내려앉기, 사라짐은 나타남보다 빠르게.
  * - prefers-reduced-motion: 이동·확대 없이 짧은 페이드만.
@@ -34,6 +34,91 @@ export function pop(el: Element | null | undefined, { delay = 0 } = {}): Promise
   if (!can(el)) return Promise.resolve()
   if (reducedMotion()) return finished(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay, fill: 'backwards' }))
   return finished(el.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: DUR.pop, delay, easing: EASE.pop, fill: 'backwards' }))
+}
+
+// Explicit presentation-only allowlist: never replay toast, deletion, set burst,
+// fresh-layout stamp, celebration or live progress as if a new event happened.
+export const VISIBLE_MOTION = '.hw-card, .hw-draw, .chart-line, .chart-dot, .chart-bar, .chart-label, .sheet, .ss-tabs, .ss-row.arrive, .grit-spin, [data-motion-count], [data-motion-enter]'
+export const MOTION_VISIBLE = 'gritset:motion-visible'
+const GLOBAL_OVERLAY_CHANGED = 'gritset:motion-overlay'
+let globalOverlay: Element | null = null
+/** The single global dialog lives outside the route viewport. */
+export function setGlobalMotionOverlay(el: Element | null): void {
+  globalOverlay = el
+  document.dispatchEvent(new Event(GLOBAL_OVERLAY_CHANGED))
+}
+
+/** Observe late content as well as retained/hidden regions; no component remounts. */
+export function observeVisibleMotion(root: Element): () => void {
+  const seen = new Map<Element, boolean>()
+  const entering = new Map<Element, number>()
+  let disposed = false
+  const track = (el: Element, completion: Promise<unknown>) => {
+    entering.set(el, (entering.get(el) ?? 0) + 1)
+    const settled = () => {
+      const remaining = (entering.get(el) ?? 1) - 1
+      if (remaining) { entering.set(el, remaining); return }
+      entering.delete(el)
+      // Re-observation delivers actual geometry after ALL entrance transforms end.
+      // Keep seen=true until that sample so a temporary transform cannot loop.
+      if (!disposed && seen.has(el) && root.contains(el)) {
+        observer?.unobserve(el)
+        observer?.observe(el)
+      }
+    }
+    void completion.then(settled, settled)
+  }
+  let overlay: Element | null = null
+  const replay = (el: Element) => {
+    if (overlay && !overlay.contains(el)) return
+    if (el.closest('[data-ghost], [aria-hidden="true"]:not(svg), .rc-toast, .grit-celebrate')) return
+    el.dispatchEvent(new Event(MOTION_VISIBLE))
+    if (el.matches('.hw-card, [data-motion-enter]')) {
+      track(el, enter(el, { delay: staggerDelay([...root.querySelectorAll('.hw-card, [data-motion-enter]')].indexOf(el)) }))
+    }
+    // Recreate finished non-filling CSS animations (sheets/tab rows included).
+    if (!reducedMotion() && el instanceof HTMLElement && getComputedStyle(el).animationName && getComputedStyle(el).animationName !== 'none') {
+      const old = el.style.animation
+      el.style.animation = 'none'; void el.offsetWidth; el.style.animation = old
+    }
+    if (!reducedMotion()) el.getAnimations?.().forEach((animation) => {
+      // Only CSS animations belonging to this element, not FLIP/exit WAAPI.
+      if ('animationName' in animation) {
+        animation.currentTime = 0; animation.play()
+        if (animation.finished) {
+          track(el, animation.finished)
+        }
+      }
+    })
+  }
+  const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      // Ignore geometry changes caused by this element's own entrance.
+      if (entering.has(entry.target)) continue
+      if (entry.isIntersecting && !seen.get(entry.target)) replay(entry.target)
+      seen.set(entry.target, entry.isIntersecting)
+    }
+  }) : null
+  const scan = () => {
+    const nextOverlay = globalOverlay ?? [...root.querySelectorAll('.sheet-backdrop')].at(-1) ?? null
+    const uncovered = overlay !== null && overlay !== nextOverlay
+    overlay = nextOverlay
+    if (uncovered) seen.forEach((visible, el) => { if (visible && root.contains(el)) replay(el) })
+    for (const el of seen.keys()) if (!root.contains(el)) { observer?.unobserve(el); seen.delete(el) }
+    root.querySelectorAll(VISIBLE_MOTION).forEach((el) => {
+      if (seen.has(el)) return
+      seen.set(el, false)
+      if (observer) observer.observe(el)
+      else { replay(el); seen.set(el, true) }
+    })
+  }
+  const mutations = new MutationObserver(scan)
+  mutations.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] })
+  const resume = () => { if (document.visibilityState === 'visible') seen.forEach((visible, el) => { if (visible) replay(el) }) }
+  document.addEventListener('visibilitychange', resume)
+  document.addEventListener(GLOBAL_OVERLAY_CHANGED, scan)
+  scan()
+  return () => { disposed = true; document.removeEventListener(GLOBAL_OVERLAY_CHANGED, scan); observer?.disconnect(); mutations.disconnect(); document.removeEventListener('visibilitychange', resume); seen.clear() }
 }
 
 export type Rects = Map<string, DOMRect>

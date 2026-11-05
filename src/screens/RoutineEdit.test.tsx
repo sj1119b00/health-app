@@ -272,3 +272,36 @@ describe('RoutineEdit 검색식 운동 추가/종목 변경', () => {
     expect(re.targetWeight).toBeCloseTo(45.359237, 5) // 100lb → kg 캐논 저장(100 × 0.45359237)
   })
 })
+
+// 회귀(통합 QA 2026-11-04): 저장·취소하면 홈으로 튕기던 문제 — 루틴 탭(또는 들어온 운동 시작 화면)으로 돌아간다
+describe('돌아가는 곳', () => {
+  const mountAt = (state?: unknown) => render(
+    <MemoryRouter initialEntries={[{ pathname: '/routine/new', state }]}>
+      <Routes>
+        <Route path="/routine/new" element={<RoutineEdit />} />
+        <Route path="/routines" element={<p>at-routines</p>} />
+        <Route path="/workout" element={<p>at-workout</p>} />
+        <Route path="/" element={<p>at-home</p>} />
+      </Routes>
+      <AppDialog />
+    </MemoryRouter>,
+  )
+  it('취소 → 루틴 목록', async () => {
+    mountAt(); fireEvent.click(screen.getByText('취소'))
+    expect(await screen.findByText('at-routines')).toBeInTheDocument()
+  })
+  it('저장 → 루틴 목록', async () => {
+    mountAt()
+    fireEvent.change(screen.getByLabelText('루틴 이름'), { target: { value: 'R' } })
+    await addByName('벤치프레스')
+    fireEvent.click(screen.getByText('저장'))
+    expect(await screen.findByText('at-routines')).toBeInTheDocument()
+  })
+  it('운동 시작 화면에서 왔으면 저장 후 운동 시작 화면으로', async () => {
+    mountAt({ from: '/workout' })
+    fireEvent.change(screen.getByLabelText('루틴 이름'), { target: { value: 'R' } })
+    await addByName('벤치프레스')
+    fireEvent.click(screen.getByText('저장'))
+    expect(await screen.findByText('at-workout')).toBeInTheDocument()
+  })
+})

@@ -5,7 +5,7 @@ import Home from './Home'
 const state = vi.hoisted(() => ({ lang: false, guide: false, ai: false }))
 vi.mock('../i18n', () => ({ hasChosenLang: () => state.lang, t: (key: string) => key, tn: (key: string) => key, getLang: () => 'ko' }))
 vi.mock('../lib/tour', () => ({ isTourSeen: () => state.guide }))
-vi.mock('../home/useAIReady', () => ({ useAIReady: () => state.ai, useAIStatus: () => (state.ai ? 'ok' : 'off') }))
+vi.mock('../home/useAIReady', () => ({ useAIReady: () => state.ai, useAIStatus: () => (state.ai ? 'ready' : 'off') }))
 vi.mock('../home/HomeGrid', () => ({ AIHomeSection: () => <p>AI section</p> }))
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 function mount() { render(<MemoryRouter><Routes><Route path="/" element={<Home />} /><Route path="/language" element={<p>Choose language</p>} /><Route path="/guide" element={<p>Read guide</p>} /></Routes></MemoryRouter>) }
