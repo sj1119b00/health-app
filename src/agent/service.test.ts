@@ -3,6 +3,7 @@ import {AgentService} from './service'
 import {initialCoach,saveCoach} from '../ai/storage'
 import type {Provider} from '../ai/controller'
 import type {AgentContext} from './types'
+import type {Turn} from '../routineChange/plan'
 const context:AgentContext={date:'2026-11-03',catalog:[],routines:[],sessions:[],facts:[],consultation:[]}
 const question=JSON.stringify({kind:'question',text:'오늘 컨디션은 어떤가요?',choices:['좋아요','쉬고 싶어요']})
 function provider():Provider{return {getChatGPTConnection:vi.fn().mockResolvedValue({supported:true,connected:true,planEnabled:true,account:'a',registrationId:'r'}),connectChatGPT:vi.fn(),disconnectChatGPT:vi.fn(),listChatGPTModels:vi.fn().mockResolvedValue([{slug:'model',displayName:'Model'}]),requestChatGPT:vi.fn().mockResolvedValue(question)}}
@@ -10,7 +11,8 @@ beforeEach(()=>saveCoach({...initialCoach(),consent:true,model:'model'}))
 afterEach(()=>{vi.useRealTimers();localStorage.clear()})
 const homeReply=JSON.stringify({kind:'home',items:[{type:'numberGroup',size:'l'},{type:'tableRecent',size:'l'},{type:'weightChange',size:'m'}]})
 const planContext:AgentContext={...context,routines:[{id:1,name:'A',order:0,exercises:[]}]}
-const answers={target:'pick' as const,picked:[1],notes:[]}
+// 인터뷰에서 루틴 A(1)만 골랐다 → 범위는 A만
+const answers:Turn[]=[{q:{text:'Which routine?',multi:true,choices:[{label:'A',routineId:1},{label:'B',routineId:2}]},picked:[0],note:'',skipped:false}]
 const planReply=JSON.stringify({kind:'plan',proposals:[{operation:'keep',routineId:1,reason:'Keep the routine'}]})
 
 describe('bounded response repair',()=>{
@@ -18,7 +20,7 @@ describe('bounded response repair',()=>{
   const c=structuredClone(planContext),a=structuredClone(answers),p=provider()
   c.routines.push({id:2,name:'B',order:1,exercises:[]})
   vi.mocked(p.requestChatGPT).mockImplementationOnce(async()=>{
-   a.picked.push(2)
+   a[0].picked.push(1)
    return 'bad'
   }).mockResolvedValueOnce(JSON.stringify({kind:'plan',proposals:[{operation:'delete',routineId:2,reason:'Archive routine'}]}))
   await expect(new AgentService(p).planRoutines(c,a)).rejects.toThrow('INVALID_RESPONSE')
@@ -140,4 +142,36 @@ describe('real provider service boundary',()=>{
  expect(p.requestChatGPT).not.toHaveBeenCalled();s.dispose()
  })
  it('times out hung inference',async()=>{vi.useFakeTimers();const p=provider();vi.mocked(p.requestChatGPT).mockImplementation(()=>new Promise(()=>{}));const s=new AgentService(p);const rejected=expect(s.analyze(context)).rejects.toThrow('TIMEOUT');await vi.advanceTimersByTimeAsync(60001);await rejected;s.dispose()})
+})
+// 요청(2026-11-05): AI 홈은 기본 카드 말고 새 카드를 2장 이상 — 못 지키면 이유를 알려 한 번만 다시 묻는다
+describe('home composition shows AI and the routine interview',()=>{
+ const rule={drawable:[{type:'numberGroup' as const},{type:'tableRecent' as const},{type:'partSets' as const},{type:'bodyMap' as const},{type:'flow' as const}],canDraw:()=>true,pinned:[],hidden:[]}
+ const home=(...types:string[])=>JSON.stringify({kind:'home',items:types.map(type=>({type,size:'m'}))})
+ it('asks once more when too few new cards, telling the model why with the same approved data',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(home('numberGroup','tableRecent','partSets')).mockResolvedValueOnce(home('numberGroup','partSets','bodyMap'))
+  expect((await new AgentService(p).composeHome(context,[],rule)).map(i=>i.type)).toEqual(['numberGroup','partSets','bodyMap'])
+  expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
+  const [first,second]=vi.mocked(p.requestChatGPT).mock.calls.map(c=>JSON.parse(c[0]))
+  expect(first.instruction).toContain('MUST_SHOW_AI');expect(first.instruction).not.toContain('NEW_CARDS_REPAIR')
+  expect(second.instruction).toContain('NEW_CARDS_REPAIR');expect(second.instruction).not.toContain('FORMAT_REPAIR');expect(second.data).toEqual(first.data)
+ })
+ it('shares the single repair with format errors: never more than two requests',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValue(home('numberGroup','tableRecent','partSets'))
+  await expect(new AgentService(p).composeHome(context,[],rule)).rejects.toThrow('TOO_FEW_NEW_CARDS');expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
+  const q=provider();vi.mocked(q.requestChatGPT).mockResolvedValueOnce('not json').mockResolvedValueOnce(home('numberGroup','tableRecent','partSets'))
+  await expect(new AgentService(q).composeHome(context,[],rule)).rejects.toThrow('TOO_FEW_NEW_CARDS');expect(q.requestChatGPT).toHaveBeenCalledTimes(2)
+  expect(JSON.parse(vi.mocked(q.requestChatGPT).mock.calls[1][0]).instruction).toContain('FORMAT_REPAIR')
+ })
+ it('routine interview: a malformed question is repaired once instead of stopping the interview',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(JSON.stringify({kind:'question',text:'주 3회 할까요?',choices:[{label:'네'},{label:'아니요'}]})).mockResolvedValueOnce(JSON.stringify({kind:'question',text:'얼마나 할까요?',choices:[{label:'주 3회'},{label:'주 4회'}]}))
+  expect(await new AgentService(p).nextRoutineQuestion(context,[])).toMatchObject({kind:'question',question:{text:'얼마나 할까요?'}})
+  expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
+  expect(JSON.parse(vi.mocked(p.requestChatGPT).mock.calls[1][0]).instruction).toContain('question text')
+ })
+ it('routine interview: one question per call, built from the answers so far',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValue(JSON.stringify({kind:'question',text:'무엇을 원해요?',choices:[{label:'근육'},{label:'힘'}]}))
+  const turns=[{q:{text:'첫 질문',multi:false,choices:[{label:'가'},{label:'나'}]},picked:[1],note:'',skipped:false}]
+  expect(await new AgentService(p).nextRoutineQuestion(context,turns)).toEqual({kind:'question',question:{text:'무엇을 원해요?',multi:false,choices:[{label:'근육'},{label:'힘'}]}})
+  expect(JSON.parse(vi.mocked(p.requestChatGPT).mock.calls[0][0]).data.interview).toEqual([{question:'첫 질문',choices:[{label:'가'},{label:'나'}],answer:['나']}])
+ })
 })

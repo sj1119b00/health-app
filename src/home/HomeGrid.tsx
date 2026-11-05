@@ -6,9 +6,9 @@ import * as nativeProvider from '../lib/chatgptNative'
 import type { Provider } from '../ai/controller'
 import { AgentService } from '../agent/service'
 import { collectAgentContext } from '../agent/facts'
-import { DEFAULT_BLUEPRINT, itemKey, mergeLayout, shouldRecompose, toggleKey, type BlueprintItem, type HomeLayout } from './blueprint'
+import { DEFAULT_BLUEPRINT, itemKey, mergeLayout, needsRuleUpgrade, shouldRecompose, toggleKey, type BlueprintItem, type ComposeRule, type HomeLayout } from './blueprint'
 import { loadLayout, saveLayout, LAYOUT_EVENT, isLayoutSeen, markLayoutSeen } from './layoutStore'
-import { WIDGET_DEFS, renderable, type HomeData } from './widgets'
+import { WIDGET_DEFS, drawableWidgets, renderable, type HomeData } from './widgets'
 import { mainExercises } from './homeData'
 import { CountUpContext } from './countUp'
 import { exit, measure, playFlip, type Rects } from '../lib/motion'
@@ -87,14 +87,21 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
 
   const lastWorkoutAt = data.sessions.reduce<string | undefined>((a, s) => (!a || s.date > a ? s.date : a), undefined)
   useEffect(() => {
-    if (tried.current || !shouldRecompose(layout, lastWorkoutAt, data.now)) return
-    tried.current = true
-    const service = new AgentService(provider)
     // 자주 하는 운동 목록은 모델이 추이 위젯 대상(exerciseId)을 고를 수 있게 넘긴다
     const main = mainExercises(data.sessions, data.now).slice(0, 12).map((id) => ({ id, name: data.exName(id) }))
+    // 기본 홈 카드·고정한 카드 말고 지금 그릴 수 있는 새 카드를 최소 2장 — 사용자가 "AI가 짰구나"를 알아보게(못 지키면 서비스가 한 번 다시 묻는다)
+    const rule: ComposeRule = {
+      drawable: drawableWidgets(data, main.map((e) => e.id)),
+      canDraw: (it) => renderable([it], data).length > 0,
+      pinned: layout?.pinned ?? [], hidden: layout?.hidden ?? [],
+    }
+    // 기록을 다 읽기 전엔 짜지 않는다 — 그릴 수 있는 위젯·자주 하는 운동을 빈 기록으로 판단하게 된다
+    if (tried.current || data.loaded === false || (!shouldRecompose(layout, lastWorkoutAt, data.now) && !needsRuleUpgrade(layout, rule))) return
+    tried.current = true
+    const service = new AgentService(provider)
     setComposing(true)
     collectAgentContext()
-      .then((ctx) => service.composeHome(ctx, main))
+      .then((ctx) => service.composeHome(ctx, main, rule))
       .then((items) => { saveLayout(mergeLayout(loadLayout(), items, new Date())); clearAIError() })
       .catch((e) => { recordAIError('home', e) /* 화면은 마지막 배치 또는 기본 배치를 그대로 — 원인은 설정 › AI에 */ })
       .finally(() => { setComposing(false); service.dispose() })

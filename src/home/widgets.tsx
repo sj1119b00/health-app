@@ -3,7 +3,7 @@ import type { BodyMetric, Exercise, Session } from '../types'
 import { t, tn, getLang } from '../i18n'
 import { dowLabel, shortMonthDay } from '../lib/dateFmt'
 import { fmtWeight } from '../lib/weight'
-import { WIDGETS, type BlueprintItem, type WidgetSize } from './blueprint'
+import { WIDGETS, type BlueprintItem, type DrawableWidget, type WidgetSize, type WidgetType } from './blueprint'
 import {
   PARTS, type Part, partOf, weeks, exerciseSeries, personalBests, partTotals, exerciseSetTotals, mainExercises, bodySeries, dayHourGrid, setCount, mondayOf, usualDaysPerWeek,
 } from './homeData'
@@ -374,4 +374,20 @@ function weightChanges(d: HomeData): { id: number; a: number; b: number }[] {
 /** 홈에 실제로 그릴 항목만 — 카탈로그 밖·지원하지 않는 크기·데이터 부족 위젯은 뺀다 */
 export function renderable(items: BlueprintItem[], d: HomeData): BlueprintItem[] {
   return items.filter((it) => it.type in WIDGET_DEFS && (WIDGETS[it.type] as readonly WidgetSize[]).includes(it.size) && WIDGET_DEFS[it.type].ok(it, d))
+}
+
+/**
+ * AI 홈 요청용 "지금 그릴 수 있는 위젯" — 모델이 못 그리는 카드를 골라 홈이 기본 배치로 돌아가지 않게.
+ * 운동 하나를 다루는 위젯(lineEx·beforeAfter)은 그릴 수 있는 운동 id까지, flow는 그림을 AI가 직접 쓰므로 늘 가능.
+ */
+export function drawableWidgets(d: HomeData, exerciseIds: number[]): DrawableWidget[] {
+  return (Object.keys(WIDGETS) as WidgetType[]).flatMap((type): DrawableWidget[] => {
+    const size = WIDGETS[type][0]
+    if (type === 'flow') return [{ type }]
+    if (type === 'lineEx' || type === 'beforeAfter') {
+      const ids = exerciseIds.filter((exerciseId) => WIDGET_DEFS[type].ok({ type, size, exerciseId }, d))
+      return ids.length ? [{ type, exerciseIds: ids }] : []
+    }
+    return WIDGET_DEFS[type].ok({ type, size }, d) ? [{ type }] : []
+  })
 }

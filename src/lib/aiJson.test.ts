@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { parseBlueprint } from '../home/blueprint'
-import { parsePlan } from '../routineChange/plan'
+import { parsePlan, parseQuestion } from '../routineChange/plan'
 import { parseAgentReply } from '../agent/model'
 import type { AgentContext } from '../agent/types'
 
 const context: AgentContext = { date: '2026-11-04', catalog: [], routines: [{ id: 1, name: 'A', order: 0, exercises: [] }], sessions: [], facts: [], consultation: [] }
 const cases = [
   { name: 'home', value: { kind: 'home', items: [{ type: 'numberGroup', size: 'l' }, { type: 'tableRecent', size: 'l' }, { type: 'weightChange', size: 'm' }] }, parse: (raw: string) => parseBlueprint(raw, new Set()) },
-  { name: 'plan', value: { kind: 'plan', proposals: [{ operation: 'keep', routineId: 1, reason: 'Keep the routine' }] }, parse: (raw: string) => parsePlan(raw, context, { target: 'all', picked: [], notes: [] }) },
+  { name: 'plan', value: { kind: 'plan', proposals: [{ operation: 'keep', routineId: 1, reason: 'Keep the routine' }] }, parse: (raw: string) => parsePlan(raw, context, {}) },
+  { name: 'question', value: { kind: 'question', text: 'Which routine?', multi: true, choices: [{ label: 'A', routineId: 1 }, { label: 'New', newRoutine: true }] }, parse: (raw: string) => parseQuestion(raw, context, 0) },
   { name: 'agent', value: { kind: 'message', text: 'Review your records' }, parse: (raw: string) => parseAgentReply(raw, context) },
 ]
 for (const { name, value, parse } of cases) describe(`${name} JSON presentation boundary`, () => {

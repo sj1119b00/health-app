@@ -98,3 +98,36 @@ it('saves a successful composition', async () => {
   await waitFor(() => expect(loadLayout()?.items.map((i) => i.type)).toEqual(['weeklyVolume', 'partSets', 'weekDots']))
   await waitFor(() => expect(document.querySelector('[data-key="weeklyVolume:"]')).not.toBeNull())
 })
+
+// 요청(2026-11-05): AI 홈은 기본 카드 말고 새 카드를 보여야 한다 — 그릴 수 있는 위젯·고정·숨김을 함께 넘긴다
+it('composes with the new-card rule: drawable widgets, pinned and hidden cards', async () => {
+  saveLayout({ ...LAYOUT, composedAt: new Date(2026, 9, 1).toISOString(), pinned: ['lineEx:1'], hidden: ['partSets:'] })
+  m.compose.mockResolvedValue([{ type: 'weeklyVolume', size: 'm' }, { type: 'bodyMap', size: 'm' }, { type: 'numberGroup', size: 'l' }]); mount()
+  await waitFor(() => expect(m.compose).toHaveBeenCalledTimes(1))
+  const rule = m.compose.mock.calls[0][2]
+  expect(rule).toMatchObject({ pinned: ['lineEx:1'], hidden: ['partSets:'] })
+  const types = rule.drawable.map((w: { type: string }) => w.type)
+  expect(types).toEqual(expect.arrayContaining(['numberGroup', 'weeklyVolume', 'bodyMap', 'flow']))
+  expect(types).not.toContain('bodyTrend') // 체중 기록이 없으면 못 그린다
+  expect(rule.drawable.find((w: { type: string }) => w.type === 'lineEx').exerciseIds).toEqual(expect.arrayContaining([1, 2]))
+  expect(rule.canDraw({ type: 'bodyTrend', size: 'm' })).toBe(false)
+  expect(rule.canDraw({ type: 'weeklyVolume', size: 'm' })).toBe(true)
+})
+
+it('waits for the records before composing', async () => {
+  const view = render(<MemoryRouter><AIHomeSection data={{ ...data, sessions: [], loaded: false }} /></MemoryRouter>)
+  await new Promise((r) => setTimeout(r, 20))
+  expect(m.compose).not.toHaveBeenCalled()
+  view.rerender(<MemoryRouter><AIHomeSection data={{ ...data, loaded: true }} /></MemoryRouter>)
+  await waitFor(() => expect(m.compose).toHaveBeenCalledTimes(1))
+})
+
+it('re-composes once, without waiting a week, when an older layout shows only basic cards', async () => {
+  saveLayout({ ...LAYOUT, items: [{ type: 'numberGroup', size: 'l' }, { type: 'tableRecent', size: 'l' }, { type: 'weekDots', size: 'm' }] })
+  m.compose.mockResolvedValue([{ type: 'numberGroup', size: 'l' }, { type: 'weeklyVolume', size: 'm' }, { type: 'bodyMap', size: 'm' }]); mount()
+  await waitFor(() => expect(loadLayout()?.items.map((i) => i.type)).toEqual(['numberGroup', 'weeklyVolume', 'bodyMap']))
+  expect(m.compose).toHaveBeenCalledTimes(1)
+  cleanup(); m.compose.mockClear(); mount() // 새 규칙으로 짠 배치는 다시 주 1회
+  await new Promise((r) => setTimeout(r, 20))
+  expect(m.compose).not.toHaveBeenCalled()
+})
