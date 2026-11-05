@@ -16,6 +16,8 @@ import type { Exercise, RoutineExercise, Session } from '../types'
 /** 질문 수: 최소 MIN개는 묻고(그 전엔 "준비 완료" 불가), MAX개를 넘기지 않는다 */
 export const MIN_QUESTIONS = 4
 export const MAX_QUESTIONS = 5
+/** 직접 입력 최대 글자 수 — 입력칸(maxLength)과 모델에 보내는 문답 기록(transcript)이 같은 값 */
+export const MAX_NOTE_CHARS = 200
 
 /** 선택지 버튼 하나. routineId = 기존 루틴을 고르는 버튼, newRoutine = "새 루틴 추가" 버튼(둘 중 하나만) */
 export interface Choice { label: string; sub?: string; routineId?: number; newRoutine?: true }
@@ -48,13 +50,13 @@ export function turnsKey(turns: Turn[]): string {
 }
 
 /** 모델에 보내는 문답 기록: 질문·버튼·고른 답(버튼 문구)·직접 입력. 건너뛴 질문은 skipped */
-export function transcript(turns: Turn[]) {
+function transcript(turns: Turn[]) {
   return turns.map((t) => ({
     question: t.q.text,
     choices: t.q.choices.map((c) => ({ label: c.label, ...(c.routineId !== undefined ? { routineId: c.routineId } : {}), ...(c.newRoutine ? { newRoutine: true } : {}) })),
     ...(t.skipped ? { skipped: true } : {
       answer: t.picked.flatMap((i) => (t.q.choices[i] ? [t.q.choices[i].label] : [])),
-      ...(t.note.trim() ? { note: t.note.trim().slice(0, 200) } : {}),
+      ...(t.note.trim() ? { note: t.note.trim().slice(0, MAX_NOTE_CHARS) } : {}),
     }),
   }))
 }

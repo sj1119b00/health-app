@@ -57,8 +57,7 @@ describe('parseQuestion', () => {
   it('accepts a declared question: text, buttons (routine / new routine / plain), multi-select', () => {
     expect(parseQuestion(raw(good), ctx, 0)).toEqual({ kind: 'question', question: { text: good.text, sub: good.sub, multi: true, choices: good.choices } })
     // multi는 생략하면 한 개 고르기
-    const single = parseQuestion(raw({ kind: 'question', text: '얼마나 바꿀까요?', choices: [{ label: '조금' }, { label: '많이' }] }), ctx, 1) // i18n-ok: 테스트 데이터
-    expect(single.kind === 'question' && single.question.multi).toBe(false)
+    expect(parseQuestion(raw({ kind: 'question', text: '얼마나 바꿀까요?', choices: [{ label: '조금' }, { label: '많이' }] }), ctx, 1)).toMatchObject({ kind: 'question', question: { multi: false } }) // i18n-ok: 테스트 데이터
   })
   it.each([
     ['digits in the question text', { ...good, text: '주 3회 할까요?' }], // i18n-ok: 테스트 데이터
@@ -184,7 +183,7 @@ describe('prompts carry real numbers', () => {
   const routines = [{ id: 1, name: 'A', order: 0, exercises: [{ exerciseId: 1, targetWeight: 70, targetReps: 8, targetSets: 2, restSeconds: 90 }] }]
   const context = { date: '2026-11-04', catalog, routines, sessions, facts: buildAgentFacts(catalog, routines, sessions, new Date('2026-11-04T00:00:00Z')), consultation: [] } as AgentContext
   it('routine plan prompt carries the interview and the scope it implies', () => {
-    const turns: Turn[] = [{ q: { text: 'Which?', multi: true, choices: [{ label: 'A', routineId: 1 }, { label: 'New', newRoutine: true }] }, picked: [0], note: '', skipped: false }]
+    const turns = [turn({ text: 'Which?', multi: true, choices: [{ label: 'A', routineId: 1 }, { label: 'New', newRoutine: true }] }, [0])]
     const data = JSON.parse(makePlanPrompt(context, turns)).data
     expect(data.scope).toEqual({ routineIds: [1] })
     expect(data.interview[0]).toMatchObject({ question: 'Which?', answer: ['A'] })

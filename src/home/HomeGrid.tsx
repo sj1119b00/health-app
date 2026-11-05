@@ -6,7 +6,7 @@ import * as nativeProvider from '../lib/chatgptNative'
 import type { Provider } from '../ai/controller'
 import { AgentService } from '../agent/service'
 import { collectAgentContext } from '../agent/facts'
-import { DEFAULT_BLUEPRINT, itemKey, mergeLayout, needsRuleUpgrade, shouldRecompose, toggleKey, type BlueprintItem, type ComposeRule, type HomeLayout } from './blueprint'
+import { DEFAULT_BLUEPRINT, MIN_HOME_CARDS, itemKey, mergeLayout, needsRuleUpgrade, shouldRecompose, toggleKey, type BlueprintItem, type ComposeRule, type HomeLayout } from './blueprint'
 import { loadLayout, saveLayout, LAYOUT_EVENT, isLayoutSeen, markLayoutSeen } from './layoutStore'
 import { WIDGET_DEFS, drawableWidgets, renderable, type HomeData } from './widgets'
 import { mainExercises } from './homeData'
@@ -38,7 +38,8 @@ export function WidgetCard({ item, data, pinned, onMenu, onOpen, menuOpen, hideH
 
 /**
  * AI 구성 홈의 카드 영역(헤더·그릿·운동 시작 아래). 고정 영역은 Home이 그대로 그린다.
- * 처음이거나 지난 구성 후 7일이 지나 운동을 끝냈으면 한 번 다시 짠다. 실패하면 이전 배치(없으면 기본 배치)를 그대로 둔다.
+ * 처음이거나 지난 구성 후 7일이 지나 운동을 끝냈으면 한 번 다시 짠다(shouldRecompose). 새 카드 규칙 전에 짠 배치가 새 카드를 못 보이면
+ * 주기를 기다리지 않고 한 번 다시 짠다(needsRuleUpgrade). 기록을 다 읽기 전엔 짜지 않고, 실패하면 이전 배치(없으면 기본 배치)를 그대로 둔다.
  */
 export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeData; provider?: Provider }) {
   const navigate = useNavigate()
@@ -89,15 +90,17 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
   useEffect(() => {
     // 자주 하는 운동 목록은 모델이 추이 위젯 대상(exerciseId)을 고를 수 있게 넘긴다
     const main = mainExercises(data.sessions, data.now).slice(0, 12).map((id) => ({ id, name: data.exName(id) }))
-    // 기본 홈 카드·고정한 카드 말고 지금 그릴 수 있는 새 카드를 최소 2장 — 사용자가 "AI가 짰구나"를 알아보게(못 지키면 서비스가 한 번 다시 묻는다)
-    const rule: ComposeRule = {
+    // 기본 홈 카드·고정한 카드 말고 지금 그릴 수 있는 새 카드를 최소 2장 — 사용자가 "AI가 짰구나"를 알아보게(못 지키면 서비스가 한 번 다시 묻는다).
+    // 그릴 수 있는 위젯 판정은 기록 전체를 훑어 비싸다 — 짤 때나 규칙 전 배치를 확인할 때만 만든다
+    const makeRule = (): ComposeRule => ({
       drawable: drawableWidgets(data, main.map((e) => e.id)),
       canDraw: (it) => renderable([it], data).length > 0,
       pinned: layout?.pinned ?? [], hidden: layout?.hidden ?? [],
-    }
+    })
     // 기록을 다 읽기 전엔 짜지 않는다 — 그릴 수 있는 위젯·자주 하는 운동을 빈 기록으로 판단하게 된다
-    if (tried.current || data.loaded === false || (!shouldRecompose(layout, lastWorkoutAt, data.now) && !needsRuleUpgrade(layout, rule))) return
+    if (tried.current || data.loaded === false || (!shouldRecompose(layout, lastWorkoutAt, data.now) && !needsRuleUpgrade(layout, makeRule))) return
     tried.current = true
+    const rule = makeRule()
     const service = new AgentService(provider)
     setComposing(true)
     collectAgentContext()
@@ -110,7 +113,7 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
   const update = (fn: (l: HomeLayout) => HomeLayout) => { const cur = loadLayout(); if (cur) saveLayout(fn(cur)) }
   const hidden = layout?.hidden ?? [], pinned = layout?.pinned ?? []
   let items = renderable((layout?.items ?? []).filter((it) => !hidden.includes(itemKey(it))), data)
-  if (items.length < 3) items = renderable(DEFAULT_BLUEPRINT, data)
+  if (items.length < MIN_HOME_CARDS) items = renderable(DEFAULT_BLUEPRINT, data)
   if (data.loaded === false) items = []
   const hiddenItems = (layout?.items ?? []).filter((it) => hidden.includes(itemKey(it)))
   const editable = !!layout

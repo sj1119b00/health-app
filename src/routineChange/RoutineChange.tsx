@@ -17,7 +17,7 @@ import { AgentService } from '../agent/service'
 import { collectAgentContext } from '../agent/facts'
 import { prepareAgentAction, executeAgentAction, cancelAgentAction } from '../agent/actions'
 import { useAIStatus } from '../home/useAIReady'
-import { MAX_QUESTIONS, addExerciseTo, swapExerciseIn, diffRoutine, revertRow, scopeOf, toAction, turnsKey, type Proposal, type Question, type RoutineFx, type Turn } from './plan'
+import { MAX_NOTE_CHARS, MAX_QUESTIONS, addExerciseTo, swapExerciseIn, diffRoutine, revertRow, scopeOf, toAction, turnsKey, type Proposal, type Question, type RoutineFx, type Turn } from './plan'
 import './routine-change.css'
 import '../home/home-widgets.css'
 
@@ -92,6 +92,31 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   useLayoutEffect(() => {
     if (outcome && navStep === 'thinking') navigate(location.pathname, { state: { rcStep: outcome }, replace: true })
   }, [outcome, navStep, navigate, location.pathname])
+  // ask가 plan을 부르므로 plan을 먼저 선언한다 — 뒤에 선언된 함수를 부르면 React Compiler 린트가 이 컴포넌트를 통째로 건너뛴다
+  async function plan(used: Turn[], replace = false) {
+    planning.current?.dispose() // 답을 고쳐 다시 받으면 앞 요청은 버린다
+    const service = new AgentService(provider)
+    planning.current = service
+    setPlanned(used)
+    // 기록 기간(첫 기록 ~ 마지막 기록)을 주 단위로
+    const times = sessions.map((s) => Date.parse(s.date)).filter(Number.isFinite)
+    setLogWeeks(times.length ? Math.max(1, Math.ceil((Math.max(...times) - Math.min(...times) + 86400000) / (7 * 86400000))) : 0)
+    setWorking(true); setOutcome(null); setStep('thinking', replace) // 다시 시도는 실패 화면 자리에서, "충분하다"는 질문 기다리던 자리에서
+    try {
+      const out = await service.planRoutines(await collectAgentContext(), used)
+      if (planning.current !== service) return
+      setProposals(out)
+      setChecked(new Set(out.map((p, i) => (p.operation === 'keep' ? -1 : i)).filter((i) => i >= 0)))
+      setOutcome('list'); clearAIError()
+    } catch (e) {
+      if (planning.current !== service) return
+      recordAIError('routines', e); setOutcome('failed')
+    } finally {
+      if (planning.current === service) { planning.current = null; setWorking(false) }
+      service.dispose()
+    }
+  }
+
   /** GPT에 다음 질문 하나를 받는다(앞 요청은 버린다 — 답을 고쳐 다시 묻는 경우). "충분하다"면 기다리던 화면에서 바로 제안으로. */
   async function ask(prior: Asked[], key: string) {
     asking.current?.service.dispose()
@@ -113,30 +138,6 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       recordAIError('routines', e); setAskFailed(key)
     } finally {
       if (asking.current?.service === service) asking.current = null
-      service.dispose()
-    }
-  }
-
-  async function plan(used: Turn[], replace = false) {
-    planning.current?.dispose() // 답을 고쳐 다시 받으면 앞 요청은 버린다
-    const service = new AgentService(provider)
-    planning.current = service
-    setPlanned(used)
-    // 기록 기간(첫 기록 ~ 마지막 기록)을 주 단위로
-    const times = sessions.map((s) => Date.parse(s.date)).filter(Number.isFinite)
-    setLogWeeks(times.length ? Math.max(1, Math.ceil((Math.max(...times) - Math.min(...times) + 86400000) / (7 * 86400000))) : 0)
-    setWorking(true); setOutcome(null); setStep('thinking', replace) // 다시 시도는 실패 화면 자리에서, "충분하다"는 질문 기다리던 자리에서
-    try {
-      const out = await service.planRoutines(await collectAgentContext(), used)
-      if (planning.current !== service) return
-      setProposals(out)
-      setChecked(new Set(out.map((p, i) => (p.operation === 'keep' ? -1 : i)).filter((i) => i >= 0)))
-      setOutcome('list'); clearAIError()
-    } catch (e) {
-      if (planning.current !== service) return
-      recordAIError('routines', e); setOutcome('failed')
-    } finally {
-      if (planning.current === service) { planning.current = null; setWorking(false) }
       service.dispose()
     }
   }
@@ -231,7 +232,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       setStep('q', false, qi + 1)
     }
     const free = freeOpen[freeKey] || cur.note
-      ? <div className="rc-free"><input aria-label={t('rc.free')} placeholder={t('rc.freePh')} value={cur.note} maxLength={200} onChange={(e) => answer({ note: e.target.value })} /><p className="hint">{t('rc.freeHint')}</p></div>
+      ? <div className="rc-free"><input aria-label={t('rc.free')} placeholder={t('rc.freePh')} value={cur.note} maxLength={MAX_NOTE_CHARS} onChange={(e) => answer({ note: e.target.value })} /><p className="hint">{t('rc.freeHint')}</p></div>
       : <button type="button" className="rc-opt free" onClick={() => setFreeOpen((v) => ({ ...v, [freeKey]: true }))}><span className="rad" /><span className="ot"><b>{t('rc.free')}</b><span>{t('rc.freePh')}</span></span></button>
     const answered = cur.picked.length > 0 || !!cur.note.trim()
     return (

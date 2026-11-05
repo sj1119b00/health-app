@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { Exercise, Session } from '../types'
-import type { HomeLayout } from './blueprint'
+import { defaultLayout, type HomeLayout } from './blueprint'
 import { AIHomeSection } from './HomeGrid'
 import { saveLayout, loadLayout } from './layoutStore'
 import type { HomeData } from './widgets'
@@ -130,4 +130,11 @@ it('re-composes once, without waiting a week, when an older layout shows only ba
   cleanup(); m.compose.mockClear(); mount() // 새 규칙으로 짠 배치는 다시 주 1회
   await new Promise((r) => setTimeout(r, 20))
   expect(m.compose).not.toHaveBeenCalled()
+})
+
+it('keeps the default cards after a reset in settings instead of re-composing right away', async () => {
+  saveLayout(defaultLayout(new Date(2026, 10, 4, 8))); mount()
+  await new Promise((r) => setTimeout(r, 20))
+  expect(m.compose).not.toHaveBeenCalled()
+  expect(document.querySelector('[data-key="numberGroup:"]')).not.toBeNull()
 })

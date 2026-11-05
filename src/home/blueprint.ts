@@ -36,6 +36,8 @@ export const DEFAULT_BLUEPRINT: BlueprintItem[] = [
   { type: 'tableRecent', size: 'l' },
   { type: 'weightChange', size: 'm' },
 ]
+/** 홈에 실제로 그려지는 카드가 이보다 적으면 기본 배치로 돌아간다(HomeGrid) — AI 배치 검증(checkComposition)도 같은 기준 */
+export const MIN_HOME_CARDS = 3
 
 export const itemKey = (i: Pick<BlueprintItem, 'type' | 'exerciseId'>) => `${i.type}:${i.exerciseId ?? ''}`
 
@@ -124,14 +126,14 @@ export function newCardTarget(rule: Pick<ComposeRule, 'drawable' | 'pinned' | 'h
 }
 
 /**
- * AI 배치가 사용자 눈에 "연동됐다"로 보이는지 확인한다. 실제로 그려지는 카드가 3장 이상이고(아니면 홈이 기본 배치로 돌아간다),
+ * AI 배치가 사용자 눈에 "연동됐다"로 보이는지 확인한다. 실제로 그려지는 카드가 MIN_HOME_CARDS장 이상이고(아니면 홈이 기본 배치로 돌아간다),
  * 그중 기본·고정·숨긴 카드가 아닌 새 카드가 newCardTarget장 이상이어야 한다. 못 미치면 TOO_FEW_NEW_CARDS.
  */
 export function checkComposition(items: BlueprintItem[], rule: ComposeRule): BlueprintItem[] {
   const shown = items.filter((it) => !rule.hidden.includes(itemKey(it)) && rule.canDraw(it))
   const cards = new Set([...shown.map(itemKey), ...rule.pinned]) // 고정 카드는 다시 짜도 그 자리에 남는다
   const fresh = new Set(shown.filter((it) => isNewCard(it, rule)).map(itemKey))
-  if (cards.size < 3 || fresh.size < newCardTarget(rule)) throw new Error('TOO_FEW_NEW_CARDS')
+  if (cards.size < MIN_HOME_CARDS || fresh.size < newCardTarget(rule)) throw new Error('TOO_FEW_NEW_CARDS')
   return items
 }
 
@@ -159,11 +161,21 @@ export function mergeLayout(prev: HomeLayout | null, next: BlueprintItem[], now:
 }
 
 /**
+ * 설정 › 홈 배치 초기화: 고정·숨김을 풀고 기본 카드로. 지금 규칙 판을 남긴다 — 사용자가 고른 기본 배치를
+ * 새 카드 규칙(needsRuleUpgrade) 때문에 곧바로 다시 짜지 않게(다음 구성은 주 1회 그대로).
+ */
+export function defaultLayout(now: Date): HomeLayout {
+  return { items: DEFAULT_BLUEPRINT, composedAt: now.toISOString(), hidden: [], pinned: [], rule: HOME_RULE }
+}
+
+/**
  * 새 카드 규칙 전에 짠 배치가 지금 새 카드를 못 보이면(기본 카드뿐 등) 주 1회를 기다리지 않고 한 번 다시 짠다 — 업데이트 직후에도 연동이 보이게.
  * 사용자가 고정한 카드도 눈에는 AI 카드라 새 카드로 센다. 규칙 뒤에 짠 배치는 사용자가 숨겨도 주기 전엔 다시 짜지 않는다.
+ * makeRule은 규칙 전 배치일 때만 부른다 — 그릴 수 있는 위젯 판정은 기록 전체를 훑어 비싸다.
  */
-export function needsRuleUpgrade(layout: HomeLayout | null, rule: ComposeRule): boolean {
+export function needsRuleUpgrade(layout: HomeLayout | null, makeRule: () => ComposeRule): boolean {
   if (!layout || layout.rule === HOME_RULE) return false
+  const rule = makeRule()
   try { checkComposition(layout.items, { ...rule, pinned: [], hidden: layout.hidden }); return false } catch { return true }
 }
 

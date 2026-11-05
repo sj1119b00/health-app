@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseBlueprint, mergeLayout, shouldRecompose, itemKey, type BlueprintItem, type HomeLayout } from './blueprint'
 
 const IDS = new Set([1, 2])
@@ -82,23 +82,33 @@ describe('새 카드 규칙(연동이 보이게)', () => {
 })
 
 // 업데이트 직후에도 연동이 보이게: 규칙 전에 짠 배치가 새 카드를 못 보이면 한 번만 다시 짠다
-import { needsRuleUpgrade, HOME_RULE } from './blueprint'
+import { needsRuleUpgrade, defaultLayout, DEFAULT_BLUEPRINT, HOME_RULE } from './blueprint'
 describe('needsRuleUpgrade', () => {
   const drawable: DrawableWidget[] = [{ type: 'numberGroup' }, { type: 'tableRecent' }, { type: 'weightChange' }, { type: 'partSets' }, { type: 'bodyMap' }, { type: 'flow' }]
   const rule: ComposeRule = { drawable, canDraw: (it) => drawable.some((w) => w.type === it.type), pinned: [], hidden: [] }
   const layout = (types: string[], extra: Partial<HomeLayout> = {}): HomeLayout => ({ items: types.map((type) => ({ type, size: 'm' }) as BlueprintItem), composedAt: '2026-11-04T00:00:00.000Z', hidden: [], pinned: [], ...extra })
   it('re-composes an old basic-only layout once', () => {
-    expect(needsRuleUpgrade(layout(['numberGroup', 'tableRecent', 'weightChange']), rule)).toBe(true)
-    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'heatGrass']), rule)).toBe(true) // 새 카드 하나는 못 그린다
+    expect(needsRuleUpgrade(layout(['numberGroup', 'tableRecent', 'weightChange']), () => rule)).toBe(true)
+    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'heatGrass']), () => rule)).toBe(true) // 새 카드 하나는 못 그린다
   })
   it('keeps old layouts that already show AI (pinned AI cards count) and every layout made under the rule', () => {
-    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap']), rule)).toBe(false)
-    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap'], { pinned: ['partSets:'] }), rule)).toBe(false)
-    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap'], { hidden: ['bodyMap:'] }), rule)).toBe(true)
-    expect(needsRuleUpgrade(layout(['numberGroup', 'tableRecent', 'weightChange'], { rule: HOME_RULE }), rule)).toBe(false) // 사용자가 숨긴 결과는 주기 전에 되돌리지 않는다
-    expect(needsRuleUpgrade(null, rule)).toBe(false)
+    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap']), () => rule)).toBe(false)
+    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap'], { pinned: ['partSets:'] }), () => rule)).toBe(false)
+    expect(needsRuleUpgrade(layout(['numberGroup', 'partSets', 'bodyMap'], { hidden: ['bodyMap:'] }), () => rule)).toBe(true)
+    expect(needsRuleUpgrade(layout(['numberGroup', 'tableRecent', 'weightChange'], { rule: HOME_RULE }), () => rule)).toBe(false) // 사용자가 숨긴 결과는 주기 전에 되돌리지 않는다
+    expect(needsRuleUpgrade(null, () => rule)).toBe(false)
+    const make = vi.fn(() => rule) // 규칙 뒤 배치·배치 없음은 그릴 수 있는 위젯을 훑지 않는다
+    needsRuleUpgrade(layout(['numberGroup'], { rule: HOME_RULE }), make); needsRuleUpgrade(null, make)
+    expect(make).not.toHaveBeenCalled()
   })
   it('marks layouts it merges with the current rule', () => {
     expect(mergeLayout(null, [{ type: 'partSets', size: 'm' }], new Date()).rule).toBe(HOME_RULE)
+  })
+  // 설정 › 홈 배치 초기화는 "기본 카드 세 개로 돌아가요" — 새 카드 규칙 때문에 곧바로 다시 짜면 안 된다
+  it('keeps a reset to the default cards until the weekly re-compose', () => {
+    const now = new Date('2026-11-05T09:00:00.000Z'), reset = defaultLayout(now)
+    expect(reset).toEqual({ items: DEFAULT_BLUEPRINT, composedAt: now.toISOString(), hidden: [], pinned: [], rule: HOME_RULE })
+    expect(needsRuleUpgrade(reset, () => rule)).toBe(false)
+    expect(shouldRecompose(reset, now.toISOString(), now)).toBe(false)
   })
 })

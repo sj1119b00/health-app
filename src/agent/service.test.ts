@@ -7,6 +7,8 @@ import type {Turn} from '../routineChange/plan'
 const context:AgentContext={date:'2026-11-03',catalog:[],routines:[],sessions:[],facts:[],consultation:[]}
 const question=JSON.stringify({kind:'question',text:'오늘 컨디션은 어떤가요?',choices:['좋아요','쉬고 싶어요']})
 function provider():Provider{return {getChatGPTConnection:vi.fn().mockResolvedValue({supported:true,connected:true,planEnabled:true,account:'a',registrationId:'r'}),connectChatGPT:vi.fn(),disconnectChatGPT:vi.fn(),listChatGPTModels:vi.fn().mockResolvedValue([{slug:'model',displayName:'Model'}]),requestChatGPT:vi.fn().mockResolvedValue(question)}}
+/** 모델에 보낸 프롬프트들(JSON) */
+const sent=(p:Provider)=>vi.mocked(p.requestChatGPT).mock.calls.map(c=>JSON.parse(c[0]))
 beforeEach(()=>saveCoach({...initialCoach(),consent:true,model:'model'}))
 afterEach(()=>{vi.useRealTimers();localStorage.clear()})
 const homeReply=JSON.stringify({kind:'home',items:[{type:'numberGroup',size:'l'},{type:'tableRecent',size:'l'},{type:'weightChange',size:'m'}]})
@@ -99,7 +101,7 @@ describe('bounded response repair',()=>{
   const result=kind==='home'?await s.composeHome(context,[]):await s.planRoutines(planContext,answers)
   expect(result).toHaveLength(kind==='home'?3:1)
   expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
-  const [first,second]=vi.mocked(p.requestChatGPT).mock.calls.map(c=>JSON.parse(c[0]))
+  const [first,second]=sent(p)
   expect(second.data).toEqual(first.data)
   expect(second.instruction).toContain(first.instruction)
   expect(second.instruction).toContain('FORMAT_REPAIR')
@@ -151,7 +153,7 @@ describe('home composition shows AI and the routine interview',()=>{
   const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(home('numberGroup','tableRecent','partSets')).mockResolvedValueOnce(home('numberGroup','partSets','bodyMap'))
   expect((await new AgentService(p).composeHome(context,[],rule)).map(i=>i.type)).toEqual(['numberGroup','partSets','bodyMap'])
   expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
-  const [first,second]=vi.mocked(p.requestChatGPT).mock.calls.map(c=>JSON.parse(c[0]))
+  const [first,second]=sent(p)
   expect(first.instruction).toContain('MUST_SHOW_AI');expect(first.instruction).not.toContain('NEW_CARDS_REPAIR')
   expect(second.instruction).toContain('NEW_CARDS_REPAIR');expect(second.instruction).not.toContain('FORMAT_REPAIR');expect(second.data).toEqual(first.data)
  })
@@ -160,18 +162,18 @@ describe('home composition shows AI and the routine interview',()=>{
   await expect(new AgentService(p).composeHome(context,[],rule)).rejects.toThrow('TOO_FEW_NEW_CARDS');expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
   const q=provider();vi.mocked(q.requestChatGPT).mockResolvedValueOnce('not json').mockResolvedValueOnce(home('numberGroup','tableRecent','partSets'))
   await expect(new AgentService(q).composeHome(context,[],rule)).rejects.toThrow('TOO_FEW_NEW_CARDS');expect(q.requestChatGPT).toHaveBeenCalledTimes(2)
-  expect(JSON.parse(vi.mocked(q.requestChatGPT).mock.calls[1][0]).instruction).toContain('FORMAT_REPAIR')
+  expect(sent(q)[1].instruction).toContain('FORMAT_REPAIR')
  })
  it('routine interview: a malformed question is repaired once instead of stopping the interview',async()=>{
   const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(JSON.stringify({kind:'question',text:'주 3회 할까요?',choices:[{label:'네'},{label:'아니요'}]})).mockResolvedValueOnce(JSON.stringify({kind:'question',text:'얼마나 할까요?',choices:[{label:'주 3회'},{label:'주 4회'}]}))
   expect(await new AgentService(p).nextRoutineQuestion(context,[])).toMatchObject({kind:'question',question:{text:'얼마나 할까요?'}})
   expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
-  expect(JSON.parse(vi.mocked(p.requestChatGPT).mock.calls[1][0]).instruction).toContain('question text')
+  expect(sent(p)[1].instruction).toContain('question text')
  })
  it('routine interview: one question per call, built from the answers so far',async()=>{
   const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValue(JSON.stringify({kind:'question',text:'무엇을 원해요?',choices:[{label:'근육'},{label:'힘'}]}))
   const turns=[{q:{text:'첫 질문',multi:false,choices:[{label:'가'},{label:'나'}]},picked:[1],note:'',skipped:false}]
   expect(await new AgentService(p).nextRoutineQuestion(context,turns)).toEqual({kind:'question',question:{text:'무엇을 원해요?',multi:false,choices:[{label:'근육'},{label:'힘'}]}})
-  expect(JSON.parse(vi.mocked(p.requestChatGPT).mock.calls[0][0]).data.interview).toEqual([{question:'첫 질문',choices:[{label:'가'},{label:'나'}],answer:['나']}])
+  expect(sent(p)[0].data.interview).toEqual([{question:'첫 질문',choices:[{label:'가'},{label:'나'}],answer:['나']}])
  })
 })
