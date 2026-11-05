@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises } from '../repo'
 import { isTourSeen } from '../lib/tour'
@@ -19,7 +19,6 @@ function renderApp(initial = '/') {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/guide" element={<Guide />} />
-        <Route path="/session/:routineId" element={<div>세션화면</div>} />
         <Route path="/workout" element={<div>운동화면</div>} />
       </Routes>
     </MemoryRouter>,
@@ -31,10 +30,15 @@ function renderGuide() {
     <MemoryRouter initialEntries={['/guide']}>
       <Routes>
         <Route path="/guide" element={<Guide />} />
-        <Route path="/session/:routineId" element={<div>세션화면</div>} />
+        <Route path="/workout" element={<WorkoutProbe />} />
       </Routes>
     </MemoryRouter>,
   )
+}
+
+function WorkoutProbe() {
+  const { search } = useLocation()
+  return <div>{`운동화면${search}`}</div>
 }
 
 const next = () => fireEvent.click(screen.getByText('다음'))
@@ -77,12 +81,14 @@ describe('사용 설명서 카루셀 진행', () => {
     expect(await screen.findByText('운동 시작')).toBeInTheDocument()
   })
 
-  it('마지막 단계의 1분 데모는 체험을 시작하고 세션으로 이동한다', async () => {
+  it('마지막 단계의 1분 체험은 실제 운동 화면의 체험 모드로 바로 가고, 아무것도 만들지 않는다', async () => {
     renderGuide()
     next(); next(); next()
-    fireEvent.click(screen.getByText('또는 1분 데모로 먼저 해보기'))
-    expect(await screen.findByText('세션화면')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('또는 1분 체험으로 먼저 해보기'))
+    expect(await screen.findByText('운동화면?trial=1')).toBeInTheDocument()
     expect(isTourSeen('app-guide')).toBe(true)
+    expect(await db.routines.count()).toBe(0)
+    expect(await db.sessions.count()).toBe(0)
   })
 
   it('초기 설정(4단계)에서 무게 추천을 끄면 저장된다', async () => {

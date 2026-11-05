@@ -4,10 +4,10 @@ import { t, tn } from '../i18n'
 import { shortMonthDay } from '../lib/dateFmt'
 import { fmtWeight } from '../lib/weight'
 import type { Session } from '../types'
-import { DEFAULT_BLUEPRINT, WIDGETS, itemKey, toggleKey, type BlueprintItem, type WidgetSize } from './blueprint'
+import { HOME_SIZE, WIDGETS, emptyLayout, toggleKey, typeOfKey, type BlueprintItem, type HomeLayout, type WidgetSize } from './blueprint'
 import { loadLayout, saveLayout } from './layoutStore'
-import { WIDGET_DEFS, PERIODS, spanWeeks, bodyIn, partName, type HomeData, type Period } from './widgets'
-import { weeks, personalBests, exerciseSetTotals, partOf, setCount, mainExercises, PARTS, type Part } from './homeData'
+import { WIDGET_DEFS, PERIODS, spanWeeks, bodyIn, partName, exerciseOf, type HomeData, type Period } from './widgets'
+import { weeks, personalBests, exerciseSetTotals, partOf, setCount, PARTS, type Part } from './homeData'
 import { useHomeData } from './useHomeData'
 import { CountUpContext } from './countUp'
 import { SegTabs } from '../components/rd/ui'
@@ -24,7 +24,7 @@ function detailRows(it: BlueprintItem, d: HomeData): { a: ReactNode; b: ReactNod
   const recentWeeks = (n: number) => weeks(d.sessions, d.now, n).slice().reverse()
   switch (it.type) {
     case 'lineEx': case 'beforeAfter': {
-      const id = it.exerciseId ?? mainExercises(d.sessions, d.now)[0]
+      const id = exerciseOf(it, d)
       const rows = recentWeeks(spanWeeks(d)).map((w) => {
         let best: { weight: number; reps: number } | null = null
         for (const s of w.sessions) for (const e of s.entries) if (e.exerciseId === id) for (const x of e.sets) if (x.status !== 'skipped' && (!best || x.weight > best.weight)) best = x
@@ -59,7 +59,8 @@ function detailRows(it: BlueprintItem, d: HomeData): { a: ReactNode; b: ReactNod
 /**
  * 홈 카드 상세(캔버스 App.dc.html 위젯 상세) — 경로 전환(밀어 넣기)은 App의 RouteFrame이 한다.
  * 기간 탭 · 큰 숫자와 그래프 · 요약 3칸 · AI 분석(배치에 문장이 있을 때만) · 기록 표 · 홈에서 숨기기/고정.
- * 고정·숨기기는 AI 구성 홈에서 들어왔을 때만(기본 배치 카드는 고칠 배치가 없다).
+ * 고정·숨기기는 홈 카드에서 들어왔을 때만(AI 여부와 무관 — 아직 배치가 없으면 기본 순서로 새로 만든다).
+ * 주소의 키는 위젯 종류(예전 "type:exerciseId" 주소도 받는다).
  */
 export default function CardDetail() {
   const { key = '' } = useParams()
@@ -67,14 +68,15 @@ export default function CardDetail() {
   const location = useLocation()
   const base = useHomeData()
   const [layout, setLayout] = useState(() => loadLayout())
-  const item = [...(layout?.items ?? []), ...DEFAULT_BLUEPRINT].find((it) => itemKey(it) === decodeURIComponent(key))
+  const type = typeOfKey(decodeURIComponent(key))
+  const item: BlueprintItem | undefined = type ? { ...layout?.fills[type], type, size: HOME_SIZE[type] } : undefined
   const periods = item ? PERIODS[item.type] : undefined
   const [period, setPeriod] = useState<Period | undefined>(periods?.def)
   const [dir, setDir] = useState<'r' | 'l'>('r')
   const data = period ? { ...base, period } : base
   if (!item) return <div className="rdh-detail"><button type="button" className="rdh-icon-btn m-press" onClick={() => navigate('/')} aria-label={t('common.back')}><Back /></button></div>
-  const k = itemKey(item)
-  const editable = !!(location.state as { editable?: boolean } | null)?.editable && !!layout?.items.some((it) => itemKey(it) === k)
+  const k = item.type
+  const editable = !!(location.state as { editable?: boolean } | null)?.editable
   const pinned = !!layout?.pinned.includes(k)
   const sizes = WIDGETS[item.type] as readonly WidgetSize[]
   const big = { ...item, size: sizes.includes('l') ? 'l' : sizes.includes('m') ? 'm' : 's' } as typeof item
@@ -82,9 +84,9 @@ export default function CardDetail() {
   const drawable = WIDGET_DEFS[big.type].ok(big, data)
   const sum = drawable ? WIDGET_DEFS[big.type].summary?.(big, data) ?? [] : []
   const rows = drawable ? detailRows(big, data) : []
-  const save = (fn: (l: NonNullable<typeof layout>) => NonNullable<typeof layout>) => { const cur = loadLayout(); if (cur) { const next = fn(cur); saveLayout(next); setLayout(next) } }
+  const save = (fn: (l: HomeLayout) => HomeLayout) => { const next = fn(loadLayout() ?? emptyLayout()); saveLayout(next); setLayout(next) }
   const togglePin = () => save((l) => ({ ...l, pinned: toggleKey(l.pinned, k) }))
-  const hide = () => { save((l) => ({ ...l, hidden: [...l.hidden, k], pinned: l.pinned.filter((x) => x !== k) })); navigate(-1) }
+  const hide = () => { save((l) => ({ ...l, hidden: l.hidden.includes(k) ? l.hidden : [...l.hidden, k], pinned: l.pinned.filter((x) => x !== k) })); navigate(-1) }
   const sub = WIDGET_DEFS[big.type].sub?.(big, data)
   const pIdx = periods && period ? periods.options.indexOf(period) : 0
 
@@ -117,7 +119,7 @@ export default function CardDetail() {
         ))}</div>}
         {item.analysis && (
           <section className="rdh-ai m-sl-r" style={{ '--d': '260ms' } as CSSProperties} aria-label={t('hw.detail.ai')}>
-            <span className="rdh-ai-h"><span className="nw rdh-ai-tag">{t('hw.detail.ai')}</span>{layout && <span className="ell">{t('rdh.detail.aiSub', { date: shortMonthDay(layout.composedAt.slice(0, 10)) })}</span>}</span>
+            <span className="rdh-ai-h"><span className="nw rdh-ai-tag">{t('hw.detail.ai')}</span>{layout?.composedAt && <span className="ell">{t('rdh.detail.aiSub', { date: shortMonthDay(layout.composedAt.slice(0, 10)) })}</span>}</span>
             <p>{item.analysis}</p>
           </section>
         )}

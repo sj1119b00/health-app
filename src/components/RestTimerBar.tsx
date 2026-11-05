@@ -20,7 +20,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
 export default function RestTimerBar({ secondsLeft, total, lastDone, next, onAddTime, onSkip }: Props) {
   const frac = total > 0 ? Math.min(1, secondsLeft / total) : 0
   return (
-    <div className="rdw-rest" role="timer" aria-label={t('rdw.rest.aria')}>
+    <div className="rdw-rest" role="timer" data-tour="rest-bar" aria-label={t('rdw.rest.aria')}>
       <svg width="46" height="46" viewBox="0 0 66 66" aria-hidden>
         <circle cx="33" cy="33" r="28" fill="none" stroke="#eef2f7" strokeWidth="7" />
         <circle className="rdw-rest-arc" cx="33" cy="33" r="28" fill="none" stroke="#2563eb" strokeWidth="7" strokeLinecap="round"

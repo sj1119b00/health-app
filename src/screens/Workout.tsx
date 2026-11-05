@@ -16,6 +16,7 @@ import { authorizeTrainerApply, applyTrainerChanges } from '../ai/preWorkout'
 import { loadCoach } from '../ai/storage'
 
 import type { PreWorkoutContext } from '../ai/preWorkout'
+import { collectBody } from '../agent/facts'
 import { exName } from '../data/exerciseNamesEn'
 import { fmtWeight, kgToDisplay, displayToKg, unitLabel, stepInDisplay } from '../lib/weight'
 import { useRestTimer } from '../hooks/useRestTimer'
@@ -30,7 +31,8 @@ import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
 import RestTimerBar, { RestOverBanner } from '../components/RestTimerBar'
 import RoutineAddAsk, { type RoutineAddItem } from '../components/RoutineAddAsk'
-import { getDemoRoutineId } from '../lib/demo'
+import { getDemoRoutineId, endDemo, buildTrial, TRIAL_ROUTINE_ID, TRIAL_REST_SECONDS } from '../lib/demo'
+import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import RestPermissionBanner from '../components/RestPermissionBanner'
 import {
   WorkoutTop, ExerciseTabs, ExerciseHead, ValueRow, StaticValueRow, DropEditor, ActiveSetCard,
@@ -111,10 +113,53 @@ const BURST = (() => {
   })
 })()
 
+/** 저장할 기록의 완료(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수) — 완료 화면 요약용 */
+function summarize(entries: SessionEntry[]): { doneSets: number; totalVolume: number } {
+  let doneSets = 0
+  let totalVolume = 0
+  for (const en of entries) {
+    for (const s of en.sets) {
+      if (s.status === 'skipped') continue
+      doneSets += 1
+      totalVolume += setVolume(s)
+    }
+  }
+  return { doneSets, totalVolume }
+}
+
+// ── 1분 체험(?trial=1): 실제 운동 화면 그대로, 코치마크가 진짜 조작을 차례로 짚어 준다 ──
+// 안내 묶음은 그 순간이 오면 하나씩 뜬다: 처음(조립 후) → 첫 휴식 중 → 두 세트 뒤 → 다 끝냈을 때.
+const TRIAL_GROUPS = ['intro', 'rest', 'tabs', 'finish'] as const
+type TrialGroup = typeof TRIAL_GROUPS[number]
+
+function trialSteps(group: TrialGroup): CoachStep[] {
+  switch (group) {
+    case 'intro': return [
+      { title: t('rdw.trial.c.welcome.title'), body: t('rdw.trial.c.welcome.body') },
+      { target: 'set-weight', title: t('rdw.trial.c.adjust.title'), body: t('rdw.trial.c.adjust.body') },
+      { target: 'set-check', title: t('rdw.trial.c.complete.title'), body: t('rdw.trial.c.complete.body') },
+    ]
+    case 'rest': return [{ target: 'rest-bar', title: t('rdw.trial.c.rest.title'), body: t('rdw.trial.c.rest.body', { n: TRIAL_REST_SECONDS }) }]
+    case 'tabs': return [{ target: 'ex-tabs', title: t('rdw.trial.c.tabs.title'), body: t('rdw.trial.c.tabs.body') }]
+    case 'finish': return [{ target: 'finish', title: t('rdw.trial.c.finish.title'), body: t('rdw.trial.c.finish.body') }]
+  }
+}
+
+/** 체험 안내 한 묶음. 단계 배열을 고정해 매초 다시 그려져도(시계·휴식) 안내 위치를 다시 잡지 않게 한다. */
+function TrialCoach({ group, onDone }: { group: TrialGroup; onDone: () => void }) {
+  const steps = useMemo(() => trialSteps(group), [group])
+  return <CoachMarks always tourId={`trial-${group}`} steps={steps} onFinish={onDone} />
+}
+
 export default function Workout() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [ready, setReady] = useState(false)
+  // 1분 체험 모드: 메모리에서만 돈다(진행 중 운동 저장소·DB·알림 어디에도 쓰지 않음).
+  const [trial] = useState(() => searchParams.get('trial') === '1')
+  // 이미 본 체험 안내 묶음. 닫으면 그다음 순간의 묶음으로 넘어간다.
+  const [trialSeen, setTrialSeen] = useState<TrialGroup[]>([])
+  const trialDone = useMemo(() => Object.fromEntries(TRIAL_GROUPS.map((g) => [g, () => setTrialSeen((s) => (s.includes(g) ? s : [...s, g]))])) as Record<TrialGroup, () => void>, [])
 
   const [catalog, setCatalog] = useState<Exercise[]>([])
   const [routines, setRoutines] = useState<Routine[]>([])
@@ -190,11 +235,12 @@ export default function Workout() {
     setRestOver((r) => ({ id: (r?.id ?? 0) + 1 }))
   })
   // 휴식 시작(endsAt 설정) 시 네이티브 로컬 알림 예약, 끝/건너뛰기(null) 시 취소. 웹에선 no-op.
-  useRestEndNotification(timer.endsAt)
+  // 체험의 짧은 휴식은 화면 안에서만 보여 준다(시스템 알림·팝업·Live Activity 없음).
+  useRestEndNotification(trial ? null : timer.endsAt)
   // 휴식 중 카운트다운을 다른 앱 위 플로팅 팝업으로(오버레이 권한 있을 때). 웹/권한없으면 no-op·알림만.
-  useRestOverlay(timer.endsAt)
+  useRestOverlay(trial ? null : timer.endsAt)
   // iOS: 같은 endsAt를 다이나믹 아일랜드·잠금화면 Live Activity로. 안드로이드/웹에선 no-op.
-  useRestLiveActivity(timer.endsAt)
+  useRestLiveActivity(trial ? null : timer.endsAt)
 
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
@@ -249,6 +295,20 @@ export default function Workout() {
         listExercises(), listRoutines(), listAllSessions(), getSettings(),
       ])
       setCatalog(exs); setRoutines(rts); setDefaultRest(st.defaultRestSeconds)
+
+      // 1분 체험: 준비된 짧은 루틴을 메모리에만 담는다. 진행 중이던 실제 운동은 읽지도 덮어쓰지도 않는다.
+      // '지난번·최고' 칩은 체험용 가짜 어제 기록으로만 계산한다(실제 기록과 섞지 않음).
+      if (trial) {
+        void endDemo().catch(() => { /* 옛 데모 흔적 정리 실패는 조용히 무시 */ })
+        const tr = buildTrial(exs, new Date())
+        if (tr.entries.length === 0) { navigate('/', { replace: true }); return }
+        setAllSessions(tr.history)
+        setRoutineId(TRIAL_ROUTINE_ID); setRoutineName(t('rdw.trial.title')); setWork(tr.entries)
+        setStartedAt(Date.now())
+        setReady(true)
+        return
+      }
+
       setAllSessions(sessions); setGoalSettings(st)
       setBodyLog({ enabled: st.bodyLogEnabled === true, fields: st.bodyLogFields ?? ['weight', 'muscle', 'fat'] })
 
@@ -310,11 +370,12 @@ export default function Workout() {
   }
 
   // 진행 상태 저장 (세트 체크 등 work 변경 시마다 즉시 저장 → 나가도 유지)
+  // 체험은 저장하지도 지우지도 않는다 — 진행 중이던 실제 운동이 그대로 남는다.
   useEffect(() => {
-    if (!ready) return
+    if (!ready || trial) return
     if (work.length === 0 && routineId === FREE_ROUTINE_ID) { clearActiveWorkout(); return }
     saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note, startedAt: startedAt ?? undefined })
-  }, [ready, routineId, routineName, work, timer.endsAt, note, startedAt])
+  }, [ready, trial, routineId, routineName, work, timer.endsAt, note, startedAt])
 
   // 앱으로 돌아오면 남은 휴식 끝 알림 정리 (웹=서비스워커, 네이티브=로컬 알림)
   useEffect(() => {
@@ -478,7 +539,9 @@ export default function Workout() {
       : buildStartSuggestions(r, sessions, exMap, settings, now, perf)
     setCardNotes(sugg.cardNotes)
     if (loadCoach().consent && settings.suggestWeight !== false) {
-      setTrainer({ built, rows: sugg.rows, bodyEnabled: settings.bodyLogEnabled === true, context: { routine: { id: r.id, name: r.name }, entries: built.entries, catalog: Object.values(exMap).map(e => ({ id: e.id, name: exName(e.name), equipment: e.equipment })), localSuggestions: sugg.rows, recentSessions: [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12).map(s => ({ date: s.date, entries: s.entries.filter(e => r.exercises.some(re => re.exerciseId === e.exerciseId)).map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(set => set.status !== 'skipped').slice(0, 20).map(set => ({ weight: set.weight, reps: set.reps, ...(set.drops ? { drops: set.drops.map(d => ({ weight: d.weight, reps: d.reps })) } : {}) })) })) })), suggestWeight: true } })
+      const body = await collectBody().catch(() => undefined) // AI 시작 점검에 신체 정보도 함께(있을 때만)
+      if (epoch !== startEpoch.current) return
+      setTrainer({ built, rows: sugg.rows, bodyEnabled: settings.bodyLogEnabled === true, context: { routine: { id: r.id, name: r.name }, ...(body ? { body } : {}), entries: built.entries, catalog: Object.values(exMap).map(e => ({ id: e.id, name: exName(e.name), equipment: e.equipment })), localSuggestions: sugg.rows, recentSessions: [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12).map(s => ({ date: s.date, entries: s.entries.filter(e => r.exercises.some(re => re.exerciseId === e.exerciseId)).map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(set => set.status !== 'skipped').slice(0, 20).map(set => ({ weight: set.weight, reps: set.reps, ...(set.drops ? { drops: set.drops.map(d => ({ weight: d.weight, reps: d.reps })) } : {}) })) })) })), suggestWeight: true } })
       return
     }
     if (sugg.rows.length > 0) { setPending({ built, rows: sugg.rows }); return }
@@ -824,6 +887,19 @@ export default function Workout() {
         restSeconds: e.restSeconds,
       })
     }
+    // 1분 체험: 아무것도 저장하지 않고, 실제라면 오를 그릿만 메모리에서 계산해 체험 완료 화면으로.
+    if (trial) {
+      if (entries.length === 0) { navigate('/'); return }
+      const now = new Date()
+      const real = await listAllSessions()
+      const after: Session[] = [...real, { routineId: TRIAL_ROUTINE_ID, date: now.toISOString(), entries, note: '', origin: 'workout' }]
+      setFinished({
+        title: routineName, ...summarize(entries),
+        durationSec: startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined,
+        gritGain: gritGainForSave(real, after, now), gritScore: gritToday(after, now),
+      })
+      return
+    }
     if (entries.length === 0) {
       if (!(await appConfirm(t('workout.finish.emptyTitle'), { message: t('workout.finish.emptyMsg'), confirmText: t('workout.finish.emptyCta') }))) return
       clearActiveWorkout(); navigate('/'); return
@@ -854,15 +930,7 @@ export default function Workout() {
     clearActiveWorkout()
     void runAutoBackup() // 자동 백업 (fire-and-forget — 종료 연출을 기다리게 하지 않음)
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
-    let doneSets = 0
-    let totalVolume = 0
-    for (const en of entries) {
-      for (const s of en.sets) {
-        if (s.status === 'skipped') continue
-        doneSets += 1
-        totalVolume += setVolume(s)
-      }
-    }
+    const { doneSets, totalVolume } = summarize(entries)
     const afterSessions = await listAllSessions()
     const gritScore = gritToday(afterSessions, now)
     const gritGain = gritGainForSave(beforeSessions, afterSessions, now)
@@ -914,7 +982,8 @@ export default function Workout() {
         gritGain={finished.gritGain}
         gritScore={finished.gritScore}
         onHome={() => navigate('/')}
-        onHistory={() => navigate('/history')}
+        onHistory={trial ? undefined : () => navigate('/history')}
+        trial={trial}
       />
       </>
     )
@@ -1174,7 +1243,7 @@ export default function Workout() {
             ) : (
               <>
                 {fWeighted
-                  ? <ValueRow label={t('set.weightWord')} value={kgToDisplay(d.weight)} step={stepInDisplay(2.5)} decimal unit={unitLabel()}
+                  ? <ValueRow label={t('set.weightWord')} value={kgToDisplay(d.weight)} step={stepInDisplay(2.5)} decimal unit={unitLabel()} tour="set-weight"
                       ariaLabel={t('set.weightWord')} amount={weightAmount} onChange={(n) => updateDraft(focusIdx, si, displayToKg(n), d.reps)} />
                   : <StaticValueRow label={t('set.weightWord')} text={t('common.bodyweight')} />}
                 <ValueRow label={t('set.repsWord')} value={d.reps} step={1} unit={t('unit.reps')}
@@ -1205,6 +1274,16 @@ export default function Workout() {
       kind: 'idle',
       node: <PendingSetRow text={setValueText(fWeighted, d)} drop={!!d.drops && d.drops.length > 0} onSelect={() => selectSet(si)} menu={menuBtn(si, 'rdw-rowmenu')} />,
     }
+  }
+
+  // 지금 띄울 체험 안내 묶음(조립이 끝난 뒤, 하나씩 순서대로).
+  const seenTrial = (g: TrialGroup) => trialSeen.includes(g)
+  let trialCoach: TrialGroup | null = null
+  if (trial && !asm.on) {
+    if (!seenTrial('intro')) trialCoach = 'intro'
+    else if (!seenTrial('rest') && timer.running) trialCoach = 'rest'
+    else if (!seenTrial('tabs') && doneSets >= 2) trialCoach = 'tabs'
+    else if (!seenTrial('finish') && doneSets === totalSets) trialCoach = 'finish'
   }
 
   const tabItems = tabOrder.map((i) => {
@@ -1252,24 +1331,25 @@ export default function Workout() {
       )}
 
       {/* 고정 상단: 뒤로·제목·끝내기 + 시간·볼륨·남은 세트·진행 고리 / 운동 탭 카드. 가운데만 스크롤. */}
-      <WorkoutTop title={routineName || t('workout.freeTitle')} sub={tn('rdw.sub', work.length)}
-        backLabel={t('rdw.backAria')} onBack={leave}
+      <WorkoutTop title={routineName || t('workout.freeTitle')} sub={trial ? tn('rdw.trial.sub', work.length) : tn('rdw.sub', work.length)}
+        backLabel={trial ? t('rdw.trial.backAria') : t('rdw.backAria')} onBack={leave}
         menu={<button type="button" className="rdw-icon m-press" aria-label={t('workout.noteSheet.menuAria')} onClick={() => setNoteSheet(true)}>⋯</button>}
-        onFinish={() => void finish()}
+        onFinish={() => void finish()} finishTour="finish"
         clock={clock} volume={volumeText} volumeUnit={unitLabel()}
         left={totalSets - doneSets} done={doneSets} total={totalSets} asm={asm.on} />
-      <ExerciseTabs rowRef={tabsRef} items={tabItems} onPick={switchTab} onAdd={openPicker} addDisabled={catalog.length === 0} asm={asm.on} />
+      {/* 체험에선 운동 추가·교체·빼기를 숨긴다(새 운동 만들기가 DB에 쓰므로 체험 범위 밖). */}
+      <ExerciseTabs rowRef={tabsRef} items={tabItems} onPick={switchTab} onAdd={trial ? undefined : openPicker} addDisabled={catalog.length === 0} asm={asm.on} />
 
       {/* 스크롤 가운데: 이 운동 이름·칩 → 배너 → 세트(이번 → 남은 → 끝낸) → 세트 추가 */}
       <div className="rdw-body" style={{ overflowY: 'auto' }}>
-        <RestPermissionBanner />
+        {!trial && <RestPermissionBanner />}
         <ExerciseHead key={`h${exAnim.n}`} name={fName} anim={exAnim.n === 0 ? '' : exAnim.dir} asm={asm.on}
-          menu={<button type="button" className="rdw-exmenu m-press" aria-label={t('workout.exerciseMenu')} onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}>⋯</button>}
+          menu={trial ? undefined : <button type="button" className="rdw-exmenu m-press" aria-label={t('workout.exerciseMenu')} onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}>⋯</button>}
           chips={(
             <>
               <span className="rdw-chip num nw">{lastChip}</span>
               {curBest > 0 && <span className="rdw-chip best num nw">{t('rdw.bestChip', { v: fmtWeight(curBest) })}</span>}
-              {fx && <button type="button" className="rdw-chip m-press nw" onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>{t('workout.swap')}</button>}
+              {fx && !trial && <button type="button" className="rdw-chip m-press nw" onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>{t('workout.swap')}</button>}
             </>
           )} />
 
@@ -1304,6 +1384,8 @@ export default function Workout() {
           onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
       )}
       {!timer.running && restOver && <RestOverBanner key={restOver.id} next={nextText} onStart={() => setRestOver(null)} />}
+
+      {trialCoach && <TrialCoach key={trialCoach} group={trialCoach} onDone={trialDone[trialCoach]} />}
 
       {/* 운동 추가/바꾸기 픽커(오버레이) */}
       {pickerOpen && (

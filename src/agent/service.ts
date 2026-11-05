@@ -2,8 +2,8 @@ import type { Provider, Connection } from '../ai/controller'
 import { loadCoach, getCoachAccessRevision } from '../ai/storage'
 import { makeAgentPrompt, parseAgentReply } from './model'
 import type { AgentContext, AgentReply } from './types'
-import { checkComposition, parseBlueprint, type BlueprintItem, type ComposeRule } from '../home/blueprint'
-import { makeBlueprintPrompt, newCardsRepair } from '../home/composePrompt'
+import { parseBlueprint, type Blueprint, type ComposeInput } from '../home/blueprint'
+import { makeBlueprintPrompt, ORDER_REPAIR } from '../home/composePrompt'
 import { makePlanPrompt, makeQuestionPrompt, parsePlan, parseQuestion, scopeOf, type NextStep, type Proposal, type Turn } from '../routineChange/plan'
 type History={role:'user'|'assistant';text:string}[]
 /** 고칠 수 있는 검증 실패 코드면 다시 물을 때 지시문에 붙일 문장, 아니면 undefined */
@@ -32,14 +32,14 @@ export class AgentService {
   return this.run(context,[...history,{role:'user',text:text.trim()}],'chat')
  }
  /**
-  * AI 구성 홈: 위젯 설계도만 받는다(행동·메시지 불가). 검증 실패는 INVALID_RESPONSE.
-  * rule이 있으면 기본·고정 카드 말고 새 카드가 보여야 한다(사용자가 연동을 알아보게). 형식 오류든 새 카드 부족이든 같은 한 번의 재요청 안에서 고치고,
-  * 그래도 못 지키면 INVALID_RESPONSE / TOO_FEW_NEW_CARDS.
+  * AI 홈: 위젯 25종 전부의 순서와 위젯별 채움(대상 운동·흐름도·분석 문장)만 받는다(행동·메시지·카드 빼기 불가).
+  * 검증 실패(빠진·중복·모르는 키, 고를 수 없는 운동, 숫자 든 문장)는 응답 전체 거부 → 한 번만 다시 묻고, 그래도 틀리면 INVALID_RESPONSE.
+  * input이 없으면(테스트 등) 운동 선택지는 운동 목록 전체.
   */
- composeHome(context:AgentContext,mainExercises:{id:number;name:string}[],rule?:ComposeRule):Promise<BlueprintItem[]>{
+ composeHome(context:AgentContext,mainExercises:{id:number;name:string}[],input?:ComposeInput):Promise<Blueprint>{
   const ids=new Set(context.catalog.map(e=>e.id).filter((id):id is number=>typeof id==='number'))
-  const repair:Repair=code=>rule&&code==='TOO_FEW_NEW_CARDS'?newCardsRepair(rule):formatRepair(code)
-  return this.exec(()=>makeBlueprintPrompt(context,mainExercises,rule),raw=>{const items=parseBlueprint(raw,ids);return rule?checkComposition(items,rule):items},repair)
+  const repair:Repair=code=>code==='INVALID_RESPONSE'?`${FORMAT_REPAIR} ${ORDER_REPAIR}`:undefined
+  return this.exec(()=>makeBlueprintPrompt(context,mainExercises,input),raw=>parseBlueprint(raw,(type,id)=>input?!!input.exercises[type]?.includes(id):ids.has(id)),repair)
  }
  /** 루틴 변경 인터뷰: 지금까지의 문답을 보고 그 답에 이어지는 질문 하나(버튼은 선언만), 또는 충분하면 준비 완료. */
  nextRoutineQuestion(context:AgentContext,turns:Turn[]):Promise<NextStep>{

@@ -8,7 +8,7 @@ import AIFirstOffer from './AIFirstOffer'
 import AISettingsGroupRaw from './AISettingsGroup'
 import { MemoryRouter } from 'react-router-dom'
 import { loadLayout, saveLayout } from '../home/layoutStore'
-import { DEFAULT_BLUEPRINT, HOME_RULE } from '../home/blueprint'
+import { DEFAULT_ORDER, emptyLayout } from '../home/blueprint'
 
 // 나 탭 AI 묶음은 연결 알림의 "열기"로 이동하므로 라우터 안에서 그린다
 const AISettingsGroup = (props: { provider: Provider }) => <MemoryRouter><AISettingsGroupRaw {...props} /></MemoryRouter>
@@ -80,7 +80,8 @@ describe('AIFirstOffer', () => {
   it('"Turn on AI" signs in and closes', async () => {
     const p = fake()
     render(<AIFirstOffer workouts={1} blocked={false} provider={p} />)
-    expect(await screen.findByText(/체중·키·나이|weight, height or age/)).toBeInTheDocument() // 보내지 않는 것을 먼저 보여준다
+    expect(await screen.findByText(/신체 정보|body info you entered/)).toBeInTheDocument() // 보내는 것(신체 정보 포함)을 켜기 전에 보여준다
+    expect(screen.getByText(/로그인 정보|Sign-in details/)).toBeInTheDocument() // 보내지 않는 것도
     fireEvent.click(screen.getByRole('button', { name: /AI 켜기|Turn on AI/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(loadCoach().consent).toBe(true)
@@ -106,11 +107,12 @@ describe('AISettingsGroup', () => {
     fireEvent.click(screen.getByRole('switch', { name: /AI 기능|AI features/ }))
     expect(loadCoach().consent).toBe(false)
   })
-  it('reset puts the default three cards back after confirming', async () => {
-    saveLayout({ items: [{ type: 'prBadge', size: 's' }], composedAt: '2026-01-01T00:00:00.000Z', hidden: ['x:'], pinned: ['y:'] })
+  it('reset puts the default order back after confirming', async () => {
+    saveLayout({ ...emptyLayout(), order: [...DEFAULT_ORDER].reverse(), composedAt: '2026-01-01T00:00:00.000Z', hidden: ['flow'], pinned: ['tablePR'] })
     render(<AISettingsGroup provider={fake()} />)
     fireEvent.click(await screen.findByRole('button', { name: /홈 배치 처음으로|Reset home layout/ }))
-    await waitFor(() => expect(loadLayout()).toMatchObject({ items: DEFAULT_BLUEPRINT, hidden: [], pinned: [], rule: HOME_RULE })) // 규칙 판이 있어야 곧바로 다시 짜지 않는다
+    await waitFor(() => expect(loadLayout()).toMatchObject({ order: DEFAULT_ORDER, fills: {}, hidden: [], pinned: [] }))
+    expect(loadLayout()?.composedAt).not.toBeNull() // 초기화 시각이 있어야 곧바로 다시 짜지 않는다(주 1회 주기 그대로)
   })
 })
 

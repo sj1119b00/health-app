@@ -39,6 +39,9 @@
 .hw-n .u { font-size: .55em; font-weight: 700; margin-left: 2px; opacity: .7; }
 .hw-note { font-size: 12.5px; font-weight: 700; }
 .hw-note.up { color: #16a34a; } .hw-note.dim { color: #5b6878; }
+/* 기록이 모자란 카드: 카드는 그대로, 가운데 안내 한 줄(한국어 단어 단위 줄바꿈) */
+.hw-empty { align-items: center; text-align: center; word-break: keep-all; }
+.hw-empty .hw-note { line-height: 1.45; }
 .hw-note b { color: #0f172a; }
 .hw-svg { display: block; overflow: visible; }
 .hw-axis { display: flex; justify-content: space-between; font-size: 11.5px; color: #5b6878; }
@@ -168,8 +171,6 @@
   .hw-in-r, .hw-in-l, .hw-w-pop, .hw-w-fade, .hw-w-gy, .hw-w-gx { animation: hwFade .2s linear both; }
   .hw-w-draw { animation: hwFade .2s linear both; stroke-dashoffset: 0; }
   .hw-w-ring { animation: hwFade .2s linear both; }
-  .hw-stamp.new { animation: none; }
-}
   .hw-draw { animation: none; stroke-dashoffset: 0; }
   .hw-stamp.new, .hw-skel { animation: none; }
 }

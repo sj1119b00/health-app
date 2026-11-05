@@ -26,7 +26,11 @@ it('routes the routine management entry separately while retaining manual and se
 it('hides the routine change entry where AI is unsupported (web)', async () => {
  m.supported = false
  render(<MemoryRouter initialEntries={['/routines']}><App /></MemoryRouter>)
- expect(screen.getByRole('button', { name: /루틴 만들기|Create routine/ })).toBeInTheDocument()
+ expect(screen.getByRole('button', { name: /^(루틴 추가|Add routine)$/ })).toBeInTheDocument()
  await new Promise((r) => setTimeout(r, 50))
- expect(screen.queryByRole('button', { name: /^(루틴 변경|Change routines)$/ })).not.toBeInTheDocument()
+ expect(screen.queryByRole('button', { name: /AI로 루틴 다시 짜기|Rework routines with AI/ })).not.toBeInTheDocument()
+ // 루틴 추가 시트에도 AI 항목은 없고, 직접 만드는 길은 그대로
+ fireEvent.click(screen.getByRole('button', { name: /^(루틴 추가|Add routine)$/ }))
+ expect(screen.getByRole('button', { name: /직접 만들기|Build it yourself/ })).toBeInTheDocument()
+ expect(screen.queryByRole('button', { name: /AI로 만들기|Make with AI/ })).not.toBeInTheDocument()
 })

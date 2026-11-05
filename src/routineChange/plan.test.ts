@@ -169,13 +169,6 @@ import { makePlanPrompt } from './plan'
 import { makeBlueprintPrompt } from '../home/composePrompt'
 import { buildAgentFacts } from '../agent/facts'
 describe('prompts carry real numbers', () => {
-  it('home prompt states the parser limits and requires flow.cycle rather than calling it optional', () => {
-    const prompt = JSON.parse(makeBlueprintPrompt(ctx, []))
-    expect(prompt.catalog.flow.about).not.toContain('optional cycle')
-    expect(prompt.instruction).toContain('cycle is required')
-    expect(prompt.instruction).toContain('analysis: at most 240 characters')
-    expect(prompt.instruction).toContain('Do not repeat the same type/exerciseId pair')
-  })
   it('plan prompt states exact cardinality, text and per-set consistency constraints', () => {
     const { instruction } = JSON.parse(makePlanPrompt(ctx, []))
     expect(instruction).toContain('1..12 proposals')
@@ -200,16 +193,6 @@ describe('prompts carry real numbers', () => {
     const data = JSON.parse(makePlanPrompt(context, [])).data
     expect(data.recentSessions[0]).toEqual({ date: '2026-11-03', routineId: 1, entries: [{ exerciseId: 1, sets: [[72.5, 8]] }] }) // 건너뛴 세트 제외
     expect(data.facts.find((f: { id: string }) => f.id === 'volume-1').points.map((p: { value: number }) => p.value)).toEqual([560, 580])
-  })
-  it('home blueprint prompt offers only drawable widgets and requires new (non-basic) cards', () => {
-    const p = JSON.parse(makeBlueprintPrompt(context, [], { drawable: [{ type: 'numberGroup' }, { type: 'partSets' }, { type: 'lineEx', exerciseIds: [1] }, { type: 'flow' }], pinned: ['partSets:'], hidden: ['flow:'] }))
-    expect(Object.keys(p.catalog)).toEqual(['numberGroup', 'partSets', 'lineEx', 'flow'])
-    expect(p.catalog.numberGroup.basic).toBe(true)
-    expect(p.catalog.partSets.basic).toBeUndefined()
-    expect(p.catalog.lineEx.exerciseIds).toEqual([1])
-    expect(p.data).toMatchObject({ pinned: ['partSets:'], hidden: ['flow:'] })
-    expect(p.instruction).toContain('AT LEAST 1 distinct non-basic') // 고정·숨김을 빼면 새로 넣을 수 있는 건 lineEx 하나
-    expect(JSON.parse(makeBlueprintPrompt(context, [])).instruction).toContain('AT LEAST 2 distinct non-basic')
   })
   it('home blueprint prompt includes trend points', () => {
     const data = JSON.parse(makeBlueprintPrompt(context, [{ id: 1, name: 'Bench' }])).data

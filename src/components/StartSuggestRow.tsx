@@ -4,6 +4,7 @@ import { t } from '../i18n'
 /**
  * 운동 시작 전 점검 시트의 제안 한 줄(캔버스 App.dc.html sug.rows) — StartSuggestSheet(AI)·StartSuggestModal(기록만) 공용.
  * 체크 · 이름 · 꼬리표 · "이유 ›"(펼침) · 원래 값(취소선) → 바뀔 값. 들어올 때 아래에서 내려앉는다(m-land).
+ * 펼친 이유 아래 "적용할게요"(아직 안 고른 행만) = 그 행 체크(목업 04 행 상세).
  */
 export interface SuggestRowProps {
   name: string
@@ -42,7 +43,10 @@ export function SuggestRow({ name, tags, on, onToggle, checkLabel, before, after
         </>}
         <span className={`rdh-ss-after${down ? ' down' : ''}`}>{after}</span>
       </div>}
-      {whyOpen && reason && <p className="rdh-ss-reason m-in-up">{reason}</p>}
+      {whyOpen && reason && <div className="rdh-ss-reason m-in-up">
+        <p>{reason}</p>
+        {!on && onToggle && <button type="button" className="rdh-ss-why-apply m-press nw" onClick={onToggle}>{t('ss.whyApply')}</button>}
+      </div>}
     </div>
   )
 }

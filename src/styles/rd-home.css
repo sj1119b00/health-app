@@ -116,6 +116,8 @@
 .rdh-ss-box input { width: 4.2ch; min-height: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font-family: inherit; font-size: 16px; font-weight: 900; color: #2563eb; text-align: right; font-variant-numeric: tabular-nums; }
 .rdh-ss-box small { font-size: 11px; font-weight: 700; color: #5b6878; }
 .rdh-ss-reason { margin: 0 0 0 38px; font-size: 13px; line-height: 1.55; color: #334155; background: #f8fafc; border-radius: 10px; padding: 8px 10px; }
+.rdh-ss-reason p { margin: 0; }
+.rdh-ss-why-apply { margin-top: 8px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: #2563eb; box-shadow: none; color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; }
 .rdh-ss-pending { border: 1px dashed #bfd3fb; background: #f8fbff; border-radius: 16px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .rdh-ss-pending > .ell { font-size: 14px; color: #1d4ed8; font-weight: 700; }
 .rdh-ss-pending > .num { font-size: 13px; color: #475569; }

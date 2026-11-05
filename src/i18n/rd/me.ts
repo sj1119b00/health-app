@@ -2,6 +2,7 @@
 type Entry = string | { one: string; other: string }
 
 export const ko = {
+  'rdm.trialAgain': '1분 체험 다시 하기',
   // 나 탭 값 칸
   'rdm.rest.ms': '{m}분 {s}초',
   'rdm.rest.m': '{m}분',
@@ -38,6 +39,7 @@ export const ko = {
 } as const
 
 export const en: Record<keyof typeof ko, Entry> = {
+  'rdm.trialAgain': 'Try the 1-minute trial again',
   'rdm.rest.ms': '{m}m {s}s',
   'rdm.rest.m': '{m}m',
   'rdm.rest.s': '{s}s',

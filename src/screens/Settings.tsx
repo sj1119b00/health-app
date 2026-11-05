@@ -11,6 +11,7 @@ import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
 import { ALL_FIELDS, fieldLabels, toggledBodyFields } from '../lib/bodyFields'
 import { MeGroup, MeRow, MePanel } from '../components/MeRows'
+import { TRIAL_PATH } from '../lib/demo'
 import { SegTabs, Switch } from '../components/rd/ui'
 import { getLangPref, chooseLang, t, tn, type LangPref } from '../i18n'
 import { localeTag } from '../lib/dateFmt'
@@ -367,6 +368,8 @@ export default function Settings() {
             </MePanel>
           )}
           <MeRow label={t('settings.unit')} value={getUnit()} onClick={() => void changeUnit()} />
+          {/* 캔버스 나 › 앱: 1분 체험 다시 하기(실제 운동 화면의 체험 모드 — 아무것도 저장되지 않는다) */}
+          <MeRow label={t('rdm.trialAgain')} onClick={() => navigate(TRIAL_PATH)} />
           {/* 네이티브는 자산이 앱에 박혀 있어 "최신 버전 받아오기"를 할 수 없다(업데이트는 스토어로). */}
           <MeRow label={t('settings.hardRefresh.label')}
             sub={Capacitor.isNativePlatform() ? t('settings.hardRefresh.hintNative') : t('settings.hardRefresh.hintWeb')}

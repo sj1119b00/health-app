@@ -5,7 +5,6 @@ import { TabBar } from './components/TabBar'
 import AppDialog from './components/AppDialog'
 import Home from './screens/Home'
 import RoutineEdit from './screens/RoutineEdit'
-import Session from './screens/Session'
 import Workout from './screens/Workout'
 import History from './screens/History'
 import Settings from './screens/Settings'
@@ -41,7 +40,7 @@ function AnimatedRoutes() {
         <Route path="/routine/:id" element={<RoutineEdit />} />
         <Route path="/recommended" element={<Recommended />} />
         <Route path="/workout" element={<Workout />} />
-        <Route path="/session/:routineId" element={<Session />} />
+        <Route path="/session/:routineId" element={<Navigate to="/workout?trial=1" replace />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
         {/* 설정은 단일 페이지가 됐다 — 복원된 옛 URL(/settings/personal 등)은 설정으로 */}

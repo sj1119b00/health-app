@@ -83,11 +83,15 @@
 h2.rdo-q { margin: 0; font-size: 23px; line-height: 1.4; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
 .rdo-qsub { margin: 0; font-size: 14px; color: var(--slate-600); line-height: 1.55; }
 .rdo-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-.rdo-choice { width: 100%; min-height: 60px; height: auto; padding: 10px 16px; border-radius: 16px; border: 1px solid var(--border); background: #fff; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 12px; color: var(--slate-400); box-shadow: none; }
+.rdo-choice { width: 100%; min-height: 60px; height: auto; padding: 10px 16px; border-radius: 16px; border: 1px solid var(--border); background: #fff; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center; gap: 12px; color: var(--slate-400); box-shadow: none; }
 .rdo-choice.on { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
 .rdo-choice-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rdo-choice-l { font-size: 16px; font-weight: 700; color: var(--ink); }
 .rdo-choice-s { font-size: 13px; font-weight: 500; color: var(--muted); }
+/* 고름 표시: 한 개 고르기 = 동그라미, 여러 개 = 네모 */
+.rdo-mark { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--faint); background: #fff; display: flex; align-items: center; justify-content: center; color: #fff; transition: background .14s, border-color .14s; }
+.rdo-mark.sq { border-radius: 7px; }
+.rdo-mark.on { background: var(--accent); border-color: var(--accent); }
 .rdo-freebtn { min-height: 0; height: 48px; border-radius: 14px; border: 1px dashed var(--faint); background: transparent; font-size: 15px; font-weight: 700; color: var(--slate-700); box-shadow: none; }
 .rdo-free { display: flex; flex-direction: column; gap: 6px; }
 .rdo-free label { font-size: 13px; font-weight: 700; }
@@ -115,6 +119,7 @@ h2.rdo-q { margin: 0; font-size: 23px; line-height: 1.4; font-weight: 800; lette
 .rdo-slow > span { font-size: 14px; color: var(--slate-600); line-height: 1.5; }
 .rdo-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .rdo-two .rdo-btn { height: 44px; }
+.rdo-wait-meta { text-align: center; }
 .rdo-cancel { align-self: center; min-height: 0; height: 44px; padding: 0 18px; border: 0; background: transparent; color: var(--slate-600); font-size: 14px; font-weight: 700; box-shadow: none; }
 
 /* 실패 */
@@ -137,6 +142,8 @@ h2.rdo-q { margin: 0; font-size: 23px; line-height: 1.4; font-weight: 800; lette
 /* 아래 고정 버튼(탭바가 숨는 전체 화면이라 맨 아래) */
 .rdo-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-width: 480px; margin: 0 auto; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; background: var(--bg); border-top: 1px solid var(--border); }
 .rdo-foot .rdo-btn.line { padding: 0 18px; }
+.rdo-foot.one { grid-template-columns: minmax(0, 1fr); }
+.rdo-chead .rc-pill { justify-self: end; }
 
 /* ── 루틴 만들기 계열 화면(편집·추천·사진 가져오기·기록에서) 공통 ─────── */
 .rdo-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0 -2px 14px; }

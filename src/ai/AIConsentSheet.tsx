@@ -6,7 +6,8 @@ import './ai-consent.css'
 /**
  * AI 동의 시트(캔버스 AIConnect.dc.html "ChatGPT로 연결해요").
  * mode='ask' 홈 첫 안내 · 'connect' 나 탭 연결하기 · 'info' 나 › "AI에 보내는 정보"(버튼 없이 같은 내용).
- * 문구는 실제로 보내는 것(facts.ts·composePrompt·시작 추천 컨텍스트)과 맞춰야 한다 — 신체 정보는 이 세 기능에서 보내지 않는다.
+ * 문구는 실제로 보내는 것(facts.ts collectAgentContext·collectBody → 홈 구성·루틴 변경·시작 추천)과 맞춰야 한다 —
+ * 2026-11-05부터 적어 둔 신체 정보(있을 때만)도 보낸다.
  * 화면 전환 중 transform 안에서 fixed가 깨지지 않게 body로 포털한다.
  */
 export default function AIConsentSheet({ mode, busy, closing, onEnable, onClose }: { mode: 'ask' | 'connect' | 'info'; busy?: boolean; closing?: boolean; onEnable?: () => void; onClose: () => void }) {

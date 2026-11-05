@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import type { BodyMetric, Exercise, Session } from '../types'
+import { FREE_ROUTINE_ID, type BodyMetric, type Exercise, type Session } from '../types'
 import { t, tn } from '../i18n'
 import { dowLabel, monthDayLabel, localeTag } from '../lib/dateFmt'
 import { fmtWeight } from '../lib/weight'
-import { WIDGETS, type BlueprintItem, type DrawableWidget, type WidgetSize, type WidgetType } from './blueprint'
+import { EXERCISE_WIDGETS, WIDGETS, HOME_SIZE, type BlueprintItem, type ComposeInput, type ExerciseWidget, type FlowSpec, type HomeLayout, type WidgetType } from './blueprint'
 import {
   PARTS, type Part, partOf, weeks, exerciseSeries, personalBests, partTotals, exerciseSetTotals, mainExercises, bodySeries, dayHourGrid, setCount, usualDaysPerWeek,
 } from './homeData'
@@ -13,6 +13,7 @@ import { W, CH, ms } from './chartMath'
 /**
  * 위젯 카탈로그 — 겉모습은 캔버스 docs/design/redesign-2026-11/canvas/Widget.dc.html(25종 × S·M·L), 숫자는 전부 앱 기록에서.
  * 카드 겉면 = 제목 · 작은 라벨 · 숫자 · 그림까지. AI 문장은 상세보기에만(CardDetail).
+ * 홈은 25종을 늘 모두 보여 준다 — 기록이 모자라 못 그리는 위젯은 카드 안 빈 상태(WidgetCard)로.
  * 선은 그려지고(hw-w-draw) 막대는 자라고(hw-w-gy/gx) 점은 튀어나온다(hw-w-pop) — 시작 시각은 카드의 --b 기준.
  */
 export interface HomeData {
@@ -34,7 +35,7 @@ interface Def {
   title: (it: BlueprintItem, d: HomeData) => string
   /** 제목 오른쪽 작은 라벨(기간·변화) */
   sub?: (it: BlueprintItem, d: HomeData) => Sub | null
-  /** 데이터로 그릴 수 있나 — 못 그리면 홈에서 조용히 뺀다(스펙 §4.1) */
+  /** 데이터로 그릴 수 있나 — 못 그리면 카드는 그대로 두고 안에 빈 상태를 보인다 */
   ok: (it: BlueprintItem, d: HomeData) => boolean
   body: (it: BlueprintItem, d: HomeData) => ReactNode
   /** 상세 화면 요약 숫자 3칸 */
@@ -82,7 +83,30 @@ const dotDate = (iso: string) => { const x = new Date(iso); return `${String(x.g
 const todayIdx = (now: Date) => (now.getDay() + 6) % 7
 const upTone = (v: number): Sub['tone'] => (v > 0 ? 'up' : 'dim')
 
-const exId = (it: BlueprintItem, d: HomeData) => it.exerciseId ?? mainExercises(d.sessions, d.now)[0]
+/** 운동 하나를 다루는 위젯이 그릴 수 있는 최소 주 수(lineEx = 추이 4주, beforeAfter = 3개월 전 값) */
+const MIN_WEEKS: Record<ExerciseWidget, number> = { lineEx: 4, beforeAfter: 13 }
+const exerciseFits = (type: ExerciseWidget, id: number, d: HomeData) =>
+  exerciseSeries(d.sessions, id, d.now, type === 'lineEx' ? spanWeeks(d) : undefined).length >= MIN_WEEKS[type]
+/** AI가 고른 운동, 없으면 앱 기본값 = 자주 하는 운동 중 그릴 수 있는 첫 운동(없으면 가장 자주 하는 운동) */
+export const exerciseOf = (it: BlueprintItem, d: HomeData) => {
+  if (it.exerciseId !== undefined) return it.exerciseId
+  const main = mainExercises(d.sessions, d.now), type = it.type as ExerciseWidget
+  return main.find((id) => exerciseFits(type, id, d)) ?? main[0]
+}
+/**
+ * 흐름도: AI가 쓴 노드, 없으면 앱 기본값 = 최근에 번갈아 한 루틴 순서(자유 운동 제외, 두 개 이상일 때 순환).
+ * 최근 20회 중 루틴마다 마지막으로 한 순서 — 다음에 할 루틴이 맨 앞.
+ */
+export function routineFlow(d: HomeData): FlowSpec | null {
+  const recent = [...d.sessions].filter((s) => s.routineId !== FREE_ROUTINE_ID).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20)
+  const ids: number[] = []
+  for (const s of recent) if (!ids.includes(s.routineId) && ids.length < 5) ids.push(s.routineId)
+  if (ids.length < 2) return null
+  const label = (id: number) => { const n = [...d.routineName(id)]; return n.length > 10 ? `${n.slice(0, 9).join('')}…` : n.join('') }
+  return { nodes: ids.reverse().map(label), cycle: true }
+}
+const exId = exerciseOf
+const flowOf = (it: BlueprintItem, d: HomeData) => it.flow ?? routineFlow(d)
 /** 평소 주 횟수(지난 8주 평균, 최소 1) */
 // 평소 주 N회 = 첫 운동 이후 주만 평균(main 3fa780d) — 처음 쓰는 사람이 0으로 끌려 내려가지 않게
 function usualDays(d: HomeData) { const w = weeks(d.sessions, d.now, 9); return { usual: Math.max(1, usualDaysPerWeek(d.sessions, d.now)), cur: w[8] } }
@@ -136,7 +160,7 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
   },
   // ── 추이 ──
   lineEx: {
-    title: (it, d) => d.exName(exId(it, d)), ok: (it, d) => { const id = exId(it, d); return id !== undefined && exerciseSeries(d.sessions, id, d.now, spanWeeks(d)).length >= 4 },
+    title: (it, d) => { const id = exId(it, d); return id === undefined ? t('rdh.w.title.lineEx') : d.exName(id) }, ok: (it, d) => { const id = exId(it, d); return id !== undefined && exerciseFits('lineEx', id, d) },
     sub: (it, d) => { const v = exerciseSeries(d.sessions, exId(it, d), d.now, spanWeeks(d)), diff = v[v.length - 1] - v[0]; return { text: `${t('hw.weeksN', { n: spanWeeks(d) })} ${signed(diff)}`, tone: upTone(diff) } },
     summary: (it, d) => trendSummary(exerciseSeries(d.sessions, exId(it, d), d.now, spanWeeks(d)), 'best'),
     body: (it, d) => {
@@ -394,8 +418,8 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
   },
   // ── 비교 ──
   beforeAfter: {
-    title: (it, d) => (it.size === 's' ? d.exName(exId(it, d)) : t('hw.title.beforeAfter')),
-    ok: (it, d) => { const id = exId(it, d); return id !== undefined && exerciseSeries(d.sessions, id, d.now).length >= 13 },
+    title: (it, d) => { const id = exId(it, d); return it.size === 's' && id !== undefined ? d.exName(id) : t('hw.title.beforeAfter') },
+    ok: (it, d) => { const id = exId(it, d); return id !== undefined && exerciseFits('beforeAfter', id, d) },
     body: (it, d) => {
       const S = it.size === 's'
       const ids = S ? [exId(it, d)] : mainExercises(d.sessions, d.now).filter((id) => exerciseSeries(d.sessions, id, d.now).length >= 13).slice(0, 2)
@@ -428,17 +452,17 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
     },
   },
   flow: {
-    title: () => t('hw.title.flow'), ok: (it) => !!it.flow,
-    sub: (it) => ({ text: t(it.flow?.cycle ? 'rdh.w.cycle' : 'rdh.w.order'), tone: 'accent' }),
-    body: (it) => {
-      const nodes = it.flow?.nodes ?? [], n = nodes.length, w = 338, nw = Math.min(96, (w - (n - 1) * 22) / n), h = it.size === 'l' ? 120 : 76, y = h / 2 - 18
+    title: () => t('hw.title.flow'), ok: (it, d) => !!flowOf(it, d),
+    sub: (it, d) => ({ text: t(flowOf(it, d)?.cycle ? 'rdh.w.cycle' : 'rdh.w.order'), tone: 'accent' }),
+    body: (it, d) => {
+      const flow = flowOf(it, d), nodes = flow?.nodes ?? [], n = nodes.length, w = 338, nw = Math.min(96, (w - (n - 1) * 22) / n), h = it.size === 'l' ? 120 : 76, y = h / 2 - 18
       const x = (i: number) => i * ((w - nw) / Math.max(1, n - 1))
       return <div className="hw-fill" style={{ gap: 8 }}>
         <div className="hw-flow hw-w-fade">
           <svg width="100%" viewBox={`0 0 ${w} ${h}`} style={{ maxHeight: it.size === 'l' ? 190 : 80, display: 'block' }} role="img" aria-label={nodes.join(' → ')}>
             <defs><marker id="hwArrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill={W.blue} /></marker></defs>
             {nodes.slice(1).map((_, i) => <line key={i} x1={x(i) + nw} y1={y + 18} x2={x(i + 1) - 3} y2={y + 18} stroke={W.slate} strokeWidth={1.5} markerEnd="url(#hwArrow)" />)}
-            {it.flow?.cycle && n > 1 && <path d={`M${x(n - 1) + nw / 2},${y + 36} V${h - 4} H${nw / 2} V${y + 39}`} fill="none" stroke={W.slate} strokeWidth={1.5} strokeDasharray="4 3" markerEnd="url(#hwArrow)" />}
+            {flow?.cycle && n > 1 && <path d={`M${x(n - 1) + nw / 2},${y + 36} V${h - 4} H${nw / 2} V${y + 39}`} fill="none" stroke={W.slate} strokeWidth={1.5} strokeDasharray="4 3" markerEnd="url(#hwArrow)" />}
             {nodes.map((label, i) => <g key={i}><rect x={x(i)} y={y} width={nw} height={36} rx={9} fill={W.tint} stroke={W.tintBorder} /><text x={x(i) + nw / 2} y={y + 22} textAnchor="middle" className="hw-flow-t">{label}</text></g>)}
           </svg>
         </div>
@@ -455,23 +479,17 @@ export function weightChanges(d: HomeData): { id: number; a: number; b: number }
   return ids.map((id) => ({ id, a: top(p.sessions, id), b: top(c.sessions, id) })).filter((x) => x.a > 0 && x.b > 0 && x.a !== x.b)
 }
 
-/** 홈에 실제로 그릴 항목만 — 카탈로그 밖·지원하지 않는 크기·데이터 부족 위젯은 뺀다 */
-export function renderable(items: BlueprintItem[], d: HomeData): BlueprintItem[] {
-  return items.filter((it) => it.type in WIDGET_DEFS && (WIDGETS[it.type] as readonly WidgetSize[]).includes(it.size) && WIDGET_DEFS[it.type].ok(it, d))
+/** 기록이 모자라 그림 대신 카드 안에 보일 안내 */
+export function emptyText(type: WidgetType): string {
+  return type === 'bodyTrend' ? t('rdh.w.emptyBody') : type === 'flow' ? t('rdh.w.emptyFlow') : t('rdh.w.empty')
 }
 
 /**
- * AI 홈 요청용 "지금 그릴 수 있는 위젯" — 모델이 못 그리는 카드를 골라 홈이 기본 배치로 돌아가지 않게.
- * 운동 하나를 다루는 위젯(lineEx·beforeAfter)은 그릴 수 있는 운동 id까지, flow는 그림을 AI가 직접 쓰므로 늘 가능.
+ * AI 홈 요청용 앱 쪽 사실: 지금 그림이 나오는 위젯(순위 근거), 운동 하나를 다루는 위젯이 고를 수 있는 운동(그릴 수 있는 것만), 고정·숨김.
+ * flow는 AI가 노드를 직접 쓰므로 순위만 ready로 알린다.
  */
-export function drawableWidgets(d: HomeData, exerciseIds: number[]): DrawableWidget[] {
-  return (Object.keys(WIDGETS) as WidgetType[]).flatMap((type): DrawableWidget[] => {
-    const size = WIDGETS[type][0]
-    if (type === 'flow') return [{ type }]
-    if (type === 'lineEx' || type === 'beforeAfter') {
-      const ids = exerciseIds.filter((exerciseId) => WIDGET_DEFS[type].ok({ type, size, exerciseId }, d))
-      return ids.length ? [{ type, exerciseIds: ids }] : []
-    }
-    return WIDGET_DEFS[type].ok({ type, size }, d) ? [{ type }] : []
-  })
+export function composeInput(d: HomeData, exerciseIds: number[], layout: HomeLayout | null): ComposeInput {
+  const ready = (Object.keys(WIDGETS) as WidgetType[]).filter((type) => WIDGET_DEFS[type].ok({ type, size: HOME_SIZE[type] }, d))
+  const exercises = Object.fromEntries(EXERCISE_WIDGETS.map((type) => [type, exerciseIds.filter((id) => exerciseFits(type, id, d))]))
+  return { ready, exercises, pinned: layout?.pinned ?? [], hidden: layout?.hidden ?? [] }
 }

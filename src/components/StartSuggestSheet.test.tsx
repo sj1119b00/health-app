@@ -92,12 +92,13 @@ it('does not auto-start when AI has nothing but the user already added an exerci
 })
 
 
-// 목업 04 "행 상세": 이유 상세에서 바로 적용(체크)
+// 목업 04 "행 상세": 펼친 이유(행 아래 인라인)에서 바로 적용(체크). 이미 고른 행엔 버튼이 없다.
 it('why detail has an apply button that checks the row', async () => {
   m.review.mockReturnValue(new Promise(() => {}))
   const h = handlers(); mount(h)
   fireEvent.click(screen.getByRole('button', { name: /이유|Why/ }))
   fireEvent.click(screen.getByRole('button', { name: /적용할게요|Apply this/ }))
   expect(screen.getByRole('checkbox', { name: /Bench/ })).toHaveAttribute('aria-checked', 'true')
-  expect(screen.getByRole('button', { name: /선택한 1개|1 selected|Apply 1/ })).toBeEnabled()
+  expect(screen.getByRole('button', { name: /고른 1개|Apply 1/ })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: /적용할게요|Apply this/ })).not.toBeInTheDocument()
 })

@@ -5,7 +5,7 @@ import { kgToDisplay, displayToKg, unitLabel } from '../../lib/weight'
 import { burstPoints } from './useWorkoutMotion'
 import '../../styles/rd-workout.css'
 
-// 운동 중 화면(캔버스 WorkoutScreen.dc.html)의 조각들. 실제 운동(Workout)과 1분 체험(Session)이 같이 쓴다.
+// 운동 중 화면(캔버스 WorkoutScreen.dc.html)의 조각들. 실제 운동(Workout)과 그 체험 모드(1분 체험)가 같이 쓴다.
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 const asmVars = (d: number, ax: string, ay: string, ar = '0deg'): Vars => ({ '--d': `${d}ms`, '--ax': ax, '--ay': ay, '--ar': ar })
@@ -63,7 +63,7 @@ export function ExerciseTabs({ rowRef, items, onPick, onAdd, addDisabled, asm }:
   onAdd?: () => void; addDisabled?: boolean; asm: boolean
 }) {
   return (
-    <div ref={rowRef} className="rdw-tabs">
+    <div ref={rowRef} className="rdw-tabs" data-tour="ex-tabs">
       {items.map((it, k) => (
         <button key={it.key} type="button" data-k={it.key} aria-pressed={it.on} onClick={() => onPick(it.key)}
           className={`rdw-tab m-press${it.on ? ' on' : ''}${it.fin ? ' fin' : ''}${asm ? ' rdw-asm' : ''}`}
@@ -103,9 +103,11 @@ export function ExerciseHead({ name, menu, chips, anim, asm }: { name: string; m
  * 무게·횟수 한 줄: 이름 · − · 큰 숫자(직접 입력 가능) · +.
  * −/+로 바뀌면 숫자가 위·아래로 굴러 바뀐다(올리면 위에서, 내리면 아래에서).
  */
-export function ValueRow({ label, value, onChange, step, decimal, unit, ariaLabel, amount, light }: {
+export function ValueRow({ label, value, onChange, step, decimal, unit, ariaLabel, amount, light, tour }: {
   label: string; value: number; onChange: (n: number) => void; step: number; decimal?: boolean
   unit: string; ariaLabel: string; amount: string; light?: boolean
+  /** 코치마크 대상(data-tour) */
+  tour?: string
 }) {
   const [roll, setRoll] = useState({ n: 0, dir: 'u' as 'u' | 'd' })
   const round = (n: number) => Math.round(n * 100) / 100
@@ -115,7 +117,7 @@ export function ValueRow({ label, value, onChange, step, decimal, unit, ariaLabe
   }
   const len = Math.max(1, String(value === 0 ? '0' : value).length)
   return (
-    <div className={`rdw-vrow${light ? ' light' : ''}`}>
+    <div className={`rdw-vrow${light ? ' light' : ''}`} data-tour={tour}>
       <span className="rdw-vrow-l nw">{label}</span>
       <button type="button" className="rdw-vbtn m-press" aria-label={t('rdw.aria.dec', { label: ariaLabel, amount })} onClick={() => bump(-step)}>−</button>
       <span className={`rdw-vval num nw${len >= 5 ? ' long' : ''}`} style={{ '--ch': len } as Vars}>

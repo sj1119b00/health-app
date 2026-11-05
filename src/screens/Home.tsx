@@ -17,9 +17,6 @@ import { Sheet, StatusChip, type ChipKind } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
 
 import { AIHomeSection } from '../home/HomeGrid'
-import { WidgetGrid } from '../home/WidgetCard'
-import { DEFAULT_BLUEPRINT, itemKey } from '../home/blueprint'
-import { renderable } from '../home/widgets'
 import { useAIStatus, type AIStatus } from '../home/useAIReady'
 import { useHomeData } from '../home/useHomeData'
 import AIFirstOffer from '../ai/AIFirstOffer'
@@ -127,7 +124,6 @@ export function BasicHome() {
   const since = daysSince(mine, now)
   const startSub = !next ? t('home.bigStart.sub') : since ? tn('rdh.start.nextAfter', since, { name: next.name }) : t('rdh.start.next', { name: next.name })
   const chip = aiStatus === 'checking' || aiStatus === 'unsupported' ? null : AI_CHIP[aiStatus]
-  const basicItems = homeData.loaded === false ? [] : renderable(DEFAULT_BLUEPRINT, homeData)
 
   return (
     <div className="rdh-home">
@@ -178,8 +174,8 @@ export function BasicHome() {
       {/* 다음 차례 말고 다른 루틴·자유 운동은 고르는 화면으로 */}
       {next && <button type="button" className="rdh-start-other nw" onClick={() => startGuarded('/workout')}>{t('rdh.start.other')}</button>}
 
-      {aiReady ? <AIHomeSection data={homeData} />
-        : <WidgetGrid items={basicItems} data={homeData} onOpen={(it) => navigate(`/home/card/${encodeURIComponent(itemKey(it))}`)} />}
+      {/* 위젯 25종(숨긴 카드만 빠짐). AI가 켜져 있으면 순서·채움을 AI가 고르고, 아니면 기본 순서로 */}
+      <AIHomeSection data={homeData} ai={aiReady} />
 
       {/* 체험 진행 중 */}
       {demoRoutine && !demoDone && (

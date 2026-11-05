@@ -1,15 +1,15 @@
-import type { HomeLayout } from './blueprint'
+import { readLayout, type HomeLayout } from './blueprint'
 
-/** AI 홈 배치·숨김·고정 — 기기 안(localStorage)에만. 기록 DB와 분리해 지워도 운동 기록엔 영향 없음. */
+/**
+ * 홈 카드 순서·채움·숨김·고정 — 기기 안(localStorage)에만. 기록 DB와 분리해 지워도 운동 기록엔 영향 없음.
+ * 키는 그대로 두고 내용의 판(v)으로 구분한다: 예전(v1, AI가 고른 3~10장) 데이터도 readLayout이 안전하게 옮긴다.
+ */
 const KEY = 'gritset.homeLayout.v1'
 const SEEN = 'gritset.homeLayout.seen'
 export const LAYOUT_EVENT = 'gritset-home-layout'
 
 export function loadLayout(): HomeLayout | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    return v && Array.isArray(v.items) && typeof v.composedAt === 'string' ? { hidden: [], pinned: [], ...v } : null
-  } catch { return null }
+  try { return readLayout(JSON.parse(localStorage.getItem(KEY) ?? 'null')) } catch { return null }
 }
 export function saveLayout(layout: HomeLayout | null): void {
   try {

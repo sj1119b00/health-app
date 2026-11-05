@@ -19,8 +19,10 @@ interface Props {
   /** 완료 직후 현재 그릿 총점. 저장 전 점수 = gritScore − gritGain. */
   gritScore?: number
   onHome: () => void
-  /** 없으면 "기록에서 보기" 버튼을 숨긴다(데모 세션은 기록 화면에서 제외되므로 빈 기록으로 보내지 않기 위함). */
+  /** 없으면 "기록에서 보기" 버튼을 숨긴다(체험은 기록에 남지 않으므로 빈 기록으로 보내지 않기 위함). */
   onHistory?: () => void
+  /** 1분 체험: '체험' 표시를 달고, 그릿은 '실제라면 오를 값'으로만 보여 주며 저장 문구를 '남지 않아요'로 바꾼다. */
+  trial?: boolean
 }
 
 type Vars = CSSProperties & Record<`--${string}`, string>
@@ -30,7 +32,7 @@ type Vars = CSSProperties & Record<`--${string}`, string>
  * "+N GRIT" 칩이 아래에서 날아든다. 아래로 운동 시간·세트·볼륨, "기록이 저장됐어요", 홈으로.
  * 그릿이 오르지 않은 날(하루 1회 적립)은 그릿 대신 초록 체크와 "잘했어요!".
  */
-export default function FinishCard({ title, doneSets, totalVolume, durationSec, gritGain, gritScore, onHome, onHistory }: Props) {
+export default function FinishCard({ title, doneSets, totalVolume, durationSec, gritGain, gritScore, onHome, onHistory, trial }: Props) {
   const showGrit = gritGain != null && gritGain > 0 && gritScore != null
   const gain = showGrit ? gritGain! : 0
   const from = showGrit ? gritScore! - gain : 0
@@ -54,13 +56,14 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
         <div className="rdw-fin-burst" aria-hidden>
           {burstPoints(16, 150).map((p, i) => <span key={i} className="rdw-burst-p" style={{ '--x': p.x, '--y': p.y, '--d': p.d, background: p.c } as Vars} />)}
         </div>
+        {trial && <span className="rdw-fin-trial nw">{t('rdw.trial.badge')}</span>}
         {showGrit ? (
           <>
             <span className="rdw-fin-label nw">GRIT</span>
             <span className="rdw-fin-num num nw">{shown.toLocaleString()}</span>
             <span className="rdw-fin-chip rdw-fly num nw" style={{ '--d': '300ms' } as Vars}>{`+${gain} GRIT`}</span>
             <span className="rdw-fin-line rdw-up" style={{ '--d': '900ms' } as Vars}>
-              {tierUp ? t('grit.tierUp', { tier: gritTierLabel(tier!.name) }) : t('rdw.fin.keepGoing')}
+              {trial ? t('rdw.trial.gritNote') : tierUp ? t('grit.tierUp', { tier: gritTierLabel(tier!.name) }) : t('rdw.fin.keepGoing')}
             </span>
           </>
         ) : (
@@ -79,7 +82,7 @@ export default function FinishCard({ title, doneSets, totalVolume, durationSec, 
             </div>
           ))}
         </div>
-        <span className="rdw-fin-saved rdw-up nw" style={{ '--d': '1300ms' } as Vars}>{t('rdw.fin.saved')}</span>
+        <span className={`rdw-fin-saved rdw-up${trial ? ' trial' : ' nw'}`} style={{ '--d': '1300ms' } as Vars}>{trial ? t('rdw.trial.notSaved') : t('rdw.fin.saved')}</span>
         <button type="button" className="rdw-fin-home rdw-up m-press nw" style={{ '--d': '1400ms' } as Vars} onClick={onHome}>{t('finish.goHome')}</button>
         {onHistory && <button type="button" className="rdw-fin-hist rdw-up nw" style={{ '--d': '1450ms' } as Vars} onClick={onHistory}>{t('finish.viewInHistory')}</button>}
       </div>
