@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, listAllSessions, listExercises, addExercise } from '../repo'
@@ -7,7 +7,7 @@ import { incrementFor } from '../types'
 import ExercisePicker from '../components/ExercisePicker'
 import { clearAIError, recordAIError } from '../ai/lastError'
 import { equipLabel } from '../i18n/labels'
-import { t } from '../i18n'
+import { t, type MsgKey } from '../i18n'
 import { exName } from '../data/exerciseNamesEn'
 import { fmtWeight } from '../lib/weight'
 import { appConfirm } from '../lib/dialog'
@@ -17,8 +17,13 @@ import { AgentService } from '../agent/service'
 import { collectAgentContext } from '../agent/facts'
 import { prepareAgentAction, executeAgentAction, cancelAgentAction } from '../agent/actions'
 import { useAIStatus } from '../home/useAIReady'
+import { StatusChip, type ChipKind } from '../components/rd/ui'
+import { pickLoader } from '../components/rd/loaderPick'
+import { AIWaitStage, SLOW_AT } from './AIWait'
+import { AlertIcon, BackIcon, CheckIcon, ChevIcon, CloseIcon } from './rdoParts'
 import { MAX_NOTE_CHARS, MAX_QUESTIONS, addExerciseTo, swapExerciseIn, diffRoutine, revertRow, scopeOf, toAction, turnsKey, type Proposal, type Question, type RoutineFx, type Turn } from './plan'
 import './routine-change.css'
+import '../styles/rd-routines.css'
 import '../home/home-widgets.css'
 
 /** 바뀐 운동 표시: 무게(없으면 총 반복)가 오르면 ↑, 내리면 ↓, 같으면 ~ */
@@ -32,16 +37,19 @@ type Step = 'q' | 'thinking' | 'failed' | 'list' | 'detail'
 type Asked = Turn & { basis: string }
 /** 버튼 모양은 앱이 고른다: 설명 없는 짧은 버튼들은 칩, 아니면 한 줄씩(GPT는 버튼 내용만 선언) */
 const compactChoices = (q: Question) => q.choices.every((c) => !c.sub && c.label.length <= 12)
-
-/** 하단 고정 버튼(주 버튼 + 보조 버튼) */
-function Foot({ primary, disabled = false, onPrimary, ghost, onGhost }: { primary: string; disabled?: boolean; onPrimary: () => void; ghost?: string; onGhost?: () => void }) {
-  return <div className="rc-foot"><button className="primary block" disabled={disabled} onClick={onPrimary}>{primary}</button>{ghost && <button className="ghost block" style={{ color: 'var(--muted)', fontWeight: 700 }} onClick={onGhost}>{ghost}</button>}</div>
-}
+/** 실패 이유: 60초 제한(AgentService의 TIMEOUT) · 사용자가 취소 · 그 밖 */
+type Why = 'timeout' | 'cancelled' | 'other'
+const whyOf = (e: unknown): Why => (e instanceof Error && e.message === 'TIMEOUT' ? 'timeout' : 'other')
+/** 답이 있는 문답(고른 버튼·직접 입력·건너뛰기) */
+const hasAnswer = (x: Turn) => x.skipped || x.picked.length > 0 || !!x.note.trim()
+const d = (ms: number) => ({ ['--d' as string]: `${ms}ms` }) as CSSProperties
 
 /**
- * 루틴 변경(목업 05). 사용자가 눌러야 시작한다 — AI가 먼저 점검을 들이밀지 않는다.
+ * AI 루틴 코치(캔버스 AICoach.dc.html) — 실제 흐름은 루틴 변경(목업 05). 사용자가 눌러야 시작한다 — AI가 먼저 점검을 들이밀지 않는다.
  * 질문은 고정 목록이 아니다: GPT가 내 루틴·기록과 앞 답을 보고 다음 질문을 하나씩 고른다(4~5개).
- * 질문의 버튼은 GPT가 선언만 하고(문구·선택지·여러 개 고르기) 그리는 건 앱이다 — 직접 입력·건너뛰기는 늘 앱이 붙인다.
+ * 질문의 버튼은 GPT가 선언만 하고(문구·선택지·여러 개 고르기) 그리는 건 앱이다 — 직접 쓰기·건너뛰기는 늘 앱이 붙인다.
+ * 질문을 받는 동안과 제안을 받는 동안은 캔버스 대기 무대(실제 경과 초·로딩 장면·5초마다 팁·20초 느림 안내·취소, 60초 실패는 AgentService 그대로).
+ * 고른 답은 위쪽 칩 줄로 합쳐지고, 칩을 누르면 그 질문으로 돌아간다.
  * 인터뷰 → 루틴별 제안 → 상세 전후 비교(변경 하나씩 빼기) → 삭제 확인 → 적용.
  * 적용은 Hermes trusted 실행기(미리보기·만료·계정/동의 재확인·삭제=보관 — 운동 기록은 지우지 않는다).
  */
@@ -71,6 +79,14 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const [edit, setEdit] = useState<'add' | 'which' | number | null>(null)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
+  // 대기 무대: 요청마다 시작 시각과 로딩 장면(직전과 다른 것) · 지금 시각 · "계속 기다리기"를 누른 대기 · 실패 이유 · 방금 합쳐진 답 칩
+  const [clocks, setClocks] = useState<Record<string, { at: number; loader: number }>>({})
+  const lastLoader = useRef(-1)
+  const [now, setNow] = useState(() => Date.now())
+  const [kept, setKept] = useState<string | null>(null)
+  const [askWhy, setAskWhy] = useState<Why>('other')
+  const [planWhy, setPlanWhy] = useState<Why>('other')
+  const [merged, setMerged] = useState<number | null>(null)
 
   const name = (id: number) => exName(exercises.find((e) => e.id === id)?.name ?? t('history.exercise.fallback'))
   const routineName = (id?: number) => routines.find((r) => r.id === id)?.name ?? ''
@@ -87,6 +103,12 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const cur = turns[qi]?.basis === basis ? turns[qi] : undefined
   /** 앞으로 가는 단계 이동은 기록에 쌓고(뒤로가기 = 이전 단계), 결과 화면 전환(생각 중→목록/실패)은 바꿔 끼운다 */
   const setStep = (next: Step, replace = false, q?: number) => navigate(location.pathname, { state: { rcStep: next, ...(q === undefined ? {} : { rcQ: q }) }, replace })
+  /** 요청 하나의 대기 시계를 연다: 실제 시작 시각 + 직전과 다른 로딩 장면 */
+  const startClock = (id: string) => {
+    const loader = pickLoader(lastLoader.current), at = Date.now()
+    lastLoader.current = loader
+    setNow(at); setClocks((c) => ({ ...c, [id]: { at, loader } }))
+  }
   // AI 결과는 "생각 중" 화면에 있을 때만 그 자리를 결과 화면으로 바꿔 끼운다.
   // 생각 중에 뒤로 가서 답을 고치고 있으면 화면을 빼앗지 않는다(다시 "제안 받기"로 이어짐).
   useLayoutEffect(() => {
@@ -100,6 +122,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     planning.current?.service.dispose() // 답을 고쳐 다시 받으면 앞 요청은 버린다
     const service = new AgentService(provider)
     planning.current = { key, service }
+    startClock(`plan:${key}`)
     setPlanned(used)
     // 기록 기간(첫 기록 ~ 마지막 기록)을 주 단위로
     const times = sessions.map((s) => Date.parse(s.date)).filter(Number.isFinite)
@@ -113,7 +136,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       setOutcome('list'); clearAIError()
     } catch (e) {
       if (planning.current?.service !== service) return
-      recordAIError('routines', e); setOutcome('failed')
+      recordAIError('routines', e); setPlanWhy(whyOf(e)); setOutcome('failed')
     } finally {
       if (planning.current?.service === service) { planning.current = null; setWorking(false) }
       service.dispose()
@@ -125,6 +148,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     asking.current?.service.dispose()
     const service = new AgentService(provider)
     asking.current = { key, service }
+    startClock(`ask:${key}`)
     try {
       const next = await service.nextRoutineQuestion(await collectAgentContext(), prior)
       if (asking.current?.service !== service) return
@@ -138,7 +162,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       clearAIError()
     } catch (e) {
       if (asking.current?.service !== service) return
-      recordAIError('routines', e); setAskFailed(key)
+      recordAIError('routines', e); setAskWhy(whyOf(e)); setAskFailed(key)
     } finally {
       if (asking.current?.service === service) asking.current = null
       service.dispose()
@@ -157,15 +181,41 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     planning.current?.service.dispose(); planning.current = null
   }, [])
 
+  // 지금 보이는 대기(다음 질문 / 제안) — 그 요청의 실제 경과 초를 센다(가짜 진행률 없음)
+  const waitId = status !== 'ready' ? null
+    : step === 'thinking' ? `plan:${turnsKey(planned)}`
+    : waiting && askFailed !== basis && readyAt !== basis ? `ask:${basis}` : null
+  useEffect(() => {
+    if (!waitId) return
+    const id = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(id)
+  }, [waitId])
+  const clock = waitId ? clocks[waitId] : undefined
+  const elapsed = clock ? Math.max(0, Math.floor((now - clock.at) / 1000)) : 0
+  const slow = !!waitId && elapsed >= SLOW_AT && kept !== waitId
+  const chip: ChipKind = status === 'checking' ? 'busy' : status === 'fail' ? 'fail' : status !== 'ready' ? 'off'
+    : waitId ? (slow ? 'slow' : 'wait')
+    : step === 'failed' || (step === 'q' && !cur && askFailed === basis) ? 'fail' : 'ok'
+  const chipLabel: MsgKey = chip === 'busy' ? 'rdo.chip.checking' : `rdo.chip.${chip}`
+
+  const header = (
+    <div className="rdo-chead">
+      <button type="button" className="rdo-icon m-press" aria-label={t('rc.close')} onClick={() => navigate('/routines')}><CloseIcon /></button>
+      <h1 className="ell">{t('rdo.coach.title')}</h1>
+      <StatusChip kind={chip} label={t(chipLabel)} />
+    </div>
+  )
+
   if (status !== 'ready') return (
-    <div className="rc">
-      <div className="topbar"><button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/routines')}>‹</button><h1 style={{ margin: 0 }}>{t('rc.title')}</h1></div>
+    <div className="rc rdo-coach">{header}
       {status === 'checking' ? [0, 1].map((i) => <div key={i} className="hw-skel" style={{ height: 66, marginBottom: 10 }} />)
-        : status === 'unsupported' ? <><p className="muted">{t('rc.unsupported')}</p><Link className="primary-link" to="/routines">{t('tabbar.routines')}</Link></>
-        : <>
-          <p className="muted">{t('rc.needAI')}</p>
+        : status === 'unsupported' ? <>
+          <p className="rdo-csub">{t('rc.unsupported')}</p>
+          <div className="rdo-stack"><Link className="rdo-btn line lg nw" to="/routines">{t('tabbar.routines')}</Link></div>
+        </> : <>
+          <p className="rdo-csub">{t('rc.needAI')}</p>
           {/* 설정의 AI 항목으로 바로 내려가게 */}
-          <div style={{ display: 'grid', gap: 8 }}><Link className="primary-link" to="/settings" state={{ focus: 'ai' }}>{t('rc.connect')}</Link><Link to="/routines">{t('tabbar.routines')}</Link></div>
+          <div className="rdo-stack"><Link className="rdo-btn blue lg nw" to="/settings" state={{ focus: 'ai' }}>{t('rc.connect')}</Link><Link className="rdo-btn line lg nw" to="/routines">{t('tabbar.routines')}</Link></div>
         </>}
     </div>
   )
@@ -193,33 +243,80 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     finally { setWorking(false) }
   }
 
-  // ── 질문 화면 공용 ──
-  const head = (closeIcon: boolean, n?: number) => (
-    <div className="rc-qhead">
-      <button className="backbtn" aria-label={t(closeIcon ? 'rc.close' : 'common.back')} onClick={closeIcon ? () => navigate('/routines') : () => navigate(-1)}>{closeIcon ? '✕' : '‹'}</button>
-      {n !== undefined && <div className="rc-prog"><div className="bar"><span style={{ width: `${(n / MAX_QUESTIONS) * 100}%` }} /></div><span className="n">{t('rc.progress', { n, total: MAX_QUESTIONS })}</span></div>}
+  /** 기다리기 멈춤(캔버스 "취소"): 그 요청을 버리고 실패 카드(다시 시도 · AI 없이 직접 고치기)로. 고른 답은 그대로. */
+  function cancelWait() {
+    if (step === 'thinking') {
+      const p = planning.current
+      planning.current = null; p?.service.dispose()
+      setWorking(false); setPlanWhy('cancelled'); setOutcome('failed')
+    } else {
+      const a = asking.current
+      asking.current = null; a?.service.dispose()
+      setAskWhy('cancelled'); setAskFailed(basis)
+    }
+  }
+  const waitStage = (label: string) => (
+    <AIWaitStage label={label} elapsed={elapsed} loader={Math.max(0, clock?.loader ?? 0)} slow={slow}
+      onKeep={() => setKept(waitId)} onCancel={cancelWait} />
+  )
+  // 다시 시도: 질문 실패는 같은 앞 답으로 다시 묻고(effect가 받는다), 제안 실패는 같은 답으로 다시 받는다
+  const failCard = (of: 'ask' | 'plan', why: Why, title: MsgKey, msg: MsgKey) => (
+    <div className="rdo-failwrap" role="alert">
+      <div className="rdo-fail m-land">
+        <span className="rdo-fail-t"><AlertIcon /><span>{t(why === 'cancelled' ? 'rdo.fail.cancelledTitle' : why === 'timeout' ? 'rdo.fail.title' : title)}</span></span>
+        <span className="rdo-fail-m">{t(why === 'cancelled' ? 'rdo.fail.cancelled' : why === 'timeout' ? 'rdo.fail.timeout' : msg)}</span>
+      </div>
+      <button type="button" className="rdo-btn blue lg nw m-press" onClick={() => { if (of === 'ask') setAskFailed(null); else void plan(planned, true) }}>{t('rc.retry')}</button>
+      <Link className="rdo-btn line lg nw m-press" to="/routines">{t('rdo.manual')}</Link>
     </div>
   )
 
-  if (step === 'q') {
-    // GPT가 앞 답을 보고 다음 질문을 고르는 중(또는 못 받음) — 질문 자리에 스켈레톤
-    if (!cur) return (
-      <div className="rc">{head(qi === 0, qi + 1)}
-        {askFailed === basis ? <>
-          <div className="rc-empty"><h2 className="rc-title">{t('rc.askFailed')}</h2><p className="rc-sub">{t('rc.askFailedSub')}</p></div>
-          <Foot primary={t('rc.retry')} onPrimary={() => setAskFailed(null)} ghost={t('rc.later')} onGhost={() => navigate('/routines')} />
-        </> : readyAt === basis ? <>
-          {/* GPT가 이 답들로 충분하다고 한 자리(다른 화면에 있다가 돌아온 경우) — 기다리지 않고 제안으로 */}
-          <div className="rc-empty"><h2 className="rc-title">{t('rc.readyTitle')}</h2></div>
-          <Foot primary={t('rc.getPlan')} onPrimary={() => void plan(turns.slice(0, qi), true)} />
-        </> : <>
-          <div className="ss-status thinking" role="status"><span className="ss-dots"><i /><i /><i /></span>{t(qi === 0 ? 'rc.askingFirst' : 'rc.asking')}</div>
-          <div className="hw-skel" style={{ height: 28, width: '72%', margin: '6px 0 22px' }} />
-          {[0, 1, 2].map((i) => <div key={i} className="hw-skel" style={{ height: 60, marginBottom: 10 }} />)}
-          <p className="small-muted" style={{ textAlign: 'center', marginTop: 4, textWrap: 'balance', wordBreak: 'keep-all' }}>{t('rc.askingSub')}</p>
-        </>}
+  // ── 막대(질문당 하나) + 고른 답 칩 줄: 칩을 누르면 그 질문으로 돌아간다 ──
+  // 지금 이어지는 문답: 앞 답이 바뀌면 그 뒤 질문은 끊긴다(다시 받는다)
+  let chain = 0
+  while (chain < turns.length && turns[chain].basis === turnsKey(turns.slice(0, chain))) chain++
+  const inQ = step === 'q'
+  // 질문 화면: 이어지는 문답 중 답이 있는 것(지금 고치는 질문은 그 뒤 질문이 남아 있을 때만). 그 밖: 제안을 요청한 문답.
+  const answers: { j: number; turn: Turn }[] = inQ
+    ? turns.slice(0, chain).flatMap((turn, j) => (hasAnswer(turn) && (j !== qi || j + 1 < chain) ? [{ j, turn }] : []))
+    : planned.map((turn, j) => ({ j, turn }))
+  const valueOf = (x: Turn) => (x.skipped ? t('rdo.v.skipped')
+    : [...x.picked.flatMap((i) => (x.q.choices[i] ? [x.q.choices[i].label] : [])), ...(x.note.trim() ? [x.note.trim()] : [])].join(' · '))
+  const revisit = (j: number) => { setMerged(null); setStep('q', false, j) }
+  const progress = (
+    <div className="rdo-prog">
+      <div className="rdo-bars" aria-hidden>{Array.from({ length: MAX_QUESTIONS }, (_, j) => (
+        <span key={j} className={answers.some((x) => x.j === j) ? 'done' : inQ && j === qi ? 'cur' : ''} />
+      ))}</div>
+      <div className="rdo-answers">
+        {answers.length === 0 ? <span className="ell rdo-answers-empty">{t('rdo.answers.empty')}</span>
+          : answers.map(({ j, turn }) => {
+            const k = t('rdo.k.q', { n: j + 1 }), v = valueOf(turn)
+            return (
+              <button type="button" key={`${j}|${v}`} className={`rdo-ans nw m-press${merged === j ? ' rdo-merge' : ''}`} aria-label={t('rdo.answers.aria', { k, v })}
+                disabled={working && !inQ && step !== 'thinking'} onClick={() => revisit(j)}>
+                <span className="k">{k}</span><span className="v">{v}</span>
+              </button>
+            )
+          })}
       </div>
-    )
+    </div>
+  )
+
+  let body: React.ReactNode = null
+  let foot: React.ReactNode = null
+  if (inQ && !cur) {
+    // GPT가 앞 답을 보고 다음 질문을 고르는 중(대기 무대) · 못 받음(실패 카드) · "충분하다"고 한 자리
+    body = askFailed === basis ? failCard('ask', askWhy, 'rc.askFailed', 'rc.askFailedSub')
+      : readyAt === basis ? (
+        // GPT가 이 답들로 충분하다고 한 자리(다른 화면에 있다가 돌아온 경우) — 기다리지 않고 제안으로
+        <div className="rdo-qwrap">
+          <h2 className="rdo-q">{t('rc.readyTitle')}</h2>
+          <button type="button" className="rdo-btn blue lg nw m-land m-press" style={d(60)} onClick={() => void plan(turns.slice(0, qi), true)}>{t('rc.getPlan')}</button>
+        </div>
+      )
+      : waitStage(t(qi === 0 ? 'rc.askingFirst' : 'rdo.wait.next'))
+  } else if (inQ && cur) {
     const q = cur.q, compact = compactChoices(q), freeKey = `${qi}|${basis}`
     const on = (i: number) => cur.picked.includes(i)
     const answer = (patch: Partial<Asked>) => setTurns((list) => list.map((x, j) => (j === qi ? { ...x, ...patch, skipped: false } : x)))
@@ -230,52 +327,60 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       const prior = turns.slice(0, qi + 1).map((x, j) => (j === qi && skip ? { ...x, skipped: true, picked: [], note: '' } : x))
       const key = turnsKey(prior), reuse = turns[qi + 1]?.basis === key
       setTurns(reuse ? [...prior, ...turns.slice(qi + 1)] : prior)
+      setMerged(qi) // 고른 답이 위 칩 줄로 합쳐진다
       if (qi + 1 >= MAX_QUESTIONS || (!reuse && readyAt === key)) { void plan(prior); return }
       setAskFailed(null)
       setStep('q', false, qi + 1)
     }
-    const free = freeOpen[freeKey] || cur.note
-      ? <div className="rc-free"><input aria-label={t('rc.free')} placeholder={t('rc.freePh')} value={cur.note} maxLength={MAX_NOTE_CHARS} onChange={(e) => answer({ note: e.target.value })} /><p className="hint">{t('rc.freeHint')}</p></div>
-      : <button type="button" className="rc-opt free" onClick={() => setFreeOpen((v) => ({ ...v, [freeKey]: true }))}><span className="rad" /><span className="ot"><b>{t('rc.free')}</b><span>{t('rc.freePh')}</span></span></button>
+    const freeShown = !!freeOpen[freeKey] || !!cur.note
     const answered = cur.picked.length > 0 || !!cur.note.trim()
-    return (
-      <div className="rc">{head(qi === 0, qi + 1)}
-        <h2 className="rc-title">{q.text}</h2>
-        <p className="rc-sub">{[q.sub, q.multi ? t('rc.multi') : ''].filter(Boolean).join(' · ')}</p>
-        {compact ? <>
-          <div className="rc-chips">{q.choices.map((c, i) => <button type="button" key={i} className={`chip${on(i) ? ' on' : ''}`} aria-pressed={on(i)} onClick={() => toggle(i)}>{c.label}</button>)}</div>
-          <div className="rc-opts" style={{ marginTop: 14 }}>{free}</div>
-        </> : <div className="rc-opts">
-          {q.choices.map((c, i) => (
-            <button type="button" key={i} className={`rc-opt${on(i) ? ' on' : ''}`} aria-pressed={on(i)} onClick={() => toggle(i)}>
-              {q.multi ? <span className={`ss-ck${on(i) ? ' on blue' : ''}`} aria-hidden="true">{on(i) ? '✓' : ''}</span> : <span className="rad" />}
-              <span className="ot"><b>{c.label}</b>{c.sub && <span>{c.sub}</span>}</span>
+    const n = q.choices.length
+    // 질문 조립: 문장 → 선택지가 0.06초 간격으로 자리 잡고, 뜨는 순간부터 누를 수 있다
+    body = (
+      <div key={freeKey} className="rdo-qwrap">
+        <span className="nw num rdo-qnum">{t('rdo.qNum', { n: qi + 1, total: MAX_QUESTIONS })}</span>
+        <h2 className="rdo-q">{q.text}</h2>
+        {(q.sub || q.multi) && <p className="rdo-q rdo-qsub" style={{ animationDelay: '40ms' }}>{[q.sub, q.multi ? t('rc.multi') : ''].filter(Boolean).join(' · ')}</p>}
+        {compact ? (
+          <div className="rc-chips">{q.choices.map((c, i) => (
+            <button type="button" key={i} className={`chip nw m-land m-press${on(i) ? ' on' : ''}`} style={d(60 + i * 60)} aria-pressed={on(i)} onClick={() => toggle(i)}>{c.label}</button>
+          ))}</div>
+        ) : (
+          <div className="rdo-choices">{q.choices.map((c, i) => (
+            <button type="button" key={i} className={`rdo-choice m-land m-press${on(i) ? ' on' : ''}`} style={d(60 + i * 60)} aria-pressed={on(i)} onClick={() => toggle(i)}>
+              <span className="rdo-choice-t"><span className="ell rdo-choice-l">{c.label}</span>{c.sub && <span className="ell rdo-choice-s">{c.sub}</span>}</span>
+              <span className={`rdo-mark${q.multi ? ' sq' : ''}${on(i) ? ' on' : ''}`} aria-hidden>{on(i) && <CheckIcon />}</span>
             </button>
-          ))}
-          {free}
-        </div>}
-        <Foot primary={qi + 1 >= MAX_QUESTIONS ? t('rc.getPlan') : t('rc.next')} disabled={!answered} onPrimary={() => go(false)} ghost={t('rc.skip')} onGhost={() => go(true)} />
+          ))}</div>
+        )}
+        <button type="button" className="rdo-freebtn nw m-land m-press" style={d(60 + n * 60)} aria-expanded={freeShown}
+          onClick={() => setFreeOpen((v) => ({ ...v, [freeKey]: !freeShown }))}>{t('rdo.free')}</button>
+        {freeShown && (
+          <div className="rdo-free m-in-up">
+            <label htmlFor="rdo-free-input">{t('rdo.free.label')}</label>
+            <div className="rdo-free-row">
+              <input id="rdo-free-input" placeholder={t('rdo.free.ph')} value={cur.note} maxLength={MAX_NOTE_CHARS} onChange={(e) => answer({ note: e.target.value })} />
+              <button type="button" className="rdo-btn blue nw m-press" disabled={!cur.note.trim()} onClick={() => go(false)}>{t('rdo.free.send')}</button>
+            </div>
+            <p className="rdo-hint">{t('rdo.free.hint')}</p>
+          </div>
+        )}
+        <div className="rdo-qact m-land" style={d(120 + n * 60)}>
+          <button type="button" className="rdo-btn blue lg nw m-press" disabled={!answered} onClick={() => go(false)}>{qi + 1 >= MAX_QUESTIONS ? t('rc.getPlan') : t('rc.next')}</button>
+          <button type="button" className="rdo-btn ghost nw" onClick={() => go(true)}>{t('rc.skip')}</button>
+        </div>
       </div>
     )
-  }
-  if (step === 'thinking') {
+  } else if (step === 'thinking') {
+    // 답을 모아 루틴 만드는 중 — 몇 개를 보는지 + 근거 요약(목업 05)은 무대 아래 한 줄로
     const scope = scopeOf(planned), n = scope.newOnly ? 0 : scope.routineIds?.length ?? routines.length
-    return (
-      <div className="rc">{head(true)}
-        {/* 목업 05 "AI 생각 중": 몇 개를 보는지 + 근거 요약, 스켈레톤 행, 안내 */}
-        <h2 className="rc-title">{n ? t('rc.thinkingN', { n }) : t('rc.thinking')}</h2>
-        <div className="ss-status thinking" role="status"><span className="ss-dots"><i /><i /><i /></span>{t('rc.thinkingMeta', { w: logWeeks, a: planned.filter((x) => !x.skipped).length })}</div>
-        {[0, 1, 2].map((i) => <div key={i} className="hw-skel" style={{ height: 66, marginBottom: 10 }} />)}
-        <p className="small-muted" style={{ textAlign: 'center', marginTop: 4 }}>{t('rc.thinkingSub')}</p>
-      </div>
-    )
+    body = <>
+      {waitStage(t('rdo.wait.plan'))}
+      <p className="rdo-hint rdo-wait-meta">{n ? t('rc.thinkingN', { n }) : t('rc.thinking')} · {t('rc.thinkingMeta', { w: logWeeks, a: planned.filter((x) => !x.skipped).length })}</p>
+    </>
+  } else if (step === 'failed') {
+    body = failCard('plan', planWhy, 'rc.failed', 'rc.failedSub')
   }
-  if (step === 'failed') return (
-    <div className="rc">{head(true)}
-      <div className="rc-empty"><h2 className="rc-title">{t('rc.failed')}</h2><p className="rc-sub">{t('rc.failedSub')}</p></div>
-      <Foot primary={t('rc.retry')} onPrimary={() => void plan(planned, true)} ghost={t('rc.later')} onGhost={() => navigate('/routines')} />
-    </div>
-  )
 
   const summary = (p: Proposal) => {
     if (p.operation === 'keep') return t('rc.sum.keep')
@@ -288,7 +393,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     const parts = [swap && t('rc.sum.swap', { n: swap }), ins - swap && t('rc.sum.add', { n: ins - swap }), outs - swap && t('rc.sum.remove', { n: outs - swap }), chg && t('rc.sum.adjust', { n: chg })].filter(Boolean)
     return parts.length ? parts.join(' · ') : t('rc.sum.keep')
   }
-  const pill = (op: Proposal['operation']) => <span className={`rc-pill ${op}`}>{t(`rc.op.${op}` as 'rc.op.keep')}</span>
+  const pill = (op: Proposal['operation']) => <span className={`rc-pill nw ${op}`}>{t(`rc.op.${op}` as 'rc.op.keep')}</span>
 
   if (step === 'detail' && open !== null) {
     const p = proposals[open], before = routines.find((r) => r.id === p.routineId)
@@ -308,9 +413,13 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     // 새 루틴은 운동이 하나는 남아야 한다(빈 루틴은 적용 검증에서 막힘)
     const canUndo = (kind: string) => kind !== 'same' && (p.operation === 'update' || (p.operation === 'create' && after.length > 1))
     return (
-      <div className="rc">
-        <div className="rc-qhead"><button className="backbtn" aria-label={t('common.back')} onClick={() => navigate(-1)}>‹</button><b className="rc-dtitle">{p.name ?? routineName(p.routineId)}</b>{pill(p.operation)}</div>
-        {p.operation !== 'keep' && <div className="rc-diff">{rows.map((r) => (
+      <div className="rc rdo-coach">
+        <div className="rdo-chead">
+          <button type="button" className="rdo-icon m-press" aria-label={t('common.back')} onClick={() => navigate(-1)}><BackIcon /></button>
+          <h1 className="ell">{p.name ?? routineName(p.routineId)}</h1>
+          {pill(p.operation)}
+        </div>
+        {p.operation !== 'keep' && <div className="rc-diff m-land">{rows.map((r) => (
           <div key={`${r.kind}${r.exerciseId}`} className={`rc-dr ${r.kind}`}>
             <span className="sym">{r.kind === 'chg' ? changeSym(r.before!, r.after!) : ({ same: '·', out: '−', in: '+' } as const)[r.kind]}</span>
             <span className="nm">{name(r.exerciseId)}</span>
@@ -319,11 +428,11 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
           </div>
         ))}</div>}
         {editable && <div className="rc-edit">
-          <button type="button" className="small" onClick={() => setEdit('which')}><span aria-hidden="true">⇄</span> {t('rc.detail.swap')}</button>
-          <button type="button" className="small" onClick={() => setEdit('add')}><span aria-hidden="true">＋</span> {t('rc.detail.add')}</button>
+          <button type="button" className="small m-press" onClick={() => setEdit('which')}><span aria-hidden="true">⇄</span> {t('rc.detail.swap')}</button>
+          <button type="button" className="small m-press" onClick={() => setEdit('add')}><span aria-hidden="true">＋</span> {t('rc.detail.add')}</button>
         </div>}
-        <section className="hw-ai"><div className="h"><span className="ai-tag">AI</span>{t('rc.detail.why')}</div><p>{p.reason}</p></section>
-        <Foot primary={t('rc.detail.done')} onPrimary={() => navigate(-1)} />
+        <section className="hw-ai m-land" style={d(60)}><div className="h"><span className="ai-tag">AI</span>{t('rc.detail.why')}</div><p>{p.reason}</p></section>
+        <div className="rdo-foot one"><button type="button" className="rdo-btn navy lg nw m-press" onClick={() => navigate(-1)}>{t('rc.detail.done')}</button></div>
         {edit === 'which' && (
           <div className="sheet-backdrop" onClick={() => setEdit(null)}>
             <div className="sheet" role="dialog" aria-modal="true" aria-label={t('rc.swap.which')} onClick={(e) => e.stopPropagation()}>
@@ -346,29 +455,49 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     )
   }
 
-  // 제안 목록
-  const count = [...checked].filter((i) => proposals[i]?.operation !== 'keep').length
-  return (
-    <div className="rc">{head(true)}
-      <h2 className="rc-title">{t('rc.list')}</h2><p className="rc-sub">{t('rc.listSub')}</p>
-      {error && <p className="ss-error" role="alert">{error}</p>}
-      <div className="rc-props">{proposals.map((p, i) => {
-        const keep = p.operation === 'keep', on = checked.has(i)
-        return (
-          <div key={i} className={`rc-prow${on ? ' sel' : ''}${keep ? ' keep' : ''}`} role="button" tabIndex={0} onClick={() => { if (!keep) { setOpen(i); setStep('detail') } }}
-            onKeyDown={(e) => { if (!keep && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpen(i); setStep('detail') } }}>
-            <div className="top">
-              {keep ? <span className="ss-ck" style={{ visibility: 'hidden' }} /> : <button type="button" role="checkbox" aria-checked={on} aria-label={p.name ?? routineName(p.routineId)} className="ss-ckbtn" onClick={(e) => { e.stopPropagation(); setChecked((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n }) }}><span className={`ss-ck${on ? ' on blue' : ''}`}>{on ? '✓' : ''}</span></button>}
-              <span className="nm">{p.name ?? routineName(p.routineId)}</span>
-              {p.operation === 'create' && <span className="ai-tag">AI</span>}
-              {pill(p.operation)}
-              {!keep && <span className="rc-chev" aria-hidden="true">›</span>}
+  if (step === 'list') {
+    // 제안 목록(캔버스 isPlan): 카드가 차례로 내려앉고, 아래엔 고쳐줘 · 적용
+    const count = [...checked].filter((i) => proposals[i]?.operation !== 'keep').length
+    const openIt = (i: number) => { setMerged(null); setOpen(i); setStep('detail') }
+    body = (
+      <div className="rdo-plan">
+        <h2 className="rdo-q">{t('rc.list')}</h2>
+        <p className="rdo-q rdo-qsub" style={{ animationDelay: '40ms' }}>{t('rc.listSub')}</p>
+        {error && <p className="ss-error" role="alert">{error}</p>}
+        {proposals.map((p, i) => {
+          const keep = p.operation === 'keep', on = checked.has(i)
+          const items = p.operation === 'update' || p.operation === 'create' ? p.exercises ?? [] : []
+          return (
+            <div key={i} className={`rdo-pcard m-land${on ? ' sel' : ''}${keep ? ' keep' : ''}`} style={d(60 + i * 60)} role="button" tabIndex={0} onClick={() => { if (!keep) openIt(i) }}
+              onKeyDown={(e) => { if (!keep && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openIt(i) } }}>
+              <div className="top">
+                {keep ? <span className="ss-ck" style={{ visibility: 'hidden' }} /> : <button type="button" role="checkbox" aria-checked={on} aria-label={p.name ?? routineName(p.routineId)} className="ss-ckbtn" onClick={(e) => { e.stopPropagation(); setChecked((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n }) }}><span className={`ss-ck${on ? ' on blue' : ''}`}>{on ? '✓' : ''}</span></button>}
+                <b className="ell nm">{p.name ?? routineName(p.routineId)}</b>
+                {p.operation === 'create' && <span className="ai-tag">AI</span>}
+                {pill(p.operation)}
+                {!keep && <span className="rc-chev" aria-hidden="true"><ChevIcon size={14} /></span>}
+              </div>
+              <span className="ell sub">{summary(p)}</span>
+              {items.length > 0 && <div className="items">{items.map((e) => <span key={e.exerciseId} className="nw">{name(e.exerciseId)} <span className="num">{e.targetSets}×{e.targetReps}</span></span>)}</div>}
             </div>
-            <div className="sub">{summary(p)}</div>
-          </div>
-        )
-      })}</div>
-      <Foot primary={t('rc.applyN', { n: count })} disabled={count === 0 || working} onPrimary={() => void apply()} ghost={t('rc.keepAll')} onGhost={() => navigate('/routines')} />
+          )
+        })}
+      </div>
+    )
+    foot = (
+      <div className="rdo-foot">
+        <button type="button" className="rdo-btn line lg nw m-press" disabled={working} onClick={() => revisit(0)}>{t('rdo.revise')}</button>
+        <button type="button" className="rdo-btn blue lg nw m-press" disabled={count === 0 || working} onClick={() => void apply()}>{t('rc.applyN', { n: count })}</button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="rc rdo-coach">
+      {header}
+      {progress}
+      <div className="rdo-body">{body}</div>
+      {foot}
     </div>
   )
 }

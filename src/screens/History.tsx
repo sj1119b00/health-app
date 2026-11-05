@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Session, Routine, Exercise } from '../types'
 import {
@@ -10,21 +10,29 @@ import { monthCells, dateKey, sessionDateKey, type CalendarCell } from '../logic
 import { getDemoRoutineId } from '../lib/demo'
 import {
   PERIODS, type Period,
-  sessionTitle, sessionSummary, monthDayLabel, dowKr, periodLabel,
-  filterByPeriod, buildExerciseGroups, buildPartGroups, lineChartGeometry, periodCutoff,
-  buildBodySeries, bodyChartGeometry, type BodyMetricField,
+  sessionSummary, monthDayLabel, periodLabel, topWeightOf,
+  filterByPeriod, buildExerciseGroups, buildPartGroups, periodCutoff,
+  buildBodySeries, type BodyMetricField,
   type ExGroup, type PartGroup,
 } from '../logic/historyView'
+import { partTotals, PARTS, type Part } from '../home/homeData'
 import { formatElapsed } from '../lib/duration'
 import { appConfirm, appAlert } from '../lib/dialog'
 import HistoryDetailSheet from '../components/HistoryDetailSheet'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import NumberField from '../components/NumberField'
+import { SegTabs } from '../components/rd/ui'
+import { useCountUp } from '../components/rd/hooks'
+import { DrawLine } from '../components/RecordsUI'
+import { delay, fmtLike, displayTitle } from '../components/recordsFmt'
 import { t, tn } from '../i18n'
-import { dowLabel, monthTitle } from '../lib/dateFmt'
+import { dowLabel, monthTitle, shortMonthDay } from '../lib/dateFmt'
 import { kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
 import { exName } from '../data/exerciseNamesEn'
 import { muscleLabel } from '../i18n/labels'
+import '../styles/rd-records.css'
+
+// 기록 탭 — 캔버스 App.dc.html 기록 섹션(달력·운동별·부위·신체). 보는 건 전부 여기서.
 
 function historyTour(): CoachStep[] {
   return [
@@ -36,21 +44,9 @@ function historyTour(): CoachStep[] {
 }
 
 type Tab = 'date' | 'ex' | 'part' | 'body'
-function tabsList(): { key: Tab; label: string }[] {
-  return [
-    { key: 'date', label: t('history.tab.date') },
-    { key: 'ex', label: t('history.tab.ex') },
-    { key: 'part', label: t('history.tab.part') },
-    { key: 'body', label: t('history.tab.body') },
-  ]
-}
-
-function BurstIcon({ stroke, size = 21 }: { stroke: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6.5 6.5l11 11M21 21l-1-1M3 3l1 1M18 22l4-4M2 6l4-4M3 7l4 4M17 13l4 4" />
-    </svg>
-  )
+const TAB_KEYS: Tab[] = ['date', 'ex', 'part', 'body']
+const PART_KEY: Record<Part, 'hw.part.chest' | 'hw.part.back' | 'hw.part.legs' | 'hw.part.shoulders' | 'hw.part.arms' | 'hw.part.core'> = {
+  chest: 'hw.part.chest', back: 'hw.part.back', legs: 'hw.part.legs', shoulders: 'hw.part.shoulders', arms: 'hw.part.arms', core: 'hw.part.core',
 }
 
 export default function History() {
@@ -60,7 +56,10 @@ export default function History() {
   const [params] = useSearchParams()
 
   // 설정·루틴 편집 등 외부에서 신체 탭으로 바로 들어올 수 있게(?tab=body)
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'body' ? 'body' : 'date')
+  const [tab, setTabRaw] = useState<Tab>(params.get('tab') === 'body' ? 'body' : 'date')
+  // 탭 이동 방향(오른쪽 탭이면 오른쪽에서, 왼쪽 탭이면 왼쪽에서 밀려 들어온다)
+  const [fromIdx, setFromIdx] = useState(0)
+  const setTab = (next: Tab) => { setFromIdx(TAB_KEYS.indexOf(tab)); setTabRaw(next) }
   const [period, setPeriod] = useState<Period>('전체') // i18n-ok — 데이터 값, 표시는 periodLabel()
   // 홈에서 "그 날짜로" 들어오면(?date=YYYY-MM-DD) 그 날을 바로 선택해서 연다.
   const [selected, setSelected] = useState<string | null>(params.get('date'))
@@ -82,7 +81,7 @@ export default function History() {
     const day = sessionDateKey(source.date)
     // Synchronize an explicit deep-link navigation after its async source record becomes available.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTab('date')
+    setTabRaw('date')
     setSelected(day)
     setYm({ y: +day.slice(0, 4), m: +day.slice(5, 7) - 1 })
     setSheetId(id)
@@ -131,57 +130,30 @@ export default function History() {
   }
 
   const sheetSession = sheetId != null ? real.find((s) => s.id === sheetId) ?? null : null
-  const now = new Date()
-  const rangeLabel = period === '전체' /* i18n-ok — 데이터 값 비교 */ ? t('history.range.all') : `${fmtDot(periodCutoff(period, now)!)} – ${fmtDot(now)}`
-  const TABS = tabsList()
+  const tabIdx = TAB_KEYS.indexOf(tab)
+  const paneCls = tabIdx >= fromIdx ? 'm-in-r' : 'm-in-l'
 
   return (
-    <div>
-      <h1>{t('history.pageTitle')}</h1>
+    <div className="rdr">
+      <h1 className="rdr-title nw m-rise" style={delay(0)}>{t('history.pageTitle')}</h1>
 
-      {/* 탭바 */}
-      <div data-tour="tabs" style={{ display: 'flex', gap: 4, background: '#E8EDF3', borderRadius: 15, padding: 4, marginBottom: 16 }}>
-        {TABS.map((tb) => {
-          const on = tab === tb.key
-          return (
-            <button key={tb.key} type="button" onClick={() => setTab(tb.key)} aria-pressed={on}
-              style={{
-                flex: 1, textAlign: 'center', padding: '10px 4px', borderRadius: 11, border: 'none', cursor: 'pointer',
-                background: on ? '#fff' : 'transparent', boxShadow: on ? '0 2px 8px -2px rgba(20,30,60,.25)' : 'none',
-                fontWeight: 700, fontSize: 13, color: on ? 'var(--ink)' : 'var(--muted)',
-              }}>{tb.label}</button>
-          )
-        })}
+      <div data-tour="tabs" className="m-rise" style={delay(50)}>
+        <SegTabs label={t('rdr.tabsAria')} value={tabIdx} onChange={(i) => setTab(TAB_KEYS[i])}
+          items={[t('rdr.tab.cal'), t('rdr.tab.ex'), t('rdr.tab.part'), t('rdr.tab.body')]} />
       </div>
 
-      {/* 기간 선택기(운동별·부위별) */}
-      {(tab === 'ex' || tab === 'part') && (
-        <div style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 16, padding: '11px 12px 12px', marginBottom: 14, boxShadow: '0 10px 22px -22px rgba(20,30,60,.4)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
-            <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--ink)' }}>{t('history.period.sectionTitle')}</span>
-            <span style={{ fontFamily: 'var(--font-num)', fontWeight: 600, fontSize: 11, color: 'var(--slate-400)' }}>{rangeLabel}</span>
-          </div>
-          <div className="seg">
-            {PERIODS.map((p) => (
-              <button key={p} type="button" className={`seg-item${period === p ? ' on' : ''}`} aria-pressed={period === p}
-                onClick={() => setPeriod(p)} style={{ boxShadow: 'none', padding: '9px 4px' }}>
-                <span className="t" style={{ fontSize: 12.5 }}>{periodLabel(p)}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'date' && (
-        <DateTab
-          cells={cells} effYm={effYm} effSelected={effSelected} byDay={byDay} daySessions={daySessions}
-          routines={routines} exercises={exercises}
-          onMove={moveMonth} onSelect={(k) => setSelected(k)} onOpen={(id) => setSheetId(id)}
-        />
-      )}
-      {tab === 'ex' && <ExerciseTab groups={exGroups} />}
-      {tab === 'part' && <PartTab groups={partGroups} />}
-      {tab === 'body' && <BodyTab />}
+      <div key={tab} className={`rdr-pane ${paneCls}`}>
+        {tab === 'date' && (
+          <DateTab
+            cells={cells} effYm={effYm} effSelected={effSelected} byDay={byDay} daySessions={daySessions}
+            routines={routines} exercises={exercises}
+            onMove={moveMonth} onSelect={(k) => setSelected(k)} onOpen={(id) => setSheetId(id)}
+          />
+        )}
+        {tab === 'ex' && <ExerciseTab groups={exGroups} period={period} onPeriod={setPeriod} />}
+        {tab === 'part' && <PartTab real={real} exercises={exercises} groups={partGroups} period={period} onPeriod={setPeriod} />}
+        {tab === 'body' && <BodyTab />}
+      </div>
 
       {sheetSession && (
         <HistoryDetailSheet
@@ -193,7 +165,7 @@ export default function History() {
         />
       )}
 
-      {/* 기록이 없으면 마지막 단계(상세 보기)를 보여줄 수 없으니 첫 기록 후, 날짜별 탭에서만 안내
+      {/* 기록이 없으면 마지막 단계(상세 보기)를 보여줄 수 없으니 첫 기록 후, 달력 탭에서만 안내
           (?tab=body 직행 시 달력·상세 스텝이 대상 없이 스킵된 채 투어가 소진되는 것 방지) */}
       {tab === 'date' && real.length > 0 && <CoachMarks tourId="history" steps={historyTour()} />}
     </div>
@@ -204,9 +176,24 @@ function fmtDot(d: Date): string {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
 }
 
-const CARD: CSSProperties = { background: '#fff', border: '1px solid #EAEFF5', borderRadius: 20, overflow: 'hidden', boxShadow: '0 12px 26px -24px rgba(20,30,60,.4)' }
+/** 운동별·부위 탭의 기간 고르기(세그먼트 탭 + 실제 날짜 범위) */
+function PeriodPicker({ period, onPeriod }: { period: Period; onPeriod: (p: Period) => void }) {
+  const now = new Date()
+  const rangeLabel = period === '전체' /* i18n-ok — 데이터 값 비교 */ ? t('history.range.all') : `${fmtDot(periodCutoff(period, now)!)} – ${fmtDot(now)}`
+  return (
+    <div className="m-rise" style={{ ...delay(40), display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <SegTabs label={t('history.period.sectionTitle')} height={38} value={PERIODS.indexOf(period)} onChange={(i) => onPeriod(PERIODS[i])}
+        items={PERIODS.map((p) => periodLabel(p))} />
+      <span className="num nw rdr-muted" style={{ fontSize: 12, textAlign: 'right', paddingRight: 4 }}>{rangeLabel}</span>
+    </div>
+  )
+}
 
-// ───────────────────────── 날짜별 ─────────────────────────
+function EmptyCard({ text }: { text: string }) {
+  return <div className="rdr-card rdr-empty m-rise"><p>{text}</p></div>
+}
+
+// ───────────────────────── 달력 ─────────────────────────
 function DateTab(props: {
   cells: (CalendarCell | null)[]
   effYm: { y: number; m: number }
@@ -220,32 +207,31 @@ function DateTab(props: {
   onOpen: (id: number) => void
 }) {
   const { cells, effYm, effSelected, byDay, daySessions, routines, exercises, onMove, onSelect, onOpen } = props
-  const ACCENT = 'var(--accent)', SOFT = 'var(--accent-tint)'
+  const todayKey = dateKey(new Date())
   return (
     <>
-      <div data-tour="calendar" style={{ background: '#fff', border: '1px solid #EAEFF5', borderRadius: 22, padding: '15px 14px 16px', boxShadow: '0 14px 28px -24px rgba(20,30,60,.4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 13 }}>
-          <button type="button" className="tap44" aria-label={t('history.calendar.prevMonth')} onClick={() => onMove(-1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>◀</button>
-          <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--ink)' }}>{monthTitle(effYm.y, effYm.m)}</div>
-          <button type="button" className="tap44" aria-label={t('history.calendar.nextMonth')} onClick={() => onMove(1)} style={{ background: 'none', border: 'none', padding: '10px 12px', margin: '-8px 0', fontSize: 16, fontWeight: 700, color: 'var(--ink)', cursor: 'pointer', boxShadow: 'none', minHeight: 0 }}>▶</button>
+      <div data-tour="calendar" className="rdr-card rdr-cal">
+        <div className="rdr-cal-head">
+          <button type="button" className="rdr-iconbtn m-press" aria-label={t('history.calendar.prevMonth')} onClick={() => onMove(-1)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <b className="rdr-cal-title nw">{monthTitle(effYm.y, effYm.m)}</b>
+          <button type="button" className="rdr-iconbtn m-press" aria-label={t('history.calendar.nextMonth')} onClick={() => onMove(1)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
+          </button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5, marginBottom: 6 }}>
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} style={{ textAlign: 'center', fontWeight: 600, fontSize: 10.5, color: 'var(--slate-400)' }}>{dowLabel(i)}</div>)}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5 }}>
+        <div className="rdr-dow">{[0, 1, 2, 3, 4, 5, 6].map((i) => <span key={i}>{dowLabel(i)}</span>)}</div>
+        {/* 달이 바뀌면 칸들이 대각선으로 다시 튀어나온다(줄+칸 × 22ms) */}
+        <div className="rdr-days" key={`${effYm.y}-${effYm.m}`}>
           {cells.map((c, i) => {
-            if (!c) return <div key={`pad${i}`} />
+            if (!c) return <span key={`pad${i}`} />
             const has = (byDay.get(c.dateKey)?.length ?? 0) > 0
             const sel = c.dateKey === effSelected
-            const bg = sel ? ACCENT : has ? SOFT : '#fff'
-            const bd = sel ? 'transparent' : has ? 'transparent' : '#EDF0F4'
-            const numColor = sel ? '#fff' : has ? ACCENT : 'var(--slate-400)'
-            const dotColor = sel ? 'rgba(255,255,255,.9)' : has ? ACCENT : 'transparent'
+            const cls = `rdr-day num m-pop${has ? ' has' : ''}${sel ? ' on' : ''}${c.dateKey > todayKey ? ' future' : ''}`
             return (
-              <button key={c.dateKey} type="button" onClick={() => onSelect(c.dateKey)}
-                style={{ minWidth: 0, aspectRatio: '1', borderRadius: 11, background: bg, border: `1.5px solid ${bd}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, boxShadow: 'none' }}>
-                <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 13, color: numColor }}>{c.day}</span>
-                <span style={{ width: 5, height: 5, borderRadius: '50%', background: dotColor, marginTop: 4 }} />
+              <button key={c.dateKey} type="button" className={cls} style={delay((Math.floor(i / 7) + (i % 7)) * 22)}
+                disabled={!has && !sel} aria-pressed={sel} aria-label={monthDayLabel(c.dateKey)} onClick={() => onSelect(c.dateKey)}>
+                {c.day}<span className="rdr-dot" />
               </button>
             )
           })}
@@ -253,173 +239,159 @@ function DateTab(props: {
       </div>
 
       {daySessions.length === 0 ? (
-        <div style={{ marginTop: 14, background: '#fff', border: '1px dashed #E2E8F0', borderRadius: 20, padding: 30, textAlign: 'center' }}>
-          <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--muted)' }}>{monthDayLabel(effSelected)}</div>
-          <div style={{ fontWeight: 500, fontSize: 12.5, color: 'var(--slate-400)', marginTop: 5 }}>{t('history.day.empty')}</div>
+        <div key={effSelected} className="rdr-card rdr-det m-in-up">
+          <div className="rdr-det-head"><b className="ell">{monthDayLabel(effSelected)}</b></div>
+          <p className="rdr-muted" style={{ margin: 0 }}>{t('history.day.empty')}</p>
         </div>
       ) : (
-        daySessions.map((s, idx) => {
-          const sm = sessionSummary(s)
-          const dk = sessionDateKey(s.date)
-          return (
-            <div key={s.id} style={{ marginTop: 14, background: '#fff', border: '1px solid #EAEFF5', borderRadius: 22, overflow: 'hidden', boxShadow: '0 14px 28px -24px rgba(20,30,60,.4)' }}>
-              <div style={{ background: 'var(--accent-tint)', padding: '15px 16px 14px' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--accent)' }}>{monthDayLabel(dk)} · {t('history.dowSuffix', { dow: dowKr(dk) })}</div>
-                    <div style={{ fontWeight: 800, fontSize: 23, color: 'var(--ink)', letterSpacing: '-.02em', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sessionTitle(s, routines, exercises)}</div>
-                  </div>
-                  <div style={{ width: 44, height: 44, borderRadius: 13, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="#fff" size={23} /></div>
-                </div>
-                <div style={{ display: 'flex', gap: 7, marginTop: 14 }}>
-                  <CardStat value={s.durationSec != null ? formatElapsed(s.durationSec) : '-'} label={t('history.stat.time')} />
-                  <CardStat value={String(sm.sets)} label={t('history.stat.sets')} />
-                  <CardStat value={`${Math.round(kgToDisplay(sm.volume)).toLocaleString()}${unitLabel()}`} label={t('history.stat.volume')} accent wide />
-                </div>
-              </div>
-              <div style={{ padding: '12px 14px 14px' }}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 13 }}>
-                  {s.entries.map((e, j) => (
-                    <span key={j} style={{ fontWeight: 700, fontSize: 11, color: 'var(--slate-600)', background: '#F1F5F9', borderRadius: 8, padding: '5px 10px' }}>{exName(exercises.find((x) => x.id === e.exerciseId)?.name ?? t('history.exercise.fallback'))}</span>
-                  ))}
-                </div>
-                <button type="button" data-tour={idx === 0 ? 'detail-btn' : undefined} onClick={() => s.id != null && onOpen(s.id)}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, background: 'var(--accent)', borderRadius: 14, padding: 14, border: 'none', cursor: 'pointer', boxShadow: 'none' }}>
-                  <span style={{ fontWeight: 800, fontSize: 14, color: '#fff' }}>{t('history.detailBtn')}</span>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                </button>
-              </div>
-            </div>
-          )
-        })
+        daySessions.map((s, idx) => (
+          <DayCard key={`${effSelected}-${s.id}`} s={s} idx={idx} routines={routines} exercises={exercises} onOpen={onOpen} />
+        ))
       )}
     </>
   )
 }
 
-function CardStat({ value, label, accent, wide }: { value: string; label: string; accent?: boolean; wide?: boolean }) {
+/** 고른 날의 기록 카드 — 다른 날을 고를 때마다 아래에서 다시 떠오른다 */
+function DayCard({ s, idx, routines, exercises, onOpen }: { s: Session; idx: number; routines: Routine[]; exercises: Exercise[]; onOpen: (id: number) => void }) {
+  const sm = sessionSummary(s)
+  const dk = sessionDateKey(s.date)
+  const nameOf = (id: number) => exName(exercises.find((x) => x.id === id)?.name ?? t('history.exercise.fallback'))
   return (
-    <div style={{ flex: wide ? 1.3 : 1, background: '#fff', borderRadius: 13, padding: '11px 5px', textAlign: 'center' }}>
-      <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 16, color: accent ? 'var(--accent)' : 'var(--ink)', lineHeight: 1 }}>{value}</div>
-      <div style={{ fontWeight: 600, fontSize: 9.5, color: 'var(--slate-400)', marginTop: 4 }}>{label}</div>
+    <div className="rdr-card rdr-det m-in-up" style={delay(idx * 60)}>
+      <div className="rdr-det-head">
+        <b className="ell">{monthDayLabel(dk)} · {displayTitle(s, routines, exercises)}</b>
+        <span className="rdr-det-meta num nw">{s.durationSec != null ? formatElapsed(s.durationSec) : '-'}</span>
+      </div>
+      {s.entries.map((e, i) => {
+        const done = e.sets.filter((x) => x.status !== 'skipped')
+        const top = topWeightOf(e.sets)
+        const topReps = Math.max(0, ...done.filter((x) => x.weight === top).map((x) => x.reps))
+        const value = done.length === 0
+          ? t('set.skipped')
+          : top > 0
+            ? tn('rdr.row.weighted', done.length, { w: kgToDisplay(top), unit: unitLabel(), r: topReps })
+            : tn('rdr.row.bw', done.length, { bw: t('common.bodyweight'), r: topReps })
+        return (
+          <div key={i} className="rdr-row2 m-rise" style={delay(80 + i * 50)}>
+            <span className="ell">{nameOf(e.exerciseId)}</span>
+            <span className="num nw">{value}</span>
+          </div>
+        )
+      })}
+      <div className="rdr-det-foot">
+        <span className="rdr-muted num ell">{tn('rdr.day.summary', sm.sets, { vol: `${Math.round(kgToDisplay(sm.volume)).toLocaleString()}${unitLabel()}` })}</span>
+        <button type="button" className="rdr-linkbtn m-press" data-tour={idx === 0 ? 'detail-btn' : undefined} onClick={() => s.id != null && onOpen(s.id)}>
+          {t('history.detailBtn')}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </div>
     </div>
   )
 }
 
 // ───────────────────────── 운동별 ─────────────────────────
-function ExerciseTab({ groups }: { groups: ExGroup[] }) {
+function ExerciseTab({ groups, period, onPeriod }: { groups: ExGroup[]; period: Period; onPeriod: (p: Period) => void }) {
   const [q, setQ] = useState('')
-  if (groups.length === 0) return <EmptyTab emoji="📈" text={t('history.empty.period')} />
   const query = q.trim().toLowerCase()
   const shown = query ? groups.filter((g) => exName(g.name).toLowerCase().includes(query)) : groups
+  const pIdx = PERIODS.indexOf(period)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ position: 'relative' }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--slate-400)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('history.exerciseSearch.placeholder')} aria-label={t('history.exerciseSearch.placeholder')}
-          style={{ width: '100%', boxSizing: 'border-box', padding: '11px 34px 11px 38px', borderRadius: 12, border: '1px solid var(--border)', background: '#fff', fontSize: 14, fontFamily: 'inherit' }} />
-        {q && <button type="button" aria-label={t('history.exerciseSearch.clear')} onClick={() => setQ('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--slate-400)', fontSize: 15, padding: 6, boxShadow: 'none', cursor: 'pointer' }}>✕</button>}
-      </div>
-      {shown.length === 0 && <EmptyTab emoji="🔍" text={t('history.empty.search')} />}
-      {shown.map((g) => {
-        const geo = lineChartGeometry(g.points)
-        const deltaColor = g.deltaKind === 'up' ? 'var(--green-600)' : g.deltaKind === 'down' ? 'var(--danger)' : 'var(--slate-400)'
-        return (
-          <div key={g.exerciseId} style={CARD}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exName(g.name)}</div>
-                <div style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('history.recordCountN', g.count)}</div>
-              </div>
-              <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
-                <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{g.best}</div>
-                <div style={{ fontWeight: 700, fontSize: 9, color: deltaColor, marginTop: 3 }}>{g.delta}</div>
-              </div>
-            </div>
-
-            <div style={{ borderTop: '1px solid #F1F5F9', padding: '12px 14px 8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--accent)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: 'var(--accent)' }} />{t('set.weightLabelUnit', { unit: unitLabel() })}</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 9.5, color: 'var(--amber)' }}><span style={{ width: 13, height: 2.5, borderRadius: 2, background: '#F59E0B' }} />{t('set.repsLabelUnit')}</span>
-              </div>
-              <svg viewBox="0 0 300 168" width="100%" style={{ display: 'block', overflow: 'visible' }}>
-                <line x1="18" y1="60" x2="282" y2="60" stroke="#F1F5F9" strokeWidth="1" />
-                <line x1="18" y1="138" x2="282" y2="138" stroke="#F1F5F9" strokeWidth="1" />
-                <polyline className="chart-line" pathLength={1} points={geo.wLine} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                <polyline className="chart-line" pathLength={1} points={geo.rLine} fill="none" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                {geo.pts.map((p, i) => (
-                  <g key={i}>
-                    <text className="chart-label" style={{ animationDelay: `${0.5 + i * 0.06}s` }} x={p.x} y={p.wyLabel} textAnchor="middle" fill="var(--accent)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.wLabel}</text>
-                    <circle className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.06}s` }} cx={p.x} cy={p.wy} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
-                    <circle className="chart-dot" style={{ animationDelay: `${0.55 + i * 0.06}s` }} cx={p.x} cy={p.ry} r="3.6" fill="#fff" stroke="#F59E0B" strokeWidth="2.2" />
-                    <text className="chart-label" style={{ animationDelay: `${0.55 + i * 0.06}s` }} x={p.x} y={p.ryLabel} textAnchor="middle" fill="var(--amber)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.rLabel}</text>
-                    <text x={p.x} y="162" textAnchor="middle" fill="var(--slate-400)" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
-                  </g>
-                ))}
-              </svg>
-            </div>
-
-            <div style={{ borderTop: '1px solid #F1F5F9' }}>
-              {g.sessions.map((s, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '11px 15px', borderBottom: '1px solid #F4F7FA' }}>
-                  <div style={{ width: 52, flex: '0 0 auto' }}>
-                    <div style={{ fontWeight: 800, fontSize: 12, color: 'var(--slate-600)', lineHeight: 1.1 }}>{s.dateShort}</div>
-                    <div style={{ fontWeight: 600, fontSize: 9, color: '#B6C0CE', marginTop: 2 }}>{s.dow}</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flex: 1 }}>
-                    {s.chips.map((ch, j) => (
-                      <div key={j} style={{ borderRadius: 9, padding: '5px 9px', background: ch.top ? 'var(--accent-tint)' : '#F4F7FA', display: 'flex', alignItems: 'baseline', gap: 3 }}>
-                        <span style={{ fontWeight: 800, fontSize: 12.5, color: ch.top ? 'var(--accent)' : 'var(--ink)' }}>{ch.w}</span>
-                        <span style={{ fontWeight: 600, fontSize: 9.5, color: ch.top ? '#7CA8E8' : 'var(--slate-400)' }}>{ch.r}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
+    <>
+      <PeriodPicker period={period} onPeriod={onPeriod} />
+      {groups.length === 0 ? <EmptyCard text={t('history.empty.period')} /> : (
+        <>
+          <div className="rdr-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--slate-400)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('history.exerciseSearch.placeholder')} aria-label={t('history.exerciseSearch.placeholder')} />
+            {q && (
+              <button type="button" className="rdr-iconbtn" aria-label={t('history.exerciseSearch.clear')} onClick={() => setQ('')}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            )}
           </div>
-        )
-      })}
-    </div>
+          {shown.length === 0 && <EmptyCard text={t('history.empty.search')} />}
+          {shown.map((g, i) => {
+            const allBw = g.points.every((p) => p.bw)
+            const values = g.points.map((p) => (allBw ? p.reps : kgToDisplay(p.weight)))
+            const latest = values[values.length - 1] ?? 0
+            const deltaCls = g.deltaKind === 'up' ? 'rdr-up' : g.deltaKind === 'down' ? 'rdr-down' : 'rdr-flat'
+            return (
+              <div key={g.exerciseId} className="m-rise" style={delay(Math.min(i, 8) * 70)}>
+                <Link to={`/trend/${g.exerciseId}?p=${pIdx}`} className="rdr-card rdr-ex m-press" aria-label={t('rdr.ex.openAria', { name: exName(g.name) })}>
+                  <div className="rdr-ex-text">
+                    <b className="ell rdr-ex-name">{exName(g.name)}</b>
+                    <span className="num nw rdr-ex-val">{latest}<span className="unit">{allBw ? t('unit.reps') : unitLabel()}</span></span>
+                    <span className="ell rdr-ex-sub"><span>{tn('history.recordCountN', g.count)}</span> · <span className={deltaCls}>{g.delta}</span></span>
+                  </div>
+                  <DrawLine className="rdr-spark" values={values} w={120} h={44} top={6} bottom={38} />
+                </Link>
+              </div>
+            )
+          })}
+        </>
+      )}
+    </>
   )
 }
 
-// ───────────────────────── 부위별 ─────────────────────────
-function PartTab({ groups }: { groups: PartGroup[] }) {
-  if (groups.length === 0) return <EmptyTab emoji="💪" text={t('history.empty.period')} />
+// ───────────────────────── 부위 ─────────────────────────
+function PartTab({ real, exercises, groups, period, onPeriod }: { real: Session[]; exercises: Exercise[]; groups: PartGroup[]; period: Period; onPeriod: (p: Period) => void }) {
+  // 최근 4주 부위별 완료 세트 수 — 가장 적게 한 부위는 호박색(주의)
+  const totals = partTotals(real, exercises, new Date(), 28)
+  const rows = PARTS.map((p) => ({ p, n: totals[p] ?? 0 })).sort((a, b) => b.n - a.n)
+  const max = Math.max(0, ...rows.map((r) => r.n))
+  const min = Math.min(...rows.map((r) => r.n))
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {groups.map((g) => (
-        <div key={g.muscle} style={CARD}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 15px 12px' }}>
-            <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><BurstIcon stroke="var(--accent)" size={21} /></div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{muscleLabel(g.muscle)}</div>
-              <div style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('history.part.summary', g.count, { total: Math.round(kgToDisplay(g.total)).toLocaleString(), unit: unitLabel() })}</div>
+    <>
+      <div className="rdr-card m-rise" style={{ gap: 14 }}>
+        <b className="rdr-card-title nw">{t('rdr.part.title')}</b>
+        {max === 0 ? <p className="rdr-muted" style={{ margin: 0 }}>{t('rdr.part.empty')}</p> : (
+          <>
+            <div className="rdr-parts">
+              {rows.map((r, i) => {
+                const least = r.n === min && min < max
+                return [
+                  <span key={`${r.p}l`} className="nw">{t(PART_KEY[r.p])}</span>,
+                  <span key={`${r.p}b`} className="rdr-bar"><span className={`m-grow${least ? ' least' : ''}`} style={{ ...delay(350 + i * 70), width: `${(r.n / max) * 100}%` }} /></span>,
+                  <span key={`${r.p}n`} className="num nw rdr-part-n">{r.n}</span>,
+                ]
+              })}
             </div>
+            {min < max && <span className="rdr-legend nw"><i aria-hidden />{t('rdr.part.least')}</span>}
+          </>
+        )}
+      </div>
+
+      <div className="rdr-section">{t('rdr.part.byDate')}</div>
+      <PeriodPicker period={period} onPeriod={onPeriod} />
+      {groups.length === 0 ? <EmptyCard text={t('history.empty.period')} /> : groups.map((g, gi) => (
+        <div key={g.muscle} className="rdr-card m-rise" style={delay(Math.min(gi, 6) * 60)}>
+          <div style={{ minWidth: 0 }}>
+            <b className="rdr-card-title nw">{muscleLabel(g.muscle)}</b>
+            <div className="rdr-muted num">{tn('history.part.summary', g.count, { total: Math.round(kgToDisplay(g.total)).toLocaleString(), unit: unitLabel() })}</div>
           </div>
-          <div style={{ borderTop: '1px solid #F1F5F9', padding: '13px 15px 11px' }}>
-            <div style={{ fontWeight: 700, fontSize: 9.5, color: 'var(--slate-400)', letterSpacing: '.02em', marginBottom: 11 }}>{t('history.part.dailyVolumeHeader', { unit: unitLabel() })}</div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 96 }}>
-              {g.sessions.map((s, i) => (
-                <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-                  <span style={{ fontFamily: 'var(--font-num)', fontWeight: 800, fontSize: 10, color: 'var(--accent)', marginBottom: 5, whiteSpace: 'nowrap' }}>{Math.round(kgToDisplay(s.volume)).toLocaleString()}</span>
-                  <div className="chart-bar" style={{ width: '100%', maxWidth: 34, height: `${s.barPct}%`, background: 'linear-gradient(180deg,#60A5FA,#2563EB)', borderRadius: '7px 7px 0 0', minHeight: 6, animationDelay: `${i * 0.07}s` }} />
-                </div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 8, borderTop: '1px solid #F4F7FA', paddingTop: 8 }}>
-              {g.sessions.map((s, i) => (
-                <div key={i} style={{ flex: 1, textAlign: 'center' }}>
-                  <div style={{ fontFamily: 'var(--font-num)', fontWeight: 700, fontSize: 9.5, color: 'var(--slate-600)' }}>{s.dateMini}</div>
-                  <div style={{ fontWeight: 600, fontSize: 8.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('unit.setsN', s.sets)}·{tn('unit.repsN', s.reps)}</div>
-                </div>
-              ))}
-            </div>
+          <span className="rdr-label nw" style={{ fontSize: 12 }}>{t('history.part.dailyVolumeHeader', { unit: unitLabel() })}</span>
+          <div className="rdr-vscroll" ref={(el) => { if (el) el.scrollLeft = el.scrollWidth }}>
+          <div style={{ minWidth: g.sessions.length > 8 ? g.sessions.length * 58 : undefined }}>
+          <div className="rdr-vbars" style={{ height: 110 }}>
+            {g.sessions.map((s, i) => (
+              <div key={i} className="rdr-vbar">
+                <span className="num nw rdr-vbar-v on">{Math.round(kgToDisplay(s.volume)).toLocaleString()}</span>
+                <i className="m-growy on" style={{ ...delay(120 + Math.min(i, 12) * 60), height: `${s.barPct * 0.82}%` }} />
+              </div>
+            ))}
+          </div>
+          <div className="rdr-vlabels">
+            {g.sessions.map((s, i) => (
+              <span key={i} className="num nw">{s.dateMini}<small>{tn('unit.setsN', s.sets)}·{tn('unit.repsN', s.reps)}</small></span>
+            ))}
+          </div>
+          </div>
           </div>
         </div>
       ))}
-    </div>
+    </>
   )
 }
 
@@ -458,18 +430,49 @@ function BodyTab() {
 
   const fmtDate = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}` }
   const BODY_FIELDS = bodyFields()
-  const sel = BODY_FIELDS.find((f) => f.field === field)!
+  const fIdx = BODY_FIELDS.findIndex((f) => f.field === field)
+  const sel = BODY_FIELDS[fIdx]
   const isPct = field === 'bodyFatPct'
   const rawSeries = buildBodySeries(metrics, field)
   const series = isPct ? rawSeries : rawSeries.map((p) => ({ ...p, value: kgToDisplay(p.value) }))
-  const geo = bodyChartGeometry(series)
-  const latest = series.length > 0 ? series[series.length - 1].value : null
+  const latest = series.length > 0 ? round1(series[series.length - 1].value) : null
   const delta = series.length > 1 ? round1(series[series.length - 1].value - series[0].value) : null
+  const shown = useCountUp(latest ?? 0, { enabled: latest != null })
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <>
+      {metrics.length === 0 ? (
+        <EmptyCard text={t('history.body.empty')} />
+      ) : (
+        <>
+          <div className="m-rise">
+            <SegTabs label={t('rdr.body.metricAria')} height={38} value={fIdx} onChange={(i) => setField(BODY_FIELDS[i].field)} items={BODY_FIELDS.map((f) => f.label)} />
+          </div>
+          {/* 추이: 지표를 바꾸면 다시 그려진다 */}
+          <div key={field} className="rdr-card m-rise" style={{ ...delay(60), gap: 6 }}>
+            <span className="rdr-label ell">{tn('rdr.body.cardTitle', series.length, { label: sel.label })}</span>
+            {series.length === 0 ? (
+              <p className="rdr-muted" style={{ margin: '6px 0' }}>{t('history.body.fieldEmpty', { label: sel.label })}</p>
+            ) : (
+              <>
+                <div className="rdr-bigrow">
+                  <span className="num nw rdr-big">{latest != null ? fmtLike(shown, latest) : ''}<span className="unit">{sel.unit}</span></span>
+                  {delta != null && (
+                    <span className={`nw rdr-delta num ${delta > 0 ? 'rdr-up' : 'rdr-flat'}`}>
+                      {t('history.body.deltaPrefix')} {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta}{sel.unit}
+                    </span>
+                  )}
+                </div>
+                <DrawLine values={series.map((p) => p.value)} w={320} h={80} top={10} bottom={70} dot />
+                <div className="rdr-axis num"><span className="nw">{shortMonthDay(series[0].dateKey)}</span><span className="nw">{shortMonthDay(series[series.length - 1].dateKey)}</span></div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
       {/* 입력: 생각날 때 수동 기록(매일 강요 X). 저장마다 한 줄씩 쌓여 변화를 본다. */}
-      <div className="card" style={{ marginBottom: 0 }}>
+      <div className="rdr-card rdr-body-input m-rise" style={delay(120)}>
         <div className="row">
           <label className="field">{t('body.weight')}({unitLabel()})
             <NumberField decimal value={kgToDisplay(weight)} onChange={(n) => setWeight(displayToKg(n))} ariaLabel={t('body.weight')} />
@@ -478,94 +481,38 @@ function BodyTab() {
             <NumberField decimal value={kgToDisplay(smm)} onChange={(n) => setSmm(displayToKg(n))} ariaLabel={t('body.muscle')} />
           </label>
         </div>
-        <div className="spacer" />
         <label className="field">{t('body.fat')}(%)
           <NumberField decimal value={fat} onChange={setFat} ariaLabel={t('body.fat')} />
         </label>
-        <div className="spacer" />
-        <button className="dark block" onClick={() => void record()}>{t('history.body.recordBtn')}</button>
-        <p className="small-muted" style={{ margin: '10px 2px 0', lineHeight: 1.5 }}>
-          {t('history.body.hint')}
-        </p>
+        <button className="dark block m-press" onClick={() => void record()}>{t('history.body.recordBtn')}</button>
+        <p className="rdr-muted" style={{ margin: '0 2px', lineHeight: 1.5 }}>{t('history.body.hint')}</p>
       </div>
 
-      {metrics.length === 0 ? (
-        <EmptyTab emoji="📏" text={t('history.body.empty')} />
-      ) : (
+      {/* 기록 목록(최신순) */}
+      {metrics.length > 0 && (
         <>
-          {/* 추이 차트 */}
-          <div style={CARD}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '14px 15px 11px' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ink)' }}>{t('history.body.trendTitle', { label: sel.label })}</div>
-                <div style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--slate-400)', marginTop: 2 }}>{tn('history.body.recentN', series.length)}</div>
-              </div>
-              {latest != null && (
-                <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
-                  <div style={{ fontFamily: 'var(--font-num)', fontWeight: 900, fontSize: 17, color: 'var(--accent)', lineHeight: 1 }}>{latest}{sel.unit}</div>
-                  {delta != null && (
-                    <div style={{ fontWeight: 700, fontSize: 9, color: 'var(--slate-400)', marginTop: 3 }}>
-                      {t('history.body.deltaPrefix')} {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta}{sel.unit}
-                    </div>
-                  )}
+          <div className="rdr-section">{t('rdr.body.listTitle')}</div>
+          <div className="rdr-card rdr-list m-rise" style={delay(160)}>
+            {metrics.map((m, i) => {
+              const prev = metrics[i + 1] // 목록은 최신순 → 다음 항목이 더 과거
+              const dw = m.weightKg != null && prev?.weightKg != null ? round1(kgToDisplay(m.weightKg) - kgToDisplay(prev.weightKg)) : null
+              const parts: string[] = []
+              if (m.weightKg != null) parts.push(`${t('body.weight')} ${kgToDisplay(m.weightKg)}${unitLabel()}${dw != null && dw !== 0 ? ` (${dw > 0 ? '+' : ''}${dw})` : ''}`)
+              if (m.skeletalMuscleKg != null) parts.push(`${t('history.body.muscleShort')} ${kgToDisplay(m.skeletalMuscleKg)}${unitLabel()}`)
+              if (m.bodyFatPct != null) parts.push(`${t('body.fat')} ${m.bodyFatPct}%`)
+              return (
+                <div className="rdr-list-row" key={m.id}>
+                  <span className="num nw">{fmtDate(m.date)}</span>
+                  <span className="ell">{parts.join(' · ')}</span>
+                  <button type="button" className="rdr-iconbtn m-press" aria-label={t('history.body.deleteRecordAria')} onClick={() => void remove(m.id)}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" /></svg>
+                  </button>
                 </div>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 5, padding: '0 15px 12px' }}>
-              {BODY_FIELDS.map((f) => (
-                <button key={f.field} type="button" className={`chip${field === f.field ? ' on' : ''}`}
-                  aria-pressed={field === f.field} onClick={() => setField(f.field)}>{f.label}</button>
-              ))}
-            </div>
-            <div style={{ borderTop: '1px solid #F1F5F9', padding: '12px 14px 8px' }}>
-              {series.length === 0 ? (
-                <p className="small-muted" style={{ margin: '6px 2px 10px' }}>{t('history.body.fieldEmpty', { label: sel.label })}</p>
-              ) : (
-                <svg viewBox="0 0 300 150" width="100%" style={{ display: 'block', overflow: 'visible' }}>
-                  <line x1="18" y1="44" x2="282" y2="44" stroke="#F1F5F9" strokeWidth="1" />
-                  <line x1="18" y1="104" x2="282" y2="104" stroke="#F1F5F9" strokeWidth="1" />
-                  <polyline className="chart-line" pathLength={1} points={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                  {geo.pts.map((p, i) => (
-                    <g key={i}>
-                      <text className="chart-label" style={{ animationDelay: `${0.5 + i * 0.06}s` }} x={p.x} y={p.yLabel} textAnchor="middle" fill="var(--accent)" fontFamily="var(--font-num)" fontWeight="800" fontSize="10.5">{p.label}</text>
-                      <circle className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.06}s` }} cx={p.x} cy={p.y} r="3.6" fill="#fff" stroke="var(--accent)" strokeWidth="2.2" />
-                      <text x={p.x} y="144" textAnchor="middle" fill="var(--slate-400)" fontFamily="var(--font-num)" fontWeight="600" fontSize="9">{p.dateLabel}</text>
-                    </g>
-                  ))}
-                </svg>
-              )}
-            </div>
+              )
+            })}
           </div>
-
-          {/* 기록 목록(최신순) */}
-          {metrics.map((m, i) => {
-            const prev = metrics[i + 1] // 목록은 최신순 → 다음 항목이 더 과거
-            const dw = m.weightKg != null && prev?.weightKg != null ? round1(kgToDisplay(m.weightKg) - kgToDisplay(prev.weightKg)) : null
-            return (
-              <div className="card between" key={m.id} style={{ marginBottom: 0 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--slate-700)' }}>{fmtDate(m.date)}</div>
-                  <div className="small-muted" style={{ marginTop: 3 }}>
-                    {m.weightKg != null && <span>{t('body.weight')} {kgToDisplay(m.weightKg)}{unitLabel()}{dw != null && dw !== 0 ? ` (${dw > 0 ? '+' : ''}${dw})` : ''} </span>}
-                    {m.skeletalMuscleKg != null && <span>· {t('history.body.muscleShort')} {kgToDisplay(m.skeletalMuscleKg)}{unitLabel()} </span>}
-                    {m.bodyFatPct != null && <span>· {t('body.fat')} {m.bodyFatPct}%</span>}
-                  </div>
-                </div>
-                <button className="ghost" aria-label={t('history.body.deleteRecordAria')} onClick={() => void remove(m.id)} style={{ color: 'var(--slate-400)', fontSize: 15 }}>🗑</button>
-              </div>
-            )
-          })}
         </>
       )}
-    </div>
-  )
-}
-
-function EmptyTab({ emoji, text }: { emoji: string; text: string }) {
-  return (
-    <div className="card" style={{ textAlign: 'center', padding: '28px 18px' }}>
-      <div style={{ fontSize: 26, marginBottom: 8 }}>{emoji}</div>
-      <p className="small-muted" style={{ margin: 0, lineHeight: 1.6 }}>{text}</p>
-    </div>
+    </>
   )
 }

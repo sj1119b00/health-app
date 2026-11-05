@@ -1,10 +1,10 @@
-import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
-import { MotionViewport } from './lib/MotionViewport'
+import { Routes, Route, useLocation, useNavigationType, Navigate } from 'react-router-dom'
+import { RouteFrame } from './lib/RouteFrame'
+import { MotionVisit } from './lib/motionVisit'
 import { TabBar } from './components/TabBar'
 import AppDialog from './components/AppDialog'
 import Home from './screens/Home'
 import RoutineEdit from './screens/RoutineEdit'
-import Session from './screens/Session'
 import Workout from './screens/Workout'
 import History from './screens/History'
 import Settings from './screens/Settings'
@@ -25,9 +25,11 @@ import CardDetail from './home/CardDetail'
 
 function AnimatedRoutes() {
   const location = useLocation()
+  const navType = useNavigationType()
   return (
-    <MotionViewport>
-      <Routes location={location} key={location.pathname}>
+    <MotionVisit.Provider value={location.key}>
+    <RouteFrame path={location.pathname} navType={navType} visit={location.key}>
+      <Routes location={location}>
         <Route path="/" element={<Home />} />
         <Route path="/home/card/:key" element={<CardDetail />} />
         <Route path="/routines" element={<Routines />} />
@@ -38,7 +40,7 @@ function AnimatedRoutes() {
         <Route path="/routine/:id" element={<RoutineEdit />} />
         <Route path="/recommended" element={<Recommended />} />
         <Route path="/workout" element={<Workout />} />
-        <Route path="/session/:routineId" element={<Session />} />
+        <Route path="/session/:routineId" element={<Navigate to="/workout?trial=1" replace />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
         {/* 설정은 단일 페이지가 됐다 — 복원된 옛 URL(/settings/personal 등)은 설정으로 */}
@@ -54,7 +56,8 @@ function AnimatedRoutes() {
         {/* 삭제된 옛 라우트(/one-rm·/body-log)나 깨진 URL로 복원돼도 빈 화면 대신 홈으로 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </MotionViewport>
+    </RouteFrame>
+    </MotionVisit.Provider>
   )
 }
 
@@ -64,7 +67,7 @@ export default function App() {
       <div className="app">
         <AnimatedRoutes />
       </div>
-      {/* 하단 탭바: 모든 화면에 항상 고정 */}
+      {/* 하단 탭바: 탭 네 개의 첫 화면에서만 보인다 */}
       <TabBar />
       {/* GritSet 확인창·알림창(시스템 confirm/alert 대체) — 전역 1개 */}
       <AppDialog />

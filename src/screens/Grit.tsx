@@ -1,20 +1,26 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllSessions } from '../repo'
 import type { Session } from '../types'
 import { gritSeries, gritToday, gritTier, gritStateLine, gritTierLabel } from '../logic/grit'
 import { useLaunchCountUp } from '../hooks/useLaunchCountUp'
+import { SegTabs } from '../components/rd/ui'
+import { DetailHeader } from '../components/RecordsUI'
+import { delay } from '../components/recordsFmt'
 import { t } from '../i18n'
 
 type Range = 'week' | 'month' | 'all'
 const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, all: 3650 }
+const RANGES: Range[] = ['week', 'month', 'all']
+const GRIT = '#ea580c' // 주황은 그릿에만
 
 export default function Grit() {
-  const navigate = useNavigate()
   const sessions = useLiveQuery(listAllSessions, [], [] as Session[])
   const now = useMemo(() => new Date(), [])
-  const [range, setRange] = useState<Range>('month')
+  const [range, setRangeRaw] = useState<Range>('month')
+  const [fromIdx, setFromIdx] = useState(RANGES.indexOf('month'))
+  const rIdx = RANGES.indexOf(range)
+  const setRange = (r: Range) => { setFromIdx(rIdx); setRangeRaw(r) }
   // 화면이 보일 때마다(진입·백그라운드 복귀) 큰 숫자를 한 번 회전시킨다. key가 바뀌면 애니메이션 재생.
   const [spinKey, setSpinKey] = useState(0)
   useEffect(() => {
@@ -65,65 +71,54 @@ export default function Grit() {
   })()
 
   return (
-    <div>
-      <div className="topbar" style={{ marginBottom: 6 }}>
-        <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/')}>‹</button>
-        <h1 style={{ margin: 0 }}>{t('grit.pageTitle')}</h1>
-      </div>
+    <div className="rdr rdr-detail">
+      <DetailHeader title={t('grit.pageTitle')} fallback="/" />
 
       {/* 단련로 히어로 */}
-      <div className="card" style={{ position: 'relative', textAlign: 'center', padding: '26px 16px 20px', overflow: 'hidden' }}>
-        <canvas ref={cvRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden />
-        <div style={{ position: 'relative' }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#c2410c', background: '#fff2e0', border: '1px solid #fed7aa', borderRadius: 999, padding: '4px 12px' }}>{gritTierLabel(name)}</span>
-          <div className="num-font" style={{ fontSize: 56, fontWeight: 900, lineHeight: 1, marginTop: 10, color: '#ea580c', textShadow: '0 0 18px rgba(255,120,30,.55), 0 0 40px rgba(255,60,0,.3)' }}>
-            <span key={spinKey} className="grit-spin" data-testid="grit-spin">{shownScore.toLocaleString()}</span><span style={{ fontSize: 18, color: 'var(--muted)', textShadow: 'none' }}> GRIT</span>
+      <div className="rdr-card rdr-grit-hero m-rise" style={delay(40)}>
+        <canvas ref={cvRef} aria-hidden />
+        <div>
+          <span className="rdr-grit-chip nw">{gritTierLabel(name)}</span>
+          <div className="num nw rdr-grit-num">
+            <span key={spinKey} className="grit-spin" data-testid="grit-spin">{shownScore.toLocaleString()}</span><small>GRIT</small>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{line}</div>
-          {next && <div style={{ fontSize: 12, color: 'var(--slate-400)', marginTop: 4 }}>{t('grit.nextTierGap', { tier: gritTierLabel(next.name), n: next.min - score })}</div>}
+          <div className="rdr-muted" style={{ fontSize: 14 }}>{line}</div>
+          {next && <div className="rdr-muted num" style={{ fontSize: 13 }}>{t('grit.nextTierGap', { tier: gritTierLabel(next.name), n: next.min - score })}</div>}
         </div>
       </div>
 
-      {/* 추이 그래프 */}
-      <div className="card" style={{ marginTop: 12 }}>
-        <div className="between" style={{ marginBottom: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>{t('grit.trend.title')}</span>
-          <span style={{ display: 'flex', gap: 6 }}>
-            {(['week', 'month', 'all'] as Range[]).map((r) => (
-              <button key={r} className="tap44" onClick={() => setRange(r)} aria-pressed={range === r}
-                style={{ padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, minHeight: 0, boxShadow: 'none',
-                  border: '1px solid ' + (range === r ? 'var(--accent)' : 'var(--border)'),
-                  background: range === r ? 'var(--accent)' : '#fff', color: range === r ? '#fff' : 'var(--muted)' }}>
-                {r === 'week' ? t('grit.range.week') : r === 'month' ? t('grit.range.month') : t('grit.range.all')}
-              </button>
-            ))}
-          </span>
+      {/* 추이 그래프 — 기간을 바꾸면 그 방향에서 들어오고 선이 다시 그려진다 */}
+      <div className="rdr-card m-rise" style={delay(100)}>
+        <span className="rdr-card-title nw">{t('grit.trend.title')}</span>
+        <SegTabs label={t('history.period.sectionTitle')} height={38} value={rIdx} onChange={(i) => setRange(RANGES[i])}
+          items={[t('grit.range.week'), t('grit.range.month'), t('grit.range.all')]} />
+        <div key={range} className={rIdx >= fromIdx ? 'm-in-r' : 'm-in-l'}>
+          {chart ? (
+            <svg className="rdr-chart" viewBox={`0 0 ${chart.W} ${chart.H}`} aria-hidden>
+              <defs><linearGradient id="gritg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={GRIT} stopOpacity=".18" /><stop offset="1" stopColor={GRIT} stopOpacity="0" />
+              </linearGradient></defs>
+              <path className="m-fade" style={delay(500)} d={chart.area} fill="url(#gritg)" />
+              <path className="m-draw" pathLength={600} d={chart.line2} fill="none" stroke={GRIT} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
+              <circle className="m-fade" style={delay(900)} cx={chart.last.cx} cy={chart.last.cy} r="4" fill={GRIT} stroke="#fff" strokeWidth="2" />
+            </svg>
+          ) : (
+            <p className="rdr-muted" style={{ margin: '6px 0' }}>
+              {/* 첫 운동 당일은 점이 하나뿐이라 선을 못 그림 — 기록이 있는데 "기록하면"이라 하지 않는다 */}
+              {view.length === 1 ? t('grit.trend.emptyFirstDay') : t('grit.trend.empty')}
+            </p>
+          )}
         </div>
-        {chart ? (
-          <svg viewBox={`0 0 ${chart.W} ${chart.H}`} style={{ width: '100%', display: 'block' }}>
-            <defs><linearGradient id="gritg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#2563eb" stopOpacity=".18" /><stop offset="1" stopColor="#2563eb" stopOpacity="0" />
-            </linearGradient></defs>
-            <path d={chart.area} fill="url(#gritg)" />
-            <path d={chart.line2} fill="none" stroke="#2563eb" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
-            <circle cx={chart.last.cx} cy={chart.last.cy} r="4" fill="#2563eb" stroke="#fff" strokeWidth="2" />
-          </svg>
-        ) : (
-          <p className="small-muted" style={{ margin: '6px 0' }}>
-            {/* 첫 운동 당일은 점이 하나뿐이라 선을 못 그림 — 기록이 있는데 "기록하면"이라 하지 않는다 */}
-            {view.length === 1 ? t('grit.trend.emptyFirstDay') : t('grit.trend.empty')}
-          </p>
-        )}
       </div>
 
       {/* 그릿 지수란? (간단 설명 — 수치·규칙 디테일 비노출, 어떻게 오르는지는 쓰면서 발견하게) */}
-      <div className="card" style={{ marginTop: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--slate-600)', marginBottom: 8 }}>{t('grit.about.title')}</div>
-        <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>{t('grit.about.intro')}</p>
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
+      <div className="rdr-card rdr-about m-rise" style={delay(160)}>
+        <span className="rdr-card-title nw">{t('grit.about.title')}</span>
+        <p>{t('grit.about.intro')}</p>
+        <ul>
           <li>{t('grit.about.li1')}</li>
           <li>{t('grit.about.li2')}</li>
-          <li>{t('grit.about.li3Pre')}<b style={{ color: 'var(--ink)' }}>{t('grit.about.li3Bold')}</b>{t('grit.about.li3Post')}</li>
+          <li>{t('grit.about.li3Pre')}<b>{t('grit.about.li3Bold')}</b>{t('grit.about.li3Post')}</li>
         </ul>
       </div>
     </div>

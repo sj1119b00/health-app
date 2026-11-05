@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Exercise, Routine, RoutineExercise, Session, SessionEntry, SetRecord, Settings, Equipment, Muscle, BodyField } from '../types'
 import { incrementFor, FREE_ROUTINE_ID, setVolume } from '../types'
@@ -16,6 +16,7 @@ import { authorizeTrainerApply, applyTrainerChanges } from '../ai/preWorkout'
 import { loadCoach } from '../ai/storage'
 
 import type { PreWorkoutContext } from '../ai/preWorkout'
+import { collectBody } from '../agent/facts'
 import { exName } from '../data/exerciseNamesEn'
 import { fmtWeight, kgToDisplay, displayToKg, unitLabel, stepInDisplay } from '../lib/weight'
 import { useRestTimer } from '../hooks/useRestTimer'
@@ -25,16 +26,20 @@ import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '
 import { useRestEndNotification, restEndHaptic, clearDeliveredRestNotification } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
 import { useRestLiveActivity } from '../lib/restLiveActivityNative'
-import NumberField from '../components/NumberField'
-import Stepper from '../components/Stepper'
 import ExerciseMemo from '../components/ExerciseMemo'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
-import GritCelebration from '../components/GritCelebration'
+import RestTimerBar, { RestOverBanner } from '../components/RestTimerBar'
 import RoutineAddAsk, { type RoutineAddItem } from '../components/RoutineAddAsk'
-import { getDemoRoutineId } from '../lib/demo'
-import RestTimerBar from '../components/RestTimerBar'
+import { getDemoRoutineId, endDemo, buildTrial, TRIAL_ROUTINE_ID, TRIAL_REST_SECONDS } from '../lib/demo'
+import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import RestPermissionBanner from '../components/RestPermissionBanner'
+import {
+  WorkoutTop, ExerciseTabs, ExerciseHead, ValueRow, StaticValueRow, DropEditor, ActiveSetCard,
+  PendingSetRow, DoneSetRow, PrBanner, ExerciseDoneBanner, SetSlot, AddSetButton,
+} from '../components/workout/WorkoutParts'
+import { setValueText } from '../components/workout/format'
+import { useAssembly, useSetFlip, useTabFlip } from '../components/workout/useWorkoutMotion'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
 import { onRecAccept, onRecDecline } from '../logic/recDecline'
 import StartSuggestModal from '../components/StartSuggestModal'
@@ -53,20 +58,6 @@ const sheetItem: CSSProperties = {
   background: 'transparent', border: 'none', fontSize: 15, fontWeight: 700,
   color: 'var(--ink)', cursor: 'pointer', minHeight: 0, boxShadow: 'none',
 }
-
-// 세트 행 3상태(선택/완료/대기) 공통 스타일 조각들.
-const statBase: CSSProperties = { width: 26, height: 26, borderRadius: 99, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800 }
-const statDone: CSSProperties = { ...statBase, background: 'var(--green)', color: '#fff' }
-const statSel: CSSProperties = { ...statBase, background: 'var(--accent)', color: '#fff', fontSize: 11 }
-const statIdle: CSSProperties = { ...statBase, background: '#fff', border: '2px solid var(--faint)' }
-const rowMenuBtn: CSSProperties = { padding: '4px 9px', lineHeight: 1, fontWeight: 800, fontSize: 18, color: 'var(--muted)', flex: '0 0 auto', background: 'transparent', border: 'none', minHeight: 0, boxShadow: 'none' }
-const capStyle: CSSProperties = { fontSize: 10, fontWeight: 700, color: 'var(--slate-400)', textAlign: 'center', marginBottom: 5 }
-const inputBox: CSSProperties = { flex: 1, minWidth: 0, background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 13, padding: '8px 8px 9px' }
-const editBox: CSSProperties = { flex: 1, minWidth: 0, background: '#fff', border: '1px solid var(--border)', borderRadius: 13, padding: '8px 8px 9px' }
-const dropTag: CSSProperties = { fontSize: 9, fontWeight: 800, color: '#7c3aed', background: '#f3eeff', borderRadius: 6, padding: '2px 6px', flex: '0 0 auto' }
-const dropAddBtn: CSSProperties = { width: '100%', minHeight: 0, padding: 8, borderRadius: 10, boxShadow: 'none', border: '1px dashed #e9defb', background: '#f3eeff', color: '#7c3aed', fontSize: 12, fontWeight: 700 }
-const undoBtn: CSSProperties = { flex: '0 0 auto', width: 32, height: 32, borderRadius: 9, border: '1px solid var(--green-border)', background: '#fff', color: 'var(--green-600)', fontSize: 17, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, boxShadow: 'none' }
-const valCell: CSSProperties = { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-num)', fontSize: 15 }
 
 /** 루틴 없이 끝낸 운동을 자동 저장할 때 쓰는 루틴 이름 (예: "2026년 6월 11일 루틴") */
 function dateRoutineName(d: Date): string {
@@ -94,13 +85,6 @@ function normalizeWork(work: WorkEntry[]): WorkEntry[] {
   })
 }
 
-// 세트 한 줄에 보일 "무게×횟수"(드롭이면 체인) 텍스트.
-function setValueText(weighted: boolean, d: { weight: number; reps: number; drops?: { weight: number; reps: number }[] }): string {
-  if (d.drops && d.drops.length > 0) {
-    return d.drops.map((x) => `${weighted ? `${kgToDisplay(x.weight)}×` : ''}${x.reps}`).join(' → ')
-  }
-  return weighted ? `${fmtWeight(d.weight)} × ${tn('unit.repsN', d.reps)}` : `${t('common.bodyweight')} × ${tn('unit.repsN', d.reps)}`
-}
 
 interface FinishedSummary {
   title: string; doneSets: number; totalVolume: number; durationSec?: number
@@ -112,9 +96,16 @@ interface FinishedSummary {
   gritScore?: number
 }
 
+/** 그 운동 기록에서 가장 무거운(건너뛰지 않은) 세트 — '지난번' 칩의 대표값 */
+function topSet(sets: SetRecord[] | undefined): SetRecord | null {
+  const done = (sets ?? []).filter((s) => s.status !== 'skipped')
+  return done.length ? done.reduce((a, b) => (b.weight > a.weight ? b : a)) : null
+}
+
 // 세트 완료 미니 폭죽: 버튼 누른 자리에서 화면 고정으로 터지는 작은 조각 14개(방향·거리·색·크기)
+// 색은 캔버스 조각 색(그릿 주황·파랑·초록·호박)만 쓴다.
 const BURST = (() => {
-  const colors = ['#f59e0b', '#22c55e', '#3b82f6', '#ec4899', '#a855f7', '#ef4444', '#eab308']
+  const colors = ['#ea580c', '#2563eb', '#22c55e', '#fbbf24']
   return Array.from({ length: 14 }, (_, i) => {
     const a = (-Math.PI / 2) + ((i / 14) - 0.5) * Math.PI * 1.7 // 위쪽 부채꼴로 퍼짐
     const r = 34 + (i % 3) * 14
@@ -122,10 +113,53 @@ const BURST = (() => {
   })
 })()
 
+/** 저장할 기록의 완료(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수) — 완료 화면 요약용 */
+function summarize(entries: SessionEntry[]): { doneSets: number; totalVolume: number } {
+  let doneSets = 0
+  let totalVolume = 0
+  for (const en of entries) {
+    for (const s of en.sets) {
+      if (s.status === 'skipped') continue
+      doneSets += 1
+      totalVolume += setVolume(s)
+    }
+  }
+  return { doneSets, totalVolume }
+}
+
+// ── 1분 체험(?trial=1): 실제 운동 화면 그대로, 코치마크가 진짜 조작을 차례로 짚어 준다 ──
+// 안내 묶음은 그 순간이 오면 하나씩 뜬다: 처음(조립 후) → 첫 휴식 중 → 두 세트 뒤 → 다 끝냈을 때.
+const TRIAL_GROUPS = ['intro', 'rest', 'tabs', 'finish'] as const
+type TrialGroup = typeof TRIAL_GROUPS[number]
+
+function trialSteps(group: TrialGroup): CoachStep[] {
+  switch (group) {
+    case 'intro': return [
+      { title: t('rdw.trial.c.welcome.title'), body: t('rdw.trial.c.welcome.body') },
+      { target: 'set-weight', title: t('rdw.trial.c.adjust.title'), body: t('rdw.trial.c.adjust.body') },
+      { target: 'set-check', title: t('rdw.trial.c.complete.title'), body: t('rdw.trial.c.complete.body') },
+    ]
+    case 'rest': return [{ target: 'rest-bar', title: t('rdw.trial.c.rest.title'), body: t('rdw.trial.c.rest.body', { n: TRIAL_REST_SECONDS }) }]
+    case 'tabs': return [{ target: 'ex-tabs', title: t('rdw.trial.c.tabs.title'), body: t('rdw.trial.c.tabs.body') }]
+    case 'finish': return [{ target: 'finish', title: t('rdw.trial.c.finish.title'), body: t('rdw.trial.c.finish.body') }]
+  }
+}
+
+/** 체험 안내 한 묶음. 단계 배열을 고정해 매초 다시 그려져도(시계·휴식) 안내 위치를 다시 잡지 않게 한다. */
+function TrialCoach({ group, onDone }: { group: TrialGroup; onDone: () => void }) {
+  const steps = useMemo(() => trialSteps(group), [group])
+  return <CoachMarks always tourId={`trial-${group}`} steps={steps} onFinish={onDone} />
+}
+
 export default function Workout() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [ready, setReady] = useState(false)
+  // 1분 체험 모드: 메모리에서만 돈다(진행 중 운동 저장소·DB·알림 어디에도 쓰지 않음).
+  const [trial] = useState(() => searchParams.get('trial') === '1')
+  // 이미 본 체험 안내 묶음. 닫으면 그다음 순간의 묶음으로 넘어간다.
+  const [trialSeen, setTrialSeen] = useState<TrialGroup[]>([])
+  const trialDone = useMemo(() => Object.fromEntries(TRIAL_GROUPS.map((g) => [g, () => setTrialSeen((s) => (s.includes(g) ? s : [...s, g]))])) as Record<TrialGroup, () => void>, [])
 
   const [catalog, setCatalog] = useState<Exercise[]>([])
   const [routines, setRoutines] = useState<Routine[]>([])
@@ -166,8 +200,6 @@ export default function Workout() {
 
   // 운동 종료로 기록을 저장하면 완료 화면을 띄운다(바로 이동하지 않음).
   const [finished, setFinished] = useState<FinishedSummary | null>(null)
-  // 그릿 상승 연출(전체 화면)을 이미 보여줬는지. 그 뒤에 완료 화면으로 진행.
-  const [gritCelebrated, setGritCelebrated] = useState(false)
 
   // 체성분 입력(설정 시): 운동 시작 순간 1회. bodyPromptShown으로 중복/이어하기 재노출 방지.
   const [bodyLog, setBodyLog] = useState<{ enabled: boolean; fields: BodyField[] }>({ enabled: false, fields: ['weight', 'muscle', 'fat'] })
@@ -185,18 +217,30 @@ export default function Workout() {
   // 헤더 ⋯ → 오늘 전체 메모 시트 열림 상태.
   const [noteSheet, setNoteSheet] = useState(false)
 
+  // 휴식 바에 보일 '방금 한 세트'(앱 재시작으로 복원된 휴식이면 모름 → 생략).
+  const [lastDone, setLastDone] = useState<string | null>(null)
+  // 휴식이 저절로 끝난 순간 3.5초 동안 "휴식 끝!" 배너(건너뛰기로 끝낸 건 제외).
+  const [restOver, setRestOver] = useState<{ id: number } | null>(null)
+  useEffect(() => {
+    if (!restOver) return
+    const h = setTimeout(() => setRestOver(null), 3500)
+    return () => clearTimeout(h)
+  }, [restOver])
+
   const timer = useRestTimer(() => {
     playBeep()
     vibrate()
     void restEndHaptic()
     if (document.visibilityState === 'hidden') void notifyRestDone()
+    setRestOver((r) => ({ id: (r?.id ?? 0) + 1 }))
   })
   // 휴식 시작(endsAt 설정) 시 네이티브 로컬 알림 예약, 끝/건너뛰기(null) 시 취소. 웹에선 no-op.
-  useRestEndNotification(timer.endsAt)
+  // 체험의 짧은 휴식은 화면 안에서만 보여 준다(시스템 알림·팝업·Live Activity 없음).
+  useRestEndNotification(trial ? null : timer.endsAt)
   // 휴식 중 카운트다운을 다른 앱 위 플로팅 팝업으로(오버레이 권한 있을 때). 웹/권한없으면 no-op·알림만.
-  useRestOverlay(timer.endsAt)
+  useRestOverlay(trial ? null : timer.endsAt)
   // iOS: 같은 endsAt를 다이나믹 아일랜드·잠금화면 Live Activity로. 안드로이드/웹에선 no-op.
-  useRestLiveActivity(timer.endsAt)
+  useRestLiveActivity(trial ? null : timer.endsAt)
 
   const exById = useMemo(() => mapById(catalog), [catalog])
   const addedIds = useMemo(() => new Set(work.map((e) => e.exerciseId)), [work])
@@ -216,6 +260,17 @@ export default function Workout() {
       }
     }
     return map
+  }, [allSessions])
+
+  // 운동별 지금까지의 최고 무게(이번 운동 제외) → '최고' 칩·개인 최고기록 판정.
+  const bestByExercise = useMemo(() => {
+    const m: Record<number, number> = {}
+    for (const s of allSessions) {
+      for (const e of s.entries) {
+        for (const x of e.sets) if (x.status !== 'skipped' && x.weight > (m[e.exerciseId] ?? 0)) m[e.exerciseId] = x.weight
+      }
+    }
+    return m
   }, [allSessions])
 
   // 루틴 없이 시작할 때 빠른 담기용: 기록에 남은 최근 한 운동(최신순, 최대 6개).
@@ -240,6 +295,20 @@ export default function Workout() {
         listExercises(), listRoutines(), listAllSessions(), getSettings(),
       ])
       setCatalog(exs); setRoutines(rts); setDefaultRest(st.defaultRestSeconds)
+
+      // 1분 체험: 준비된 짧은 루틴을 메모리에만 담는다. 진행 중이던 실제 운동은 읽지도 덮어쓰지도 않는다.
+      // '지난번·최고' 칩은 체험용 가짜 어제 기록으로만 계산한다(실제 기록과 섞지 않음).
+      if (trial) {
+        void endDemo().catch(() => { /* 옛 데모 흔적 정리 실패는 조용히 무시 */ })
+        const tr = buildTrial(exs, new Date())
+        if (tr.entries.length === 0) { navigate('/', { replace: true }); return }
+        setAllSessions(tr.history)
+        setRoutineId(TRIAL_ROUTINE_ID); setRoutineName(t('rdw.trial.title')); setWork(tr.entries)
+        setStartedAt(Date.now())
+        setReady(true)
+        return
+      }
+
       setAllSessions(sessions); setGoalSettings(st)
       setBodyLog({ enabled: st.bodyLogEnabled === true, fields: st.bodyLogFields ?? ['weight', 'muscle', 'fat'] })
 
@@ -301,11 +370,12 @@ export default function Workout() {
   }
 
   // 진행 상태 저장 (세트 체크 등 work 변경 시마다 즉시 저장 → 나가도 유지)
+  // 체험은 저장하지도 지우지도 않는다 — 진행 중이던 실제 운동이 그대로 남는다.
   useEffect(() => {
-    if (!ready) return
+    if (!ready || trial) return
     if (work.length === 0 && routineId === FREE_ROUTINE_ID) { clearActiveWorkout(); return }
     saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note, startedAt: startedAt ?? undefined })
-  }, [ready, routineId, routineName, work, timer.endsAt, note, startedAt])
+  }, [ready, trial, routineId, routineName, work, timer.endsAt, note, startedAt])
 
   // 앱으로 돌아오면 남은 휴식 끝 알림 정리 (웹=서비스워커, 네이티브=로컬 알림)
   useEffect(() => {
@@ -350,6 +420,8 @@ export default function Workout() {
   function focusNewExercise() {
     setCurIdx(work.length) // append 직전 길이 = 새 운동 인덱스
     setSelIdx(null); setEditIdx(null)
+    setExAnim((a) => ({ n: a.n + 1, dir: 'r' }))
+    setPr(null); setDoneMsg(null)
   }
 
   /** 고르기 카드에서 후보에서 뺄 운동 id (add: 담긴 전체 / 변경: 다른 카드에 담긴 것) */
@@ -467,7 +539,9 @@ export default function Workout() {
       : buildStartSuggestions(r, sessions, exMap, settings, now, perf)
     setCardNotes(sugg.cardNotes)
     if (loadCoach().consent && settings.suggestWeight !== false) {
-      setTrainer({ built, rows: sugg.rows, bodyEnabled: settings.bodyLogEnabled === true, context: { routine: { id: r.id, name: r.name }, entries: built.entries, catalog: Object.values(exMap).map(e => ({ id: e.id, name: exName(e.name), equipment: e.equipment })), localSuggestions: sugg.rows, recentSessions: [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12).map(s => ({ date: s.date, entries: s.entries.filter(e => r.exercises.some(re => re.exerciseId === e.exerciseId)).map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(set => set.status !== 'skipped').slice(0, 20).map(set => ({ weight: set.weight, reps: set.reps, ...(set.drops ? { drops: set.drops.map(d => ({ weight: d.weight, reps: d.reps })) } : {}) })) })) })), suggestWeight: true } })
+      const body = await collectBody().catch(() => undefined) // AI 시작 점검에 신체 정보도 함께(있을 때만)
+      if (epoch !== startEpoch.current) return
+      setTrainer({ built, rows: sugg.rows, bodyEnabled: settings.bodyLogEnabled === true, context: { routine: { id: r.id, name: r.name }, ...(body ? { body } : {}), entries: built.entries, catalog: Object.values(exMap).map(e => ({ id: e.id, name: exName(e.name), equipment: e.equipment })), localSuggestions: sugg.rows, recentSessions: [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12).map(s => ({ date: s.date, entries: s.entries.filter(e => r.exercises.some(re => re.exerciseId === e.exerciseId)).map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(set => set.status !== 'skipped').slice(0, 20).map(set => ({ weight: set.weight, reps: set.reps, ...(set.drops ? { drops: set.drops.map(d => ({ weight: d.weight, reps: d.reps })) } : {}) })) })) })), suggestWeight: true } })
       return
     }
     if (sugg.rows.length > 0) { setPending({ built, rows: sugg.rows }); return }
@@ -600,54 +674,32 @@ export default function Workout() {
     return () => clearTimeout(h)
   }, [burst])
 
-  // 세트 목록 이동 모션: 행 순서가 바뀔 때(탭→맨 위, 완료→맨 아래)만 한 번 부드럽게.
-  // - 모양이 그대로인 행: 옛 자리→새 자리로 미끄러진다.
-  // - 모양이 바뀐 행(대기 줄↔선택 카드↔완료 줄): 옛 자리에서 옛 크기로 출발해 새 자리까지 미끄러지며
-  //   높이도 함께 새 크기로 보간된다(큰 카드가 갑자기 나타나거나 깜빡이지 않도록).
-  //   높이가 변하는 동안 아래 행들은 레이아웃을 따라 움직이므로, 그 행들의 시작 오프셋은 높이 차만큼 보정한다.
-  // 위치는 offsetTop(레이아웃 값, 진행 중 transform·스크롤 무시)으로 잰다 — getBoundingClientRect는
-  // 진행 중인 이동의 중간 위치가 섞여 이중 모션을 만든다.
+  // 세트 카드 이동 모션(FLIP): 탭·완료·되돌리기로 순서가 바뀌면 옛 자리에서 새 자리로 미끄러진다
+  // (새 '이번 세트'는 파란 빛, 내려간 카드는 연파랑→흰색). 운동 탭 카드도 순서가 바뀌면 가로로 미끄러진다.
   const setListRef = useRef<HTMLDivElement>(null)
-  const prevRows = useRef<Map<string, { top: number; height: number; kind: string }>>(new Map())
-  const prevOrderKey = useRef('')
-  useLayoutEffect(() => {
-    const list = setListRef.current
-    if (!list) return
-    const rows = (Array.from(list.children) as HTMLElement[]).filter((el) => el.dataset.si != null)
-    const orderKey = rows.map((el) => el.dataset.si).join(',')
-    const orderChanged = prevOrderKey.current !== orderKey
-    prevOrderKey.current = orderKey
-    const next = new Map<string, { top: number; height: number; kind: string }>()
-    const canAnimate = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.animate === 'function'
-    const DUR = 420, EASE = 'cubic-bezier(.22,1,.36,1)'
-    // 1) 먼저 전부 측정(애니메이션을 시작하면 다음 행의 offsetTop이 시작 상태로 오염되므로 분리)
-    const measured = rows.map((el) => {
-      const key = el.dataset.si as string
-      const cur = { top: el.offsetTop, height: el.offsetHeight, kind: el.dataset.kind ?? '' }
-      next.set(key, cur)
-      return { el, cur, prev: prevRows.current.get(key) }
-    })
-    // 2) 그다음 시작
-    let acc = 0 // 이 행보다 위에서 아직 커지는/줄어드는 중인 높이 변화 합(애니메이션 시작 시점 레이아웃 보정)
-    for (const { el, cur, prev } of measured) {
-      if (!orderChanged || !prev || !canAnimate) continue
-      for (const a of el.getAnimations()) a.cancel() // 겹치는 모션은 이어붙이지 않고 하나만
-      const startTop = cur.top - acc
-      const dy = prev.top - startTop
-      if (prev.kind !== cur.kind && Math.abs(prev.height - cur.height) > 1) {
-        el.style.overflow = 'hidden'
-        el.style.boxSizing = 'border-box'
-        const anim = el.animate(
-          [{ transform: `translateY(${dy}px)`, height: `${prev.height}px` }, { transform: 'translateY(0)', height: `${cur.height}px` }],
-          { duration: DUR, easing: EASE })
-        anim.onfinish = anim.oncancel = () => { el.style.overflow = ''; el.style.boxSizing = '' }
-        acc += cur.height - prev.height
-      } else if (Math.abs(dy) > 1) {
-        el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: DUR, easing: EASE })
-      }
-    }
-    prevRows.current = next
-  })
+  useSetFlip(setListRef)
+  const noteTabScroll = useTabFlip(tabsRef)
+  // 화면이 처음 열릴 때 1.5초 조립(조립 중에도 누를 수 있다).
+  const asm = useAssembly(ready && !finished && !trainer && !pending && work.length > 0)
+
+  // 운동 이름 줄이 바뀔 때 들어오는 방향(오른쪽 운동이면 오른쪽에서). n이 바뀌면 다시 재생.
+  const [exAnim, setExAnim] = useState<{ n: number; dir: 'r' | 'l' }>({ n: 0, dir: 'r' })
+  // 방금 끝낸 세트(체크 그리기·초록 고리·+볼륨 떠오름) 1.3초.
+  const [fresh, setFresh] = useState<{ k: string; id: number } | null>(null)
+  useEffect(() => {
+    if (!fresh) return
+    const h = setTimeout(() => setFresh(null), 1300)
+    return () => clearTimeout(h)
+  }, [fresh])
+  // 개인 최고기록 배너 4.2초(그 운동을 보고 있을 때만).
+  const [pr, setPr] = useState<{ ei: number; detail: string; id: number } | null>(null)
+  useEffect(() => {
+    if (!pr) return
+    const h = setTimeout(() => setPr(null), 4200)
+    return () => clearTimeout(h)
+  }, [pr])
+  // 운동 하나를 다 끝냈을 때 "X 끝! · 다음은 Y" 배너(다른 운동으로 가면 사라짐).
+  const [doneMsg, setDoneMsg] = useState<number | null>(null)
 
   // ✓ = 이 세트 완료(기록 + 휴식 시작). 이후 아직 안 한 세트엔 방금 한 값을 이어준다.
   function completeSet(ei: number, si: number, at?: { x: number; y: number }) {
@@ -666,6 +718,16 @@ export default function Workout() {
       record = { status, weight, reps }
     }
     lastEdited.current[entry.exerciseId] = { weight: draft.weight, reps: draft.reps }
+    // 개인 최고: 지난 기록 최고와 이번 운동에서 이미 끝낸 세트보다 무거우면(지난 기록이 있을 때만).
+    const hist = weighted ? (bestByExercise[entry.exerciseId] ?? 0) : 0
+    if (hist > 0) {
+      const before = Math.max(hist, ...entry.sets.map((s, i) => (i !== si && s && s.status !== 'skipped' ? s.weight : 0)))
+      if (record.weight > before) setPr((p) => ({ ei, detail: t('rdw.prDetail', { v: setValueText(true, record), old: fmtWeight(before) }), id: (p?.id ?? 0) + 1 }))
+    }
+    setFresh((f) => ({ k: `${ei}:${si}`, id: (f?.id ?? 0) + 1 }))
+    setLastDone(`${ex ? exName(ex.name) : t('history.exercise.fallback')} ${setValueText(weighted, record)}`)
+    setRestOver(null)
+    setDoneMsg(entry.sets.every((s, i) => i === si || s != null) ? ei : null)
     setWork((w) => {
       const next = w.slice()
       const e = next[ei]
@@ -788,6 +850,7 @@ export default function Workout() {
     setCurIdx(newCur)
     setEditIdx(null)
     setSelIdx(fu >= 0 ? fu : null)
+    setPr(null); setDoneMsg(null) // 운동 순번이 당겨지므로 배너는 비운다
   }
 
   // 종료 더블탭 가드: 2중 저장이 세션 기록을 중복시킨다(그릿은 하루 단위 중복 제거라 영향 없음).
@@ -824,6 +887,19 @@ export default function Workout() {
         restSeconds: e.restSeconds,
       })
     }
+    // 1분 체험: 아무것도 저장하지 않고, 실제라면 오를 그릿만 메모리에서 계산해 체험 완료 화면으로.
+    if (trial) {
+      if (entries.length === 0) { navigate('/'); return }
+      const now = new Date()
+      const real = await listAllSessions()
+      const after: Session[] = [...real, { routineId: TRIAL_ROUTINE_ID, date: now.toISOString(), entries, note: '', origin: 'workout' }]
+      setFinished({
+        title: routineName, ...summarize(entries),
+        durationSec: startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined,
+        gritGain: gritGainForSave(real, after, now), gritScore: gritToday(after, now),
+      })
+      return
+    }
     if (entries.length === 0) {
       if (!(await appConfirm(t('workout.finish.emptyTitle'), { message: t('workout.finish.emptyMsg'), confirmText: t('workout.finish.emptyCta') }))) return
       clearActiveWorkout(); navigate('/'); return
@@ -854,15 +930,7 @@ export default function Workout() {
     clearActiveWorkout()
     void runAutoBackup() // 자동 백업 (fire-and-forget — 종료 연출을 기다리게 하지 않음)
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.
-    let doneSets = 0
-    let totalVolume = 0
-    for (const en of entries) {
-      for (const s of en.sets) {
-        if (s.status === 'skipped') continue
-        doneSets += 1
-        totalVolume += setVolume(s)
-      }
-    }
+    const { doneSets, totalVolume } = summarize(entries)
     const afterSessions = await listAllSessions()
     const gritScore = gritToday(afterSessions, now)
     const gritGain = gritGainForSave(beforeSessions, afterSessions, now)
@@ -893,18 +961,7 @@ export default function Workout() {
   if (!ready) return <p className="muted">{t('workout.loading')}</p>
 
   if (finished) {
-    // 완료 화면 전에 그릿 상승 연출 먼저(오른 게 있을 때만). 탭하거나 연출이 끝나면 완료 화면으로.
-    // reduced-motion이면 오버레이를 아예 안 거치고 바로 완료 화면(빈 프레임 없이).
-    const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!gritCelebrated && !reduceMotion && finished.gritGain != null && finished.gritGain > 0 && finished.gritScore != null) {
-      return (
-        <GritCelebration
-          from={finished.gritScore - finished.gritGain}
-          to={finished.gritScore}
-          onDone={() => setGritCelebrated(true)}
-        />
-      )
-    }
+    // 완료 화면(캔버스 fin)이 그릿 상승 연출을 겸한다: 저장 전 점수 → 지금 점수 카운트업 + "+N GRIT" 칩.
     return (
       <>
       {finished.addAsk && (
@@ -925,7 +982,8 @@ export default function Workout() {
         gritGain={finished.gritGain}
         gritScore={finished.gritScore}
         onHome={() => navigate('/')}
-        onHistory={() => navigate('/history')}
+        onHistory={trial ? undefined : () => navigate('/history')}
+        trial={trial}
       />
       </>
     )
@@ -965,6 +1023,7 @@ export default function Workout() {
       {behind(pending.built.name)}
       <StartSuggestModal
         rows={pending.rows}
+        routineName={pending.built.name}
         onAccept={applyPending}
         onKeep={keepOriginal}
       />
@@ -1054,12 +1113,9 @@ export default function Workout() {
     )
   }
 
-  // ── 진행 화면: 합친 카드 + 운동 탭 ─────────────────────────
+  // ── 진행 화면(캔버스 WorkoutScreen): 상단 시간·볼륨·진행 + 운동 탭 카드 + 이 운동 세트 ─────
   const isFree = routineId === FREE_ROUTINE_ID
   const isRoutine = !isFree
-  const modeLabel = isFree ? t('workout.mode.free') : t('workout.mode.routine')
-  const modeColor = isFree ? '#7c3aed' : 'var(--accent-press)'
-  const modeBg = isFree ? '#f3eeff' : 'var(--accent-tint)'
 
   // 포커스(현재 탭) 운동. 자동 점프 없이 curIdx에만 따른다.
   const focusIdx = Math.min(curIdx, work.length - 1)
@@ -1067,10 +1123,8 @@ export default function Workout() {
   const fx = exById[focusEx.exerciseId]
   const fWeighted = fx?.equipment !== 'bodyweight'
   const fName = fx ? exName(fx.name) : `(${t('history.exercise.fallback')})`
-  const fTotal = focusEx.sets.length
-  const fDoneCount = focusEx.sets.filter((s) => s != null).length
-  const fSubLine = (focusEx.setTargets ? t('workout.perSetTarget') : !fWeighted ? t('common.bodyweight') : isRoutine ? t('workout.targetWeight', { w: fmtWeight(focusEx.targetWeight) }) : t('workout.freeRecord'))
-    + ` · ${tn('unit.setsN', fTotal)} · ${t('workout.doneOfTotal', { done: fDoneCount, total: fTotal })}`
+  const nameOf = (e: WorkEntry) => { const x = exById[e.exerciseId]; return x ? exName(x.name) : t('history.exercise.fallback') }
+  const weightedOf = (e: WorkEntry) => exById[e.exerciseId]?.equipment !== 'bodyweight'
 
   // 탭 순서: 고른 운동을 맨 앞, 그다음 아직 안 끝난 운동, 완료한 운동은 맨 오른쪽으로 모은다.
   const tabDone = (e: WorkEntry) => e.sets.length > 0 && e.sets.every((s) => s != null)
@@ -1079,14 +1133,41 @@ export default function Workout() {
   // 선택(입력 중) 세트: 명시 선택이 있으면 그것, 없으면 첫 미완료 세트(자동).
   const autoSel = focusEx.sets.findIndex((s) => s == null)
   const effSel = (selIdx != null && focusEx.sets[selIdx] == null) ? selIdx : (autoSel >= 0 ? autoSel : null)
-  // 완료한 세트는 맨 아래로 모은다(체크하면 내려감). 미완료가 위로 올라와 다음 할 세트가 잘 보인다.
   const setIdxs = focusEx.sets.map((_, i) => i)
-  // 순서: 선택(입력 중) 세트 맨 위 → 나머지 미완료 → 완료. 탭하면 맨 위로 올라오고(FLIP으로 미끄러짐), 완료하면 아래로 내려간다.
+  // 순서: 이번 세트(선택) 맨 위 → 남은 세트 → 끝낸 세트. 탭하면 맨 위로 올라오고 완료하면 아래로 내려간다(FLIP).
   const setOrder = [
     ...setIdxs.filter((i) => i === effSel),
     ...setIdxs.filter((i) => i !== effSel && focusEx.sets[i] == null),
     ...setIdxs.filter((i) => focusEx.sets[i] != null),
   ]
+
+  // 상단 숫자: 조립 중엔 0부터 올라간다.
+  const volumeKg = work.reduce((a, e) => a + e.sets.reduce((b, s) => b + (s && s.status !== 'skipped' ? setVolume(s) : 0), 0), 0)
+  const clock = formatElapsed(Math.floor(elapsed * asm.p))
+  const volumeText = Math.round(kgToDisplay(volumeKg) * asm.p).toLocaleString()
+
+  // 개인 최고: 지난 기록 최고(hist)를 처음 넘은 세트에 '최고' 태그. 넘을수록 기준(curBest)이 올라간다.
+  const hist = fWeighted ? (bestByExercise[focusEx.exerciseId] ?? 0) : 0
+  const prSis = new Set<number>()
+  let curBest = hist
+  if (hist > 0) focusEx.sets.forEach((s, i) => { if (s && s.status !== 'skipped' && s.weight > curBest) { prSis.add(i); curBest = s.weight } })
+
+  // '지난번' 칩: 지난 기록의 같은 번째 세트(없으면 그날 가장 무거운 세트). 기록이 없으면 첫 도전.
+  const lastSets = lastByExercise[focusEx.exerciseId]
+  const sameSet = effSel != null ? lastSets?.[effSel] : undefined
+  const lastPick = sameSet && sameSet.status !== 'skipped' ? sameSet : topSet(lastSets)
+  const lastChip = lastPick ? t('rdw.lastChip', { v: setValueText(fWeighted, lastPick) }) : t('workout.firstTry')
+
+  // 다음에 할 세트(휴식 바·휴식 끝 배너): 지금 운동의 이번 세트 → 없으면 남은 운동의 첫 세트.
+  const nextIdx = work.findIndex((e, i) => i !== focusIdx && e.sets.some((s) => s == null))
+  const nextText = (() => {
+    if (effSel != null) return t('rdw.rest.next', { v: `${fName} · ${setValueText(fWeighted, draftAt(focusEx, effSel))}` })
+    if (nextIdx >= 0) {
+      const e = work[nextIdx]
+      return t('rdw.rest.next', { v: `${nameOf(e)} · ${setValueText(weightedOf(e), draftAt(e, e.sets.findIndex((s) => s == null)))}` })
+    }
+    return t('rdw.rest.lastSet')
+  })()
 
   // ⋯ 시트 대상(세트)
   const setMenuParts = setMenu ? setMenu.split(':').map(Number) : null
@@ -1099,152 +1180,126 @@ export default function Workout() {
   // 운동 추가('add')·교체(포커스 운동)는 오버레이 픽커로 띄운다. 세트를 완료했어도 바꿀 수 있다.
   const pickerOpen = pickerFor === 'add' || pickerFor === focusIdx
 
-  // 운동 탭 전환: 고른 운동을 맨 앞으로(FLIP). 선택은 비워 새 운동의 첫 미완료로 자동.
+  // 운동 탭 전환: 고른 운동을 맨 앞으로(가로 FLIP), 이름 줄은 방향에 맞게 밀려 들어온다.
+  // 선택은 비워 새 운동의 첫 미완료로 자동.
   function switchTab(i: number) {
     if (i === focusIdx) return
     setExMenu(null); setSetMenu(null)
     setSelIdx(null); setEditIdx(null)
+    setExAnim((a) => ({ n: a.n + 1, dir: i > focusIdx ? 'r' : 'l' }))
+    setPr(null); setDoneMsg(null)
     setCurIdx(i)
-    if (tabsRef.current) tabsRef.current.scrollLeft = 0
+    if (tabsRef.current) { noteTabScroll(tabsRef.current.scrollLeft); tabsRef.current.scrollLeft = 0 }
   }
 
   const setMenuKey = (si: number) => `${focusIdx}:${si}`
+  const menuBtn = (si: number, cls: string) => (
+    <button type="button" className={`${cls} m-press`} aria-label={t('set.menuAria')}
+      onClick={(e) => { e.stopPropagation(); setSetMenu(setMenu === setMenuKey(si) ? null : setMenuKey(si)) }}>⋯</button>
+  )
+  const weightAmount = `${stepInDisplay(2.5)}${unitLabel()}`
+  const repsAmount = tn('unit.repsN', 1)
 
-  // 세트 한 줄: 완료(초록·✓·↩·⋯) / 선택(파란 펼침·입력·완료버튼) / 제자리 수정 / 대기(탭하여 입력).
-  function renderSetRow(si: number) {
+  // 세트 한 칸: 이번 세트(파란 카드·입력·완료) / 제자리 수정 / 끝낸 세트(초록·되돌리기·⋯) / 남은 세트(탭해서 시작).
+  function renderSetRow(si: number): { kind: string; node: ReactNode } {
     const set = focusEx.sets[si]
     const d = draftAt(focusEx, si)
-    const isSel = set == null && effSel === si
-    const isEdit = set != null && editIdx === si
-    const menuBtn = (
-      <button className="tap44" aria-label={t('set.menuAria')} onClick={(e) => { e.stopPropagation(); setSetMenu(setMenu === setMenuKey(si) ? null : setMenuKey(si)) }} style={rowMenuBtn}>⋯</button>
-    )
 
     // 완료 기록 제자리 수정(무게·횟수만, 점선 + 검은 버튼). 올라가지 않는다.
-    if (isEdit && set != null) {
-      return (
-        <div key={si} data-si={si} data-kind="edit" style={{ background: '#fff', border: '1.5px dashed var(--slate-400)', borderRadius: 15, padding: '12px 13px 13px' }}>
-          <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-            <span aria-hidden style={statDone}>✓</span>
-            <span style={{ flex: 1, fontSize: 13, fontWeight: 800, color: 'var(--slate-600)' }}>{t('set.editRecordLabel')}</span>
-          </div>
-          <div style={{ display: 'flex', gap: 10, marginBottom: 11 }}>
+    if (set != null && editIdx === si) {
+      return {
+        kind: 'edit',
+        node: (
+          <div className="rdw-edit">
+            <div className="rdw-edit-h">
+              <span className="rdw-check" aria-hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+              <span className="ell">{t('set.editRecordLabel')}</span>
+            </div>
             {fWeighted && (
-              <div style={editBox}>
-                <div style={capStyle}>{t('set.weightLabelUnit', { unit: unitLabel() })}</div>
-                <Stepper className="big fit" value={kgToDisplay(set.weight)} step={stepInDisplay(2.5)} decimal ariaLabel={t('set.aria.editWeight')}
-                  onChange={(n) => editCompletedSet(focusIdx, si, displayToKg(n), set.reps)} />
-              </div>
+              <ValueRow light label={t('set.weightWord')} value={kgToDisplay(set.weight)} step={stepInDisplay(2.5)} decimal unit={unitLabel()}
+                ariaLabel={t('set.aria.editWeight')} amount={weightAmount} onChange={(n) => editCompletedSet(focusIdx, si, displayToKg(n), set.reps)} />
             )}
-            <div style={editBox}>
-              <div style={capStyle}>{t('set.repsLabelUnit')}</div>
-              <Stepper className="big fit" value={set.reps} step={1} ariaLabel={t('set.aria.editReps')}
-                onChange={(n) => editCompletedSet(focusIdx, si, fWeighted ? set.weight : 0, n)} />
-            </div>
+            <ValueRow light label={t('set.repsWord')} value={set.reps} step={1} unit={t('unit.reps')}
+              ariaLabel={t('set.aria.editReps')} amount={repsAmount} onChange={(n) => editCompletedSet(focusIdx, si, fWeighted ? set.weight : 0, n)} />
+            <button type="button" className="rdw-edit-done m-press nw" onClick={() => setEditIdx(null)}>{t('set.editDone')}</button>
           </div>
-          <button onClick={() => setEditIdx(null)}
-            style={{ width: '100%', height: 44, border: 'none', borderRadius: 12, background: 'var(--ink)', color: '#fff', fontSize: 15, fontWeight: 800 }}>{t('set.editDone')}</button>
-        </div>
-      )
+        ),
+      }
     }
 
-    // 선택(입력 중) — 파란 카드로 펼쳐 −/＋ 입력 + 완료 버튼.
-    if (isSel) {
+    // 이번 세트 — 파란 카드: 무게·횟수 한 줄씩(−/큰 숫자/+) + 완료.
+    if (set == null && effSel === si) {
       const isDrop = !!d.drops && d.drops.length > 0
-      const last = lastByExercise[focusEx.exerciseId]?.[si]
-      const lastRef = last && last.status !== 'skipped'
-        ? t('workout.lastRef', {
-          detail: last.drops && last.drops.length > 0
-            ? last.drops.map((x) => `${kgToDisplay(x.weight)}×${x.reps}`).join('→')
-            : `${fWeighted ? `${fmtWeight(last.weight)}·` : ''}${tn('unit.repsN', last.reps)}`,
-        })
-        : t('workout.firstTry')
-      return (
-        <div key={si} data-si={si} data-kind="sel" style={{ background: 'var(--accent-tint)', border: '1.5px solid var(--accent-soft)', borderRadius: 15, padding: '12px 13px 13px' }}>
-          <div className="between" style={{ marginBottom: 11 }}>
-            <span className="row" style={{ gap: 8, minWidth: 0 }}>
-              <span aria-hidden style={statSel}>▶</span>
-              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-press)', flex: '0 0 auto' }}>{t('set.thisSet')}</span>
-              {isDrop && <span style={dropTag}>{t('set.dropSetTag')}</span>}
-              <span className="small-muted" style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· {lastRef}</span>
-            </span>
-            {menuBtn}
-          </div>
-          {isDrop ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 12 }}>
-              {d.drops!.map((dr, di) => (
-                <div key={di} className="setrow-active" style={{ borderColor: '#e9defb' }}>
-                  <span style={{ width: 40, flex: '0 0 auto', fontSize: 11, fontWeight: 700, color: '#7c3aed' }}>{di === 0 ? t('set.dropStart') : t('set.dropN', { n: di })}</span>
-                  <div className="setrow-vals">
-                    <span className="setval"><NumberField decimal value={kgToDisplay(dr.weight)} onChange={(n) => updateDrop(focusIdx, si, di, displayToKg(n), dr.reps)} ariaLabel={t('set.aria.dropWeight', { n: di + 1 })} /><span className="u">{unitLabel()}</span></span>
-                    <span className="setval-x">×</span>
-                    <span className="setval"><NumberField value={dr.reps} onChange={(n) => updateDrop(focusIdx, si, di, dr.weight, n)} ariaLabel={t('set.aria.dropReps', { n: di + 1 })} /><span className="u">{t('unit.reps')}</span></span>
-                  </div>
-                  {d.drops!.length > 1 && <button className="setskip" aria-label={t('set.aria.dropDelete', { n: di + 1 })} onClick={() => removeDrop(focusIdx, si, di)}>✕</button>}
-                </div>
-              ))}
-              <button type="button" onClick={() => addDrop(focusIdx, si)} style={dropAddBtn}>{t('set.addDropStage')}</button>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
-              {fWeighted ? (
-                <div style={inputBox}>
-                  <div style={capStyle}>{t('set.weightLabelUnit', { unit: unitLabel() })}</div>
-                  <Stepper className="big fit" value={kgToDisplay(d.weight)} onChange={(n) => updateDraft(focusIdx, si, displayToKg(n), d.reps)} step={stepInDisplay(2.5)} decimal ariaLabel={t('set.weightWord')} />
-                </div>
-              ) : (
-                <div style={{ ...inputBox, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <div style={capStyle}>{t('set.weightWord')}</div>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', background: 'var(--surface-50)', borderRadius: 8, padding: '6px 14px' }}>{t('common.bodyweight')}</span>
-                </div>
-              )}
-              <div style={inputBox}>
-                <div style={capStyle}>{t('set.repsLabelUnit')}</div>
-                <Stepper className="big fit" value={d.reps} onChange={(n) => updateDraft(focusIdx, si, fWeighted ? d.weight : 0, n)} step={1} ariaLabel={t('set.repsWord')} />
-              </div>
-            </div>
-          )}
-          <button data-tour="set-check" aria-label={t('set.aria.completeThis')} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); completeSet(focusIdx, si, { x: r.left + r.width / 2, y: r.top + r.height / 2 }) }}
-            style={{ width: '100%', minHeight: 46, padding: '6px 0', borderRadius: 12, background: 'var(--accent)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800, boxShadow: 'var(--shadow-blue)' }}>{t('set.tapToComplete')}</button>
-        </div>
-      )
+      const tg = focusEx.setTargets?.[si] ?? { weight: focusEx.targetWeight, reps: focusEx.targetReps }
+      const willPr = hist > 0 && (isDrop ? d.drops![0].weight : d.weight) > curBest
+      return {
+        kind: 'sel',
+        node: (
+          <ActiveSetCard tag={isDrop ? t('set.dropSetTag') : undefined} target={isRoutine ? t('rdw.target', { v: setValueText(fWeighted, tg) }) : undefined}
+            menu={menuBtn(si, 'rdw-act-menu')} willPr={willPr} onComplete={(at) => completeSet(focusIdx, si, at)}>
+            {isDrop ? (
+              <DropEditor drops={d.drops!} addLabel={t('set.addDropStage')}
+                onChange={(di, w, r) => updateDrop(focusIdx, si, di, w, r)} onAdd={() => addDrop(focusIdx, si)} onRemove={(di) => removeDrop(focusIdx, si, di)} />
+            ) : (
+              <>
+                {fWeighted
+                  ? <ValueRow label={t('set.weightWord')} value={kgToDisplay(d.weight)} step={stepInDisplay(2.5)} decimal unit={unitLabel()} tour="set-weight"
+                      ariaLabel={t('set.weightWord')} amount={weightAmount} onChange={(n) => updateDraft(focusIdx, si, displayToKg(n), d.reps)} />
+                  : <StaticValueRow label={t('set.weightWord')} text={t('common.bodyweight')} />}
+                <ValueRow label={t('set.repsWord')} value={d.reps} step={1} unit={t('unit.reps')}
+                  ariaLabel={t('set.repsWord')} amount={repsAmount} onChange={(n) => updateDraft(focusIdx, si, fWeighted ? d.weight : 0, n)} />
+              </>
+            )}
+          </ActiveSetCard>
+        ),
+      }
     }
 
-    // 완료(체크 고정) — 초록 행 + ↩ 되돌리기 + ⋯.
+    // 끝낸 세트 — 초록 줄 + 되돌리기 + ⋯. 방금 끝낸 줄은 체크가 그려지고 +볼륨이 떠오른다.
     if (set != null) {
-      const text = setValueText(fWeighted, { weight: set.weight, reps: set.reps, drops: set.drops })
-      return (
-        <div key={si} data-si={si} data-kind="done" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--green-bg)', border: '1px solid var(--green-border)' }}>
-          <span aria-hidden style={statDone}>✓</span>
-          {set.drops && set.drops.length > 0 && <span className="badge" style={{ background: 'var(--accent-tint)', color: 'var(--accent)', flex: '0 0 auto' }}>{t('set.dropBadge')}</span>}
-          <span style={{ ...valCell, fontWeight: 800, color: 'var(--green-600)' }}>{text}</span>
-          <button aria-label={t('set.undo')} onClick={() => uncompleteSet(focusIdx, si)} style={undoBtn}>↩</button>
-          {menuBtn}
-        </div>
-      )
+      const vol = setVolume(set)
+      return {
+        kind: 'done',
+        node: (
+          <DoneSetRow value={setValueText(fWeighted, { weight: set.weight, reps: set.reps, drops: set.drops })} drop={!!set.drops && set.drops.length > 0}
+            pr={prSis.has(si)} fresh={fresh?.k === `${focusIdx}:${si}`}
+            floatText={vol > 0 ? `+${Math.round(kgToDisplay(vol)).toLocaleString()}${unitLabel()}` : undefined}
+            onUndo={() => uncompleteSet(focusIdx, si)} menu={menuBtn(si, 'rdw-rowmenu')} />
+        ),
+      }
     }
 
-    // 대기 — 탭하면 선택되어 맨 위로.
-    const idleDrop = !!d.drops && d.drops.length > 0
-    return (
-      <div key={si} data-si={si} data-kind="idle" role="button" tabIndex={0}
-        onClick={() => selectSet(si)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSet(si) } }}
-        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 13, background: 'var(--surface-50)', border: '1px solid var(--border)', cursor: 'pointer' }}>
-        <span aria-hidden style={statIdle} />
-        <span style={{ ...valCell, fontWeight: 700, color: 'var(--slate-600)' }}>
-          {setValueText(fWeighted, d)}{idleDrop && <span className="badge" style={{ marginLeft: 6, background: 'var(--accent-tint)', color: 'var(--accent)' }}>{t('set.dropBadge')}</span>}
-        </span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--slate-400)', flex: '0 0 auto' }}>{t('set.tapToEnter')}</span>
-        {menuBtn}
-      </div>
-    )
+    // 남은 세트 — 탭하면 이번 세트가 되어 맨 위로.
+    return {
+      kind: 'idle',
+      node: <PendingSetRow text={setValueText(fWeighted, d)} drop={!!d.drops && d.drops.length > 0} onSelect={() => selectSet(si)} menu={menuBtn(si, 'rdw-rowmenu')} />,
+    }
   }
 
+  // 지금 띄울 체험 안내 묶음(조립이 끝난 뒤, 하나씩 순서대로).
+  const seenTrial = (g: TrialGroup) => trialSeen.includes(g)
+  let trialCoach: TrialGroup | null = null
+  if (trial && !asm.on) {
+    if (!seenTrial('intro')) trialCoach = 'intro'
+    else if (!seenTrial('rest') && timer.running) trialCoach = 'rest'
+    else if (!seenTrial('tabs') && doneSets >= 2) trialCoach = 'tabs'
+    else if (!seenTrial('finish') && doneSets === totalSets) trialCoach = 'finish'
+  }
+
+  const tabItems = tabOrder.map((i) => {
+    const e = work[i]
+    const on = i === focusIdx
+    return {
+      key: i, name: nameOf(e), on, fin: tabDone(e),
+      done: e.sets.filter((s) => s != null).length, total: e.sets.length,
+      segs: e.sets.map((s, si) => (s != null ? 'done' as const : on && si === effSel ? 'act' as const : '' as const)),
+    }
+  })
+
   return (
-    <div style={{
+    <div className="rdw" style={{
       position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-      maxWidth: 480, margin: '0 auto',
+      maxWidth: 480, margin: '0 auto', overflow: 'hidden',
       display: 'flex', flexDirection: 'column', minHeight: 0,
       background: 'var(--bg)', zIndex: 5,
     }}>
@@ -1275,112 +1330,62 @@ export default function Workout() {
         </div>
       )}
 
+      {/* 고정 상단: 뒤로·제목·끝내기 + 시간·볼륨·남은 세트·진행 고리 / 운동 탭 카드. 가운데만 스크롤. */}
+      <WorkoutTop title={routineName || t('workout.freeTitle')} sub={trial ? tn('rdw.trial.sub', work.length) : tn('rdw.sub', work.length)}
+        backLabel={trial ? t('rdw.trial.backAria') : t('rdw.backAria')} onBack={leave}
+        menu={<button type="button" className="rdw-icon m-press" aria-label={t('workout.noteSheet.menuAria')} onClick={() => setNoteSheet(true)}>⋯</button>}
+        onFinish={() => void finish()} finishTour="finish"
+        clock={clock} volume={volumeText} volumeUnit={unitLabel()}
+        left={totalSets - doneSets} done={doneSets} total={totalSets} asm={asm.on} />
+      {/* 체험에선 운동 추가·교체·빼기를 숨긴다(새 운동 만들기가 DB에 쓰므로 체험 범위 밖). */}
+      <ExerciseTabs rowRef={tabsRef} items={tabItems} onPick={switchTab} onAdd={trial ? undefined : openPicker} addDisabled={catalog.length === 0} asm={asm.on} />
 
-      {/* 고정 상단: 헤더 + 진행바 + 휴식 타이머 + 포커스 바(지금 할 한 세트). 가운데 기록·관리만 스크롤. */}
-      <div style={{ flex: '0 0 auto', background: 'var(--bg)' }}>
-        <div style={{ background: '#fff', borderBottom: '1px solid var(--border)', paddingTop: 'env(safe-area-inset-top)' }}>
-          <div className="topbar" style={{ margin: '0 0 6px', padding: '8px 16px 0' }}>
-            <button className="backbtn" aria-label={t('common.back')} onClick={leave}>‹</button>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="row" style={{ gap: 6, minWidth: 0 }}>
-                <h1 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{routineName || t('workout.freeTitle')}</h1>
-                <span style={{ fontSize: 9, fontWeight: 700, color: modeColor, background: modeBg, borderRadius: 6, padding: '3px 6px', flex: '0 0 auto' }}>{modeLabel}</span>
-              </div>
-              <div className="num-font" style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-400)', marginTop: 2 }}>● {t('workout.total')} {formatElapsed(elapsed)}</div>
-            </div>
-            <button className="tap44" aria-label={t('workout.noteSheet.menuAria')} onClick={() => setNoteSheet(true)} style={rowMenuBtn}>⋯</button>
-            <button className="hchip" style={{ background: 'var(--ink)', color: '#fff' }} onClick={() => void finish()}>{t('workout.finishButton')}</button>
-          </div>
-          <div className="between" style={{ alignItems: 'baseline', padding: '0 16px 6px' }}>
-            <span className="small-muted" style={{ fontWeight: 600 }}>{t('workout.overallProgress')}</span>
-            <span>
-              <span className="num-font" style={{ fontWeight: 800, fontSize: 15 }}>{doneSets}</span>
-              <span className="faint" style={{ fontSize: 12, fontWeight: 600 }}>{' / '}{tn('workout.setsOfTotal', totalSets)}</span>
-            </span>
-          </div>
-          <div role="progressbar" aria-label={t('workout.progressAria')}
-            aria-valuemin={0} aria-valuemax={100}
-            aria-valuenow={totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0}
-            style={{ height: 7, background: 'var(--surface-50)', overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: totalSets > 0 ? `${(doneSets / totalSets) * 100}%` : '0%', background: 'var(--green)', transition: 'width .4s cubic-bezier(.3,.8,.3,1)' }} />
-          </div>
-        </div>
-
-        {/* 운동 전환 탭: 고른 운동이 맨 앞으로 슬라이드(FLIP). 끝의 ＋는 운동 추가. */}
-        <div ref={tabsRef} className="noscrollbar" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '11px 16px', background: '#fff', borderBottom: '1px solid var(--border)' }}>
-          {tabOrder.map((i) => {
-            const e = work[i]
-            const ex = exById[e.exerciseId]
-            const dc = e.sets.filter((s) => s != null).length
-            const full = e.sets.length > 0 && dc === e.sets.length
-            const on = i === focusIdx
-            const tabBg = on ? 'var(--accent-tint)' : full ? 'var(--green-bg)' : 'var(--surface-50)'
-            const tabBorder = on ? 'var(--accent-soft)' : full ? 'var(--green-border)' : 'var(--border)'
-            const nameColor = on ? 'var(--accent-press)' : full ? 'var(--green-600)' : 'var(--slate-600)'
-            const subColor = on ? 'var(--accent)' : full ? 'var(--green-600)' : 'var(--slate-400)'
-            return (
-              <button key={i} type="button" onClick={() => switchTab(i)}
-                style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 74, maxWidth: 150, background: tabBg, border: `1.5px solid ${tabBorder}`, borderRadius: 12, padding: '8px 11px', textAlign: 'left', willChange: 'transform' }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: nameColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 120 }}>{ex ? exName(ex.name) : t('history.exercise.fallback')}</span>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: subColor }}>{full ? t('workout.doneCheck') : `${dc} / ${e.sets.length}`}</span>
-              </button>
-            )
-          })}
-          <button type="button" aria-label={t('workout.addExercise')} disabled={catalog.length === 0} onClick={openPicker}
-            style={{ flex: '0 0 auto', width: 46, border: '1.5px dashed var(--faint)', background: '#fff', borderRadius: 12, color: 'var(--accent)', fontSize: 22, fontWeight: 700 }}>＋</button>
-        </div>
-
-        {timer.running && (
-          <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total}
-            onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
-        )}
-      </div>
-
-      {/* 스크롤 가운데: 이 운동 기록 · 관리 (이 영역만 스크롤된다) */}
-      <div className="noscrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 14px' }}>
-        <RestPermissionBanner />
-        <p className="section-title" style={{ marginTop: 0 }}>{t('workout.tapToOpen')}</p>
-        <div className="card" style={{ border: '1.5px solid var(--border)' }}>
-        <div className="between" style={{ marginBottom: 4 }}>
-          <button type="button" className="exname" style={{ minWidth: 0 }} onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>
-            <span className="row" style={{ gap: 6, minWidth: 0 }}>
-              <span className="title-lg" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fName}</span>
-              {fx && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-tint)', borderRadius: 6, padding: '3px 7px', flex: '0 0 auto' }}>{t('workout.swap')}</span>}
-            </span>
-            {fx && <span className="small-muted" style={{ display: 'block', marginTop: 2 }}>{fSubLine}</span>}
-          </button>
-          <button className="small tap44" aria-label={t('workout.exerciseMenu')} onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}
-            style={{ padding: '4px 9px', lineHeight: 1, fontWeight: 800, color: 'var(--muted)', flex: '0 0 auto' }}>⋯</button>
-        </div>
+      {/* 스크롤 가운데: 이 운동 이름·칩 → 배너 → 세트(이번 → 남은 → 끝낸) → 세트 추가 */}
+      <div className="rdw-body" style={{ overflowY: 'auto' }}>
+        {!trial && <RestPermissionBanner />}
+        <ExerciseHead key={`h${exAnim.n}`} name={fName} anim={exAnim.n === 0 ? '' : exAnim.dir} asm={asm.on}
+          menu={trial ? undefined : <button type="button" className="rdw-exmenu m-press" aria-label={t('workout.exerciseMenu')} onClick={() => setExMenu(exMenu === focusIdx ? null : focusIdx)}>⋯</button>}
+          chips={(
+            <>
+              <span className="rdw-chip num nw">{lastChip}</span>
+              {curBest > 0 && <span className="rdw-chip best num nw">{t('rdw.bestChip', { v: fmtWeight(curBest) })}</span>}
+              {fx && !trial && <button type="button" className="rdw-chip m-press nw" onClick={() => setPickerFor(pickerFor === focusIdx ? null : focusIdx)}>{t('workout.swap')}</button>}
+            </>
+          )} />
 
         {cardNotes[focusEx.exerciseId] && (
-          <div className="row" style={{
-            gap: 8, alignItems: 'center', margin: '6px 0 2px', padding: '8px 11px',
-            background: 'var(--surface-50)', borderRadius: 10,
-          }}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: 'var(--slate-600)', lineHeight: 1.5 }}>
-              {cardNotes[focusEx.exerciseId]}
-            </span>
-            <button aria-label={t('workout.dismissNote')}
-              onClick={() => setCardNotes((n) => { const { [focusEx.exerciseId]: _, ...rest } = n; return rest })}
-              style={{ padding: '2px 6px', minHeight: 0, border: 'none', background: 'transparent', boxShadow: 'none', color: 'var(--muted)', fontWeight: 800, fontSize: 13, flex: '0 0 auto' }}>
-              ✕
-            </button>
+          <div className="rdw-note">
+            <span>{cardNotes[focusEx.exerciseId]}</span>
+            <button type="button" aria-label={t('workout.dismissNote')}
+              onClick={() => setCardNotes((n) => { const { [focusEx.exerciseId]: _, ...rest } = n; return rest })}>✕</button>
           </div>
         )}
 
         <ExerciseMemo value={focusEx.note ?? ''} onChange={(v) => setEntryNote(focusIdx, v)} />
 
-        <div ref={setListRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {setOrder.map((si) => renderSetRow(si))}
+        {pr && pr.ei === focusIdx && <PrBanner key={pr.id} detail={pr.detail} />}
+        {doneMsg === focusIdx && tabDone(focusEx) && nextIdx >= 0 && (
+          <ExerciseDoneBanner name={fName} nextName={nameOf(work[nextIdx])} onNext={() => switchTab(nextIdx)} />
+        )}
+
+        <div ref={setListRef} className="rdw-sets">
+          {setOrder.map((si, k) => {
+            const r = renderSetRow(si)
+            const key = `${focusIdx}:${si}`
+            return <SetSlot key={key} k={key} kind={r.kind} asmIdx={asm.on ? k : null}>{r.node}</SetSlot>
+          })}
         </div>
-        <button type="button" onClick={() => addSet(focusIdx)} style={{
-          width: '100%', marginTop: 10, minHeight: 0, padding: 11, borderRadius: 12, boxShadow: 'none',
-          border: '1px dashed var(--border)', background: 'transparent',
-          color: 'var(--slate-400)', fontSize: 13, fontWeight: 700,
-        }}>{t('workout.addSet')}</button>
-        </div>
+        <AddSetButton onClick={() => addSet(focusIdx)} asmCount={asm.on ? setOrder.length : null} />
       </div>
+
+      {/* 세트 사이 휴식: 매 세트 완료마다 시작(completeSet) — 아래 떠 있는 바. 저절로 끝나면 3.5초 "휴식 끝!" */}
+      {timer.running && (
+        <RestTimerBar secondsLeft={timer.secondsLeft} total={timer.total} lastDone={lastDone ?? undefined} next={nextText}
+          onAddTime={() => timer.addTime(30)} onSkip={timer.skip} />
+      )}
+      {!timer.running && restOver && <RestOverBanner key={restOver.id} next={nextText} onStart={() => setRestOver(null)} />}
+
+      {trialCoach && <TrialCoach key={trialCoach} group={trialCoach} onDone={trialDone[trialCoach]} />}
 
       {/* 운동 추가/바꾸기 픽커(오버레이) */}
       {pickerOpen && (

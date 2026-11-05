@@ -1,12 +1,14 @@
 /**
- * AI 구성 홈의 "설계도". AI는 위젯 카탈로그 안에서 종류·크기·순서·대상 운동과 상세보기용 분석 문장만 고른다.
- * 숫자·그래프는 앱이 기록에서 그린다(homeData). AI 문장은 카드 겉면에 나오지 않고 상세보기에만 나온다.
- * 스펙: docs/superpowers/specs/2026-11-04-ai-personalization-ux-design.md §4
+ * 홈 카드 "설계도". 홈은 위젯 25종을 늘 모두 보여 준다(사용자가 숨긴 카드만 빠진다).
+ * AI는 (1) 25종 전부의 중요도 순서와 (2) 위젯별 채움(어느 운동을 보일지·흐름도 노드·상세보기 "AI 분석" 문장)만 고른다.
+ * AI는 카드를 빼지 못하고 숫자도 만들지 못한다 — 숫자·그래프는 앱이 기록에서 그린다(homeData).
+ * AI가 없으면(연결 안 됨·웹·실패·첫 구성 전) 캔버스 순서(DEFAULT_ORDER)와 앱이 고른 기본값으로 그린다.
  */
 
 import { parseAIJson } from '../lib/aiJson'
 
 export type WidgetSize = 's' | 'm' | 'l'
+/** 위젯 카탈로그와 위젯마다 그릴 수 있는 크기(상세 화면은 가장 큰 크기로 그린다) */
 export const WIDGETS = {
   bigNumber: ['s', 'm'], numberGroup: ['m', 'l'], prBadge: ['s', 'm'],
   lineEx: ['s', 'm', 'l'], lineMulti: ['m', 'l'], sparkline: ['m', 'l'], bodyTrend: ['s', 'm', 'l'],
@@ -18,10 +20,26 @@ export const WIDGETS = {
 } as const satisfies Record<string, readonly WidgetSize[]>
 export type WidgetType = keyof typeof WIDGETS
 
+/** 홈 기본 순서와 홈 카드 크기(캔버스 App.dc.html homeWidgets) */
+const HOME_WIDGETS: readonly (readonly [WidgetType, WidgetSize])[] = [
+  ['numberGroup', 'm'], ['goalRing', 's'], ['weekDots', 's'], ['lineEx', 'm'], ['bigNumber', 's'], ['prBadge', 's'],
+  ['tableRecent', 'm'], ['weightChange', 'm'], ['flow', 'm'], ['sparkline', 'm'], ['donutParts', 's'], ['bodyTrend', 's'],
+  ['weeklyVolume', 'm'], ['partSets', 's'], ['miniCalendar', 's'], ['lineMulti', 'm'], ['heatGrass', 'm'], ['radarParts', 's'],
+  ['beforeAfter', 's'], ['bodyMap', 'm'], ['stackedParts', 'm'], ['dayHourHeat', 'm'], ['tablePR', 'm'], ['tableWeekCompare', 'm'], ['rankBars', 'm'],
+]
+export const DEFAULT_ORDER: readonly WidgetType[] = HOME_WIDGETS.map(([type]) => type)
+export const HOME_SIZE = Object.fromEntries(HOME_WIDGETS) as Record<WidgetType, WidgetSize>
+
+/** 운동 하나를 골라 그리는 위젯 — AI(또는 앱 기본값)가 exerciseId를 채운다 */
+export const EXERCISE_WIDGETS = ['lineEx', 'beforeAfter'] as const
+export type ExerciseWidget = typeof EXERCISE_WIDGETS[number]
+const isExerciseWidget = (t: WidgetType): t is ExerciseWidget => (EXERCISE_WIDGETS as readonly string[]).includes(t)
+
+export const isWidget = (v: unknown): v is WidgetType => typeof v === 'string' && Object.prototype.hasOwnProperty.call(WIDGETS, v)
+
 export interface FlowSpec { nodes: string[]; cycle: boolean }
-export interface BlueprintItem {
-  type: WidgetType
-  size: WidgetSize
+/** AI가 채우는 위젯별 선택(모두 선택 사항) */
+export interface WidgetFill {
   /** 운동 하나를 다루는 위젯(lineEx·beforeAfter)의 대상 */
   exerciseId?: number
   /** 상세보기 "AI 분석" 문장(숫자 금지 — 숫자는 앱이 사실에서 그린다) */
@@ -29,17 +47,19 @@ export interface BlueprintItem {
   /** flow 위젯: 2~5개 노드, 순환 여부 */
   flow?: FlowSpec
 }
+export type Fills = Partial<Record<WidgetType, WidgetFill>>
+/** AI 응답 = 25종 전부의 순서 + 채움 */
+export interface Blueprint { order: WidgetType[]; fills: Fills }
+/** 홈에 그리는 카드 한 장 */
+export interface BlueprintItem extends WidgetFill { type: WidgetType; size: WidgetSize }
 
-/** 기본 배치 = 지금 홈의 카드 그대로(신규 사용자·AI 사용 불가·구성 전) */
-export const DEFAULT_BLUEPRINT: BlueprintItem[] = [
-  { type: 'numberGroup', size: 'l' },
-  { type: 'tableRecent', size: 'l' },
-  { type: 'weightChange', size: 'm' },
-]
-/** 홈에 실제로 그려지는 카드가 이보다 적으면 기본 배치로 돌아간다(HomeGrid) — AI 배치 검증(checkComposition)도 같은 기준 */
-export const MIN_HOME_CARDS = 3
-
-export const itemKey = (i: Pick<BlueprintItem, 'type' | 'exerciseId'>) => `${i.type}:${i.exerciseId ?? ''}`
+/** 카드 키 = 위젯 종류(종류마다 한 장) */
+export const itemKey = (i: Pick<BlueprintItem, 'type'>): string => i.type
+/** 카드 키에서 위젯 종류 — 예전 키·주소("type:exerciseId")도 받는다 */
+export function typeOfKey(key: string): WidgetType | null {
+  const type = key.split(':')[0]
+  return isWidget(type) ? type : null
+}
 
 // ── AI 응답 검증 ────────────────────────────────────────────────
 type Obj = Record<string, unknown>
@@ -59,135 +79,172 @@ export function modelCopy(v: unknown, max: number, digits = false): string {
   return v.trim()
 }
 
-/** 설계도 JSON 검증. 카탈로그 밖 위젯·지원하지 않는 크기·없는 운동·숫자 들어간 문장은 응답 전체를 거부한다. */
-export function parseBlueprint(raw: string, exerciseIds: Set<number>): BlueprintItem[] {
+/** 이 위젯이 이 운동을 그릴 수 있나(AI 응답 검증용) */
+export type ExerciseCheck = (type: ExerciseWidget, exerciseId: number) => boolean
+
+function parseFill(type: WidgetType, value: unknown, canUse: ExerciseCheck): WidgetFill {
+  const f = obj(value)
+  onlyKeys(f, ['exerciseId', 'analysis', 'flow'], [])
+  const out: WidgetFill = {}
+  if (f.exerciseId !== undefined) {
+    if (!isExerciseWidget(type) || typeof f.exerciseId !== 'number' || !Number.isInteger(f.exerciseId) || !canUse(type, f.exerciseId)) return invalid()
+    out.exerciseId = f.exerciseId
+  }
+  if (f.analysis !== undefined) out.analysis = modelCopy(f.analysis, 240)
+  if (f.flow !== undefined) {
+    if (type !== 'flow') return invalid()
+    const fl = obj(f.flow)
+    onlyKeys(fl, ['nodes', 'cycle'], ['nodes', 'cycle'])
+    if (!Array.isArray(fl.nodes) || fl.nodes.length < 2 || fl.nodes.length > 5 || typeof fl.cycle !== 'boolean') return invalid()
+    out.flow = { nodes: fl.nodes.map((n) => modelCopy(n, 16)), cycle: fl.cycle }
+  }
+  return out
+}
+
+/**
+ * 설계도 JSON 검증. order는 카탈로그 25종 전부를 한 번씩(빠짐·중복·모르는 키 = 거부).
+ * fills는 카탈로그 키만, 위젯에 맞는 항목만, 고를 수 없는 운동·숫자 들어간 문장은 거부. 하나라도 틀리면 응답 전체를 거부한다.
+ */
+export function parseBlueprint(raw: string, canUse: ExerciseCheck): Blueprint {
   try {
-    if (raw.length > 16000) return invalid()
+    if (raw.length > 20000) return invalid()
     const v = obj(parseAIJson(raw))
-    onlyKeys(v, ['kind', 'items'], ['kind', 'items'])
-    if (v.kind !== 'home' || !Array.isArray(v.items) || v.items.length < 3 || v.items.length > 10) return invalid()
-    const seen = new Set<string>()
-    return v.items.map((value) => {
-      const it = obj(value)
-      onlyKeys(it, ['type', 'size', 'exerciseId', 'analysis', 'flow'], ['type', 'size'])
-      const type = it.type as WidgetType
-      if (!(type in WIDGETS)) return invalid()
-      const sizes = WIDGETS[type] as readonly WidgetSize[]
-      if (!sizes.includes(it.size as WidgetSize)) return invalid()
-      const item: BlueprintItem = { type, size: it.size as WidgetSize }
-      if (it.exerciseId !== undefined) {
-        if (typeof it.exerciseId !== 'number' || !exerciseIds.has(it.exerciseId)) return invalid()
-        item.exerciseId = it.exerciseId
-      }
-      if (it.analysis !== undefined) item.analysis = modelCopy(it.analysis, 240)
-      if (type === 'flow') {
-        const f = obj(it.flow)
-        onlyKeys(f, ['nodes', 'cycle'], ['nodes', 'cycle'])
-        if (!Array.isArray(f.nodes) || f.nodes.length < 2 || f.nodes.length > 5 || typeof f.cycle !== 'boolean') return invalid()
-        item.flow = { nodes: f.nodes.map((n) => modelCopy(n, 16)), cycle: f.cycle }
-      } else if (it.flow !== undefined) return invalid()
-      const key = itemKey(item)
-      if (type !== 'flow' && seen.has(key)) return invalid()
-      seen.add(key)
-      return item
-    })
+    onlyKeys(v, ['kind', 'order', 'fills'], ['kind', 'order'])
+    if (v.kind !== 'home' || !Array.isArray(v.order) || v.order.length !== DEFAULT_ORDER.length) return invalid()
+    const order = new Set<WidgetType>()
+    for (const k of v.order) { if (!isWidget(k) || order.has(k)) return invalid(); order.add(k) }
+    const fills: Fills = {}
+    if (v.fills !== undefined) for (const [k, f] of Object.entries(obj(v.fills))) {
+      if (!isWidget(k)) return invalid()
+      fills[k] = parseFill(k, f, canUse)
+    }
+    return { order: [...order], fills }
   } catch { return invalid() }
 }
 
-// ── AI가 짰다는 게 보이는 최소 조건 ────────────────────────────────
+// ── 저장된 배치(숨기기·고정·AI 순서) ────────────────────────────────
+export const LAYOUT_VERSION = 2
+export interface HomeLayout {
+  v: typeof LAYOUT_VERSION
+  /** 25종 전부의 순서(숨긴 카드 포함 — 다시 보이면 그 자리로) */
+  order: WidgetType[]
+  fills: Fills
+  /** AI가 마지막으로 짠 시각 — 아직 AI가 짠 적 없으면 null(숨기기·고정만 한 배치) */
+  composedAt: string | null
+  hidden: WidgetType[]
+  pinned: WidgetType[]
+}
+
+/** 알맞은 종류만 한 번씩, 빠진 종류는 기본 순서대로 뒤에 붙인다(새 위젯이 생겨도 늘 25종) */
+function normalizeOrder(list: unknown[]): WidgetType[] {
+  const out = new Set<WidgetType>()
+  for (const k of list) if (isWidget(k)) out.add(k)
+  for (const k of DEFAULT_ORDER) out.add(k)
+  return [...out]
+}
+const keyList = (v: unknown): WidgetType[] =>
+  [...new Set(Array.isArray(v) ? v.flatMap((k) => { const t = typeof k === 'string' ? typeOfKey(k) : null; return t ? [t] : [] }) : [])]
+/** 저장된 채움은 다시 검사한다(운동 id는 그때 고를 수 있던 것이라 형식만). 틀린 건 그 위젯 채움만 버린다. */
+function safeFill(type: WidgetType, v: unknown): WidgetFill | null {
+  try {
+    const o = obj(v), f: Obj = {}
+    for (const k of ['exerciseId', 'analysis', 'flow']) if (o[k] !== undefined) f[k] = o[k]
+    const out = parseFill(type, f, (_, id) => id > 0)
+    return Object.keys(out).length ? out : null
+  } catch { return null }
+}
+
 /**
- * AI 없이도 기본 홈에 늘 있는 카드(이번 주·최근 기록·지난주 대비 무게 변화 — 이번 주 도트는 이번 주 카드의 일부).
- * 이것만으로 홈을 채우면 사용자는 AI가 연동됐는지 알 수 없다.
+ * 저장된 배치를 읽는다 — 어떤 옛 데이터에도 죽지 않는다.
+ * v1(AI가 3~10장을 고르던 때 {items, composedAt, hidden, pinned}): AI가 고른 카드를 그 순서로 앞에, 나머지는 기본 순서로 뒤에.
+ * 숨김·고정 키("type:exerciseId")는 종류로 바꿔 지킨다. 25종 순위는 아직 없으므로 composedAt = null(AI가 있으면 한 번 다시 짠다).
  */
-export const BASIC_TYPES: readonly WidgetType[] = ['numberGroup', 'tableRecent', 'weightChange', 'weekDots']
-/** 고정 영역(그릿·운동 시작)·기본 카드·사용자가 고정한 카드 말고 AI가 반드시 새로 넣는 카드 수 */
-export const MIN_NEW_CARDS = 2
-
-/** 지금 기록으로 그릴 수 있는 위젯 — 운동 하나를 다루는 위젯(lineEx·beforeAfter)은 그릴 수 있는 운동 id까지 */
-export interface DrawableWidget { type: WidgetType; exerciseIds?: number[] }
-export interface ComposeRule {
-  /** 프롬프트에 넘기는 "그릴 수 있는 위젯" 목록 */
-  drawable: DrawableWidget[]
-  /** 홈과 같은 기준의 실제 그리기 판정(widgets.renderable) */
-  canDraw: (item: BlueprintItem) => boolean
-  /** 지금 배치에서 사용자가 고정·숨긴 카드 키 */
-  pinned: string[]
-  hidden: string[]
-}
-const isNewCard = (it: Pick<BlueprintItem, 'type' | 'exerciseId'>, rule: Pick<ComposeRule, 'pinned' | 'hidden'>) =>
-  !BASIC_TYPES.includes(it.type) && !rule.pinned.includes(itemKey(it)) && !rule.hidden.includes(itemKey(it))
-
-/** 이번 구성에 요구할 새 카드 수 — 기록이 거의 없어 그릴 수 있는 새 카드가 모자라면 그만큼만 */
-export function newCardTarget(rule: Pick<ComposeRule, 'drawable' | 'pinned' | 'hidden'>): number {
-  const keys = new Set(rule.drawable
-    .flatMap((w) => (w.exerciseIds ? w.exerciseIds.map((exerciseId) => ({ type: w.type, exerciseId })) : [{ type: w.type }]))
-    .filter((it) => isNewCard(it, rule)).map(itemKey))
-  return Math.min(MIN_NEW_CARDS, keys.size)
-}
-
-/**
- * AI 배치가 사용자 눈에 "연동됐다"로 보이는지 확인한다. 실제로 그려지는 카드가 MIN_HOME_CARDS장 이상이고(아니면 홈이 기본 배치로 돌아간다),
- * 그중 기본·고정·숨긴 카드가 아닌 새 카드가 newCardTarget장 이상이어야 한다. 못 미치면 TOO_FEW_NEW_CARDS.
- */
-export function checkComposition(items: BlueprintItem[], rule: ComposeRule): BlueprintItem[] {
-  const shown = items.filter((it) => !rule.hidden.includes(itemKey(it)) && rule.canDraw(it))
-  const cards = new Set([...shown.map(itemKey), ...rule.pinned]) // 고정 카드는 다시 짜도 그 자리에 남는다
-  const fresh = new Set(shown.filter((it) => isNewCard(it, rule)).map(itemKey))
-  if (cards.size < MIN_HOME_CARDS || fresh.size < newCardTarget(rule)) throw new Error('TOO_FEW_NEW_CARDS')
-  return items
-}
-
-/** 새 카드 규칙의 판 — 배치에 남겨 이 규칙 전에 짠 배치를 알아본다 */
-export const HOME_RULE = 2
-
-// ── 사용자 편집(숨기기·고정)과 주 1회 재구성 ────────────────────────
-export interface HomeLayout { items: BlueprintItem[]; composedAt: string; hidden: string[]; pinned: string[]; /** 짤 때의 새 카드 규칙 판(없으면 규칙 전) */ rule?: number }
-
-/** 새 설계도를 적용: 고정 카드는 그 자리·크기 그대로, 숨긴 카드는 다시 넣지 않는다. */
-export function mergeLayout(prev: HomeLayout | null, next: BlueprintItem[], now: Date): HomeLayout {
-  const hidden = prev?.hidden ?? [], pinned = prev?.pinned ?? []
-  const keep = new Map<number, BlueprintItem>()
-  prev?.items.forEach((it, i) => { if (pinned.includes(itemKey(it))) keep.set(i, it) })
-  const keptKeys = new Set([...keep.values()].map(itemKey))
-  const queue = next.filter((it) => !hidden.includes(itemKey(it)) && !keptKeys.has(itemKey(it)))
-  const total = Math.max(keep.size + queue.length, ...[...keep.keys()].map((i) => i + 1))
-  const items: BlueprintItem[] = []
-  for (let i = 0; i < total; i++) {
-    const fixed = keep.get(i)
-    if (fixed) items.push(fixed)
-    else if (queue.length) items.push(queue.shift()!)
+export function readLayout(raw: unknown): HomeLayout | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const o = raw as Obj
+  const hidden = keyList(o.hidden), pinned = keyList(o.pinned).filter((k) => !hidden.includes(k))
+  if (o.v === LAYOUT_VERSION) {
+    const fills: Fills = {}
+    if (o.fills && typeof o.fills === 'object') for (const [k, f] of Object.entries(o.fills as Obj)) {
+      if (!isWidget(k)) continue
+      const fill = safeFill(k, f)
+      if (fill) fills[k] = fill
+    }
+    const composedAt = typeof o.composedAt === 'string' && !Number.isNaN(Date.parse(o.composedAt)) ? o.composedAt : null
+    return { v: LAYOUT_VERSION, order: normalizeOrder(Array.isArray(o.order) ? o.order : []), fills, composedAt, hidden, pinned }
   }
-  return { items, composedAt: now.toISOString(), hidden, pinned: pinned.filter((k) => items.some((it) => itemKey(it) === k)), rule: HOME_RULE }
+  if (Array.isArray(o.items)) {
+    const items = o.items.filter((it): it is Obj => !!it && typeof it === 'object' && !Array.isArray(it))
+    const fills: Fills = {}
+    for (const it of items) if (isWidget(it.type) && !fills[it.type]) { const fill = safeFill(it.type, it); if (fill) fills[it.type] = fill }
+    return { v: LAYOUT_VERSION, order: normalizeOrder(items.map((it) => it.type)), fills, composedAt: null, hidden, pinned }
+  }
+  return null
 }
 
-/**
- * 설정 › 홈 배치 초기화: 고정·숨김을 풀고 기본 카드로. 지금 규칙 판을 남긴다 — 사용자가 고른 기본 배치를
- * 새 카드 규칙(needsRuleUpgrade) 때문에 곧바로 다시 짜지 않게(다음 구성은 주 1회 그대로).
- */
+/** 숨기기·고정을 처음 할 때(AI가 짠 적 없음): 기본 순서 그대로 */
+export function emptyLayout(): HomeLayout {
+  return { v: LAYOUT_VERSION, order: [...DEFAULT_ORDER], fills: {}, composedAt: null, hidden: [], pinned: [] }
+}
+/** 설정 › 홈 배치 초기화: 고정·숨김을 풀고 기본 순서로. 다음 AI 구성은 주 1회 주기 그대로(곧바로 다시 짜지 않는다). */
 export function defaultLayout(now: Date): HomeLayout {
-  return { items: DEFAULT_BLUEPRINT, composedAt: now.toISOString(), hidden: [], pinned: [], rule: HOME_RULE }
+  return { ...emptyLayout(), composedAt: now.toISOString() }
+}
+
+/** 홈에 그릴 카드: 순서대로, 숨긴 카드만 빼고, 크기는 캔버스 크기 */
+export function homeItems(layout: HomeLayout | null): BlueprintItem[] {
+  const l = layout ?? emptyLayout()
+  return l.order.filter((t) => !l.hidden.includes(t)).map((type) => ({ ...l.fills[type], type, size: HOME_SIZE[type] }))
+}
+/** 숨긴 카드(맨 아래 "숨긴 카드 N개" 줄) — 숨긴 순서대로 */
+export function hiddenItems(layout: HomeLayout | null): BlueprintItem[] {
+  return (layout?.hidden ?? []).map((type) => ({ ...layout?.fills[type], type, size: HOME_SIZE[type] }))
 }
 
 /**
- * 새 카드 규칙 전에 짠 배치가 새 카드를 못 보이면(기본 카드뿐 등) 주 1회를 기다리지 않고 한 번 다시 짠다 — 업데이트 직후에도 연동이 보이게.
- * AI가 짠 카드 그대로 본다: 고정한 카드도 새 카드로 세고, 숨긴 카드도 그대로 센다 — 숨기기는 사용자의 선택이라 그 한 번에 홈 전체를 다시 짜지 않게.
- * 규칙 뒤에 짠 배치·설정에서 처음으로 돌린 배치(defaultLayout)는 주기 전엔 다시 짜지 않는다.
- * makeRule은 규칙 전 배치일 때만 부른다 — 그릴 수 있는 위젯 판정은 기록 전체를 훑어 비싸다.
+ * 새 AI 순서를 적용한다. 고정 카드는 홈에 보이는 자리(숨긴 카드를 뺀 순서) 그대로, 보이는 것(채움)도 그대로.
+ * 나머지 보이는 카드는 AI 순서로 빈자리를 채우고, 숨긴 카드는 AI 순위 자리 근처에 넣어 둔다(다시 보이면 그 자리).
  */
-export function needsRuleUpgrade(layout: HomeLayout | null, makeRule: () => ComposeRule): boolean {
-  if (!layout || layout.rule === HOME_RULE) return false
-  const rule = makeRule()
-  try { checkComposition(layout.items, { ...rule, pinned: [], hidden: [] }); return false } catch { return true }
+export function mergeLayout(prev: HomeLayout | null, next: Blueprint, now: Date): HomeLayout {
+  const p = prev ?? emptyLayout()
+  const hidden = p.hidden, pinned = p.pinned.filter((k) => !hidden.includes(k))
+  const visiblePrev = p.order.filter((t) => !hidden.includes(t))
+  const fixed = new Map<number, WidgetType>()
+  visiblePrev.forEach((t, i) => { if (pinned.includes(t)) fixed.set(i, t) })
+  const nextOrder = normalizeOrder(next.order)
+  const queue = nextOrder.filter((t) => !hidden.includes(t) && !pinned.includes(t))
+  const total = visiblePrev.length
+  const order: WidgetType[] = []
+  for (let i = 0; i < total; i++) {
+    const f = fixed.get(i)
+    if (f) order.push(f)
+    else if (queue.length) order.push(queue.shift()!)
+  }
+  order.push(...queue)
+  for (const h of nextOrder.filter((t) => hidden.includes(t))) order.splice(Math.min(nextOrder.indexOf(h), order.length), 0, h)
+  const fills: Fills = { ...next.fills }
+  for (const t of pinned) { const kept = p.fills[t] ?? next.fills[t]; if (kept) fills[t] = kept }
+  return { v: LAYOUT_VERSION, order, fills, composedAt: now.toISOString(), hidden, pinned }
 }
 
-/** 처음이거나, 지난 구성 후 7일이 지났고 그 뒤에 운동을 끝냈을 때만 다시 짠다(쉬는 주엔 아무 일도 없음). */
+/** 처음(AI가 짠 적 없음)이거나, 지난 구성 후 7일이 지났고 그 뒤에 운동을 끝냈을 때만 다시 짠다(쉬는 주엔 아무 일도 없음). */
 export function shouldRecompose(layout: HomeLayout | null, lastWorkoutAt: string | undefined, now: Date): boolean {
-  if (!layout) return true
+  if (!layout?.composedAt) return true
   const composed = new Date(layout.composedAt)
   if (now.getTime() - composed.getTime() < 7 * 86400000) return false
   return !!lastWorkoutAt && new Date(lastWorkoutAt) > composed
 }
 
-export function toggleKey(list: string[], key: string): string[] {
+export function toggleKey<T extends string>(list: T[], key: T): T[] {
   return list.includes(key) ? list.filter((k) => k !== key) : [...list, key]
+}
+
+/** AI 홈 요청에 넘기는 앱 쪽 사실(모델은 이것만 보고 순서·채움을 고른다) */
+export interface ComposeInput {
+  /** 지금 기록으로 그림이 나오는 위젯(나머지는 카드 안 빈 상태로 보인다) */
+  ready: WidgetType[]
+  /** 운동 하나를 고르는 위젯이 고를 수 있는 운동(지금 그릴 수 있는 것만) */
+  exercises: Partial<Record<ExerciseWidget, number[]>>
+  pinned: WidgetType[]
+  hidden: WidgetType[]
 }

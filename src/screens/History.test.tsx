@@ -119,22 +119,24 @@ describe('History 탭 전환', () => {
   it('운동별 탭에 집계 카드가 보인다', async () => {
     await seedOneSession()
     renderHistory()
-    fireEvent.click(screen.getByRole('button', { name: '운동별' }))
+    fireEvent.click(screen.getByRole('tab', { name: '운동별' }))
     expect(await screen.findByText('1회 기록')).toBeInTheDocument()
   })
 
-  it('부위별 탭에 부위 카드가 보인다', async () => {
+  it('부위 탭에 4주 세트 수와 부위 카드가 보인다', async () => {
     await seedOneSession()
     renderHistory()
-    fireEvent.click(screen.getByRole('button', { name: '부위별' }))
-    expect(await screen.findByText('가슴')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: '부위' }))
+    // 최근 4주 세트 수 카드의 가슴 행 + 날짜별 부위 카드
+    expect(await screen.findByText('최근 4주 세트 수')).toBeInTheDocument()
+    expect((await screen.findAllByText('가슴')).length).toBe(2)
   })
 })
 
 describe('History 신체(체성분) 탭', () => {
   it('기록하면 목록에 보이고 최신 몸무게가 신체정보(설정)에도 반영된다', async () => {
     renderHistory()
-    fireEvent.click(screen.getByRole('button', { name: '신체' }))
+    fireEvent.click(screen.getByRole('tab', { name: '신체' }))
     expect(await screen.findByText(/아직 체성분 기록이 없어요/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('몸무게'), { target: { value: '71.5' } })
     fireEvent.click(screen.getByRole('button', { name: '기록' }))
@@ -149,7 +151,7 @@ describe('History 신체(체성분) 탭', () => {
   it('🗑 확인하면 체성분 기록이 삭제된다', async () => {
     await db.bodyMetrics.add({ date: new Date().toISOString(), weightKg: 70 })
     renderHistory()
-    fireEvent.click(screen.getByRole('button', { name: '신체' }))
+    fireEvent.click(screen.getByRole('tab', { name: '신체' }))
     fireEvent.click(await screen.findByLabelText('기록 삭제'))
     fireEvent.click(await screen.findByText('삭제'))
     await waitFor(async () => expect(await db.bodyMetrics.count()).toBe(0))
@@ -177,7 +179,7 @@ describe('History 운동별 검색', () => {
     await add(bench.id!, 60, 10)
     await add(squat.id!, 90, 8)
     renderHistory()
-    fireEvent.click(screen.getByRole('button', { name: '운동별' }))
+    fireEvent.click(screen.getByRole('tab', { name: '운동별' }))
     expect(await screen.findByText('벤치프레스')).toBeInTheDocument()
     expect(await screen.findByText(squat.name)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('운동 검색'), { target: { value: '벤치' } })

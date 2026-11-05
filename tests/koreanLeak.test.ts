@@ -73,7 +73,7 @@ it('주석 밖 한국어 잔여 없음', () => {
   const leaks: string[] = []
   for (const file of walk('src')) {
     const rel = relative('.', file).replace(/\\/g, '/')
-    if (ALLOW.has(rel)) continue
+    if (ALLOW.has(rel) || rel.startsWith('src/i18n/rd/')) continue // 리디자인 영역별 사전(ko.ts와 같은 사전 파일)
     // CRLF(Windows) 정규화 — 안 하면 줄 끝 \r 때문에 stripLineComment의 `.*$`가 매치 실패한다.
     const rawContent = readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
     const rawLines = rawContent.split('\n')

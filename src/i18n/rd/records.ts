@@ -1,0 +1,48 @@
+// 리디자인(records) 문구 — 이 영역 작업만 이 파일을 고친다(다른 영역 파일과 충돌 방지). ko.ts·en.ts가 펼쳐 넣는다.
+type Entry = string | { one: string; other: string }
+
+export const ko = {
+  'rdr.tab.cal': '달력',
+  'rdr.tab.ex': '운동별',
+  'rdr.tab.part': '부위',
+  'rdr.tab.body': '신체',
+  'rdr.tabsAria': '기록 보기',
+  'rdr.row.weighted': '{w}{unit} × {r} · {n}세트',
+  'rdr.row.bw': '{bw} × {r} · {n}세트',
+  'rdr.day.summary': '{n}세트 · 총무게 {vol}',
+  'rdr.part.title': '최근 4주 세트 수',
+  'rdr.part.empty': '최근 4주 동안 기록한 세트가 없어요.',
+  'rdr.part.least': '가장 적게 한 부위',
+  'rdr.part.byDate': '부위별 날짜 기록',
+  'rdr.body.cardTitle': '{label} · 최근 {n}회',
+  'rdr.body.metricAria': '지표',
+  'rdr.body.listTitle': '기록한 날',
+  'rdr.chart.now': '지금',
+  'rdr.ex.openAria': '{name} 추이 보기',
+  'rdr.trend.best': '최고',
+  'rdr.trend.sessions': '기록',
+  'rdr.trend.byDate': '날짜별 기록',
+} as const
+
+export const en: Record<keyof typeof ko, Entry> = {
+  'rdr.tab.cal': 'Calendar',
+  'rdr.tab.ex': 'Exercise',
+  'rdr.tab.part': 'Muscle',
+  'rdr.tab.body': 'Body',
+  'rdr.tabsAria': 'Record views',
+  'rdr.row.weighted': { one: '{w}{unit} × {r} · {n} set', other: '{w}{unit} × {r} · {n} sets' },
+  'rdr.row.bw': { one: '{bw} × {r} · {n} set', other: '{bw} × {r} · {n} sets' },
+  'rdr.day.summary': { one: '{n} set · {vol} volume', other: '{n} sets · {vol} volume' },
+  'rdr.part.title': 'Sets, last 4 weeks',
+  'rdr.part.empty': 'No sets logged in the last 4 weeks.',
+  'rdr.part.least': 'Least trained',
+  'rdr.part.byDate': 'By muscle, by date',
+  'rdr.body.cardTitle': { one: '{label} · last {n} entry', other: '{label} · last {n} entries' },
+  'rdr.body.metricAria': 'Metric',
+  'rdr.body.listTitle': 'Entries',
+  'rdr.chart.now': 'Now',
+  'rdr.ex.openAria': 'View {name} trend',
+  'rdr.trend.best': 'Best',
+  'rdr.trend.sessions': 'Sessions',
+  'rdr.trend.byDate': 'By date',
+}

@@ -1,0 +1,163 @@
+/*
+ * 2026-11 리디자인 — 기록 탭과 그 상세(통계·운동별 추이·그릿) 화면.
+ * 캔버스 docs/design/redesign-2026-11/canvas/App.dc.html 기록 섹션·상세 화면(det2) 그대로.
+ * 색은 앱 토큰만: 파랑=선택·진행, 남색=글자, 주황=그릿, 초록=증가, 호박=주의, 빨강=삭제.
+ */
+
+.rdr { display: flex; flex-direction: column; gap: 12px; }
+.rdr > * { min-width: 0; }
+.rdr-title { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.2; color: var(--ink); }
+.rdr-pane { display: flex; flex-direction: column; gap: 12px; }
+.rdr-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; box-sizing: border-box; }
+.rdr-card-title { font-size: 16px; font-weight: 800; color: var(--ink); }
+.rdr-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.rdr-muted { font-size: 13px; color: var(--muted); }
+.rdr-empty { text-align: center; padding: 28px 18px; }
+.rdr-empty p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.rdr-up { color: var(--green-600); }
+.rdr-down { color: var(--amber); }
+.rdr-flat { color: var(--muted); }
+
+/* 버튼 기본값(index.css button) 걷어내기 */
+.rdr-iconbtn {
+  width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 12px;
+  background: transparent; box-shadow: none; color: var(--ink);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.rdr-linkbtn {
+  min-height: 44px; padding: 0 2px; border: 0; background: transparent; box-shadow: none;
+  color: var(--accent); font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+}
+
+/* ── 상세 화면 머리(뒤로·제목) ─────────────────────────── */
+.rdr-head {
+  position: relative; margin: -16px -18px 0; padding: 10px 12px 10px;
+  background: #fff; border-bottom: 1px solid var(--border);
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px;
+}
+/* .app 위쪽 여백(안전 영역 포함)까지 흰색으로 이어 칠한다 */
+.rdr-head::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 120px; background: #fff; }
+.rdr-head-title { margin: 0; font-size: 17px; font-weight: 800; text-align: center; color: var(--ink); }
+.rdr-detail { gap: 12px; padding-top: 2px; }
+
+/* ── 달력 ─────────────────────────────────────────── */
+.rdr-cal { padding: 12px; gap: 8px; }
+.rdr-cal-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.rdr-cal-title { font-size: 16px; font-weight: 800; text-align: center; }
+.rdr-dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: 12px; color: var(--muted); }
+.rdr-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.rdr-day {
+  height: 40px; min-height: 0; min-width: 0; padding: 0; border: 0; border-radius: 12px;
+  background: transparent; box-shadow: none; color: var(--ink); font-size: 15px; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  transition: background .2s, color .2s;
+}
+.rdr-day:disabled { opacity: 1; cursor: default; }
+.rdr-day.future { color: #94a3b8; }
+.rdr-day.on { background: var(--accent); color: #fff; }
+.rdr-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.rdr-day.has .rdr-dot { background: var(--accent); }
+.rdr-day.on .rdr-dot { background: #fff; }
+
+/* 고른 날 기록 카드 */
+.rdr-det { padding: 14px 16px; gap: 10px; }
+.rdr-det-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rdr-det-head .ell { font-size: 16px; font-weight: 800; }
+.rdr-det-meta { flex-shrink: 0; font-size: 13px; color: var(--muted); }
+.rdr-row2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; font-size: 14px; }
+.rdr-row2 > .num { font-weight: 700; }
+.rdr-det-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #eef2f7; padding-top: 4px; margin-top: 2px; }
+
+/* ── 운동별 ───────────────────────────────────────── */
+.rdr-search { position: relative; }
+.rdr-search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.rdr-search input {
+  width: 100%; box-sizing: border-box; height: 46px; padding: 0 44px 0 38px;
+  border-radius: 14px; border: 1px solid var(--border); background: #fff; font-size: 15px; font-family: inherit; color: var(--ink);
+}
+.rdr-search .rdr-iconbtn { position: absolute; right: 1px; top: 1px; color: var(--slate-400); }
+.rdr-ex {
+  display: grid; grid-template-columns: minmax(0, 1fr) 110px; align-items: center; gap: 12px;
+  padding: 14px; text-decoration: none; color: inherit; -webkit-tap-highlight-color: transparent;
+}
+.rdr-ex-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rdr-ex-name { font-size: 15px; font-weight: 700; }
+.rdr-ex-val { font-size: 24px; font-weight: 900; line-height: 1.15; }
+.rdr-ex-sub { font-size: 12px; font-weight: 600; color: var(--muted); }
+.rdr-spark { display: block; width: 110px; height: 44px; overflow: visible; }
+
+/* ── 부위 ─────────────────────────────────────────── */
+.rdr-parts { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; align-items: center; gap: 14px 10px; font-size: 14px; }
+.rdr-bar { height: 12px; border-radius: 6px; background: #eef2f7; }
+.rdr-bar > span { display: block; height: 12px; border-radius: 6px; background: var(--accent); }
+.rdr-bar > span.least { background: var(--amber); }
+.rdr-part-n { text-align: right; font-size: 15px; font-weight: 800; min-width: 24px; }
+.rdr-legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.rdr-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--amber); }
+.rdr-section { font-size: 13px; font-weight: 800; color: var(--muted); margin: 6px 2px -2px; }
+
+/* 세로 막대(날짜별 총무게·주간 볼륨·추이) */
+.rdr-vbars { display: flex; align-items: flex-end; gap: 6px; }
+.rdr-vbar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; }
+.rdr-vbar > i { display: block; width: 100%; max-width: 34px; min-height: 4px; border-radius: 6px 6px 2px 2px; background: var(--accent-soft); }
+.rdr-vbar > i.on { background: var(--accent); }
+.rdr-vbar-v { font-size: 11px; font-weight: 800; color: var(--muted); }
+.rdr-vbar-v.on { color: var(--accent); }
+.rdr-vlabels { display: flex; gap: 6px; }
+.rdr-vlabels > span { flex: 1; min-width: 0; text-align: center; font-size: 11px; color: var(--muted); }
+.rdr-vlabels small { display: block; font-size: 10px; color: var(--slate-400); }
+
+/* ── 신체 ─────────────────────────────────────────── */
+.rdr-big { font-size: 40px; font-weight: 900; line-height: 1.1; color: var(--ink); }
+.rdr-axis { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+.rdr-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.rdr-list { padding: 0; gap: 0; overflow: hidden; }
+.rdr-list-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px; align-items: center; gap: 8px; min-height: 52px; padding: 0 6px 0 14px; border-bottom: 1px solid #eef2f7; font-size: 14px; }
+.rdr-list-row:last-child { border-bottom: 0; }
+.rdr-list-row > .num:first-child { color: var(--muted); font-weight: 700; font-size: 13px; }
+.rdr-list-row .rdr-iconbtn { color: var(--slate-400); }
+.rdr-body-input .row { gap: 10px; }
+
+/* ── 상세 화면 공통(통계·추이·그릿) ───────────────────── */
+.rdr-bigrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; }
+.rdr-bigrow .num { font-size: 36px; font-weight: 900; line-height: 1.1; }
+.rdr-delta, .rdr-bigrow .rdr-delta.num { font-size: 13px; font-weight: 800; line-height: 1.3; } /* 큰 숫자 옆 변화 칩 — .rdr-bigrow .num(36px)에 먹히지 않게 */
+/* 막대가 많으면(8개 초과) 한 칸 폭을 고정하고 가로로 넘겨 본다 — 숫자·날짜가 겹치지 않게. 처음엔 최근 쪽이 보인다 */
+.rdr-vscroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.rdr-vscroll::-webkit-scrollbar { display: none; }
+.rdr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rdr-tile { min-width: 0; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.rdr-tile .ell { font-size: 12px; color: var(--muted); }
+.rdr-tile .num { font-size: 18px; font-weight: 900; color: var(--ink); }
+.rdr-tile .num.accent { color: var(--accent); }
+.rdr-rows { padding: 0; gap: 0; overflow: hidden; }
+.rdr-row3 { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-bottom: 1px solid #eef2f7; font-size: 14px; }
+.rdr-row3:last-child { border-bottom: 0; }
+.rdr-row3 > :first-child { color: var(--muted); font-weight: 700; }
+.rdr-row3 > :last-child { font-weight: 800; }
+.rdr-hbars { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; align-items: center; gap: 12px 10px; font-size: 14px; }
+.rdr-streak { flex-direction: row; align-items: center; justify-content: space-between; }
+
+/* 그릿(주황은 그릿에만) */
+.rdr-grit-hero { position: relative; overflow: hidden; text-align: center; align-items: center; padding: 24px 16px 20px; }
+.rdr-grit-hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rdr-grit-hero > div { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.rdr-grit-chip { font-size: 13px; font-weight: 800; color: #c2410c; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 999px; padding: 4px 12px; }
+.rdr-grit-num { font-size: 56px; font-weight: 900; line-height: 1; color: #ea580c; text-shadow: 0 0 18px rgba(255, 120, 30, .45); }
+.rdr-grit-num small { font-size: 18px; font-weight: 800; color: var(--muted); text-shadow: none; margin-left: 4px; }
+.rdr-about p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.rdr-about ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.rdr-about b { color: var(--ink); }
+
+/* 상세 시트(HistoryDetailSheet) */
+.rdr-sheet { gap: 0; padding-left: 18px; padding-right: 18px; }
+.rdr-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 0 12px; }
+.rdr-sheet-head > div { min-width: 0; }
+.rdr-sheet-date { font-size: 13px; font-weight: 700; color: var(--accent); }
+.rdr-sheet-title { font-size: 22px; font-weight: 800; color: var(--ink); margin-top: 2px; }
+.rdr-sheet .rdr-tiles { margin-bottom: 12px; }
+.rdr-sheet .rdr-tile { background: #f8fafc; }
+.rdr-delete {
+  display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 16px; min-height: 48px;
+  background: #fef2f2; border: 1px solid #fecaca; color: var(--danger); border-radius: 14px; font-weight: 800; font-size: 15px; box-shadow: none;
+}

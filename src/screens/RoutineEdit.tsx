@@ -17,6 +17,8 @@ import Stepper from '../components/Stepper'
 import ExercisePicker from '../components/ExercisePicker'
 import BodyCompPrompt from '../components/BodyCompPrompt'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
+import { PageTop } from '../routineChange/rdoParts'
+import '../styles/rd-routines.css'
 
 /** 카드 우측 순서 이동 화살표(연한 회색 라운드 사각, 끝이면 흐리게) */
 const reorderBtn = (disabled: boolean): CSSProperties => ({
@@ -331,17 +333,15 @@ export default function RoutineEdit() {
 
   return (
     <div>
-      <div className="between" style={{ marginBottom: 16 }}>
-        <h1 className="title-lg" style={{ fontSize: 20 }}>{id ? t('routine.editTitle') : t('routine.create')}</h1>
-        <button className="hchip muted-chip" onClick={() => navigate(backTo, { replace: true })}>{t('common.cancel')}</button>
-      </div>
+      <PageTop title={id ? t('routine.editTitle') : t('routine.create')} backLabel={t('common.cancel')} onBack={() => navigate(backTo, { replace: true })} />
 
-      <div className="section-title" style={{ margin: '0 2px 6px' }}>{t('routine.nameLabel')}</div>
-      <input placeholder={t('routine.namePlaceholder')} aria-label={t('routine.name')} data-tour="routine-name" value={routine.name}
+
+      <div className="rdo-label m-rise">{t('routine.nameLabel')}</div>
+      <input className="m-rise" placeholder={t('routine.namePlaceholder')} aria-label={t('routine.name')} data-tour="routine-name" value={routine.name}
         onChange={(e) => update({ name: e.target.value })}
-        style={{ fontWeight: 700, marginBottom: 18 }} />
+        style={{ fontWeight: 700, marginBottom: 18, ['--d' as string]: '40ms' }} />
 
-      <h2>{t('routine.exercisesTitle')} <span className="faint">({routine.exercises.length})</span></h2>
+      <h2 className="m-rise" style={{ ['--d' as string]: '80ms' }}>{t('routine.exercisesTitle')} <span className="faint num">({routine.exercises.length})</span></h2>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {routine.exercises.length === 0 && (
@@ -361,7 +361,7 @@ export default function RoutineEdit() {
         const detailOpen = expanded === idx
         return (
           <div key={idx}>
-            <div className="card">
+            <div className="card m-rise" style={{ marginBottom: 0, ['--d' as string]: `${120 + Math.min(idx, 8) * 60}ms` }}>
               <div className="between" style={{ alignItems: 'flex-start', marginBottom: 12 }}>
                 {ex ? (
                   <button type="button" className="exname" style={{ minWidth: 0, textAlign: 'left' }}
@@ -430,7 +430,7 @@ export default function RoutineEdit() {
                                     </div>
                                     {st.drops!.length > 1 && (
                                       <button type="button" className="ghost" aria-label={t('set.aria.dropDelete', { n: di + 1 })}
-                                        style={{ minHeight: 0, padding: '4px 8px', color: 'var(--amber)', fontSize: 12, fontWeight: 700, flex: '0 0 auto' }}
+                                        style={{ minHeight: 0, padding: '4px 8px', color: 'var(--danger)', fontSize: 12, fontWeight: 700, flex: '0 0 auto' }}
                                         onClick={() => removeDropStep(idx, si, di)}>✕</button>
                                     )}
                                   </div>
@@ -500,7 +500,7 @@ export default function RoutineEdit() {
               {/* 삭제 — 항상 */}
               <div style={{ textAlign: 'right', marginTop: 8 }}>
                 <button className="ghost" onClick={() => removeExercise(idx)}
-                  style={{ minHeight: 44, padding: '8px 12px', margin: '-8px -8px -8px 0', color: 'var(--amber)', fontSize: 12, fontWeight: 700 }}>
+                  style={{ minHeight: 44, padding: '8px 12px', margin: '-8px -8px -8px 0', color: 'var(--danger)', fontSize: 12, fontWeight: 700 }}>
                   {t('common.delete')}
                 </button>
               </div>
@@ -520,7 +520,7 @@ export default function RoutineEdit() {
       )}
 
       {pickerFor !== 'add' && (
-        <button className="tint block" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker}>
+        <button className="tint block nw m-press" data-tour="add-exercise" disabled={catalog.length === 0} onClick={openPicker} style={{ marginTop: 10 }}>
           {t('routine.addExerciseCta')}
         </button>
       )}
@@ -548,11 +548,11 @@ export default function RoutineEdit() {
           {t('routine.unsavedNotice')}
         </p>
       )}
-      <button className="dark block" data-tour="save-routine" onClick={() => void save()}>{t('common.save')}</button>
+      <button className="dark block nw m-press" data-tour="save-routine" onClick={() => void save()}>{t('common.save')}</button>
       {id && (
         <div style={{ textAlign: 'center', marginTop: 14 }}>
           <button className="ghost" onClick={() => void remove()}
-            style={{ color: 'var(--amber)', fontSize: 13, fontWeight: 700 }}>
+            style={{ color: 'var(--danger)', fontSize: 13, fontWeight: 700 }}>
             {t('routine.deleteCta')}
           </button>
         </div>

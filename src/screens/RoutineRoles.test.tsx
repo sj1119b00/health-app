@@ -13,11 +13,12 @@ afterEach(cleanup)
 it('routes the routine management entry separately while retaining manual and setup entries', async () => {
  m.supported = true // 앱(지원 기기), AI 미연결
  render(<MemoryRouter initialEntries={['/routines']}><App /></MemoryRouter>)
- expect(screen.getByRole('button', { name: /직접 만들기|새 루틴|루틴 만들기|Create routine/ })).toBeInTheDocument()
- // AI 미연결: 루틴 변경은 연결 안내만, 직접 관리는 언제나 가능
- fireEvent.click(screen.getByRole('button', { name: /^(루틴 변경|Change routines)$/ }))
- expect(await screen.findByRole('heading', { name: /루틴 변경|Change routines/ })).toBeInTheDocument()
- expect(await screen.findByRole('link', { name: /AI 연결하기|Connect AI/ })).toHaveAttribute('href', '/settings')
+ fireEvent.click(screen.getByRole('button', { name: /^(루틴 추가|Add routine)$/ }))
+ expect(screen.getByRole('button', { name: /직접 만들기|새 루틴|루틴 만들기|Build it yourself/ })).toBeInTheDocument()
+ // AI 미연결: AI 루틴 코치는 연결 안내만, 직접 관리는 언제나 가능
+ fireEvent.click(await screen.findByRole('button', { name: /AI로 루틴 다시 짜기|Rework routines with AI/ }))
+ expect(await screen.findByRole('heading', { name: /AI 루틴 코치|AI routine coach/ })).toBeInTheDocument()
+ expect(screen.getByRole('link', { name: /AI 연결하기|Connect AI/ })).toHaveAttribute('href', '/settings')
  expect(screen.getAllByRole('link', { name: /^(루틴|Routines)$/ }).every(link => link.getAttribute('href') === '/routines')).toBe(true)
  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 })
@@ -25,7 +26,11 @@ it('routes the routine management entry separately while retaining manual and se
 it('hides the routine change entry where AI is unsupported (web)', async () => {
  m.supported = false
  render(<MemoryRouter initialEntries={['/routines']}><App /></MemoryRouter>)
- expect(screen.getByRole('button', { name: /루틴 만들기|Create routine/ })).toBeInTheDocument()
+ expect(screen.getByRole('button', { name: /^(루틴 추가|Add routine)$/ })).toBeInTheDocument()
  await new Promise((r) => setTimeout(r, 50))
- expect(screen.queryByRole('button', { name: /^(루틴 변경|Change routines)$/ })).not.toBeInTheDocument()
+ expect(screen.queryByRole('button', { name: /AI로 루틴 다시 짜기|Rework routines with AI/ })).not.toBeInTheDocument()
+ // 루틴 추가 시트에도 AI 항목은 없고, 직접 만드는 길은 그대로
+ fireEvent.click(screen.getByRole('button', { name: /^(루틴 추가|Add routine)$/ }))
+ expect(screen.getByRole('button', { name: /직접 만들기|Build it yourself/ })).toBeInTheDocument()
+ expect(screen.queryByRole('button', { name: /AI로 만들기|Make with AI/ })).not.toBeInTheDocument()
 })

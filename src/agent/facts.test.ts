@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-vi.mock('../repo',()=>({listExercises:vi.fn(),listRoutines:vi.fn(),listAllSessions:vi.fn()}))
+vi.mock('../repo',()=>({listExercises:vi.fn(),listRoutines:vi.fn(),listAllSessions:vi.fn(),listBodyMetrics:vi.fn().mockResolvedValue([]),getSettings:vi.fn().mockResolvedValue({defaultRestSeconds:90,goal:'hypertrophy'})}))
 import {listExercises,listRoutines,listAllSessions} from '../repo'
 import { buildAgentFacts,collectAgentContext } from './facts'
 import type { Exercise, Session } from '../types'

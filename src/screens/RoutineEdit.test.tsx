@@ -287,7 +287,7 @@ describe('돌아가는 곳', () => {
     </MemoryRouter>,
   )
   it('취소 → 루틴 목록', async () => {
-    mountAt(); fireEvent.click(screen.getByText('취소'))
+    mountAt(); fireEvent.click(screen.getByRole('button', { name: '취소' })) // 머리줄 뒤로(아이콘) 버튼의 이름이 '취소'
     expect(await screen.findByText('at-routines')).toBeInTheDocument()
   })
   it('저장 → 루틴 목록', async () => {

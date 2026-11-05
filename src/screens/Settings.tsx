@@ -9,12 +9,14 @@ import { Capacitor } from '@capacitor/core'
 import { hardRefresh, reloadApp } from '../lib/refresh'
 import { downloadBackupFile } from '../lib/exportFile'
 import Stepper from '../components/Stepper'
-import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
-import { TargetIcon, StopwatchIcon, PersonIcon, ExportIcon, ImportIcon, RefreshIcon, ShieldIcon, CloudIcon, GlobeIcon, WeightUnitIcon } from '../components/icons'
+import { ALL_FIELDS, fieldLabels, toggledBodyFields } from '../lib/bodyFields'
+import { MeGroup, MeRow, MePanel } from '../components/MeRows'
+import { TRIAL_PATH } from '../lib/demo'
+import { SegTabs, Switch } from '../components/rd/ui'
 import { getLangPref, chooseLang, t, tn, type LangPref } from '../i18n'
 import { localeTag } from '../lib/dateFmt'
 import { goalLabel } from '../i18n/labels'
-import { getUnit, saveUnit } from '../lib/weight'
+import { getUnit, saveUnit, kgToDisplay, unitLabel } from '../lib/weight'
 import { endDemo } from '../lib/demo'
 import { markBackedUp, getLastBackupAt, backupAgeLabel, getSnapshotAt, getDriveBackupAt, getDriveIssue } from '../lib/backupStatus'
 import { isLocalSnapshotSupported } from '../lib/localSnapshot'
@@ -23,6 +25,9 @@ import { appConfirm, appAlert } from '../lib/dialog'
 import { uploadDriveBackup, listDriveBackups, downloadDriveBackup, getLastDriveErrorDetail } from '../lib/driveBackup'
 import type { DriveFile } from '../lib/driveApi'
 import AISettingsGroup from '../ai/AISettingsGroup'
+import '../styles/rd-me.css'
+
+const LANG_PREFS: LangPref[] = ['system', 'ko', 'en']
 
 // 언어 선호값 표시 라벨. 언어명(한국어/English)은 자기 언어로 표기(기존 결정), '시스템 기본값'만 t()로 번역.
 function langPrefLabel(pref: LangPref): string {
@@ -31,17 +36,18 @@ function langPrefLabel(pref: LangPref): string {
   return t('settings.language.system')
 }
 
-// 목표별 보조 라벨(예: "72% · 10회") — 세그먼트 컨트롤의 작은 설명줄.
+// 목표별 보조 라벨(예: "72% · 10회") — 목표 선택지의 작은 설명줄.
 function goalDetailText(g: TrainingGoal): string {
   if (g === 'strength') return t('settings.goalDetail.strength')
   if (g === 'endurance') return t('settings.goalDetail.endurance')
   return t('settings.goalDetail.hypertrophy')
 }
 
-// 펼쳐지는 데이터 패널의 공통 박스
-const panelBox: CSSProperties = {
-  background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)',
-  borderRadius: 14, padding: 14,
+// 기본 휴식 값 칸: 90 → "1분 30초"
+function restLabel(sec: number): string {
+  const m = Math.floor(sec / 60), s = sec % 60
+  if (m && s) return t('rdm.rest.ms', { m, s })
+  return m ? t('rdm.rest.m', { m }) : t('rdm.rest.s', { s })
 }
 
 // 드라이브 백업 실패 사유를 사용자 문구로. issue가 null이면(성공/미시도) 호출부에서 부르지 않는다.
@@ -51,14 +57,15 @@ function driveIssueMessage(issue: ReturnType<typeof getDriveIssue>): string {
   return t('drive.issue.default')
 }
 
-// 설정 = 진짜 환경설정만. 기능 진입점은 각 소속 화면(루틴 탭·기록 신체 탭)으로 옮겼다.
-// 단일 페이지를 .section-title 소제목으로만 구분한다(허브·하위 화면 없음).
+// 나 탭(옛 설정, 경로는 /settings 그대로) = 진짜 환경설정만. 캔버스 App.dc.html 나 섹션처럼
+// 제목 + ChatGPT 연결 카드 + 묶음(운동·데이터·앱·AI) 한 페이지. 행은 이름 왼쪽, 값 오른쪽, 누르면 아래로 펼친다.
 export default function Settings() {
   const navigate = useNavigate()
   const [s, setS] = useState<SettingsT>({ ...DEFAULT_SETTINGS })
   const [lastBackup, setLastBackup] = useState<string | null>(getLastBackupAt())
   const [backupJson, setBackupJson] = useState('')
   const [goalOpen, setGoalOpen] = useState(false)
+  const [restOpen, setRestOpen] = useState(false)
   const [langOpen, setLangOpen] = useState(false)
   const [dataPanel, setDataPanel] = useState<'export' | 'import' | 'snapshot' | 'drive' | null>(null)
   const [canUndo, setCanUndo] = useState(hasPreImportSnapshot)
@@ -73,7 +80,7 @@ export default function Settings() {
   // 드라이브 패널을 열면 GIS를 미리 불러둔다 — 연결 팝업이 탭 제스처 안에서 열려 차단을 피한다.
   useEffect(() => { if (dataPanel === 'drive') preloadGis() }, [dataPanel])
 
-  // 목표 세그먼트는 누르면 바로 저장한다.
+  // 목표는 누르면 바로 저장한다.
   async function selectGoal(g: TrainingGoal) {
     await patchSettings({ goal: g })
   }
@@ -144,6 +151,7 @@ export default function Settings() {
   }
 
   // 연결: 성공 시 새 폰 복원 제안 (기록이 비어 있고 백업이 있으면 — 자동 노출 철학)
+  // connectDrive()는 await 없이 탭 핸들러 안에서 바로 불려야 팝업이 막히지 않는다.
   async function doConnectDrive() {
     setDriveBusy(true)
     try {
@@ -209,260 +217,167 @@ export default function Settings() {
     reloadApp()
   }
 
+  const togglePanel = (p: NonNullable<typeof dataPanel>) => setDataPanel((cur) => (cur === p ? null : p))
+  const suggestOn = s.suggestWeight !== false // 미정의=켜짐
+  const bodyOn = s.bodyLogEnabled === true
+  const bodyFields = s.bodyLogFields ?? ALL_FIELDS
+  const FIELD_LABELS = fieldLabels()
+  const bodyParts = [s.heightCm ? `${s.heightCm}cm` : '', s.bodyWeightKg ? `${kgToDisplay(s.bodyWeightKg)}${unitLabel()}` : ''].filter(Boolean)
+  const langPref = getLangPref()
+
   return (
-    <div>
-      <h1>{t('settings.pageTitle')}</h1>
+    <div className="me">
+      <AISettingsGroup heading={<h1 className="me-title nw m-rise" style={{ '--d': '0ms' } as CSSProperties}>{t('rd.tab.me')}</h1>}>
+        {/* ── 운동 ─────────────────────────────────────────── */}
+        <MeGroup label={t('settings.section.workout')} delay={100}>
+          <MeRow label={t('settings.goal.label')} value={goalLabel(s.goal)} expanded={goalOpen} onClick={() => setGoalOpen((o) => !o)} />
+          {goalOpen && (
+            <MePanel>
+              <div className="me-opts">
+                {(Object.keys(TRAINING_GOAL_LABELS) as TrainingGoal[]).map((g) => (
+                  <button key={g} type="button" className={`me-opt m-press${s.goal === g ? ' on' : ''}`} aria-pressed={s.goal === g} onClick={() => void selectGoal(g)}>
+                    <span className="t nw">{goalLabel(g)}</span>
+                    <span className="s nw num">{goalDetailText(g)}</span>
+                  </button>
+                ))}
+              </div>
+              <span className="me-hint">{t('settings.goal.hint')}</span>
+            </MePanel>
+          )}
 
-      {/* ── 운동 ─────────────────────────────────────────── */}
-      <div className="section-title">{t('settings.section.workout')}</div>
-      <div className="menu-group">
-        {/* 훈련 목표 (펼침) */}
-        <button className="menurow" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen}>
-          <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><TargetIcon /></span>
-          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.goal.label')}</span>
-          <span className="mr-val">{goalLabel(s.goal)} {goalOpen ? '▴' : '▾'}</span>
-        </button>
-        {goalOpen && (
-          <div>
-            <div className="seg">
-              {(Object.keys(TRAINING_GOAL_LABELS) as TrainingGoal[]).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  className={`seg-item${s.goal === g ? ' on' : ''}`}
-                  aria-pressed={s.goal === g}
-                  onClick={() => void selectGoal(g)}
-                  style={{ boxShadow: 'none' }}
-                >
-                  <span className="t">{goalLabel(g)}</span>
-                  <span className="s">{goalDetailText(g)}</span>
-                </button>
-              ))}
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', margin: '8px 2px 0' }}>
-              {t('settings.goal.hint')}
-            </div>
-          </div>
-        )}
+          <MeRow label={t('settings.restTime.label')} value={<span className="num">{restLabel(s.defaultRestSeconds)}</span>} expanded={restOpen} onClick={() => setRestOpen((o) => !o)} />
+          {restOpen && (
+            <MePanel>
+              <Stepper
+                value={s.defaultRestSeconds}
+                onChange={(n) => { void patchSettings({ defaultRestSeconds: n }) }}
+                step={5}
+                unit={t('unit.seconds')}
+                ariaLabel={t('settings.restTime.label')}
+              />
+            </MePanel>
+          )}
 
-        <div className="menurow">
-          <span className="mr-icon" style={{ background: 'var(--warn-bg)', color: 'var(--amber)' }}><StopwatchIcon /></span>
-          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.restTime.label')}</span>
-          <Stepper
-            value={s.defaultRestSeconds}
-            onChange={(n) => { void patchSettings({ defaultRestSeconds: n }) }}
-            step={5}
-            unit={t('unit.seconds')}
-            ariaLabel={t('settings.restTime.label')}
-          />
-        </div>
+          <MeRow label={t('rec.toggle.title')} sub={t('rec.toggle.desc')}
+            right={<Switch checked={suggestOn} onChange={(v) => { void patchSettings({ suggestWeight: v }) }} label={t('rec.toggle.title')} />} />
+          <MeRow label={t('rec.toggle.bodyLogTitle')} sub={t('rec.toggle.bodyLogDesc')}
+            right={<Switch checked={bodyOn} onChange={(v) => { void patchSettings({ bodyLogEnabled: v }) }} label={t('rec.toggle.bodyLogTitle')} />} />
+          {bodyOn && (
+            <MePanel>
+              <div className="me-chips">
+                {ALL_FIELDS.map((f) => (
+                  <button key={f} type="button" className={`me-chip m-press${bodyFields.includes(f) ? ' on' : ''}`} aria-pressed={bodyFields.includes(f)}
+                    onClick={() => { const next = toggledBodyFields(bodyFields, f); if (next) void patchSettings({ bodyLogFields: next }) }}>
+                    {FIELD_LABELS[f]}
+                  </button>
+                ))}
+              </div>
+            </MePanel>
+          )}
 
-        <RecommendBodyLogToggles settings={s} onPatch={patchSettings} />
-      </div>
+          <MeRow label={t('settings.body.label')} value={bodyParts.length ? <span className="num">{bodyParts.join(' · ')}</span> : t('rdm.body.none')} onClick={() => navigate('/body')} />
+        </MeGroup>
 
-      <AISettingsGroup />
-
-      {/* ── 프로필 ───────────────────────────────────────── */}
-      <div className="section-title">{t('settings.section.profile')}</div>
-      <div className="menu-group">
-        <button className="menurow" onClick={() => navigate('/body')}>
-          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><PersonIcon /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">{t('settings.body.label')}</span>
-            <span className="mr-sub" style={{ display: 'block' }}>{t('settings.body.hint')}</span>
-          </span>
-          <span className="mr-chev">›</span>
-        </button>
-      </div>
-
-      {/* ── 데이터 ───────────────────────────────────────── */}
-      <div className="section-title">{t('settings.section.data')}</div>
-      <p className="small-muted" style={{ margin: '0 2px 10px', lineHeight: 1.6 }}>
-        {t('settings.data.intro')}
-      </p>
-      <div className="menu-group">
-        {/* 구글 드라이브 백업 (웹 전용 v1) */}
-        {isDriveAvailable() && (
-          <>
-            <button className="menurow" onClick={() => setDataPanel((p) => (p === 'drive' ? null : 'drive'))} aria-expanded={dataPanel === 'drive'}>
-              <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><CloudIcon /></span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="mr-label">{t('drive.label')}</span>
-                <span className="mr-sub" style={{ display: 'block' }}>
-                  {driveAccount ? t('backup.lastBackupLabel', { age: backupAgeLabel(getDriveBackupAt()) }) : t('drive.pitch')}
-                </span>
-              </span>
-              <span className="mr-chev">{dataPanel === 'drive' ? '▴' : '▾'}</span>
-            </button>
-            {dataPanel === 'drive' && (
-              <div style={panelBox}>
-                {!driveAccount ? (
-                  <>
-                    <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
-                      {t('drive.explainer')}
-                    </p>
-                    <button className="primary block" disabled={driveBusy} onClick={() => void doConnectDrive()}>{t('drive.connectCta')}</button>
-                  </>
-                ) : (
-                  <>
-                    <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
-                      {t('drive.connectedLabel', { email: driveAccount })}
-                      {getDriveIssue() && <><br />⚠ {driveIssueMessage(getDriveIssue())}</>}
-                    </p>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button disabled={driveBusy} onClick={() => void doDriveBackupNow()}
-                        style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}>{t('drive.backupNowCta')}</button>
-                      <button disabled={driveBusy} onClick={() => void doLoadDriveBackups()}
-                        style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}>{t('drive.restoreFromBackupCta')}</button>
-                    </div>
-                    {driveBackups != null && (
-                      <div style={{ marginTop: 10 }}>
-                        {driveBackups.length === 0 && <p className="small-muted" style={{ margin: 0 }}>{t('drive.emptyList')}</p>}
-                        {driveBackups.map((f) => (
-                          <button key={f.id} className="block" disabled={driveBusy} onClick={() => void doRestoreDrive(f)}
-                            style={{ marginTop: 6, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)', textAlign: 'left' }}>
-                            {f.createdTime ? new Date(f.createdTime).toLocaleString(localeTag()) : f.name} · {Math.max(1, Math.round(f.size / 1024))}KB
-                          </button>
-                        ))}
+        {/* ── 데이터 ───────────────────────────────────────── */}
+        <MeGroup label={t('settings.section.data')} delay={150} note={<p className="me-note">{t('settings.data.intro')}</p>}>
+          {/* 구글 드라이브 백업 (웹 전용 v1) */}
+          {isDriveAvailable() && (
+            <>
+              <MeRow label={t('drive.label')} value={driveAccount ? backupAgeLabel(getDriveBackupAt()) : t('rdm.drive.off')} expanded={dataPanel === 'drive'} onClick={() => togglePanel('drive')} />
+              {dataPanel === 'drive' && (
+                <MePanel>
+                  {!driveAccount ? (
+                    <>
+                      <p>{t('drive.pitch')} · {t('drive.explainer')}</p>
+                      <button type="button" className="me-btn blue block m-press" disabled={driveBusy} onClick={() => void doConnectDrive()}>{t('drive.connectCta')}</button>
+                    </>
+                  ) : (
+                    <>
+                      <p>{t('drive.connectedLabel', { email: driveAccount })}</p>
+                      {getDriveIssue() && <p className="me-warn">{driveIssueMessage(getDriveIssue())}</p>}
+                      <div className="me-btns">
+                        <button type="button" className="me-btn dark m-press" disabled={driveBusy} onClick={() => void doDriveBackupNow()}>{t('drive.backupNowCta')}</button>
+                        <button type="button" className="me-btn m-press" disabled={driveBusy} onClick={() => void doLoadDriveBackups()}>{t('drive.restoreFromBackupCta')}</button>
                       </div>
-                    )}
-                    <button className="block" disabled={driveBusy} onClick={() => void doDisconnectDrive()}
-                      style={{ marginTop: 10, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-500)' }}>
-                      {t('drive.disconnectButton')}
-                    </button>
-                  </>
-                )}
+                      {driveBackups != null && (
+                        <>
+                          {driveBackups.length === 0 && <p>{t('drive.emptyList')}</p>}
+                          {driveBackups.map((f) => (
+                            <button key={f.id} type="button" className="me-btn block quiet num" disabled={driveBusy} onClick={() => void doRestoreDrive(f)}>
+                              {f.createdTime ? new Date(f.createdTime).toLocaleString(localeTag()) : f.name} · {Math.max(1, Math.round(f.size / 1024))}KB
+                            </button>
+                          ))}
+                        </>
+                      )}
+                      <button type="button" className="me-btn block quiet" disabled={driveBusy} onClick={() => void doDisconnectDrive()}>{t('drive.disconnectButton')}</button>
+                    </>
+                  )}
+                </MePanel>
+              )}
+            </>
+          )}
+
+          {/* 자동 저장 상태 (안드로이드 앱 전용) */}
+          {isLocalSnapshotSupported() && (
+            <>
+              <MeRow label={t('settings.snapshot.label')} value={backupAgeLabel(getSnapshotAt())} expanded={dataPanel === 'snapshot'} onClick={() => togglePanel('snapshot')} />
+              {dataPanel === 'snapshot' && (
+                <MePanel>
+                  <p>{t('settings.snapshot.lastLabel', { age: backupAgeLabel(getSnapshotAt()) })}</p>
+                  <p>{t('settings.snapshot.explainer')}</p>
+                </MePanel>
+              )}
+            </>
+          )}
+
+          {/* 데이터 내보내기 (펼침) — 값 칸 = 마지막 백업 */}
+          <MeRow label={t('settings.export.label')} value={backupAgeLabel(lastBackup)} expanded={dataPanel === 'export'} onClick={() => togglePanel('export')} />
+          {dataPanel === 'export' && (
+            <MePanel>
+              <p>{t('settings.export.explainer')}</p>
+              <div className="me-btns">
+                <button type="button" className="me-btn dark m-press" onClick={() => void doCopyExport()}>{t('settings.export.copyCta')}</button>
+                <button type="button" className="me-btn m-press" onClick={() => void doExport()}>{t('settings.export.fileCta')}</button>
               </div>
-            )}
-          </>
-        )}
+            </MePanel>
+          )}
 
-        {/* 자동 저장 상태 (안드로이드 앱 전용) */}
-        {isLocalSnapshotSupported() && (
-          <>
-            <button className="menurow" onClick={() => setDataPanel((p) => (p === 'snapshot' ? null : 'snapshot'))} aria-expanded={dataPanel === 'snapshot'}>
-              <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ShieldIcon /></span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="mr-label">{t('settings.snapshot.label')}</span>
-                <span className="mr-sub" style={{ display: 'block' }}>{t('settings.snapshot.lastLabel', { age: backupAgeLabel(getSnapshotAt()) })}</span>
-              </span>
-              <span className="mr-chev">{dataPanel === 'snapshot' ? '▴' : '▾'}</span>
-            </button>
-            {dataPanel === 'snapshot' && (
-              <div style={panelBox}>
-                <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: 0 }}>
-                  {t('settings.snapshot.explainer')}
-                </p>
-              </div>
-            )}
-          </>
-        )}
+          {/* 데이터 불러오기 (펼침) — 언제나 합치기 */}
+          <MeRow label={t('settings.import.label')} value={t('rdm.import.value')} expanded={dataPanel === 'import'} onClick={() => togglePanel('import')} />
+          {dataPanel === 'import' && (
+            <MePanel>
+              <p>{t('settings.import.explainer')}</p>
+              <textarea placeholder={t('backup.pasteJsonPlaceholder')} value={backupJson} onChange={(e) => setBackupJson(e.target.value)} />
+              <button type="button" className="me-btn block m-press" onClick={() => { const j = backupJson.trim(); if (!j) { void appAlert(t('backup.pasteEmptyAlert')); return } void runMerge(j, () => setBackupJson('')) }}>{t('settings.import.pasteCta')}</button>
+              <label className="me-file">
+                <span>{t('settings.import.fileLabel')}</span>
+                <input type="file" accept="application/json"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((txt) => runMerge(txt)) }} />
+              </label>
+              {canUndo && <button type="button" className="me-btn block quiet m-press" onClick={() => void undoImport()}>{t('backup.undoButton')}</button>}
+            </MePanel>
+          )}
+        </MeGroup>
 
-        {/* 데이터 내보내기 (펼침) */}
-        <button className="menurow" onClick={() => setDataPanel((p) => (p === 'export' ? null : 'export'))} aria-expanded={dataPanel === 'export'}>
-          <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ExportIcon /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">{t('settings.export.label')}</span>
-            <span className="mr-sub" style={{ display: 'block' }}>{t('backup.lastBackupLabel', { age: backupAgeLabel(lastBackup) })}</span>
-          </span>
-          <span className="mr-chev">{dataPanel === 'export' ? '▴' : '▾'}</span>
-        </button>
-        {dataPanel === 'export' && (
-          <div style={panelBox}>
-            <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 13px' }}>
-              {t('settings.export.explainer')}
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                onClick={() => void doCopyExport()}
-                style={{ flex: 1, textAlign: 'center', background: 'var(--ink)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: '#fff', border: '1px solid var(--ink)', minHeight: 0 }}
-              >{t('settings.export.copyCta')}</button>
-              <button
-                onClick={() => void doExport()}
-                style={{ flex: 1, textAlign: 'center', background: '#fff', border: '1px solid var(--accent-tint-border)', borderRadius: 11, padding: 12, fontSize: 13, fontWeight: 700, color: 'var(--accent)', minHeight: 0, boxShadow: 'none' }}
-              >{t('settings.export.fileCta')}</button>
-            </div>
-          </div>
-        )}
+        {/* ── 앱 ───────────────────────────────────────────── */}
+        <MeGroup label={t('settings.section.app')} delay={200}>
+          <MeRow label={t('settings.language')} value={langPrefLabel(langPref)} expanded={langOpen} onClick={() => setLangOpen((o) => !o)} />
+          {langOpen && (
+            <MePanel>
+              <SegTabs items={LANG_PREFS.map(langPrefLabel)} value={LANG_PREFS.indexOf(langPref)} onChange={(i) => void selectLangPref(LANG_PREFS[i])} label={t('settings.language')} />
+            </MePanel>
+          )}
+          <MeRow label={t('settings.unit')} value={getUnit()} onClick={() => void changeUnit()} />
+          {/* 캔버스 나 › 앱: 1분 체험 다시 하기(실제 운동 화면의 체험 모드 — 아무것도 저장되지 않는다) */}
+          <MeRow label={t('rdm.trialAgain')} onClick={() => navigate(TRIAL_PATH)} />
+          {/* 네이티브는 자산이 앱에 박혀 있어 "최신 버전 받아오기"를 할 수 없다(업데이트는 스토어로). */}
+          <MeRow label={t('settings.hardRefresh.label')}
+            sub={Capacitor.isNativePlatform() ? t('settings.hardRefresh.hintNative') : t('settings.hardRefresh.hintWeb')}
+            onClick={() => void hardRefresh()} />
+        </MeGroup>
+      </AISettingsGroup>
 
-        {/* 데이터 불러오기 (펼침) */}
-        <button className="menurow" onClick={() => setDataPanel((p) => (p === 'import' ? null : 'import'))} aria-expanded={dataPanel === 'import'}>
-          <span className="mr-icon" style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><ImportIcon /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">{t('settings.import.label')}</span>
-            <span className="mr-sub" style={{ display: 'block' }}>{t('settings.import.subLabel')}</span>
-          </span>
-          <span className="mr-chev">{dataPanel === 'import' ? '▴' : '▾'}</span>
-        </button>
-        {dataPanel === 'import' && (
-          <div style={panelBox}>
-            <p style={{ font: '400 12px/1.5 inherit', color: 'var(--slate-600)', margin: '0 0 11px' }}>
-              {t('settings.import.explainer')}
-            </p>
-            <textarea placeholder={t('backup.pasteJsonPlaceholder')} value={backupJson}
-              onChange={(e) => setBackupJson(e.target.value)}
-              style={{ width: '100%', minHeight: 90, marginBottom: 8, fontSize: 14, padding: 10, borderRadius: 12, border: '1px solid var(--accent-tint-border)', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff' }} />
-            <button className="block" onClick={() => { const j = backupJson.trim(); if (!j) { void appAlert(t('backup.pasteEmptyAlert')); return } void runMerge(j, () => setBackupJson('')) }} style={{ background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--slate-600)' }}>{t('settings.import.pasteCta')}</button>
-            <div className="spacer" />
-            <label className="block" style={{ display: 'block' }}>
-              <span className="small-muted">{t('settings.import.fileLabel')}</span>
-              <input type="file" accept="application/json" style={{ marginTop: 6 }}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => runMerge(t)) }} />
-            </label>
-            {canUndo && (
-              <button className="block" onClick={() => void undoImport()}
-                style={{ marginTop: 10, background: '#fff', border: '1px solid var(--accent-tint-border)', color: 'var(--accent)' }}>
-                {t('backup.undoButton')}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* ── 앱 ───────────────────────────────────────────── */}
-      <div className="section-title">{t('settings.section.app')}</div>
-      <div className="menu-group">
-        <button className="menurow" onClick={() => setLangOpen((o) => !o)} aria-expanded={langOpen}>
-          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><GlobeIcon /></span>
-          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.language')}</span>
-          <span className="mr-val">{langPrefLabel(getLangPref())} {langOpen ? '▴' : '▾'}</span>
-        </button>
-        {langOpen && (
-          <div className="seg" style={{ padding: '0 2px 10px' }}>
-            {(['system', 'ko', 'en'] as LangPref[]).map((pref) => (
-              <button
-                key={pref}
-                type="button"
-                className={`seg-item${getLangPref() === pref ? ' on' : ''}`}
-                aria-pressed={getLangPref() === pref}
-                onClick={() => void selectLangPref(pref)}
-                style={{ boxShadow: 'none' }}
-              >
-                <span className="t">{langPrefLabel(pref)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <button className="menurow" onClick={() => void changeUnit()}>
-          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><WeightUnitIcon /></span>
-          <span className="mr-label" style={{ flex: 1, minWidth: 0 }}>{t('settings.unit')}</span>
-          <span className="mr-val">{getUnit()}</span>
-        </button>
-        <button className="menurow" onClick={() => void hardRefresh()}>
-          <span className="mr-icon" style={{ background: 'var(--surface-50)', color: 'var(--slate-600)' }}><RefreshIcon /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="mr-label">{t('settings.hardRefresh.label')}</span>
-            {/* 네이티브는 자산이 앱에 박혀 있어 "최신 버전 받아오기"를 할 수 없다(업데이트는 스토어로). */}
-            <span className="mr-sub" style={{ display: 'block' }}>
-              {Capacitor.isNativePlatform()
-                ? t('settings.hardRefresh.hintNative')
-                : t('settings.hardRefresh.hintWeb')}
-            </span>
-          </span>
-        </button>
-      </div>
-
-      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: 'var(--muted)', marginTop: 18 }}>{t('settings.version', { build: __BUILD__ })}</div>
+      <div className="me-version num m-rise" style={{ '--d': '300ms' } as CSSProperties}>{t('settings.version', { build: __BUILD__ })}</div>
     </div>
   )
 }

@@ -1,0 +1,26 @@
+/* 리디자인 공통 부품: 상태 칩·세그먼트 탭·스위치·시트 (캔버스 App.dc.html·Motion.dc.html 그대로) */
+.rd-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; flex-shrink: 0; border: 1px solid transparent; }
+.rd-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.rd-chip.off { background: #eef2f7; color: #334155; font-weight: 600; } .rd-chip.off .rd-chip-dot { background: #8a9089; }
+.rd-chip.wait { background: #eff6ff; color: #1d4ed8; border-color: #dce7fb; } .rd-chip.wait .rd-chip-dot { background: #2563eb; }
+.rd-chip.busy { background: #0f172a; color: #fff; } .rd-chip.busy .rd-chip-dot { background: #93c5fd; }
+.rd-chip.slow { background: #fffbeb; color: #b45309; border-color: #fde68a; } .rd-chip.slow .rd-chip-dot { background: #d97706; }
+.rd-chip.ok { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; } .rd-chip.ok .rd-chip-dot { background: #22c55e; }
+.rd-chip.fail { background: #fef2f2; color: #b91c1c; border-color: #fecaca; } .rd-chip.fail .rd-chip-dot { background: #dc2626; }
+
+.rd-seg { position: relative; display: grid; background: #eef2f7; border-radius: 14px; padding: 4px; }
+.rd-seg-thumb { position: absolute; top: 4px; left: 4px; border-radius: 11px; background: #fff; box-shadow: 0 2px 6px -2px rgba(20, 30, 60, .2); }
+.rd-seg-btn { position: relative; min-height: 0; padding: 0 6px; border: 0; background: transparent; box-shadow: none; border-radius: 11px; font-size: 14px; font-weight: 600; color: #5b6878; transition: color .25s; }
+.rd-seg-btn.on { color: #0f172a; font-weight: 800; }
+
+.rd-switch { position: relative; flex-shrink: 0; width: 50px; height: 30px; min-height: 0; border-radius: 99px; border: 0; padding: 0; background: #cbd5e1; box-shadow: none; cursor: pointer; }
+.rd-switch.on { background: #2563eb; }
+.rd-switch:disabled { opacity: .5; }
+.rd-knob { position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .25); }
+.rd-switch.on .rd-knob { transform: translateX(20px); }
+
+.rd-sheet-wrap { position: fixed; inset: 0; z-index: 70; }
+.rd-sheet-back { position: absolute; inset: 0; background: rgba(15, 23, 42, .45); }
+.rd-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; max-height: 92%; background: #fff; border-radius: 24px 24px 0 0; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.rd-sheet > * { flex-shrink: 0; }
+.rd-sheet-handle { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1; }

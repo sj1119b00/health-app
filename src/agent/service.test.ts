@@ -4,6 +4,7 @@ import {initialCoach,saveCoach} from '../ai/storage'
 import type {Provider} from '../ai/controller'
 import type {AgentContext} from './types'
 import type {Turn} from '../routineChange/plan'
+import {DEFAULT_ORDER} from '../home/blueprint'
 const context:AgentContext={date:'2026-11-03',catalog:[],routines:[],sessions:[],facts:[],consultation:[]}
 const question=JSON.stringify({kind:'question',text:'오늘 컨디션은 어떤가요?',choices:['좋아요','쉬고 싶어요']})
 function provider():Provider{return {getChatGPTConnection:vi.fn().mockResolvedValue({supported:true,connected:true,planEnabled:true,account:'a',registrationId:'r'}),connectChatGPT:vi.fn(),disconnectChatGPT:vi.fn(),listChatGPTModels:vi.fn().mockResolvedValue([{slug:'model',displayName:'Model'}]),requestChatGPT:vi.fn().mockResolvedValue(question)}}
@@ -11,7 +12,7 @@ function provider():Provider{return {getChatGPTConnection:vi.fn().mockResolvedVa
 const sent=(p:Provider)=>vi.mocked(p.requestChatGPT).mock.calls.map(c=>JSON.parse(c[0]))
 beforeEach(()=>saveCoach({...initialCoach(),consent:true,model:'model'}))
 afterEach(()=>{vi.useRealTimers();localStorage.clear()})
-const homeReply=JSON.stringify({kind:'home',items:[{type:'numberGroup',size:'l'},{type:'tableRecent',size:'l'},{type:'weightChange',size:'m'}]})
+const homeReply=JSON.stringify({kind:'home',order:DEFAULT_ORDER,fills:{partSets:{analysis:'Legs are light lately'}}})
 const planContext:AgentContext={...context,routines:[{id:1,name:'A',order:0,exercises:[]}]}
 // 인터뷰에서 루틴 A(1)만 골랐다 → 범위는 A만
 const answers:Turn[]=[{q:{text:'Which routine?',multi:true,choices:[{label:'A',routineId:1},{label:'B',routineId:2}]},picked:[0],note:'',skipped:false}]
@@ -30,7 +31,7 @@ describe('bounded response repair',()=>{
  })
  it('never sends a repair for a valid fenced home response',async()=>{
   const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValue('```json\n'+homeReply+'\n```')
-  expect(await new AgentService(p).composeHome(context,[])).toHaveLength(3)
+  expect((await new AgentService(p).composeHome(context,[])).order).toHaveLength(25)
   expect(p.requestChatGPT).toHaveBeenCalledTimes(1)
  })
  it.each(['home','plan'])('bounds invalid %s output to two attempts without fabricated success',async kind=>{
@@ -99,7 +100,7 @@ describe('bounded response repair',()=>{
   vi.mocked(p.requestChatGPT).mockResolvedValueOnce('INVALID_MODEL_OUTPUT_NOT_FOR_REPLAY').mockResolvedValueOnce(kind==='home'?homeReply:planReply)
   const s=new AgentService(p)
   const result=kind==='home'?await s.composeHome(context,[]):await s.planRoutines(planContext,answers)
-  expect(result).toHaveLength(kind==='home'?3:1)
+  expect(kind==='home'?(result as {order:unknown[]}).order:result).toHaveLength(kind==='home'?25:1)
   expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
   const [first,second]=sent(p)
   expect(second.data).toEqual(first.data)
@@ -145,24 +146,22 @@ describe('real provider service boundary',()=>{
  })
  it('times out hung inference',async()=>{vi.useFakeTimers();const p=provider();vi.mocked(p.requestChatGPT).mockImplementation(()=>new Promise(()=>{}));const s=new AgentService(p);const rejected=expect(s.analyze(context)).rejects.toThrow('TIMEOUT');await vi.advanceTimersByTimeAsync(60001);await rejected;s.dispose()})
 })
-// 요청(2026-11-05): AI 홈은 기본 카드 말고 새 카드를 2장 이상 — 못 지키면 이유를 알려 한 번만 다시 묻는다
-describe('home composition shows AI and the routine interview',()=>{
- const rule={drawable:[{type:'numberGroup' as const},{type:'tableRecent' as const},{type:'partSets' as const},{type:'bodyMap' as const},{type:'flow' as const}],canDraw:()=>true,pinned:[],hidden:[]}
- const home=(...types:string[])=>JSON.stringify({kind:'home',items:types.map(type=>({type,size:'m'}))})
- it('asks once more when too few new cards, telling the model why with the same approved data',async()=>{
-  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(home('numberGroup','tableRecent','partSets')).mockResolvedValueOnce(home('numberGroup','partSets','bodyMap'))
-  expect((await new AgentService(p).composeHome(context,[],rule)).map(i=>i.type)).toEqual(['numberGroup','partSets','bodyMap'])
+// 요청(2026-11-05 개정): 홈은 25종을 늘 모두 보이고 AI는 순서·채움만 — 빠지거나 겹친 순서는 이유를 알려 한 번만 다시 묻는다
+describe('home composition ranks every card and the routine interview',()=>{
+ const input={ready:[...DEFAULT_ORDER],exercises:{lineEx:[1],beforeAfter:[]},pinned:[],hidden:[]}
+ const reply=(order:readonly string[],fills:object={})=>JSON.stringify({kind:'home',order,fills})
+ it('asks once more when the order drops a card, with the same approved data and the order repair note',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(reply(DEFAULT_ORDER.slice(1))).mockResolvedValueOnce(reply(DEFAULT_ORDER,{lineEx:{exerciseId:1}}))
+  const out=await new AgentService(p).composeHome(context,[],input)
+  expect(out.order).toEqual(DEFAULT_ORDER);expect(out.fills.lineEx).toEqual({exerciseId:1})
   expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
   const [first,second]=sent(p)
-  expect(first.instruction).toContain('MUST_SHOW_AI');expect(first.instruction).not.toContain('NEW_CARDS_REPAIR')
-  expect(second.instruction).toContain('NEW_CARDS_REPAIR');expect(second.instruction).not.toContain('FORMAT_REPAIR');expect(second.data).toEqual(first.data)
+  expect(first.instruction).not.toContain('HOME_REPAIR')
+  expect(second.instruction).toContain('FORMAT_REPAIR');expect(second.instruction).toContain('HOME_REPAIR');expect(second.data).toEqual(first.data)
  })
- it('shares the single repair with format errors: never more than two requests',async()=>{
-  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValue(home('numberGroup','tableRecent','partSets'))
-  await expect(new AgentService(p).composeHome(context,[],rule)).rejects.toThrow('TOO_FEW_NEW_CARDS');expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
-  const q=provider();vi.mocked(q.requestChatGPT).mockResolvedValueOnce('not json').mockResolvedValueOnce(home('numberGroup','tableRecent','partSets'))
-  await expect(new AgentService(q).composeHome(context,[],rule)).rejects.toThrow('TOO_FEW_NEW_CARDS');expect(q.requestChatGPT).toHaveBeenCalledTimes(2)
-  expect(sent(q)[1].instruction).toContain('FORMAT_REPAIR')
+ it('only lets a card pick an exercise the app can draw for it; never more than two requests',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValue(reply(DEFAULT_ORDER,{beforeAfter:{exerciseId:1}}))
+  await expect(new AgentService(p).composeHome(context,[],input)).rejects.toThrow('INVALID_RESPONSE');expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
  })
  it('routine interview: a malformed question is repaired once instead of stopping the interview',async()=>{
   const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(JSON.stringify({kind:'question',text:'주 3회 할까요?',choices:[{label:'네'},{label:'아니요'}]})).mockResolvedValueOnce(JSON.stringify({kind:'question',text:'얼마나 할까요?',choices:[{label:'주 3회'},{label:'주 4회'}]}))

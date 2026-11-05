@@ -1,8 +1,8 @@
 import { L } from './copy'
-import { listExercises, listRoutines, listAllSessions } from '../repo'
+import { listExercises, listRoutines, listAllSessions, listBodyMetrics, getSettings } from '../repo'
 import { loadCoach } from '../ai/storage'
 import { setVolume, type Exercise, type Routine, type Session } from '../types'
-import type { AgentContext, AgentFact } from './types'
+import type { AgentBody, AgentContext, AgentFact } from './types'
 export function localDate(now:Date):string { return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}` }
 export function buildAgentFacts(catalog:Exercise[], routines:Routine[], sessions:Session[], now=new Date()):AgentFact[] {
  const valid=sessions.filter(s=>Number.isFinite(Date.parse(s.date)) && Date.parse(s.date)<=now.getTime()).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))
@@ -20,9 +20,24 @@ export function buildAgentFacts(catalog:Exercise[], routines:Routine[], sessions
  }
  return facts
 }
-/** Fitness-only allowlist. Deliberately never reads settings, credentials or body metrics. */
+/**
+ * 신체 정보: 사용자가 적어 둔 프로필(성별·키·몸무게·골격근량·나이·목표)과 최근 체성분 기록 12개. 아무것도 없으면 undefined(보내지 않음).
+ * 사용자 결정(2026-11-05): 데이터가 있으면 모든 AI 기능에 신체 정보를 함께 보낸다 — 동의 화면 문구도 이에 맞춘다.
+ */
+export async function collectBody():Promise<AgentBody|undefined> {
+ const [s,metrics]=await Promise.all([getSettings(),listBodyMetrics()])
+ const profile:NonNullable<AgentBody['profile']>={}
+ for(const k of ['sex','heightCm','bodyWeightKg','skeletalMuscleKg','ageYears'] as const) if(s[k]!==undefined&&s[k]!==null) (profile as Record<string,unknown>)[k]=s[k]
+ const hasBody=Object.keys(profile).length>0
+ if(hasBody&&s.goal) profile.goal=s.goal
+ const recent=metrics.filter(m=>Number.isFinite(Date.parse(m.date))&&(m.weightKg!=null||m.skeletalMuscleKg!=null||m.bodyFatPct!=null)).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,12).reverse()
+  .map(m=>({date:localDate(new Date(m.date)),...(m.weightKg!=null?{weightKg:m.weightKg}:{}),...(m.skeletalMuscleKg!=null?{skeletalMuscleKg:m.skeletalMuscleKg}:{}),...(m.bodyFatPct!=null?{bodyFatPct:m.bodyFatPct}:{})}))
+ if(!hasBody&&!recent.length) return undefined
+ return {...(hasBody?{profile}:{}),...(recent.length?{metrics:recent}:{})}
+}
+/** Fitness allowlist + 신체 정보(있을 때만). 설정의 나머지 값·인증 정보는 읽지 않는다. */
 export async function collectAgentContext():Promise<AgentContext> {
- const [allCatalog,allRoutines,allSessions]=await Promise.all([listExercises(),listRoutines(),listAllSessions()])
+ const [allCatalog,allRoutines,allSessions,body]=await Promise.all([listExercises(),listRoutines(),listAllSessions(),collectBody()])
  const recentSessions=allSessions.filter(s=>Number.isFinite(Date.parse(s.date))).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,30)
  const referenced=new Set([...allRoutines.slice(0,20).flatMap(r=>r.exercises.map(e=>e.exerciseId)),...recentSessions.flatMap(s=>s.entries.map(e=>e.exerciseId))])
  const catalog=allCatalog.filter(e=>e.id!==undefined).sort((a,b)=>Number(referenced.has(b.id!))-Number(referenced.has(a.id!))).slice(0,500).map(e=>({id:e.id,name:e.name.slice(0,100),muscle:e.muscle,equipment:e.equipment,incrementKg:e.incrementKg,...(e.isolation===undefined?{}:{isolation:e.isolation})}))
@@ -30,5 +45,5 @@ export async function collectAgentContext():Promise<AgentContext> {
  const routines=allRoutines.slice(0,20).map(r=>({id:r.id,name:r.name.slice(0,100),order:r.order,exercises:r.exercises.filter(e=>allowed.has(e.exerciseId)).slice(0,20).map(e=>({exerciseId:e.exerciseId,targetWeight:e.targetWeight,targetReps:e.targetReps,targetSets:e.targetSets,restSeconds:e.restSeconds}))}))
  const sessions=recentSessions.map(s=>({id:s.id,routineId:s.routineId,date:s.date,note:s.note.slice(0,200),entries:s.entries.filter(e=>allowed.has(e.exerciseId)).slice(0,20).map(e=>({exerciseId:e.exerciseId,targetWeight:e.targetWeight,targetReps:e.targetReps,targetSets:e.targetSets,sets:e.sets.slice(0,20).map(t=>({status:t.status,weight:t.weight,reps:t.reps,...(t.drops?{drops:t.drops.slice(0,5).map(d=>({weight:d.weight,reps:d.reps}))}:{})}))}))}))
  const now=new Date()
- return {date:localDate(now),catalog,routines,sessions,facts:buildAgentFacts(catalog,routines,sessions,now),consultation:loadCoach().messages.slice(-8).map(m=>`${m.role}: ${m.text.slice(0,600)}`)}
+ return {date:localDate(now),catalog,routines,sessions,facts:buildAgentFacts(catalog,routines,sessions,now),consultation:loadCoach().messages.slice(-8).map(m=>`${m.role}: ${m.text.slice(0,600)}`),...(body?{body}:{})}
 }

@@ -118,26 +118,3 @@ export function computeProgressStats(
 
   return { daysWorked: workedDays.size, completedSets, totalVolume, weeklyVolumes, muscleShare, streak }
 }
-
-export interface TrendPoint { dateKey: string; label: string; topWeight: number; reps: number }
-
-/** 한 운동의 최근 세션별 '탑세트(최고 무게) ' 추이, 과거→현재 순(최대 limit개). */
-export function computeExerciseTrend(exerciseId: number, sessions: Session[], limit = 8): TrendPoint[] {
-  const points: TrendPoint[] = []
-  for (const s of sessions) {
-    let top: { weight: number; reps: number } | null = null
-    for (const e of s.entries) {
-      if (e.exerciseId !== exerciseId) continue
-      for (const x of e.sets) {
-        if (x.status === 'skipped' || x.weight <= 0) continue
-        if (!top || x.weight > top.weight) top = { weight: x.weight, reps: x.reps }
-      }
-    }
-    if (top) {
-      const d = new Date(s.date)
-      points.push({ dateKey: sessionDateKey(s.date), label: `${d.getMonth() + 1}/${d.getDate()}`, topWeight: top.weight, reps: top.reps })
-    }
-  }
-  points.sort((a, b) => a.dateKey.localeCompare(b.dateKey))
-  return points.slice(-limit)
-}

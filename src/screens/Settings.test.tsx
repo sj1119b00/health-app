@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises } from '../repo'
@@ -94,8 +94,8 @@ describe('Settings 단일 페이지', () => {
 describe('Settings 무게추천·체성분 토글', () => {
   it('무게 추천 받기를 끄면 suggestWeight=false로 저장된다', async () => {
     renderSettings()
-    const btn = (await screen.findByText('무게·횟수 추천 받기')).closest('button')!
-    expect(btn).toHaveAttribute('aria-pressed', 'true') // 기본 켜짐(스위치)
+    const btn = await screen.findByRole('switch', { name: '무게·횟수 추천 받기' })
+    expect(btn).toHaveAttribute('aria-checked', 'true') // 기본 켜짐(스위치)
     fireEvent.click(btn)
     await waitFor(async () => {
       const s = await db.settings.get(1)
@@ -105,7 +105,7 @@ describe('Settings 무게추천·체성분 토글', () => {
 
   it('체성분 입력을 켜면 항목 칩이 보이고 bodyLogEnabled가 저장된다', async () => {
     renderSettings()
-    fireEvent.click(await screen.findByText('운동 시작 시 체성분 입력'))
+    fireEvent.click(await screen.findByRole('switch', { name: '운동 시작 시 체성분 입력' }))
     expect(await screen.findByText('몸무게')).toBeInTheDocument()
     expect(screen.getByText('체지방')).toBeInTheDocument()
     await waitFor(async () => {
@@ -122,12 +122,12 @@ describe('Settings 불러오기 전 토글', () => {
     const stored = await db.settings.get(1)
     await db.settings.put({ ...stored!, id: 1, defaultRestSeconds: 150, goal: 'strength' })
     renderSettings()
-    fireEvent.click(screen.getByText('운동 시작 시 체성분 입력').closest('button')!) // 첫 렌더 직후, 불러오기 전
+    fireEvent.click(screen.getByRole('switch', { name: '운동 시작 시 체성분 입력' })) // 첫 렌더 직후, 불러오기 전
     await waitFor(async () => expect((await db.settings.get(1))?.bodyLogEnabled).toBe(true))
     const saved = await db.settings.get(1)
     expect(saved).toMatchObject({ defaultRestSeconds: 150, goal: 'strength' })
     await new Promise((r) => setTimeout(r, 50)) // 늦게 온 저장값이 화면을 되돌리지 않는지
-    expect(screen.getByText('운동 시작 시 체성분 입력').closest('button')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('switch', { name: '운동 시작 시 체성분 입력' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('몸무게')).toBeInTheDocument()
   })
 })
@@ -157,9 +157,10 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
 
     renderSettings()
-    // 마지막 백업 상태는 패널을 펼치지 않아도 행 부제로 보인다
-    expect(await screen.findByText(/마지막 백업: 아직 안 함/)).toBeInTheDocument()
-    fireEvent.click(screen.getByText('데이터 내보내기')) // 패널 펼치기
+    // 마지막 백업 상태는 패널을 펼치지 않아도 행의 값 칸에 보인다
+    const row = (await screen.findByText('데이터 내보내기')).closest('button')!
+    expect(within(row).getByText('아직 안 함')).toBeInTheDocument()
+    fireEvent.click(row) // 패널 펼치기
     fireEvent.click(await screen.findByText('복사하기'))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
@@ -168,7 +169,7 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
     // 완료 알림 시트를 확인하고 닫는다
     expect(await screen.findByText('기록을 복사했어요')).toBeInTheDocument()
     fireEvent.click(screen.getByText('확인'))
-    await waitFor(() => expect(screen.getByText(/마지막 백업: 오늘/)).toBeInTheDocument())
+    await waitFor(() => expect(within(row).getByText('오늘')).toBeInTheDocument())
     vi.unstubAllGlobals()
   })
 
@@ -182,7 +183,7 @@ describe('Settings 데이터 옮기기 - 복사하기', () => {
 
     expect(await screen.findByText('내보내기를 못 했어요')).toBeInTheDocument()
     fireEvent.click(screen.getByText('확인')) // 알림 시트 닫기
-    expect(screen.getByText(/마지막 백업: 아직 안 함/)).toBeInTheDocument()
+    expect(within(screen.getByText('데이터 내보내기').closest('button')!).getByText('아직 안 함')).toBeInTheDocument()
   })
 
   it('공유 시트를 그냥 닫으면(취소) 아무 말도 하지 않는다', async () => {
@@ -228,7 +229,9 @@ describe('Settings 자동 저장 상태 행 (안드로이드 전용)', () => {
   it('안드로이드에서는 자동 저장 상태 행이 보인다', async () => {
     const spy = vi.spyOn(await import('../lib/localSnapshot'), 'isLocalSnapshotSupported').mockReturnValue(true)
     renderSettings()
-    expect(await screen.findByText('자동 저장')).toBeInTheDocument()
+    const row = (await screen.findByText('자동 저장')).closest('button')!
+    expect(within(row).getByText('아직 안 함')).toBeInTheDocument() // 값 칸 = 마지막 자동 저장
+    fireEvent.click(row)
     expect(screen.getByText(/마지막 자동 저장/)).toBeInTheDocument()
     spy.mockRestore()
   })
@@ -297,7 +300,7 @@ describe('Settings 앱 섹션 - 언어·단위', () => {
     reload.mockClear() // 이전 테스트의 호출 기록이 같은 spy에 남아있을 수 있어 비운다
     renderSettings()
     fireEvent.click(await screen.findByText('언어 / Language'))
-    fireEvent.click(await screen.findByText('English'))
+    fireEvent.click(await screen.findByRole('tab', { name: 'English' }))
     fireEvent.click(await screen.findByText('바꾸기'))
     await waitFor(() => expect(localStorage.getItem('health:lang')).toBe('en'))
     expect(reload).toHaveBeenCalledTimes(1)
@@ -308,7 +311,7 @@ describe('Settings 앱 섹션 - 언어·단위', () => {
     reload.mockClear()
     renderSettings()
     fireEvent.click(await screen.findByText('언어 / Language'))
-    fireEvent.click(await screen.findByText('시스템 기본값'))
+    fireEvent.click(await screen.findByRole('tab', { name: '시스템 기본값' }))
     expect(screen.queryByText('바꾸기')).toBeNull()
     expect(localStorage.getItem('health:lang')).toBeNull()
     expect(reload).not.toHaveBeenCalled()
@@ -329,7 +332,7 @@ describe('Settings 앱 섹션 - 언어·단위', () => {
     reload.mockClear()
     renderSettings()
     fireEvent.click(await screen.findByText('언어 / Language'))
-    fireEvent.click(await screen.findByText('English'))
+    fireEvent.click(await screen.findByRole('tab', { name: 'English' }))
     fireEvent.click(await screen.findByText('취소'))
     await waitFor(() => expect(screen.queryByText('바꾸기')).toBeNull())
     expect(localStorage.getItem('health:lang')).toBeNull()

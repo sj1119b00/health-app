@@ -6,6 +6,8 @@ import { appAlert } from '../lib/dialog'
 import { t, tn, getLang } from '../i18n'
 import { muscleLabel } from '../i18n/labels'
 import { exName } from '../data/exerciseNamesEn'
+import { PageTop } from '../routineChange/rdoParts'
+import '../styles/rd-routines.css'
 
 export default function Recommended() {
   const navigate = useNavigate()
@@ -29,19 +31,16 @@ export default function Recommended() {
 
   return (
     <div>
-      <div className="topbar">
-        <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate(-1)}>‹</button>
-        <h1 style={{ margin: 0 }}>{t('rec.pageTitle')}</h1>
-      </div>
+      <PageTop title={t('rec.pageTitle')} backLabel={t('common.back')} onBack={() => navigate(-1)} />
 
-      <p className="muted" style={{ margin: '0 0 18px', fontSize: 13, lineHeight: 1.6 }}>
+      <p className="m-rise" style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--slate-600)', lineHeight: 1.6 }}>
         {t('rec.intro')}
       </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-        {RECOMMENDED_ROUTINES.map((rec) => (
-          <div className="card" key={rec.routine.name} style={{ padding: '16px 18px' }}>
-            <div style={{ font: '800 17px Pretendard', color: 'var(--ink)' }}>{getLang() === 'en' ? rec.bodybuilderEn : rec.bodybuilder}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {RECOMMENDED_ROUTINES.map((rec, i) => (
+          <div className="rdo-card m-rise" key={rec.routine.name} style={{ ['--d' as string]: `${60 + Math.min(i, 8) * 60}ms` }}>
+            <div className="ell" style={{ font: '800 17px Pretendard', color: 'var(--ink)' }}>{getLang() === 'en' ? rec.bodybuilderEn : rec.bodybuilder}</div>
             <div style={{ font: '500 12px Pretendard', color: 'var(--muted)', margin: '2px 0 9px' }}>{getLang() === 'en' ? rec.taglineEn : rec.tagline}</div>
             {(() => {
               const exs = rec.routine.exercises
@@ -63,16 +62,16 @@ export default function Recommended() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 13 }}>
               {rec.routine.exercises.map((e) => (
                 <div className="between" key={e.name}>
-                  <span style={{ font: '600 13px Pretendard', color: 'var(--slate-600)' }}>{exName(e.name)}</span>
-                  <span style={{ font: '600 11px Pretendard', color: 'var(--slate-400)' }}>{tn('unit.repsBySets', e.reps, { sets: e.sets })}</span>
+                  <span className="ell" style={{ font: '600 13px Pretendard', color: 'var(--slate-600)' }}>{exName(e.name)}</span>
+                  <span className="nw num" style={{ font: '600 11px Pretendard', color: 'var(--slate-400)', flexShrink: 0 }}>{tn('unit.repsBySets', e.reps, { sets: e.sets })}</span>
                 </div>
               ))}
             </div>
             <button
-              className="tint block"
+              className="tint block nw m-press"
               disabled={busy}
               onClick={() => void add(rec)}
-              style={{ borderRadius: 11 }}
+              style={{ borderRadius: 12 }}
             >
               {t('rec.addToMyRoutines')}
             </button>

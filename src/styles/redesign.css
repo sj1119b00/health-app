@@ -1,0 +1,130 @@
+/*
+ * 2026-11 전면 리디자인 공통 규칙 — 캔버스(docs/design/redesign-2026-11, App.dc.html·WorkoutScreen.dc.html)의
+ * 줄바꿈·모션 클래스를 앱 전체에서 같은 이름(m-*)으로 쓴다.
+ * 모션 원칙: 0.5초 안에 끝나고, 움직이는 중에도 누를 수 있다. 동작 줄이기에선 끄지 않고 페이드로 바꾼다.
+ */
+
+/* ── 줄바꿈: 한국어는 단어 단위, 숫자·단위·버튼·칩·탭은 절대 줄바꿈 금지 ───────── */
+body { word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+.nw { white-space: nowrap; }
+.ell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.unit { font-size: .5em; font-weight: 700; margin-left: 2px; color: inherit; opacity: .7; }
+button, .chip, [role='tab'] { white-space: nowrap; }
+.vscroll > * { flex-shrink: 0; }
+
+/* 등장 모션은 끝 상태가 기본 상태와 같아서 backwards만 채운다 — both로 두면 끝난 뒤에도 transform을 붙잡아 .m-press(누름 축소)를 덮는다. */
+/* ── 작은 반응 ─────────────────────────────────────────── */
+.m-press { transition: transform .14s cubic-bezier(.3, 0, .2, 1); -webkit-tap-highlight-color: transparent; }
+.m-press:active { transform: scale(.96); }
+
+/* ── 화면 등장(카드 차례로 떠오름·옆에서 밀려 들어옴) ───────── */
+.m-rise { animation: mRise .52s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
+.m-sl-r { animation: mInR .55s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
+.m-sl-l { animation: mInL .55s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
+.m-in-r { animation: mInR .36s cubic-bezier(.22, 1, .36, 1) backwards; }
+.m-in-l { animation: mInL .36s cubic-bezier(.22, 1, .36, 1) backwards; }
+.m-out-r { animation: mOutR .36s cubic-bezier(.22, 1, .36, 1) both; }
+.m-out-l { animation: mOutL .36s cubic-bezier(.22, 1, .36, 1) both; }
+.m-in-up { animation: mInUp .5s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
+.m-fade { animation: mFade .6s ease-out backwards; animation-delay: var(--d, 0ms); }
+.m-pop { animation: mPop .42s cubic-bezier(.34, 1.5, .5, 1) backwards; animation-delay: var(--d, 0ms); }
+.m-land { animation: mLand .5s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: var(--d, 0ms); }
+@keyframes mRise { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mInR { from { transform: translateX(30%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mInL { from { transform: translateX(-30%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mOutR { to { transform: translateX(-24%); opacity: 0; } }
+@keyframes mOutL { to { transform: translateX(24%); opacity: 0; } }
+@keyframes mInUp { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mFadeOut { to { opacity: 0; } }
+@keyframes mPop { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mLand {
+  0% { opacity: 0; transform: translateY(14px); box-shadow: 0 0 0 3px #bfd3fb; }
+  60% { opacity: 1; transform: none; box-shadow: 0 0 0 3px #bfd3fb; }
+  100% { box-shadow: 0 0 0 0 rgba(191, 211, 251, 0); }
+}
+
+/* 스크롤하면 위젯이 옆에서 하나씩 들어온다(지원 브라우저만 — 미지원이면 그냥 보인다) */
+@keyframes mCellR { from { transform: translateX(130px) rotate(2deg) scale(.92); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes mCellL { from { transform: translateX(-130px) rotate(-2deg) scale(.92); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+@supports (animation-timeline: view()) {
+  .m-cell-r { animation: mCellR cubic-bezier(.2, .8, .3, 1) both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
+  .m-cell-l { animation: mCellL cubic-bezier(.2, .8, .3, 1) both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
+}
+
+/* ── 숫자·그래프: 선 그리기·막대 자람 ──────────────────── */
+.m-draw { stroke-dasharray: 600; stroke-dashoffset: 600; animation: mDraw 1s cubic-bezier(.65, 0, .35, 1) forwards; animation-delay: var(--d, 250ms); }
+@keyframes mDraw { to { stroke-dashoffset: 0; } }
+.m-grow { transform-origin: left center; animation: mGrow .7s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
+@keyframes mGrow { from { transform: scaleX(0); } to { transform: none; } }
+.m-growy { transform-origin: center bottom; animation: mGrowY .7s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
+@keyframes mGrowY { from { transform: scaleY(0); } to { transform: none; } }
+
+/* ── 강조: 빛 지나감·살짝 밀기·깜빡임 ───────────────────── */
+.m-shine { position: relative; overflow: hidden; }
+.m-shine::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; left: -80px; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .35), transparent); animation: mShine 3.6s ease-in-out 1.2s infinite; pointer-events: none; }
+@keyframes mShine { 0% { left: -80px; } 35%, 100% { left: 110%; } }
+.m-nudge { animation: mNudge 1.8s ease-in-out 1.4s infinite; }
+@keyframes mNudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateX(4px); } }
+.m-pulse { animation: mPulse 1.4s ease-in-out infinite; }
+.m-dpulse { animation: mPulse 1.2s ease-in-out infinite; }
+@keyframes mPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+
+/* AI 대기 막대(점 세 개 대신) */
+.m-eq { display: inline-flex; align-items: flex-end; height: 14px; }
+.m-eq i { display: inline-block; width: 3px; height: 14px; margin-right: 2px; border-radius: 2px; background: var(--accent); transform-origin: bottom; animation: mEq .9s ease-in-out infinite; }
+.m-eq i:nth-child(2) { animation-delay: .15s; } .m-eq i:nth-child(3) { animation-delay: .3s; } .m-eq i:nth-child(4) { animation-delay: .45s; }
+@keyframes mEq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+/* ── 시트·밀어 넣기 화면 ─────────────────────────────── */
+.m-sheet-up { animation: mSheetUp .42s cubic-bezier(.2, 1.15, .35, 1) backwards; }
+.m-sheet-down { animation: mSheetDown .22s cubic-bezier(.4, 0, 1, 1) both; }
+.m-back-in { animation: mFade .24s ease-out both; }
+.m-back-out { animation: mFadeOut .22s ease-in both; }
+.m-push-in { animation: mPushIn .38s cubic-bezier(.22, 1, .36, 1) backwards; }
+.m-push-out { animation: mPushOut .3s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes mSheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes mSheetDown { to { transform: translateY(100%); } }
+@keyframes mPushIn { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes mPushOut { to { transform: translateX(100%); } }
+
+/* 경로 전환(App.tsx RouteFrame): 상세가 밀려 들어올 때 아래 화면은 살짝 물러나 어두워지고, 뒤로 가면 돌아온다 */
+.rd-ghost { animation-fill-mode: both; }
+.rd-under { animation: mUnder .36s cubic-bezier(.22, 1, .36, 1) both; }
+.rd-under-back { animation: mUnderBack .36s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes mUnder { to { transform: translateX(-16%); filter: brightness(.92); } }
+@keyframes mUnderBack { from { transform: translateX(-16%); filter: brightness(.92); } to { transform: none; filter: none; } }
+.rd-pushing { position: relative; z-index: 1; background: var(--bg); box-shadow: -20px 0 40px -20px rgba(15, 23, 42, .35), 0 0 0 100vmax var(--bg); clip-path: inset(-100vmax -100vmax -100vmax -40px); }
+.rd-pop-ghost { background: var(--bg); box-shadow: -20px 0 40px -20px rgba(15, 23, 42, .35); }
+
+/* ── 완료 체크·고리 ─────────────────────────────────── */
+.m-ring { position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--green); animation: mRing .6s cubic-bezier(.22, 1, .36, 1) both; pointer-events: none; }
+@keyframes mRing { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
+.m-check { stroke-dasharray: 24; stroke-dashoffset: 24; animation: mCheck .32s ease-out .08s forwards; }
+@keyframes mCheck { to { stroke-dashoffset: 0; } }
+
+/* ── 움직이는 표시(탭 표시·세그먼트 손잡이·스위치) ──────────── */
+.m-ind { transition: transform .42s cubic-bezier(.34, 1.3, .5, 1); }
+.m-thumb { transition: transform .38s cubic-bezier(.34, 1.25, .5, 1); }
+.m-knob { transition: transform .3s cubic-bezier(.34, 1.4, .5, 1); }
+.m-track { transition: background .2s; }
+.m-tabicon { transition: transform .3s cubic-bezier(.34, 1.6, .5, 1); }
+.m-tabicon.on { transform: translateY(-2px) scale(1.08); }
+
+/* ── 동작 줄이기: 위치 이동만 빼고 나타남·색 바뀜은 그대로(꺼 버리지 않음) ─── */
+@media (prefers-reduced-motion: reduce) {
+  .m-rise, .m-sl-r, .m-sl-l, .m-in-r, .m-in-l, .m-in-up, .m-pop, .m-land, .m-push-in, .m-sheet-up { animation: mFade .2s linear both; }
+  .m-out-r, .m-out-l, .m-push-out, .m-sheet-down { animation: mFadeOut .15s linear both; }
+  .m-cell-r, .m-cell-l { animation: none; }
+  .rd-under, .rd-under-back { animation: none; }
+  .m-grow, .m-growy { animation: mFade .2s linear both; }
+  .m-draw { animation: mFade .2s linear both; stroke-dashoffset: 0; }
+  .m-check { animation: none; stroke-dashoffset: 0; }
+  .m-ring { display: none; }
+  .m-shine::after, .m-nudge, .m-pulse, .m-eq i { animation: none; }
+  .m-dpulse { animation: mPulse 2.4s ease-in-out infinite; }
+  .m-ind, .m-thumb, .m-knob, .m-tabicon { transition: none; }
+}

@@ -1,0 +1,67 @@
+/* AI 대기 로딩 15종 — 캔버스 Loader.dc.html 그대로. 동작 줄이기에선 멈춘 그림. */
+.rd-loader { width: 100%; height: 190px; min-width: 0; background: #0f172a; border-radius: 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.rd-loader svg { display: block; }
+/* 0 바벨 조립 */
+@keyframes l0Plate { 0% { transform: translateX(var(--fx)); opacity: 0; } 16% { transform: none; opacity: 1; } 78% { transform: none; opacity: 1; } 92%, 100% { transform: translateX(var(--fx)); opacity: 0; } }
+@keyframes l0Lift { 0%, 34% { transform: none; } 48%, 56% { transform: translateY(-30px); } 68%, 100% { transform: none; } }
+@keyframes l0Shadow { 0%, 34% { transform: scaleX(1); opacity: 1; } 48%, 56% { transform: scaleX(.6); opacity: .35; } 68%, 100% { transform: scaleX(1); opacity: 1; } }
+.rd-loader .l0p { animation: l0Plate 3.4s cubic-bezier(.22, 1, .36, 1) infinite; }
+.rd-loader .l0l { animation: l0Lift 3.4s cubic-bezier(.45, 0, .2, 1) infinite; }
+.rd-loader .l0s { transform-box: fill-box; transform-origin: center; animation: l0Shadow 3.4s cubic-bezier(.45, 0, .2, 1) infinite; }
+/* 1 덤벨 컬 */
+@keyframes l1Curl { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-118deg); } }
+.rd-loader .l1a { transform-box: view-box; transform-origin: 120px 130px; animation: l1Curl 1.8s cubic-bezier(.55, 0, .35, 1) infinite; }
+/* 2 케틀벨 스윙 */
+@keyframes l2Swing { 0%, 100% { transform: rotate(-58deg); } 50% { transform: rotate(58deg); } }
+.rd-loader .l2s { transform-box: view-box; transform-origin: 160px 26px; animation: l2Swing 1.5s cubic-bezier(.45, 0, .55, 1) infinite; }
+/* 3 심박 */
+@keyframes l3Run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.rd-loader .l3r { animation: l3Run 1.6s linear infinite; }
+@keyframes l3Beat { 0%, 100% { transform: scale(1); opacity: .5; } 20% { transform: scale(1.8); opacity: 1; } }
+.rd-loader .l3b { transform-box: fill-box; transform-origin: center; animation: l3Beat .8s ease-out infinite; }
+/* 4 원판 회전 */
+@keyframes rdSpin { to { transform: rotate(360deg); } }
+@keyframes rdSpinR { to { transform: rotate(-360deg); } }
+.rd-loader .l4p { transform-box: view-box; transform-origin: 160px 90px; animation: rdSpin 1.6s cubic-bezier(.6, .1, .4, .9) infinite; }
+.rd-loader .l4a { transform-box: view-box; transform-origin: 160px 90px; animation: rdSpinR 1.1s linear infinite; }
+/* 5 스톱워치 */
+.rd-loader .l5h { transform-box: view-box; transform-origin: 160px 98px; animation: rdSpin 2s linear infinite; }
+@keyframes l5Arc { from { stroke-dashoffset: 352; } to { stroke-dashoffset: 0; } }
+.rd-loader .l5a { animation: l5Arc 2s linear infinite; }
+/* 6 반복 카운터 */
+@keyframes l6Roll { to { transform: translateY(-800px); } }
+.rd-loader .l6c { animation: l6Roll 6s steps(10) infinite; }
+/* 7 줄넘기 */
+@keyframes l7Rope { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-1); } }
+.rd-loader .l7r { transform-box: view-box; transform-origin: 160px 104px; animation: l7Rope .9s linear infinite; }
+@keyframes l7Hop { 0%, 30%, 100% { transform: none; } 55% { transform: translateY(-22px); } }
+.rd-loader .l7j { animation: l7Hop .9s cubic-bezier(.3, 0, .3, 1) infinite; }
+/* 8 바 궤적 */
+@keyframes l8Path { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(8px, 34px); } 50% { transform: translate(10px, 70px); } 75% { transform: translate(5px, 34px); } }
+.rd-loader .l8d { animation: l8Path 2.2s cubic-bezier(.45, 0, .55, 1) infinite; }
+/* 9 세트 막대 */
+@keyframes l9Bar { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+.rd-loader .l9b { transform-box: fill-box; transform-origin: center bottom; animation: l9Bar 1s cubic-bezier(.45, 0, .55, 1) infinite; }
+/* 10 트랙 */
+.rd-loader .l10r { animation: l3Run 2.4s linear infinite; }
+.rd-loader .l10r2 { animation: l3Run 3.4s linear infinite; }
+/* 11 원판 쌓기 */
+@keyframes l11Drop { 0% { transform: translateY(-150px); opacity: 0; } 14% { transform: none; opacity: 1; } 80% { transform: none; opacity: 1; } 92%, 100% { transform: translateY(20px); opacity: 0; } }
+.rd-loader .l11p { animation: l11Drop 3.2s cubic-bezier(.3, 1.4, .5, 1) infinite; }
+/* 12 충격파 */
+@keyframes l12Wave { from { transform: scale(1); opacity: .9; } to { transform: scale(4); opacity: 0; } }
+.rd-loader .l12w { transform-box: fill-box; transform-origin: center; animation: l12Wave 2.1s cubic-bezier(.2, .6, .3, 1) infinite; }
+@keyframes l12Core { 0%, 100% { transform: scale(1); } 10% { transform: scale(.85); } 25% { transform: scale(1.08); } }
+.rd-loader .l12c { transform-box: fill-box; transform-origin: center; animation: l12Core .7s ease-out infinite; }
+/* 13 벤치프레스 */
+@keyframes l13Bar { 0%, 100% { transform: none; } 50% { transform: translateY(30px); } }
+@keyframes l13Arm { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.27); } }
+.rd-loader .l13b { animation: l13Bar 2s cubic-bezier(.45, 0, .55, 1) infinite; }
+.rd-loader .l13a { transform-box: view-box; transform-origin: 130px 104px; animation: l13Arm 2s cubic-bezier(.45, 0, .55, 1) infinite; }
+/* 14 그릿 불꽃 */
+@keyframes l14F { 0%, 100% { transform: scale(1, 1); } 33% { transform: scale(.94, 1.08); } 66% { transform: scale(1.05, .95); } }
+.rd-loader .l14a { transform-box: view-box; transform-origin: 160px 150px; animation: l14F .9s ease-in-out infinite; }
+.rd-loader .l14b { transform-box: view-box; transform-origin: 160px 150px; animation: l14F .7s ease-in-out infinite reverse; }
+@keyframes l14E { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-90px); opacity: 0; } }
+.rd-loader .l14e { animation: l14E 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rd-loader * { animation: none !important; } }

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import CardDetail from './CardDetail'
 import { saveLayout } from './layoutStore'
+import { emptyLayout } from './blueprint'
 import type { Session } from '../types'
 
 // 매주 수요일, 39주 전부터 이번 주까지 무게가 1kg씩 오른 기록(가장 오래된 50kg → 이번 주 89kg)
@@ -16,11 +17,11 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 it('period chips redraw the trend and its summary (3·6 months·all, 6 months = home card)', () => {
-  saveLayout({ items: [{ type: 'lineEx', size: 'm', exerciseId: 1 }], composedAt: '2026-11-03T00:00:00.000Z', hidden: [], pinned: [] })
-  const { container } = render(<MemoryRouter initialEntries={['/home/card/lineEx%3A1']}><Routes><Route path="/home/card/:key" element={<CardDetail />} /></Routes></MemoryRouter>)
+  saveLayout({ ...emptyLayout(), fills: { lineEx: { exerciseId: 1 } }, composedAt: '2026-11-03T00:00:00.000Z' })
+  const { container } = render(<MemoryRouter initialEntries={['/home/card/lineEx']}><Routes><Route path="/home/card/:key" element={<CardDetail />} /></Routes></MemoryRouter>)
   const sum = () => container.querySelector('.hw-sum')!.textContent
-  const chip = (name: RegExp) => screen.getByRole('button', { name })
-  expect(chip(/^(6개월|6 months)$/)).toHaveAttribute('aria-pressed', 'true')
+  const chip = (name: RegExp) => screen.getByRole('tab', { name })
+  expect(chip(/^(6개월|6 months)$/)).toHaveAttribute('aria-selected', 'true')
   expect(sum()).toMatch(/89.*64.*\+25/) // 최고 · 기간 첫 기록(26주 전) · 변화
   fireEvent.click(chip(/^(3개월|3 months)$/))
   expect(sum()).toMatch(/89.*77.*\+12/)
@@ -29,7 +30,6 @@ it('period chips redraw the trend and its summary (3·6 months·all, 6 months = 
 })
 
 it('cards without a time range have no period chips', () => {
-  saveLayout({ items: [{ type: 'tableRecent', size: 'm' }], composedAt: '2026-11-03T00:00:00.000Z', hidden: [], pinned: [] })
-  render(<MemoryRouter initialEntries={['/home/card/tableRecent%3A']}><Routes><Route path="/home/card/:key" element={<CardDetail />} /></Routes></MemoryRouter>)
-  expect(screen.queryByRole('group')).not.toBeInTheDocument()
+  render(<MemoryRouter initialEntries={['/home/card/tableRecent']}><Routes><Route path="/home/card/:key" element={<CardDetail />} /></Routes></MemoryRouter>)
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
 })

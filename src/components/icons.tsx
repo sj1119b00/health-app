@@ -125,32 +125,12 @@ export function ClipboardIcon({ size }: { size?: number }) {
   )
 }
 
-/** 통계(막대 차트) */
-export function ChartBarsIcon({ size }: { size?: number }) {
-  return (
-    <Svg size={size}>
-      <path d="M4.5 20.5h15" />
-      <path d="M7.5 20V13M12 20V7.5M16.5 20v-9.5" />
-    </Svg>
-  )
-}
-
 /** 연속(불꽃) */
 export function FlameIcon({ size }: { size?: number }) {
   return (
     <Svg size={size}>
       <path d="M12 3.8c.6 2.8-1.4 4.4-2.7 6C8 11.4 7 13 7 15a5 5 0 0 0 10 0c0-2.6-1.3-4.3-2.5-6-.9-1.3-1.9-2.9-2.5-5.2z" />
       <path d="M12 20.5a2.8 2.8 0 0 1-2.8-2.8c0-1.5 1.3-2.5 2.8-4 1.5 1.5 2.8 2.5 2.8 4A2.8 2.8 0 0 1 12 20.5z" />
-    </Svg>
-  )
-}
-
-/** 추이(우상향 선) */
-export function TrendUpIcon({ size }: { size?: number }) {
-  return (
-    <Svg size={size}>
-      <path d="M4 17.5l5-5 3.5 3.5L20 9.5" />
-      <path d="M15.5 9.5H20V14" />
     </Svg>
   )
 }

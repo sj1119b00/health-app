@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { markTourSeen } from '../lib/tour'
-import { startDemo } from '../lib/demo'
+import { TRIAL_PATH } from '../lib/demo'
+import { unlockAudio } from '../lib/sound'
 import { getSettings, saveSettings } from '../repo'
 import RecommendBodyLogToggles from '../components/RecommendBodyLogToggles'
 import { t } from '../i18n'
@@ -42,10 +43,11 @@ export default function Guide() {
     markTourSeen(GUIDE_TOUR_ID)
     navigate('/')
   }
-  async function tryDemo() {
+  // 1분 체험 = 실제 운동 화면의 체험 모드. 아무것도 만들지 않고 바로 연다.
+  function tryDemo() {
     markTourSeen(GUIDE_TOUR_ID)
-    const id = await startDemo()
-    navigate(`/session/${id}`)
+    unlockAudio() // 휴식 끝 소리용(탭 제스처 안에서 풀어야 iOS가 허용)
+    navigate(TRIAL_PATH)
   }
 
   const last = step === TOTAL - 1
@@ -142,7 +144,7 @@ export default function Guide() {
         {last ? t('guide.start') : t('guide.next')}
       </button>
       {last && (
-        <button className="ghost block" onClick={() => void tryDemo()} style={{ marginTop: 6, color: 'var(--muted)', fontWeight: 600 }}>
+        <button className="ghost block" onClick={tryDemo} style={{ marginTop: 6, color: 'var(--muted)', fontWeight: 600 }}>
           {t('guide.tryDemo')}
         </button>
       )}

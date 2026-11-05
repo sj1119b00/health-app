@@ -1,19 +1,25 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllSessions, listExercises } from '../repo'
 import { getDemoRoutineId } from '../lib/demo'
 import { computeProgressStats, formatVolume, type StatsPeriod } from '../logic/stats'
-import { ChartBarsIcon, FlameIcon } from '../components/icons'
-import { t, tn, getLang } from '../i18n'
+import { FlameIcon } from '../components/icons'
+import { SegTabs } from '../components/rd/ui'
+import { DetailHeader } from '../components/RecordsUI'
+import { delay } from '../components/recordsFmt'
+import { t, tn } from '../i18n'
 import { kgToDisplay, unitLabel } from '../lib/weight'
 import { muscleLabel } from '../i18n/labels'
 
 // 진행 통계: 기간(이번 주/이번 달) 요약 + 주간 볼륨 추이 + 부위별 비중 + 연속 운동일.
+// 2026-11: 기록 탭 상세 화면 언어(캔버스 det2) — 흰 카드·세그먼트 기간·막대 자람.
+const PERIODS: StatsPeriod[] = ['week', 'month']
+
 export default function Stats() {
   const sessions = useLiveQuery(listAllSessions, [], [])
   const exercises = useLiveQuery(listExercises, [], [])
   const [period, setPeriod] = useState<StatsPeriod>('week')
+  const [fromIdx, setFromIdx] = useState(0)
 
   const demoId = getDemoRoutineId()
   const real = sessions.filter((s) => s.routineId !== demoId)
@@ -21,75 +27,64 @@ export default function Stats() {
   const maxWeek = Math.max(1, ...stats.weeklyVolumes.map((w) => w.volume))
   const maxMuscle = Math.max(1, ...stats.muscleShare.map((m) => m.volume))
   const lastWeek = stats.weeklyVolumes.length - 1
+  const pIdx = PERIODS.indexOf(period)
+  const slide = pIdx >= fromIdx ? 'm-sl-r' : 'm-sl-l'
 
   return (
-    <div>
-      <div className="topbar">
-        <Link to="/" className="backbtn" aria-label={t('stats.aria.home')}>‹</Link>
-        <h1 style={{ margin: 0 }}>{t('stats.title')}</h1>
-      </div>
+    <div className="rdr rdr-detail">
+      <DetailHeader title={t('stats.title')} fallback="/" />
 
-      {/* 기간 토글 */}
-      <div className="seg" style={{ marginBottom: 16 }}>
-        {(['week', 'month'] as StatsPeriod[]).map((p) => (
-          <button key={p} type="button" className={`seg-item${period === p ? ' on' : ''}`} aria-pressed={period === p}
-            onClick={() => setPeriod(p)} style={{ boxShadow: 'none' }}>
-            <span className="t">{p === 'week' ? t('stats.period.week') : t('stats.period.month')}</span>
-          </button>
-        ))}
+      <div className="m-rise" style={delay(40)}>
+        <SegTabs label={t('history.period.sectionTitle')} height={38} value={pIdx}
+          onChange={(i) => { setFromIdx(pIdx); setPeriod(PERIODS[i]) }}
+          items={[t('stats.period.week'), t('stats.period.month')]} />
       </div>
 
       {real.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '28px 18px' }}>
-          <div style={{ color: 'var(--slate-400)', marginBottom: 8, display: 'flex', justifyContent: 'center' }}><ChartBarsIcon size={28} /></div>
-          <p className="small-muted" style={{ margin: 0, lineHeight: 1.6 }}>{t('stats.empty')}</p>
-        </div>
+        <div className="rdr-card rdr-empty m-rise" style={delay(80)}><p>{t('stats.empty')}</p></div>
       ) : (
         <>
-          {/* 요약 타일 */}
-          <div className="stat-grid" style={{ marginBottom: 14 }}>
-            <div className="stat"><div className="v">{stats.daysWorked}</div><div className="l">{t('stats.daysWorked')}</div></div>
-            <div className="stat"><div className="v">{stats.completedSets}</div><div className="l">{t('stats.completedSets')}</div></div>
-            <div className="stat"><div className="v accent">{formatVolume(kgToDisplay(stats.totalVolume))}</div><div className="l">{t('finish.volumeLabel', { unit: unitLabel() })}</div></div>
+          {/* 요약 타일 — 기간을 바꾸면 그 방향에서 다시 들어온다 */}
+          <div key={`tiles-${period}`} className="rdr-tiles">
+            <div className={`rdr-tile ${slide}`} style={delay(80)}><span className="ell">{t('stats.daysWorked')}</span><span className="num nw">{stats.daysWorked}</span></div>
+            <div className={`rdr-tile ${slide}`} style={delay(130)}><span className="ell">{t('stats.completedSets')}</span><span className="num nw">{stats.completedSets}</span></div>
+            <div className={`rdr-tile ${slide}`} style={delay(180)}><span className="ell">{t('finish.volumeLabel', { unit: unitLabel() })}</span><span className="num nw accent">{formatVolume(kgToDisplay(stats.totalVolume))}</span></div>
           </div>
 
-          {/* 주간 볼륨 추이 */}
-          <div className="card">
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)' }}>{t('stats.weeklyVolumeTrend')}</div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 6, height: 132, marginTop: 16 }}>
+          {/* 주간 볼륨 추이(최근 6주, 이번 주 강조) */}
+          <div className="rdr-card m-rise" style={delay(160)}>
+            <span className="rdr-card-title nw">{t('stats.weeklyVolumeTrend')}</span>
+            <div className="rdr-vbars" style={{ height: 150 }}>
               {stats.weeklyVolumes.map((w, i) => (
-                <div key={i} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
-                  <span className="num-font" style={{ fontSize: 10, fontWeight: 700, color: i === lastWeek ? 'var(--accent)' : 'var(--slate-400)' }}>{formatVolume(kgToDisplay(w.volume))}</span>
-                  <div style={{ width: '70%', borderRadius: '6px 6px 0 0', background: i === lastWeek ? 'var(--accent)' : 'var(--accent-soft)', height: `${Math.max(4, (w.volume / maxWeek) * 92)}px` }} />
-                  <span style={{ fontSize: 9, fontWeight: 600, color: 'var(--slate-400)' }}>{w.label}</span>
+                <div key={i} className="rdr-vbar">
+                  <span className={`num nw rdr-vbar-v${i === lastWeek ? ' on' : ''}`}>{formatVolume(kgToDisplay(w.volume))}</span>
+                  <i className={`m-growy${i === lastWeek ? ' on' : ''}`} style={{ ...delay(220 + i * 60), height: `${Math.max(3, (w.volume / maxWeek) * 82)}%` }} />
                 </div>
               ))}
             </div>
+            <div className="rdr-vlabels">{stats.weeklyVolumes.map((w, i) => <span key={i} className="nw">{w.label}</span>)}</div>
           </div>
 
           {/* 부위별 비중 */}
           {stats.muscleShare.length > 0 && (
-            <div className="card">
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 12 }}>{t('stats.muscleShare')}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {stats.muscleShare.map((m) => (
-                  <div key={m.muscle} className="row" style={{ gap: 10 }}>
-                    {/* 라벨 폭: ko 2글자=30px, en 최장 'Shoulders'=70px — 고정 폭이라 행마다 막대 시작점이 맞는다 */}
-                    <span style={{ width: getLang() === 'en' ? 70 : 30, fontSize: 13, fontWeight: 700, color: 'var(--ink)', flex: '0 0 auto' }}>{muscleLabel(m.muscle)}</span>
-                    <div style={{ flex: 1, height: 10, borderRadius: 99, background: 'var(--surface-50)', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', borderRadius: 99, background: 'var(--accent)', width: `${(m.volume / maxMuscle) * 100}%` }} />
-                    </div>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{tn('stats.exerciseCountN', m.exercises)}</span>
-                  </div>
-                ))}
+            <div key={`muscle-${period}`} className="rdr-card m-rise" style={delay(220)}>
+              <span className="rdr-card-title nw">{t('stats.muscleShare')}</span>
+              <div className="rdr-hbars">
+                {stats.muscleShare.map((m, i) => [
+                  <span key={`${m.muscle}l`} className="nw" style={{ fontWeight: 700 }}>{muscleLabel(m.muscle)}</span>,
+                  <span key={`${m.muscle}b`} className="rdr-bar"><span className="m-grow" style={{ ...delay(300 + i * 70), width: `${(m.volume / maxMuscle) * 100}%` }} /></span>,
+                  <span key={`${m.muscle}n`} className="nw rdr-muted" style={{ fontSize: 12, fontWeight: 600 }}>{tn('stats.exerciseCountN', m.exercises)}</span>,
+                ])}
               </div>
             </div>
           )}
 
           {/* 연속 운동일 */}
-          <div className="card between" style={{ alignItems: 'center' }}>
-            <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ color: 'var(--amber)', display: 'inline-flex' }}><FlameIcon size={16} /></span>{t('stats.streak')}</span>
-            <span className="num-font" style={{ fontWeight: 900, fontSize: 22, color: 'var(--accent)' }}>{tn('stats.streakDaysN', stats.streak)}</span>
+          <div className="rdr-card rdr-streak m-rise" style={delay(280)}>
+            <span className="nw" style={{ fontSize: 15, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ color: 'var(--amber)', display: 'inline-flex' }}><FlameIcon size={16} /></span>{t('stats.streak')}
+            </span>
+            <span className="num nw" style={{ fontWeight: 900, fontSize: 24, color: 'var(--accent)' }}>{tn('stats.streakDaysN', stats.streak)}</span>
           </div>
         </>
       )}

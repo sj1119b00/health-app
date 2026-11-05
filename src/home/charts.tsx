@@ -1,77 +1,90 @@
-import { useRef, type ReactNode } from 'react'
-
+import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { t } from '../i18n'
 import { dowLabel } from '../lib/dateFmt'
-import { C, PART_RAMP, linePath } from './chartMath'
+import type { WidgetSize } from './blueprint'
+import { W, CH, ms, points } from './chartMath'
 import { useCountUpText } from './countUp'
 
-/** 위젯 공용 SVG 컴포넌트(수치 계산은 chartMath). */
-let gradId = 0
-export function LineChart({ vals, w, h, area = true, dots = 'last', grid, x1, pad, extra, dash, color = C.accent, sw = 2.2 }: {
-  vals: number[]; w: number; h: number; area?: boolean; dots?: 'last' | 'all' | 'none'; grid?: boolean; x1?: number; pad?: number; extra?: ReactNode; dash?: string; color?: string; sw?: number
-}) {
-  const p = linePath(vals, w, h, { pad, x1 }), id = `hwg${++gradId}`, last = vals.length - 1
-  return (
-    <svg className="hw-chart" viewBox={`0 0 ${w} ${h}`} style={{ height: h }} aria-hidden="true">
-      {grid && [0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={w} y1={h * f} y2={h * f} stroke="var(--border)" strokeDasharray="2 4" />)}
-      {area && <><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2563eb" stopOpacity=".16" /><stop offset="1" stopColor="#2563eb" stopOpacity="0" /></linearGradient></defs><path d={p.area} fill={`url(#${id})`} /></>}
-      <path className={dash ? undefined : 'hw-draw'} pathLength={dash ? undefined : 1} d={p.d} fill="none" stroke={color} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={dash} />
-      {dots === 'all' && vals.map((v, i) => <circle key={i} cx={p.x(i)} cy={p.y(v)} r={2.6} fill="#fff" stroke={C.accent} strokeWidth={1.8} />)}
-      {dots !== 'none' && <circle cx={p.x(last)} cy={p.y(vals[last])} r={4} fill={C.accent} stroke="#fff" strokeWidth={2} />}
-      {extra}
-    </svg>
-  )
-}
+/** 위젯 공용 그림(캔버스 Widget.dc.html) — 수치 계산은 chartMath. */
 
-export function Bars({ vals, w, h, labels, hi, koLabels }: { vals: number[]; w: number; h: number; labels?: string[]; hi?: (i: number) => boolean; koLabels?: boolean }) {
-  const n = vals.length, gap = Math.max(3, (w / n) * 0.28), bw = (w - gap * (n - 1)) / n, max = Math.max(...vals, 1), lh = labels ? 16 : 0
-  return (
-    <svg className="hw-chart" viewBox={`0 0 ${w} ${h + lh}`} style={{ height: h + lh }} aria-hidden="true">
-      {vals.map((v, i) => {
-        const bh = Math.max(2, ((h - 2) * v) / max), on = hi ? hi(i) : i === n - 1
-        return (
-          <g key={i}>
-            <rect className="hw-bar" x={i * (bw + gap)} y={h - bh} width={bw} height={bh} rx={Math.min(5, bw / 3)} fill={on ? C.accent : C.soft} />
-            {labels && <text x={i * (bw + gap) + bw / 2} y={h + 13} textAnchor="middle" className={koLabels ? 'hw-axis-ko' : 'hw-axis'} style={on ? { fill: 'var(--ink)' } : undefined}>{labels[i]}</text>}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-export function Ring({ frac, size, sw, children }: { frac: number; size: number; sw: number; children?: ReactNode }) {
-  const r = (size - sw) / 2, c = 2 * Math.PI * r
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', flex: '0 0 auto' }} aria-hidden="true">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={C.empty} strokeWidth={sw} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={C.accent} strokeWidth={sw} strokeLinecap="round" strokeDasharray={`${c * Math.min(1, frac)} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      {children}
-    </svg>
-  )
-}
-
-export function Donut({ parts, size, sw, children }: { parts: number[]; size: number; sw: number; children?: ReactNode }) {
-  const r = (size - sw) / 2, c = 2 * Math.PI * r, tot = parts.reduce((a, b) => a + b, 0) || 1
-  const lens = parts.map((v) => (c * v) / tot)
-  const offsets = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0))
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', flex: '0 0 auto' }} aria-hidden="true">
-      {lens.map((len, i) => <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={PART_RAMP[i]} strokeWidth={sw} strokeDasharray={`${Math.max(0, len - 2)} ${c}`} strokeDashoffset={-offsets[i]} transform={`rotate(-90 ${size / 2} ${size / 2})`} />)}
-      {children}
-    </svg>
-  )
-}
-
-export function Delta({ cur, prev, unit = '' }: { cur: number; prev: number; unit?: string }) {
-  const d = Math.round((cur - prev) * 10) / 10
-  if (!d) return <span className="hw-delta">± 0</span>
-  return <span className={`hw-delta ${d > 0 ? 'up' : 'down'}`}><i>{d > 0 ? '▲' : '▼'}</i> {Math.abs(d).toLocaleString('en-US')}{unit}</span>
-}
-export function Num({ v, unit, size = 'lg', accent }: { v: ReactNode; unit?: string; size?: 'xl' | 'lg' | 'md'; accent?: boolean }) {
-  return <span className={`hw-num ${size}${accent ? ' accent' : ''}`}>{typeof v === 'string' || typeof v === 'number' ? <CountText text={String(v)} /> : v}{unit && <span className="u">{unit}</span>}</span>
+/** 큰 숫자 + 작은 단위(숫자와 단위는 한 덩어리로 줄바꿈 안 됨). 카운트업은 CountUpContext가 켤 때만. */
+export function Num({ v, unit, fs, className = '' }: { v: ReactNode; unit?: string; fs: number; className?: string }) {
+  return <span className={`hw-n num nw ${className}`} style={{ fontSize: fs }}>{typeof v === 'string' || typeof v === 'number' ? <CountText text={String(v)} /> : v}{unit && <span className="u">{unit}</span>}</span>
 }
 function CountText({ text }: { text: string }) { const ref = useRef<HTMLSpanElement>(null); return <span ref={ref} data-motion-count>{useCountUpText(text, ref)}</span> }
-/** 월~일 7칸 도트(기존 홈 이번 주 카드와 같은 모양). on·today는 월요일=0 인덱스 */
-export function Dots({ on, today, small }: { on: number[]; today?: number; small?: boolean }) {
-  return <div className={`hw-dots${small ? ' small' : ''}`}>{Array.from({ length: 7 }, (_, i) => <div key={i} className={`c${on.includes(i) ? ' on' : ''}${i === today ? ' today' : ''}`}><i /><span>{dowLabel((i + 1) % 7)}</span></div>)}</div>
+
+/** 그려지는 선(여러 줄 가능). viewBox 300×100을 카드 폭에 맞춰 늘린다 — 선 굵기는 그대로. */
+export function Line({ series, h, w, grid, lo, hi, sw = 3, fixed }: { series: { vals: number[]; color?: string; dash?: string }[]; h: number; w?: number; grid?: boolean; lo?: number; hi?: number; sw?: number; fixed?: boolean }) {
+  const vw = fixed && w ? w : 300, vh = fixed ? h : 100
+  return (
+    <svg className="hw-svg" width={w ?? '100%'} height={h} viewBox={`0 0 ${vw} ${vh}`} preserveAspectRatio="none" aria-hidden="true">
+      {grid && <g stroke={W.empty} strokeWidth="1">{[25, 50, 75].map((y) => <line key={y} x1="0" y1={y} x2={vw} y2={y} vectorEffect="non-scaling-stroke" />)}</g>}
+      {series.map((s, i) => (
+        <polyline key={i} className={s.dash ? 'hw-w-fade' : 'hw-w-draw'} points={points(s.vals, vw, vh, fixed ? 3 : 8, lo, hi)} fill="none" stroke={s.color ?? W.blue} strokeWidth={sw}
+          strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      ))}
+    </svg>
+  )
+}
+
+/** 아래에서 자라는 막대(마지막 막대만 진한 파랑, hi를 주면 그 조건). 0이면 바탕색 작은 막대. */
+export function VBars({ vals, h, gap, hi, step = 40 }: { vals: number[]; h: number; gap: number; hi?: (v: number, i: number) => boolean; step?: number }) {
+  const max = Math.max(1, ...vals)
+  return (
+    <div className="hw-vbars" style={{ height: h, gap }} aria-hidden="true">
+      {vals.map((v, i) => {
+        const on = hi ? hi(v, i) : i === vals.length - 1
+        return <span key={i} className="hw-w-gy" style={{ '--i': `${i * step}ms`, height: `${Math.max(v ? 4 : 8, (v / max) * 100)}%`, background: !v ? W.empty : on ? W.blue : W.soft } as CSSProperties} />
+      })}
+    </div>
+  )
+}
+
+/** 채워지는 고리(92px). 가운데 글자는 children. */
+export function Ring({ frac, children }: { frac: number; children?: ReactNode }) {
+  const c = 2 * Math.PI * 38
+  return (
+    <div className="hw-ring">
+      <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">
+        <circle cx="46" cy="46" r="38" fill="none" stroke={W.empty} strokeWidth="10" />
+        <circle className="hw-w-ring" style={{ '--c': c } as CSSProperties} cx="46" cy="46" r="38" fill="none" stroke={W.blue} strokeWidth="10" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0, frac)))} transform="rotate(-90 46 46)" />
+      </svg>
+      <span className="hw-ring-c">{children}</span>
+    </div>
+  )
+}
+
+/** 표 한 줄(캔버스 tTable): 앞칸 · 이름(말줄임) · 값 */
+export function Rows({ cols, rows }: { cols: string; rows: { a: ReactNode; b: ReactNode; c: ReactNode; tone?: 'up' | 'dim' }[] }) {
+  return <div className="hw-rows">{rows.map((r, i) => (
+    <div key={i} className="hw-tr hw-w-fade" style={{ ...ms(i, 60), gridTemplateColumns: cols }}>
+      <span className="num nw hw-tr-a">{r.a}</span><span className="ell hw-tr-b">{r.b}</span><span className={`num nw hw-tr-c ${r.tone ?? ''}`}>{r.c}</span>
+    </div>
+  ))}</div>
+}
+
+/** 이번 주 7칸 점(월~일, 월요일 = 0) */
+export function WeekDots({ on, today, size }: { on: number[]; today: number; size: number }) {
+  return <div className="hw-week">{Array.from({ length: 7 }, (_, i) => (
+    <span key={i}><span className={`hw-w-pop hw-dot${on.includes(i) ? ' on' : ''}${i === today ? ' today' : ''}`} style={{ ...ms(i), width: size, height: size }} />{dowLabel((i + 1) % 7)}</span>
+  ))}</div>
+}
+
+export function Medal({ style }: { style?: CSSProperties }) {
+  return <svg className="hw-w-pop" style={style} width="30" height="30" viewBox="0 0 24 24" fill="none" stroke={W.blue} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6" fill={W.tint} /><path d="M9 14.5L7.5 21l4.5-2.5 4.5 2.5L15 14.5" /></svg>
+}
+
+export function Arrow({ c = W.green }: { c?: string }) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+}
+
+/** 선 하나짜리 추이(lineEx·bodyTrend): 큰 숫자 + 그려지는 선, L은 눈금·기간 라벨 */
+export function LineBody({ v, size, color, weeks: nW }: { v: number[]; size: WidgetSize; color: string; weeks?: number }) {
+  const last = v[v.length - 1]
+  return <div className="hw-fill" style={{ gap: 6 }}>
+    <Num v={last} unit="kg" fs={size === 's' ? 24 : 28} />
+    <Line series={[{ vals: v, color }]} h={CH[size]} grid={size === 'l'} />
+    {size === 'l' && <div className="hw-axis"><span className="nw">{nW ? t('rdh.w.weeksAgo', { n: nW }) : ''}</span><span className="nw">{t('hw.now')}</span></div>}
+  </div>
 }

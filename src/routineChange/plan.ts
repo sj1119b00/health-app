@@ -131,6 +131,7 @@ function interviewData(context: AgentContext) {
     exercises: context.catalog.filter((e) => e.id !== undefined && used.has(e.id)).map((e) => ({ id: e.id, name: e.name, muscle: e.muscle, equipment: e.equipment })),
     facts: context.facts.slice(0, 60).map((f) => ({ id: f.id, type: f.type, label: f.label, value: f.value, unit: f.unit, routineId: f.routineId, exerciseId: f.exerciseId })),
     recentSessions: recent,
+    ...(context.body ? { body: context.body } : {}), // 신체 정보(있을 때만) — 이미 아는 키·몸무게는 다시 묻지 않게
   }
 }
 
@@ -257,6 +258,7 @@ export function makePlanPrompt(context: AgentContext, turns: Turn[], scope: Scop
     facts: context.facts.slice(0, 120).map((f) => ({ id: f.id, type: f.type, label: f.label, detail: f.detail, value: f.value, unit: f.unit, routineId: f.routineId, exerciseId: f.exerciseId, ...(f.points ? { points: f.points.map((p) => ({ label: p.label, value: p.value })) } : {}) })),
     // 지시문의 "최근 작업 무게 재사용"에 쓸 실제 세트 기록(최근 12회, 완료 세트만 [kg, 회]). 이게 없으면 모델이 "기록이 없다"고 판단한다.
     recentSessions: recentSets(context),
+    ...(context.body ? { body: context.body } : {}),
     catalog: context.catalog.slice(0, 500).map((e) => ({ id: e.id, name: e.name, muscle: e.muscle, equipment: e.equipment })),
     routines: context.routines.slice(0, 20).map((r) => ({ id: r.id, name: r.name, exercises: r.exercises.map((e) => ({ exerciseId: e.exerciseId, targetWeight: e.targetWeight, targetReps: e.targetReps, targetSets: e.targetSets, restSeconds: e.restSeconds })) })),
   }

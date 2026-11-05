@@ -72,7 +72,7 @@ it('GPT asks one question at a time, each built on the previous answer, then sug
   expect(await screen.findByText('Q3 after opt2b')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^(건너뛰기|Skip)$/ }))
   expect(await screen.findByText('Q4 after skip')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /직접 입력|Type your own/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^(직접 쓰기|Write my own)$/ }))
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'knee hurts' } })
   fireEvent.click(screen.getByRole('button', { name: NEXT }))
   // 4개 답한 뒤 GPT가 충분하다고 하면 곧바로 제안을 받는다
@@ -88,7 +88,7 @@ it('never asks more than five questions: the fifth answer gets suggestions', asy
   mount()
   for (let i = 1; i <= 5; i++) {
     await screen.findByText(`Question ${i}`)
-    expect(screen.getByText(new RegExp(`^${i} / 5$`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`^(질문 |Question )${i} / 5$`))).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^opt${i}a`) }))
     if (i === 5) expect(screen.getByRole('button', { name: /제안 받기|Get suggestions/ })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: NEXT }))
@@ -100,18 +100,20 @@ it('never asks more than five questions: the fifth answer gets suggestions', asy
 
 // 회귀(통합 QA 2026-11-04): 질문 단계가 브라우저 기록에 쌓여야 폰 뒤로가기가 흐름을 통째로 빠져나가지 않는다
 it('back keeps the answer; the same answer reuses the next question, a changed one asks GPT again', async () => {
-  mount()
+  function Back() { const go = useNavigate(); return <button onClick={() => go(-1)}>test-back</button> }
+  render(<MemoryRouter initialEntries={['/ai-routines']}><Routes><Route path="/ai-routines" element={<><RoutineChange /><Back /></>} /><Route path="/routines" element={<Landing />} /></Routes></MemoryRouter>)
   await screen.findByText('Q1 which routines')
   fireEvent.click(screen.getByRole('button', { name: 'Upper A' }))
   fireEvent.click(screen.getByRole('button', { name: NEXT }))
   expect(await screen.findByText('Q2 after Upper A')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
+  // 고른 답은 위 칩 줄에 모이고, 칩을 누르면 그 질문으로 돌아간다
+  fireEvent.click(screen.getByRole('button', { name: /^Q1 Upper A/ }))
   expect(await screen.findByText('Q1 which routines')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Upper A' })).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByRole('button', { name: NEXT }))
   expect(await screen.findByText('Q2 after Upper A')).toBeInTheDocument()
   expect(m.ask).toHaveBeenCalledTimes(2) // 같은 답이면 받아 둔 질문을 그대로
-  fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'test-back' })) // 폰 뒤로가기도 이전 질문으로
   await screen.findByText('Q1 which routines')
   fireEvent.click(screen.getByRole('button', { name: 'Upper A' }))
   fireEvent.click(screen.getByRole('button', { name: 'Lower B' }))
@@ -256,4 +258,85 @@ it('detail back returns to the proposal list', async () => {
   expect(await screen.findByText('↓')).toBeInTheDocument() // 무게가 내려가면 ↓(전엔 늘 ↑)
   fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
   expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+})
+
+// ── 대기 무대(캔버스 AICoach.dc.html isWait · Motion.dc.html): 질문마다·제안마다 실제 AI 호출을 기다린다 ──
+const WAIT_NEXT = /^(다음 질문 고르는 중|Picking the next question)$/
+const SLOW = /평소보다 오래 걸려요|Taking longer than usual/
+/** 시계만 가짜로(대기 경과 초) — 화면 갱신 타이머·waitFor는 진짜 시간으로 돈다 */
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
+const loaderText = () => document.querySelector('.rdo-ldname')?.textContent
+
+it('waiting for the next question: real elapsed seconds, slow notice at 20 s (keep waiting / cancel), cancel then retry', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    const pending: { turns: Turn[]; reply: (v: NextStep) => void }[] = []
+    m.ask.mockImplementation(async (_: unknown, turns: Turn[]) => (turns.length ? new Promise<NextStep>((r) => { pending.push({ turns, reply: r }) }) : interview(turns)))
+    mount()
+    await screen.findByText('Q1 which routines')
+    fireEvent.click(screen.getByRole('button', { name: 'Upper A' }))
+    fireEvent.click(screen.getByRole('button', { name: NEXT }))
+    expect(await screen.findByText(WAIT_NEXT)).toBeInTheDocument()
+    expect(screen.getByText(/^(응답 기다리는 중|Waiting for reply)$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Q1 Upper A/ })).toBeInTheDocument() // 고른 답은 칩 줄로
+    expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument()
+    expect(screen.getByText(/^(0초|0s)$/)).toBeInTheDocument()
+    const firstLoader = loaderText()
+    later(3000)
+    expect(await screen.findByText(/^(3초|3s)$/)).toBeInTheDocument()
+    expect(screen.queryByText(SLOW)).not.toBeInTheDocument()
+    later(17000) // 20초
+    expect(await screen.findByText(SLOW)).toBeInTheDocument()
+    expect(screen.getByText(/^(오래 걸리는 중|Taking longer)$/)).toBeInTheDocument()
+    // 계속 기다리기: 안내는 닫히고 초는 이어서 센다(이 요청 동안은 다시 띄우지 않는다)
+    fireEvent.click(screen.getByRole('button', { name: /^(계속 기다리기|Keep waiting)$/ }))
+    expect(screen.queryByText(SLOW)).not.toBeInTheDocument()
+    later(5000)
+    expect(await screen.findByText(/^(25초|25s)$/)).toBeInTheDocument()
+    expect(screen.queryByText(SLOW)).not.toBeInTheDocument()
+    // 취소: 실패 카드(다시 시도 · AI 없이 직접 고치기), 고른 답은 그대로
+    fireEvent.click(screen.getByRole('button', { name: /^(취소|Cancel)$/ }))
+    expect(await screen.findByText(/기다리기를 멈췄어요|Stopped waiting/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /AI 없이 직접 고치기|Edit without AI/ })).toHaveAttribute('href', '/routines')
+    expect(screen.getByRole('button', { name: /^Q1 Upper A/ })).toBeInTheDocument()
+    pending[0].reply(interview(pending[0].turns)) // 취소한 요청이 늦게 와도 화면을 바꾸지 않는다
+    await new Promise((r) => setTimeout(r, 30))
+    expect(screen.queryByText('Q2 after Upper A')).not.toBeInTheDocument()
+    // 다시 시도: 같은 답으로 새로 묻고, 시계와 로딩 장면은 새로(직전과 다른 장면)
+    fireEvent.click(screen.getByRole('button', { name: /다시 시도|Try again/ }))
+    await waitFor(() => expect(m.ask).toHaveBeenCalledTimes(3))
+    expect(m.ask.mock.calls[2][1]).toMatchObject([{ picked: [1] }])
+    expect(await screen.findByText(WAIT_NEXT)).toBeInTheDocument()
+    expect(screen.getByText(/^(0초|0s)$/)).toBeInTheDocument()
+    expect(loaderText()).toBeTruthy()
+    expect(loaderText()).not.toBe(firstLoader)
+    pending[1].reply(interview(pending[1].turns))
+    expect(await screen.findByText('Q2 after Upper A')).toBeInTheDocument()
+  } finally { vi.useRealTimers() }
+})
+
+it('waiting for suggestions: the plan wait has its own stage; slow → cancel → retry with the same answers', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    let n = 0
+    m.plan.mockImplementation(() => (++n === 1 ? new Promise(() => {}) : Promise.resolve([{ operation: 'keep', routineId: a, reason: 'fine' }])))
+    await answer()
+    expect(await screen.findByText(/^(답을 모아 루틴 만드는 중|Building routines from your answers)$/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Q\d/ })).toHaveLength(4) // 답 네 개가 칩 줄에
+    later(21000)
+    expect(await screen.findByText(SLOW)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^(취소|Cancel)$/ }))
+    expect(await screen.findByText(/기다리기를 멈췄어요|Stopped waiting/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /다시 시도|Try again/ }))
+    expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+    expect(m.plan).toHaveBeenCalledTimes(2)
+    expect(m.plan.mock.calls[1][1]).toEqual(m.plan.mock.calls[0][1])
+  } finally { vi.useRealTimers() }
+})
+
+it('a 60 s timeout says so on the failure card', async () => {
+  m.plan.mockRejectedValueOnce(new Error('TIMEOUT'))
+  await answer()
+  expect(await screen.findByText(/60초 안에 답하지 않았어요|within 60 seconds/)).toBeInTheDocument()
+  expect(screen.getByText(/^(응답 실패|No reply)$/)).toBeInTheDocument()
 })
