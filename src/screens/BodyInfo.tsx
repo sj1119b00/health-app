@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Settings as SettingsT, Sex, Muscle } from '../types'
 import { DEFAULT_SETTINGS, incrementForMuscle } from '../types'
@@ -9,6 +9,7 @@ import NumberField from '../components/NumberField'
 import { t, tn } from '../i18n'
 import { kgToDisplay, displayToKg, unitLabel } from '../lib/weight'
 import { exName } from '../data/exerciseNamesEn'
+import '../styles/rd-me.css'
 
 // 미리보기에 쓸 대표 운동(부위)
 const PREVIEW_LIFTS: { name: string; muscle: Muscle }[] = [
@@ -41,15 +42,15 @@ export default function BodyInfo() {
   }
 
   return (
-    <div>
-      <div className="topbar">
-        <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/settings')}>‹</button>
-        <h1 className="title-lg">{t('body.info.title')}</h1>
+    <div className="me">
+      <div className="me-sub-head m-rise">
+        <button type="button" className="me-back m-press" aria-label={t('common.back')} onClick={() => navigate('/settings')}>‹</button>
+        <h1 className="me-sub-title ell">{t('body.info.title')}</h1>
       </div>
-      <p className="small-muted" style={{ margin: '0 0 16px', lineHeight: 1.6 }}>
+      <p className="me-note m-rise" style={{ '--d': '40ms', margin: '0 4px 4px' } as CSSProperties}>
         {t('body.info.intro')}
       </p>
-      <div className="card">
+      <div className="me-form m-rise" style={{ '--d': '80ms' } as CSSProperties}>
         <label className="field">{t('body.sex')}
           <select value={s.sex ?? ''} onChange={(e) => setS({ ...s, sex: (e.target.value || undefined) as Sex | undefined })}>
             <option value="">{t('body.sex.none')}</option>
@@ -57,8 +58,7 @@ export default function BodyInfo() {
             <option value="female">{t('body.sex.female')}</option>
           </select>
         </label>
-        <div className="spacer" />
-        <div className="row">
+        <div className="me-form-row">
           <label className="field">{t('body.height')}
             <NumberField value={s.heightCm ?? 0} onChange={(n) => setS({ ...s, heightCm: n || undefined })} />
           </label>
@@ -66,36 +66,29 @@ export default function BodyInfo() {
             <NumberField decimal value={kgToDisplay(s.bodyWeightKg ?? 0)} onChange={(n) => setS({ ...s, bodyWeightKg: n ? displayToKg(n) : undefined })} />
           </label>
         </div>
-        <div className="spacer" />
         <label className="field">{t('body.muscle')}({unitLabel()})
           <NumberField decimal value={kgToDisplay(s.skeletalMuscleKg ?? 0)} onChange={(n) => setS({ ...s, skeletalMuscleKg: n ? displayToKg(n) : undefined })} />
         </label>
-        <div className="spacer" />
         <label className="field">{t('body.age')}
           <NumberField value={s.ageYears ?? 0} onChange={(n) => setS({ ...s, ageYears: n || undefined })} />
         </label>
       </div>
 
       {preview.length > 0 && (
-        <div style={{ marginTop: 14, padding: 14, background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', borderRadius: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--slate-600)', marginBottom: 7 }}>
+        <div className="me-preview m-in-up">
+          <div className="me-preview-h">
             {t('body.preview.title')} <span style={{ fontWeight: 600, color: 'var(--slate-400)' }}>{t('body.preview.approxNote')}</span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {preview.map((p) => (
-              <div key={p.name} style={{ fontSize: 13, fontWeight: 600, color: 'var(--slate-700)' }}>
-                {exName(p.name)} <b style={{ color: 'var(--accent)' }}>~{kgToDisplay(p.weight)}{unitLabel()}</b> × {tn('unit.repsN', p.reps)}
-              </div>
-            ))}
-          </div>
-          <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--slate-400)', marginTop: 8, lineHeight: 1.5 }}>
-            {t('body.preview.note')}
-          </div>
+          {preview.map((p) => (
+            <div key={p.name} className="me-preview-row">
+              {exName(p.name)} <b className="num nw">~{kgToDisplay(p.weight)}{unitLabel()}</b> <span className="num nw">× {tn('unit.repsN', p.reps)}</span>
+            </div>
+          ))}
+          <div className="me-hint" style={{ lineHeight: 1.5 }}>{t('body.preview.note')}</div>
         </div>
       )}
 
-      <div className="spacer" />
-      <button className="dark block" onClick={() => void save()}>{t('common.save')}</button>
+      <button type="button" className="me-save m-rise nw" style={{ '--d': '120ms', marginTop: 4 } as CSSProperties} onClick={() => void save()}>{t('common.save')}</button>
     </div>
   )
 }

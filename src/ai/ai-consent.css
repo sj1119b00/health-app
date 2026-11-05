@@ -1,8 +1,75 @@
-/* AI 첫 사용 안내·설정 AI 그룹 — 목업 docs/design/ai/01-home.html 첫 사용 안내·설정 프레임 */
-.aic-rows { display: grid; gap: 12px; margin: 0 0 18px; }
-.aic-rows > div { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.5; }
-.aic-rows dt { color: var(--slate-600); font-weight: 700; }
-.aic-rows dd { margin: 0; color: var(--ink); font-weight: 600; }
-.aic-badge { background: var(--accent-tint); color: var(--accent); font-family: var(--font-num); font-size: 11px; font-weight: 900; }
-.aic-error { margin: 0 2px 8px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-text); font-size: 12px; line-height: 1.5; display: grid; gap: 2px; word-break: break-word; }
+/* ChatGPT 연결 카드·동의 시트·연결 알림 — 캔버스 docs/design/redesign-2026-11/canvas/AIConnect.dc.html */
+
+/* ── 연결 카드 ───────────────────────────────────────── */
+.aic-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.aic-top { display: flex; align-items: center; gap: 12px; }
+.aic-logo { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; background: var(--ink); color: #93c5fd; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; }
+.aic-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.aic-name b { font-size: 17px; font-weight: 800; color: var(--ink); }
+.aic-line { font-size: 14px; color: var(--slate-600); }
+.aic-line.busy, .aic-line.on { color: var(--ink); }
+.aic-line.fail { color: var(--danger); }
+.aic-spin { flex-shrink: 0; animation: aicSpin .9s linear infinite; transform-origin: 50% 50%; }
+@keyframes aicSpin { to { transform: rotate(360deg); } }
+.aic-ok { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; }
+
+/* 연결 단계(실제 경과 초) */
+.aic-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.aic-steps li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink); }
+.aic-steps li.todo { color: var(--muted); }
+.aic-dot { width: 22px; height: 22px; box-sizing: border-box; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--border); background: var(--card); transition: background .2s, border-color .2s; }
+.aic-steps li.done .aic-dot { border-color: var(--green); background: var(--green); }
+.aic-steps li.cur .aic-dot { border-color: var(--ink); }
+.aic-steps .aic-st-l { flex: 1; min-width: 0; }
+.aic-steps .aic-st-t { font-size: 13px; }
+
+/* 실패 이유(스피너 뒤에 숨기지 않는다) */
+.aic-fail { background: #fef2f2; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: var(--ink); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.aic-fail b { color: #b91c1c; font-weight: 700; }
+
+.aic-primary { width: 100%; height: 50px; min-height: 0; border-radius: 14px; border: 0; background: var(--accent); color: #fff; font-size: 16px; font-weight: 800; box-shadow: none; cursor: pointer; }
+.aic-primary:disabled { opacity: .6; }
+.aic-ghost { width: 100%; height: 46px; min-height: 0; border-radius: 14px; border: 1px solid var(--faint); background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; box-shadow: none; cursor: pointer; }
+.aic-ghost:disabled { opacity: .6; }
+
+/* 연결됨 세부 */
+.aic-dl { margin: 0; border-top: 1px solid var(--surface-50); display: flex; flex-direction: column; }
+.aic-dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 12px 0; font-size: 14px; border-bottom: 1px solid var(--surface-50); }
+.aic-dl dt { color: var(--slate-600); }
+.aic-dl dd { margin: 0; text-align: right; color: var(--ink); }
+.aic-dl + .aic-ghost { margin-top: -4px; }
+
+/* AI 묶음 안 최근 오류(진단) */
+.aic-error { margin: 0; padding: 12px 16px; background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; line-height: 1.5; display: grid; gap: 2px; overflow-wrap: anywhere; border-bottom: 1px solid var(--surface-50); }
 .aic-error b { font-weight: 800; }
+
+/* ── 동의 시트 ───────────────────────────────────────── */
+.aic-sheet { gap: 14px; padding-left: 20px; padding-right: 20px; }
+.aic-sh-title { margin: 0; font-size: 22px; font-weight: 800; color: var(--ink); }
+.aic-sh-sub { margin: 0; font-size: 14px; line-height: 1.55; color: var(--slate-600); }
+.aic-box { margin: 0; background: var(--bg); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.aic-box > div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.5; }
+.aic-box dt { font-weight: 700; color: var(--ink); }
+.aic-box dd { margin: 0; color: var(--slate-700); }
+.aic-sheet .aic-primary { height: 52px; }
+.aic-later { width: 100%; height: 44px; min-height: 0; border: 0; background: transparent; box-shadow: none; color: var(--slate-600); font-size: 15px; font-weight: 600; cursor: pointer; }
+
+/* ── 처음 연결됐을 때 한 번 뜨는 알림 ─────────────────── */
+.aic-toast {
+  position: fixed; z-index: 80; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 448px; margin: 0 auto;
+  background: var(--ink); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+  box-shadow: 0 12px 30px -12px rgba(15, 23, 42, .5); animation: aicToast .3s cubic-bezier(.16, 1, .3, 1) both;
+}
+.aic-toast-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: #93c5fd; }
+.aic-toast-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; }
+.aic-toast-txt span { color: var(--faint); font-size: 13px; }
+.aic-toast-open { flex-shrink: 0; min-height: 0; padding: 10px 4px; border: 0; background: transparent; box-shadow: none; color: #93c5fd; font-size: 14px; font-weight: 700; cursor: pointer; }
+@keyframes aicToast { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .aic-toast { animation: aicFade .2s linear both; }
+  .aic-spin { animation: aicFadePulse 2.4s ease-in-out infinite; }
+  .aic-dot { transition: none; }
+}
+@keyframes aicFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes aicFadePulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }

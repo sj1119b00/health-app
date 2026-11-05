@@ -19,8 +19,8 @@ it('period chips redraw the trend and its summary (3·6 months·all, 6 months = 
   saveLayout({ items: [{ type: 'lineEx', size: 'm', exerciseId: 1 }], composedAt: '2026-11-03T00:00:00.000Z', hidden: [], pinned: [] })
   const { container } = render(<MemoryRouter initialEntries={['/home/card/lineEx%3A1']}><Routes><Route path="/home/card/:key" element={<CardDetail />} /></Routes></MemoryRouter>)
   const sum = () => container.querySelector('.hw-sum')!.textContent
-  const chip = (name: RegExp) => screen.getByRole('button', { name })
-  expect(chip(/^(6개월|6 months)$/)).toHaveAttribute('aria-pressed', 'true')
+  const chip = (name: RegExp) => screen.getByRole('tab', { name })
+  expect(chip(/^(6개월|6 months)$/)).toHaveAttribute('aria-selected', 'true')
   expect(sum()).toMatch(/89.*64.*\+25/) // 최고 · 기간 첫 기록(26주 전) · 변화
   fireEvent.click(chip(/^(3개월|3 months)$/))
   expect(sum()).toMatch(/89.*77.*\+12/)
@@ -31,5 +31,5 @@ it('period chips redraw the trend and its summary (3·6 months·all, 6 months = 
 it('cards without a time range have no period chips', () => {
   saveLayout({ items: [{ type: 'tableRecent', size: 'm' }], composedAt: '2026-11-03T00:00:00.000Z', hidden: [], pinned: [] })
   render(<MemoryRouter initialEntries={['/home/card/tableRecent%3A']}><Routes><Route path="/home/card/:key" element={<CardDetail />} /></Routes></MemoryRouter>)
-  expect(screen.queryByRole('group')).not.toBeInTheDocument()
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
 })

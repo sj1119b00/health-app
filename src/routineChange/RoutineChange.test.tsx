@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } from '../repo'
@@ -8,7 +8,7 @@ import RoutineChange from './RoutineChange'
 const m = vi.hoisted(() => ({ plan: vi.fn(), prepare: vi.fn(), execute: vi.fn(), cancel: vi.fn(), confirm: vi.fn() }))
 vi.mock('../home/useAIReady', () => ({ useAIReady: () => true }))
 vi.mock('../agent/facts', () => ({ collectAgentContext: async () => ({ date: '2026-11-04', facts: [], catalog: [], routines: [], sessions: [], consultation: [] }) }))
-vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; dispose() {} } }))
+vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; cancel() {} dispose() {} } }))
 vi.mock('../agent/actions', () => ({ prepareAgentAction: m.prepare, executeAgentAction: m.execute, cancelAgentAction: m.cancel }))
 vi.mock('../lib/dialog', () => ({ appConfirm: m.confirm }))
 
@@ -34,9 +34,9 @@ const mount = () => render(<MemoryRouter initialEntries={['/ai-routines']}><Rout
 async function answer() {
   mount()
   expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
+  // 고르면 바로 다음 질문(고른 답은 위 칩 줄로)
+  fireEvent.click(screen.getByRole('button', { name: /전부 다|All of them/ }))
   fireEvent.click(screen.getByRole('button', { name: /전체를 조금씩|A little everywhere/ }))
-  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
   fireEvent.click(screen.getByRole('button', { name: /^(4)$/ }))
   fireEvent.click(screen.getByRole('button', { name: /제안 받기|Get suggestions|다음|Next/ }))
   // 기록이 적은 사용자(이 테스트 DB)는 목표·시간 질문이 하나 더 있다
@@ -115,4 +115,68 @@ it('shows a retry screen when AI fails and keeps the answers', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /다시 시도|Try again/ }))
   await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(2))
   expect(m.plan.mock.calls[1][1]).toMatchObject({ degree: 'light', perWeek: '4' })
+})
+
+// 대기 무대(캔버스 AICoach.dc.html·Motion.dc.html): 실제 경과 초, 5초마다 팁, 20초 느림 안내, 취소, 60초 실패 → 다시 시도
+describe('waiting for the AI', () => {
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+  afterEach(() => { vi.useRealTimers() })
+  const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+
+  it('shows real elapsed seconds and rotating tips, then at 20 s offers keep waiting / cancel', async () => {
+    m.plan.mockImplementation(() => new Promise(() => {}))
+    await answer()
+    expect(await screen.findByText(/답을 모아 루틴 만드는 중|Building routines/)).toBeInTheDocument()
+    expect(screen.getByText(/^(응답 기다리는 중|Waiting for reply)$/)).toBeInTheDocument()
+    expect(screen.getByText(/마지막 두 회가 버거우면|last two reps/)).toBeInTheDocument() // 0~4초 팁
+    tick(7000)
+    expect(screen.getByText(/^([78])(초|s)$/)).toBeInTheDocument()
+    expect(screen.getByText(/무게보다 동작이 먼저|Form comes before/)).toBeInTheDocument() // 5초마다 다음 팁
+    expect(screen.queryByText(/평소보다 오래 걸려요|Taking longer than usual/)).not.toBeInTheDocument()
+    tick(13000)
+    expect(screen.getByText(/평소보다 오래 걸려요|Taking longer than usual/)).toBeInTheDocument()
+    expect(screen.getByText(/^(오래 걸리는 중|Taking longer)$/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /계속 기다리기|Keep waiting/ }))
+    expect(screen.queryByText(/평소보다 오래 걸려요|Taking longer than usual/)).not.toBeInTheDocument()
+    expect(screen.getByText(/답을 모아 루틴 만드는 중|Building routines/)).toBeInTheDocument() // 계속 기다린다
+  })
+
+  it('cancel stops waiting, keeps answers, offers retry and the manual path; each wait picks a new loader', async () => {
+    let release = (_v: unknown) => {}
+    m.plan.mockImplementationOnce(() => new Promise(() => {})).mockImplementationOnce(() => new Promise((r) => { release = r }))
+    await answer()
+    await screen.findByText(/답을 모아 루틴 만드는 중|Building routines/)
+    const first = document.querySelector('.rd-loader')!.getAttribute('data-kind')
+    fireEvent.click(screen.getByRole('button', { name: /^(취소|Cancel)$/ }))
+    expect(await screen.findByText(/기다리기를 멈췄어요|Stopped waiting/)).toBeInTheDocument()
+    expect(screen.getByText(/^(응답 실패|No reply)$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /AI 없이 직접 고치기|Edit without AI/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /정도 전체를 조금씩|How much A little everywhere/ })).toBeInTheDocument() // 고른 답은 칩으로 남는다
+    fireEvent.click(screen.getByRole('button', { name: /다시 시도|Try again/ }))
+    await screen.findByText(/답을 모아 루틴 만드는 중|Building routines/)
+    expect(document.querySelector('.rd-loader')!.getAttribute('data-kind')).not.toBe(first) // 직전과 다른 장면
+    act(() => release([{ operation: 'keep', routineId: a, reason: 'fine' }]))
+    expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+    expect(m.plan.mock.calls[1][1]).toMatchObject({ target: 'all', degree: 'light', perWeek: '4' })
+  })
+
+  it('the 60 s service timeout becomes a failure with retry', async () => {
+    m.plan.mockImplementationOnce(() => new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 60000)))
+      .mockResolvedValueOnce([{ operation: 'keep', routineId: a, reason: 'fine' }])
+    await answer()
+    await screen.findByText(/답을 모아 루틴 만드는 중|Building routines/)
+    tick(60000)
+    expect(await screen.findByText(/60초 안에 답하지 않았어요|within 60 seconds/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /다시 시도|Try again/ }))
+    expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+  })
+
+  it('tapping an answer chip goes back to that question', async () => {
+    m.plan.mockImplementation(() => new Promise(() => {}))
+    await answer()
+    await screen.findByText(/답을 모아 루틴 만드는 중|Building routines/)
+    fireEvent.click(screen.getByRole('button', { name: /범위 전부 다|Scope All of them/ }))
+    expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
+    expect(screen.queryByText(/답을 모아 루틴 만드는 중|Building routines/)).not.toBeInTheDocument()
+  })
 })

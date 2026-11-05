@@ -1,74 +1,42 @@
 import { type ReactElement } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { t } from '../i18n'
+import { ROOT_TABS } from '../lib/tabs'
 
-// 하단 탭바: 모든 화면에서 항상 하단에 고정 표시(홈·루틴·기록·설정).
-// 상세/흐름 화면도 소속 섹션 탭이 활성으로 표시된다.
+// 하단 탭바(2026-11 리디자인): 떠 있는 둥근 막대 + 연파랑 표시가 탄력 있게 따라가고, 고른 아이콘이 살짝 튄다.
+// 탭 네 개(홈·루틴·기록·나)의 첫 화면에서만 보인다. 상세·운동 중·AI 화면은 전체 화면이라 자기 뒤로 가기를 쓴다.
 
-function HomeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M3 11.5 12 4l9 7.5" />
-      <path d="M5.5 10v9.5h13V10" />
-    </svg>
-  )
-}
-function DumbbellIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11" />
-    </svg>
-  )
-}
-function CalendarIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
-      <path d="M3.5 9.5h17M8 3v3.5M16 3v3.5" />
-    </svg>
-  )
-}
-function SettingsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M4 7h16M4 12h16M4 17h16" />
-      <circle cx="9" cy="7" r="2.3" fill="var(--card)" />
-      <circle cx="15" cy="12" r="2.3" fill="var(--card)" />
-      <circle cx="8" cy="17" r="2.3" fill="var(--card)" />
-    </svg>
-  )
-}
+const I = ({ d, children }: { d?: string; children?: ReactElement | ReactElement[] }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d ? <path d={d} /> : children}
+  </svg>
+)
+const HomeIcon = () => <I d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />
+const RoutineIcon = () => <I d="M3 12h2M19 12h2M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8" />
+const RecordIcon = () => <I d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+const MeIcon = () => <I><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></I>
 
 function tabs(): { to: string; label: string; Icon: () => ReactElement }[] {
   return [
     { to: '/', label: t('tabbar.home'), Icon: HomeIcon },
-    { to: '/routines', label: t('tabbar.routines'), Icon: DumbbellIcon },
-    { to: '/history', label: t('tabbar.history'), Icon: CalendarIcon },
-    { to: '/settings', label: t('tabbar.settings'), Icon: SettingsIcon },
+    { to: '/routines', label: t('tabbar.routines'), Icon: RoutineIcon },
+    { to: '/history', label: t('tabbar.history'), Icon: RecordIcon },
+    { to: '/settings', label: t('rd.tab.me'), Icon: MeIcon },
   ]
-}
-
-/** 현재 경로가 속한 탭(상세 화면도 소속 섹션을 활성으로). */
-function activeTab(p: string): string {
-  // AI 루틴 가져오기(/import·/import/guide)는 루틴 탭에서만 들어온다
-  if (p === '/ai-routines' || p.startsWith('/routine') || p === '/recommended' || p.startsWith('/import')) return '/routines'
-  if (p.startsWith('/history') || p.startsWith('/stats') || p.startsWith('/trend')) return '/history'
-  if (p.startsWith('/settings') || p === '/body') return '/settings'
-  return '/' // 홈·운동·세션·가이드 등
 }
 
 export function TabBar() {
   const { pathname } = useLocation()
-  // 사용 설명서(온보딩)·운동 중 화면에선 하단 탭바를 숨겨 집중 흐름을 만든다(디자인 B).
-  if (pathname === '/guide' || pathname === '/workout' || pathname === '/language') return null
-  const active = activeTab(pathname)
+  const idx = ROOT_TABS.indexOf(pathname as (typeof ROOT_TABS)[number])
+  if (idx < 0) return null
   return (
     <nav className="tabbar" aria-label={t('tabbar.aria')}>
-      {tabs().map(({ to, label, Icon }) => {
-        const on = active === to
+      <span className="tab-ind m-ind" aria-hidden style={{ transform: `translateX(${idx * 100}%)` }} />
+      {tabs().map(({ to, label, Icon }, i) => {
+        const on = i === idx
         return (
-          <Link key={to} to={to} className={`tab-item${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
-            <Icon />
+          <Link key={to} to={to} className={`tab-item nw${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
+            <span className={`m-tabicon${on ? ' on' : ''}`}><Icon /></span>
             <span>{label}</span>
           </Link>
         )

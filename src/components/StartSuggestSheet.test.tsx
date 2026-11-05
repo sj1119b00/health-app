@@ -35,7 +35,7 @@ it('adds tabs for new exercises; an AI update to the same exercise loses to the 
   fireEvent.click(await screen.findByRole('tab', { name: /새 운동|New exercises/ }))
   expect(screen.getByText('Dead bug')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dead bug' }))
-  fireEvent.click(screen.getByRole('tab', { name: /올리기|Increase/ }))
+  fireEvent.click(screen.getByRole('tab', { name: /바꾸기|Change/ }))
   expect(screen.queryByText(/70kg/)).not.toBeInTheDocument() // 엔진 값(62.5)이 이긴다
   fireEvent.click(screen.getByRole('checkbox', { name: /Bench/ }))
   fireEvent.click(screen.getByRole('button', { name: /2/ }))
@@ -55,7 +55,7 @@ it('starts right away when there is nothing to suggest', async () => {
 it('"Add your own" picks from the exercise search and applies it with the rest', async () => {
   m.review.mockReturnValue(new Promise(() => {}))
   const h = handlers(); mount(h)
-  fireEvent.click(screen.getByRole('button', { name: /직접 추가|Add your own/ }))
+  fireEvent.click(screen.getByRole('button', { name: /직접 운동 추가|Add your own/ }))
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Plank' } })
   fireEvent.click(pickItems(/Plank/)[0])
   expect(screen.getByRole('button', { name: /Plank 빼기|Remove Plank/ })).toBeInTheDocument()
@@ -69,9 +69,9 @@ it('"Add your own" picks from the exercise search and applies it with the rest',
 it('own additions survive "start without suggestions" and are excluded from the search once added', async () => {
   m.review.mockReturnValue(new Promise(() => {}))
   const h = handlers(); mount(h)
-  fireEvent.click(screen.getByRole('button', { name: /직접 추가|Add your own/ }))
+  fireEvent.click(screen.getByRole('button', { name: /직접 운동 추가|Add your own/ }))
   fireEvent.click(pickItems(/Dead bug/)[0])
-  fireEvent.click(screen.getByRole('button', { name: /직접 추가|Add your own/ }))
+  fireEvent.click(screen.getByRole('button', { name: /직접 운동 추가|Add your own/ }))
   expect(pickItems(/Dead bug/)).toHaveLength(0) // 이미 담김
   expect(pickItems(/Plank/)).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: /닫기|Close/ }))
@@ -83,7 +83,7 @@ it('does not auto-start when AI has nothing but the user already added an exerci
   let resolve!: (v: unknown) => void
   m.review.mockReturnValue(new Promise((r) => { resolve = r }))
   const h = handlers(); mount(h, [])
-  fireEvent.click(screen.getByRole('button', { name: /직접 추가|Add your own/ }))
+  fireEvent.click(screen.getByRole('button', { name: /직접 운동 추가|Add your own/ }))
   fireEvent.click(pickItems(/Plank/)[0])
   resolve({ kind: 'no_change' })
   await new Promise((r) => setTimeout(r, 20))

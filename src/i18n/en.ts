@@ -1,10 +1,17 @@
 import type { MsgKey } from './ko'
+import { en as rdShared } from './rd/shared'
+import { en as rdHome } from './rd/home'
+import { en as rdWorkout } from './rd/workout'
+import { en as rdRecords } from './rd/records'
+import { en as rdRoutines } from './rd/routines'
+import { en as rdMe } from './rd/me'
 
 // 영어 사전. ko의 모든 키를 타입으로 강제 — 누락은 컴파일 에러.
 // 값이 { one, other }면 tn()이 개수로 고른다.
 type Entry = string | { one: string; other: string }
 
 export const en: Record<MsgKey, Entry> = {
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe,
   'common.confirm': 'OK',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -106,7 +113,7 @@ export const en: Record<MsgKey, Entry> = {
   'workout.lastRef': 'Last: {detail}',
   'workout.firstTry': 'First time',
   'workout.disableRec.title': 'Turn off weight suggestions?',
-  'workout.disableRec.desc': "You haven't used suggestions much lately. Turning this off means we won't ask again when you start — you can re-enable it in Settings anytime.",
+  'workout.disableRec.desc': "You haven't used suggestions much lately. Turning this off means we won't ask again when you start — you can re-enable it in the Me tab anytime.",
   'workout.disableRec.yes': 'Yes, turn it off',
   'workout.disableRec.no': 'No, keep suggesting',
   'set.skipped': 'Skipped',
@@ -504,7 +511,7 @@ export const en: Record<MsgKey, Entry> = {
   'backup.age.daysAgo': { one: '{n} day ago', other: '{n} days ago' },
   'backup.exportFailTitle': "Couldn't export",
   'backup.exportFailMsg': 'Use "Copy" instead.',
-  'backup.nudgeExportFailMsg': 'Use "Copy" under Settings > Export Data instead.',
+  'backup.nudgeExportFailMsg': 'Use "Copy" under Me > Export Data instead.',
   'backup.copyOkTitle': 'Copied your records',
   'backup.copyOkMsg': 'Paste it into "Import from paste" on your new phone to bring everything over.',
   'backup.copyFailTitle': "Couldn't copy",
@@ -531,7 +538,7 @@ export const en: Record<MsgKey, Entry> = {
   'backup.staleTitle': "It's been 7 days since your last backup",
   'backup.staleHint': 'Back up your records in case you switch phones or something goes wrong.',
   'backup.exportNowCta': 'Export now',
-  'backup.firstSnapshotMsg': 'From now on, your records back up to your phone automatically every time you finish a workout. Check it under Settings › Data.',
+  'backup.firstSnapshotMsg': 'From now on, your records back up to your phone automatically every time you finish a workout. Check it under Me › Data.',
   'backup.error.badFormat': 'Invalid backup format',
   'backup.error.noVersion': 'The backup is missing version info. It may be corrupted or not a backup file',
   'backup.error.tooNew': 'This backup was made by a newer version of the app. Please update the app and try again',
@@ -552,12 +559,12 @@ export const en: Record<MsgKey, Entry> = {
   'guide.flow3.title': 'Finish · Auto-saved',
   'guide.flow3.sub': 'Your log fills in the calendar on its own',
   'guide.step2.title': 'Your data stays\non this phone',
-  'guide.step2.sub': 'No server, no account. When you switch phones,\nexport it from Settings and bring it with you.',
+  'guide.step2.sub': 'No server, no account. When you switch phones,\nexport it from the Me tab and bring it with you.',
   'guide.step2.chip1': 'No account',
   'guide.step2.chip2': 'No ads',
   'guide.step2.chip3': 'Completely free',
   'guide.step3.title': 'Just two things first',
-  'guide.step3.sub': 'You can change these anytime in Settings.',
+  'guide.step3.sub': 'You can change these anytime in the Me tab.',
   'guide.dotAria': 'Step {n}',
   'guide.start': 'Get Started',
   'guide.next': 'Next',
@@ -829,7 +836,7 @@ export const en: Record<MsgKey, Entry> = {
   'aiConsent.whereK': "Goes to",
   'aiConsent.whereV': "OpenAI (ChatGPT), straight from your account. It never passes through our servers",
   'aiConsent.anytimeK': "Anytime",
-  'aiConsent.anytimeV': "Turn it off in Settings › AI features. Off means the app works just like now",
+  'aiConsent.anytimeV': "Turn it off in Me › AI features. Off means the app works just like now",
   'aiConsent.enable': "Turn on AI",
   'aiConsent.connecting': "Connecting ChatGPT…",
   'aiConsent.later': "Not now",

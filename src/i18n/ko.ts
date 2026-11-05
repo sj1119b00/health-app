@@ -1,6 +1,13 @@
+import { ko as rdShared } from './rd/shared'
+import { ko as rdHome } from './rd/home'
+import { ko as rdWorkout } from './rd/workout'
+import { ko as rdRecords } from './rd/records'
+import { ko as rdRoutines } from './rd/routines'
+import { ko as rdMe } from './rd/me'
 // 한국어 마스터 사전 — 키의 원천. 값은 반드시 string(복수형 분기는 en에서만).
 // 키 규칙: '<화면|도메인>.<의미>' 플랫 키. 보간은 {x}, 개수는 {n}.
 export const ko = {
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe,
   'common.confirm': '확인',
   'common.cancel': '취소',
   'common.close': '닫기',
@@ -102,7 +109,7 @@ export const ko = {
   'workout.lastRef': '지난번 {detail}',
   'workout.firstTry': '첫 도전',
   'workout.disableRec.title': '무게 추천을 끌까요?',
-  'workout.disableRec.desc': '최근에 추천을 거의 안 쓰셨어요. 끄면 시작할 때 더 이상 안 물어봐요. 나중에 설정에서 다시 켤 수 있어요.',
+  'workout.disableRec.desc': '최근에 추천을 거의 안 쓰셨어요. 끄면 시작할 때 더 이상 안 물어봐요. 나중에 나 탭에서 다시 켤 수 있어요.',
   'workout.disableRec.yes': '네, 꺼주세요',
   'workout.disableRec.no': '아니요, 계속 받을게요',
   'set.skipped': '건너뜀',
@@ -500,7 +507,7 @@ export const ko = {
   'backup.age.daysAgo': '{n}일 전',
   'backup.exportFailTitle': '내보내기를 못 했어요',
   'backup.exportFailMsg': '"복사하기"로 옮겨 주세요.',
-  'backup.nudgeExportFailMsg': '설정 > 데이터 내보내기의 "복사하기"로 옮겨 주세요.',
+  'backup.nudgeExportFailMsg': '나 > 데이터 내보내기의 "복사하기"로 옮겨 주세요.',
   'backup.copyOkTitle': '기록을 복사했어요',
   'backup.copyOkMsg': '새 폰 앱의 "붙여넣기"에 넣으면 그대로 옮겨져요.',
   'backup.copyFailTitle': '복사를 못 했어요',
@@ -527,7 +534,7 @@ export const ko = {
   'backup.staleTitle': '백업한 지 7일이 지났어요',
   'backup.staleHint': '폰이 바뀌거나 문제가 생겨도 기록을 지키려면 백업해 두세요.',
   'backup.exportNowCta': '지금 내보내기',
-  'backup.firstSnapshotMsg': '이제 운동을 끝낼 때마다 기록이 폰에 자동 백업돼요. 설정 › 데이터에서 확인할 수 있어요.',
+  'backup.firstSnapshotMsg': '이제 운동을 끝낼 때마다 기록이 폰에 자동 백업돼요. 나 › 데이터에서 확인할 수 있어요.',
   'backup.error.badFormat': '백업 형식이 올바르지 않습니다',
   'backup.error.noVersion': '백업 버전 정보가 없어요. 손상되었거나 백업 파일이 아닐 수 있어요',
   'backup.error.tooNew': '더 최신 버전 앱에서 만든 백업이에요. 앱을 업데이트한 뒤 불러와 주세요',
@@ -548,12 +555,12 @@ export const ko = {
   'guide.flow3.title': '종료 · 자동 저장',
   'guide.flow3.sub': '기록은 알아서 달력에 쌓여요',
   'guide.step2.title': '기록은 이 폰에만\n저장돼요',
-  'guide.step2.sub': '서버도 계정도 없어요. 폰을 바꿀 땐\n설정에서 내보내 그대로 옮길 수 있어요.',
+  'guide.step2.sub': '서버도 계정도 없어요. 폰을 바꿀 땐\n나 탭에서 내보내 그대로 옮길 수 있어요.',
   'guide.step2.chip1': '계정 없음',
   'guide.step2.chip2': '광고 없음',
   'guide.step2.chip3': '완전 무료',
   'guide.step3.title': '시작 전, 두 가지만',
-  'guide.step3.sub': '나중에 설정에서 언제든 바꿀 수 있어요.',
+  'guide.step3.sub': '나중에 나 탭에서 언제든 바꿀 수 있어요.',
   'guide.dotAria': '{n}단계',
   'guide.start': '시작하기',
   'guide.next': '다음',
@@ -825,7 +832,7 @@ export const ko = {
   'aiConsent.whereK': "받는 곳",
   'aiConsent.whereV': "OpenAI(ChatGPT). 내 계정으로 바로 보내고, 우리 서버는 거치지 않아요",
   'aiConsent.anytimeK': "언제든",
-  'aiConsent.anytimeV': "설정 › AI 기능에서 끌 수 있어요. 끄면 지금처럼 기본 기능만 써요",
+  'aiConsent.anytimeV': "나 › AI 기능에서 끌 수 있어요. 끄면 지금처럼 기본 기능만 써요",
   'aiConsent.enable': "AI 켜기",
   'aiConsent.connecting': "ChatGPT 연결 중…",
   'aiConsent.later': "지금은 안 할게요",

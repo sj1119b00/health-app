@@ -1,11 +1,7 @@
 import type { BodyField, Settings } from '../types'
 import { DumbbellIcon, ScaleIcon } from './icons'
 import { t } from '../i18n'
-
-function fieldLabels(): Record<BodyField, string> {
-  return { weight: t('body.weight'), muscle: t('body.muscle'), fat: t('body.fat') }
-}
-const ALL_FIELDS: BodyField[] = ['weight', 'muscle', 'fat']
+import { ALL_FIELDS, fieldLabels, toggledBodyFields } from '../lib/bodyFields'
 
 interface Props {
   settings: Pick<Settings, 'suggestWeight' | 'bodyLogEnabled' | 'bodyLogFields'>
@@ -21,9 +17,8 @@ export default function RecommendBodyLogToggles({ settings, onPatch }: Props) {
   const FIELD_LABELS = fieldLabels()
 
   const toggleField = (f: BodyField) => {
-    const next = fields.includes(f) ? fields.filter((x) => x !== f) : [...fields, f]
-    if (next.length === 0) return // 최소 1개 유지(0개면 다음 운동에 전부 다시 묻는 모순 방지)
-    onPatch({ bodyLogFields: next })
+    const next = toggledBodyFields(fields, f)
+    if (next) onPatch({ bodyLogFields: next })
   }
 
   return (

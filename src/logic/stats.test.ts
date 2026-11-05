@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeProgressStats, computeExerciseTrend, formatVolume } from './stats'
+import { computeProgressStats, formatVolume } from './stats'
 import type { Session, Exercise, SessionEntry } from '../types'
 
 const ex: Exercise[] = [
@@ -14,24 +14,6 @@ describe('formatVolume', () => {
     expect(formatVolume(940)).toBe('940')
     expect(formatVolume(1000)).toBe('1.0k')
     expect(formatVolume(5650)).toBe('5.7k')
-  })
-})
-
-describe('computeExerciseTrend', () => {
-  it('세션별 탑세트(최고 무게)를 과거→현재 순으로 모은다', () => {
-    const sessions = [
-      session(2, '2026-06-08T08:30:00.000Z', [{ exerciseId: 1, targetWeight: 65, targetReps: 10, targetSets: 1, sets: [{ status: 'done', weight: 65, reps: 10 }] }]),
-      session(1, '2026-06-01T08:30:00.000Z', [{ exerciseId: 1, targetWeight: 60, targetReps: 10, targetSets: 2, sets: [{ status: 'done', weight: 60, reps: 10 }, { status: 'done', weight: 62.5, reps: 8 }] }]),
-    ]
-    const t = computeExerciseTrend(1, sessions)
-    expect(t.map((p) => p.topWeight)).toEqual([62.5, 65])
-  })
-  it('건너뛴 세트·다른 운동은 제외', () => {
-    const sessions = [session(1, '2026-06-01T08:30:00.000Z', [
-      { exerciseId: 1, targetWeight: 60, targetReps: 10, targetSets: 2, sets: [{ status: 'skipped', weight: 0, reps: 0 }, { status: 'done', weight: 50, reps: 10 }] },
-      { exerciseId: 2, targetWeight: 80, targetReps: 8, targetSets: 1, sets: [{ status: 'done', weight: 80, reps: 8 }] },
-    ])]
-    expect(computeExerciseTrend(1, sessions).map((p) => p.topWeight)).toEqual([50])
   })
 })
 

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { chooseLang, type Lang } from '../i18n'
+import '../styles/rd-me.css'
 
 // 첫 실행(언어 미선택 && 가이드 미열람)에만 뜨는 언어 선택. 언어를 고르기 전이므로
 // t()를 쓰지 않고 두 언어를 각자의 언어로 병기한다. 탭 한 번 = 저장 + 가이드로.
@@ -20,28 +21,23 @@ export default function LanguageSelect() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100dvh - 96px)', justifyContent: 'center' }}>
-      <img src="/icon-192.png" alt="GritSet" width={56} height={56} style={{ borderRadius: 16, display: 'block', margin: '0 auto 18px' }} />
-      <div className="num-font" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.1em', color: 'var(--accent)', textAlign: 'center', marginBottom: 26 }}>GRITSET</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {OPTIONS.map((o) => (
+    <div className="lang-pick">
+      <img className="lang-logo m-pop" src="/icon-192.png" alt="GritSet" width={56} height={56} />
+      <div className="lang-brand nw m-rise" style={{ '--d': '60ms' } as CSSProperties}>GRITSET</div>
+      {OPTIONS.map((o, i) => (
+        // 떠오름(m-rise)과 누름 반응이 같은 transform을 다투지 않게 감싼다
+        <div key={o.lang} className="m-rise" style={{ '--d': `${120 + i * 60}ms` } as CSSProperties}>
           <button
-            key={o.lang}
             type="button"
             aria-pressed={focus === o.lang}
             onClick={() => pick(o.lang)}
-            className="block"
-            style={{
-              textAlign: 'left', padding: '16px 18px', borderRadius: 14, minHeight: 0,
-              background: focus === o.lang ? 'var(--accent-tint)' : '#fff',
-              border: `1.5px solid ${focus === o.lang ? 'var(--accent)' : 'var(--border)'}`,
-            }}
+            className={`lang-opt m-press${focus === o.lang ? ' on' : ''}`}
           >
-            <span style={{ display: 'block', fontSize: 17, fontWeight: 800, color: 'var(--ink)' }}>{o.title}</span>
-            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 500, color: 'var(--muted)', marginTop: 2 }}>{o.sub}</span>
+            <span className="t nw">{o.title}</span>
+            <span className="s">{o.sub}</span>
           </button>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   )
 }

@@ -5,9 +5,13 @@ import { loadCoach, saveCoach } from './storage'
 import { enableAI, disableAI, shouldOfferAI, wasAIAsked, ensureModel } from './aiSwitch'
 import { recordAIError } from './lastError'
 import AIFirstOffer from './AIFirstOffer'
-import AISettingsGroup from './AISettingsGroup'
+import AISettingsGroupRaw from './AISettingsGroup'
+import { MemoryRouter } from 'react-router-dom'
 import { loadLayout, saveLayout } from '../home/layoutStore'
 import { DEFAULT_BLUEPRINT } from '../home/blueprint'
+
+// 나 탭 AI 묶음은 연결 알림의 "열기"로 이동하므로 라우터 안에서 그린다
+const AISettingsGroup = (props: { provider: Provider }) => <MemoryRouter><AISettingsGroupRaw {...props} /></MemoryRouter>
 
 const m = vi.hoisted(() => ({ confirm: vi.fn(), alert: vi.fn() }))
 vi.mock('../lib/dialog', () => ({ appConfirm: m.confirm, appAlert: m.alert }))
@@ -93,13 +97,13 @@ describe('AISettingsGroup', () => {
   it('switch on goes through the consent sheet; switch off is immediate', async () => {
     const p = fake()
     render(<AISettingsGroup provider={p} />)
-    const sw = await screen.findByRole('button', { name: /AI 기능|AI features/ })
-    expect(sw).toHaveAttribute('aria-pressed', 'false')
+    const sw = await screen.findByRole('switch', { name: /AI 기능|AI features/ })
+    expect(sw).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(sw)
-    fireEvent.click(await screen.findByRole('button', { name: /AI 켜기|Turn on AI/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /AI 기능|AI features/ })).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(await screen.findByRole('button', { name: /동의하고 로그인|Agree and sign in/ }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: /AI 기능|AI features/ })).toHaveAttribute('aria-checked', 'true'))
     expect(await screen.findByText(/me@x.com/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /AI 기능|AI features/ }))
+    fireEvent.click(screen.getByRole('switch', { name: /AI 기능|AI features/ }))
     expect(loadCoach().consent).toBe(false)
   })
   it('reset puts the default three cards back after confirming', async () => {

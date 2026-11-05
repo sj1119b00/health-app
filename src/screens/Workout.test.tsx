@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
-import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession, getSettings, saveSettings } from '../repo'
+import { ensureSettings, ensureDefaultExercises, listExercises, saveRoutine, addSession, getSettings, saveSettings, listAllSessions } from '../repo'
+import { gritToday } from '../logic/grit'
 import Workout from './Workout'
 import AppDialog from '../components/AppDialog'
 import { clearDialogs } from '../lib/dialog'
@@ -27,7 +28,7 @@ function renderWorkout() {
 }
 
 const inPicker = (name: string) => screen.queryByText(name, { selector: '.picker-name' })
-const asCard = (name: string) => screen.queryByText(name, { selector: '.title-lg' })
+const asCard = (name: string) => screen.queryByText(name, { selector: 'h2.rdw-exname' })
 
 /** 빈 화면 '루틴 없이 시작' 카드 또는 진행중 '＋ 운동 추가'로 검색 픽커를 연다 */
 async function openAddPicker() {
@@ -108,7 +109,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await swapByName('데드리프트')
     unmount(); cleanup()
     renderWorkout()
-    expect(await screen.findByText('데드리프트', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(await screen.findByText('데드리프트', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
     await swapByName('백스쿼트')
     expect(asCard('백스쿼트')).toBeInTheDocument()
   })
@@ -156,7 +157,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
 
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
 
     const squat = (await listExercises()).find((e) => e.name === '백스쿼트')!
@@ -191,7 +192,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await swapByName('데드리프트') // 다시 웨이트
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(80)
   })
@@ -203,7 +204,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await swapByName('데드리프트')
     unmount(); cleanup()
     renderWorkout()
-    expect(await screen.findByText('데드리프트', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(await screen.findByText('데드리프트', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
     expect(screen.getAllByLabelText('완료 취소')).toHaveLength(1) // 완료 상태 유지
     await swapByName('백스쿼트')
     expect(asCard('백스쿼트')).toBeInTheDocument()
@@ -218,7 +219,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
-    expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
     expect(screen.queryByText('내 루틴으로 시작')).not.toBeInTheDocument() // 시작 후 목록은 사라짐
     expect(screen.queryByText('📋 루틴 가져오기')).not.toBeInTheDocument() // 루틴으로 운동 중이면 가져오기 숨김
   })
@@ -227,7 +228,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
 
     await waitFor(async () => {
@@ -239,10 +240,15 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(routine.exercises).toHaveLength(1)
     const session = (await db.sessions.toArray())[0]
     expect(session.routineId).toBe(routine.id)
-    // 저장 후 바로 홈으로 가지 않고 그릿 상승 연출 → (탭) → 완료 화면을 보여준다
-    fireEvent.click(await screen.findByRole('dialog', { name: /그릿.*상승/ }))
-    expect(await screen.findByText('잘했어요!')).toBeInTheDocument()
-  })
+    // 저장 후 바로 홈으로 가지 않고 완료 화면(그릿 상승 연출 겸)을 보여준다:
+    // "+N GRIT" 칩 + 저장 전 점수에서 실제 지금 그릿 점수까지 카운트업
+    const fin = await screen.findByRole('dialog', { name: /운동 완료/ })
+    const gain = Number(/^\+(\d+) GRIT$/.exec(within(fin).getByText(/^\+\d+ GRIT$/).textContent!)![1])
+    expect(gain).toBeGreaterThan(0)
+    const score = gritToday(await listAllSessions(), new Date())
+    await waitFor(() => expect(within(fin).getByText(score.toLocaleString())).toBeInTheDocument(), { timeout: 8000 })
+    expect(within(fin).getByText('홈으로')).toBeInTheDocument()
+  }, 15000) // 카운트업(0.7초 대기 + 1.2초)까지 기다리므로 넉넉히
 
   it('오늘 이미 적립됐고 더 안 오르면 연출 없이 바로 완료 화면(그릿 블록도 숨김)', async () => {
     // 하루 1회 적립: 오늘 이미 운동한 날의 두 번째 운동은 gain 0 → 오버레이 생략
@@ -250,10 +256,10 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
     expect(await screen.findByText('잘했어요!')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: /그릿.*상승/ })).toBeNull()
+    expect(screen.getByRole('dialog', { name: /운동 완료/ })).toBeInTheDocument()
     expect(screen.queryByText(/GRIT/)).toBeNull()
   })
 
@@ -265,7 +271,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
 
     await waitFor(async () => {
@@ -284,9 +290,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
 
     await waitFor(async () => {
@@ -302,18 +308,18 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByText('+ "마이 케이블 플라이" 직접 추가'))
     expect((screen.getByLabelText('운동 이름') as HTMLInputElement).value).toBe('마이 케이블 플라이')
     fireEvent.click(screen.getByText('추가하고 담기'))
-    expect(await screen.findByText('마이 케이블 플라이', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(await screen.findByText('마이 케이블 플라이', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
   })
 
   it('세트를 기록하고 나가기를 눌러도 진행상태가 남고, 다시 들어오면 이어진다', async () => {
     const { unmount } = renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByLabelText('뒤로')) // 좌상단 ‹로 나가도 진행상태 유지
+    fireEvent.click(screen.getByLabelText('나가기, 운동은 이어서 저장돼요')) // 좌상단 ‹로 나가도 진행상태 유지
     expect(localStorage.getItem('health:freeWorkout')).not.toBeNull()
     unmount(); cleanup()
     renderWorkout()
-    expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
+    expect(await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
   })
 
   it('세트별 목표 루틴을 시작하면 각 세트가 설정값으로 미리 채워진다', async () => {
@@ -328,7 +334,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('세트별 루틴', { selector: '.rr-name' }))
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     // 아코디언: 활성 세트 박스가 1세트(40·15) → 완료하면 2세트(60·10) → 3세트(70·8)로 채워진다.
     const w = () => (screen.getByLabelText('무게') as HTMLInputElement).value
     const r = () => (screen.getByLabelText('횟수') as HTMLInputElement).value
@@ -345,7 +351,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     // 첫 세트 입력란에 60kg·12회를 적되 ✓는 누르지 않는다
     fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '60' } })
     fireEvent.change(screen.getAllByLabelText('횟수')[0], { target: { value: '12' } })
-    fireEvent.click(screen.getByText('＋ 세트 추가'))
+    fireEvent.click(screen.getByText('세트 추가'))
     const weights = (screen.getAllByLabelText('무게') as HTMLInputElement[]).map((x) => x.value)
     const reps = (screen.getAllByLabelText('횟수') as HTMLInputElement[]).map((x) => x.value)
     // 새로 추가된(마지막) 세트가 방금 적은 60·12로 채워진다 (20/10이 아님)
@@ -362,11 +368,11 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     // 첫 세트에 70kg·5회를 적되 ✓는 누르지 않는다
     fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '70' } })
     fireEvent.change(screen.getAllByLabelText('횟수')[0], { target: { value: '5' } })
-    fireEvent.click(screen.getByText('＋ 세트 추가'))
+    fireEvent.click(screen.getByText('세트 추가'))
     const weights = (screen.getAllByLabelText('무게') as HTMLInputElement[]).map((x) => x.value)
     const reps = (screen.getAllByLabelText('횟수') as HTMLInputElement[]).map((x) => x.value)
     // 새 세트는 방금 수정한 70/5로 채워진다
@@ -378,7 +384,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     expect(screen.getByText('이번 세트')).toBeInTheDocument()
-    expect(screen.getByText('눌러서 완료 ✓')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '이 세트 완료' })).toHaveTextContent('완료')
   })
 
   it('완료한 세트를 ⋯ 수정하기로 그 자리에서 무게를 고칠 수 있다', async () => {
@@ -394,7 +400,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     // 나머지 두 세트 완료 후 종료
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(90)
   })
@@ -403,7 +409,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise() // 기본 3세트
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 1세트만 완료
-    fireEvent.click(screen.getByText('운동 종료')) // 미완료 2개 → 확인 시트
+    fireEvent.click(screen.getByText('끝내기')) // 미완료 2개 → 확인 시트
     fireEvent.click(await screen.findByText('저장하고 종료'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     const session = (await db.sessions.toArray())[0]
@@ -416,11 +422,11 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     await addExercise()
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     fireEvent.click(await screen.findByText('취소')) // 확인 시트에서 취소
     // 취소 → 저장 안 되고 화면 유지
     expect(await db.sessions.count()).toBe(0)
-    expect(screen.getByText('운동 종료')).toBeInTheDocument()
+    expect(screen.getByText('끝내기')).toBeInTheDocument()
   })
 
   it('드롭세트로 만들어 기록하면 drops가 저장된다(#12)', async () => {
@@ -435,7 +441,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.change(screen.getByLabelText('드롭 2 무게'), { target: { value: '80' } })
     fireEvent.change(screen.getByLabelText('드롭 2 횟수'), { target: { value: '2' } })
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 드롭세트 완료
-    fireEvent.click(screen.getByText('운동 종료')) // 나머지 미완료 → 확인 시트
+    fireEvent.click(screen.getByText('끝내기')) // 나머지 미완료 → 확인 시트
     fireEvent.click(await screen.findByText('저장하고 종료'))
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     const first = (await db.sessions.toArray())[0].entries[0].sets[0]
@@ -449,7 +455,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
     fireEvent.click(screen.getByLabelText('전체 메모 메뉴')) // 전체 메모는 헤더 ⋯ 메뉴 안에 있다
     fireEvent.change(await screen.findByLabelText('전체 메모'), { target: { value: '어깨 살짝 뻐근' } })
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].note).toBe('어깨 살짝 뻐근')
@@ -461,7 +467,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.click(screen.getByText('＋ 메모'))
     fireEvent.change(await screen.findByLabelText('운동 메모'), { target: { value: '폼 안정적' } })
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     fireEvent.click(await screen.findByText('저장하고 종료')) // 미완료 세트 확인 시트
     await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
     expect((await db.sessions.toArray())[0].entries[0].note).toBe('폼 안정적')
@@ -507,14 +513,20 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(screen.queryByText('오늘 체성분 기록')).not.toBeInTheDocument()
   })
 
-  it('세트를 완료하면 휴식 타이머가 상단(sticky)에 뜬다', async () => {
+  it('세트를 완료할 때마다 휴식이 시작되고, 휴식 바는 스크롤 밖 고정 화면에 떠 있다', async () => {
     renderWorkout()
-    await addExercise()
+    await addExercise() // 벤치프레스 3세트
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
-    const card = screen.getByText('휴식 중')
-    // 고정 pane 안의 상단 영역이라 가운데 스크롤과 무관하게 항상 보인다
+    const card = screen.getByRole('timer', { name: '세트 사이 휴식' })
+    // 고정 pane 안(가운데 스크롤 밖)이라 스크롤과 무관하게 항상 보인다
     expect(card.closest('div[style*="fixed"]')).not.toBeNull()
     expect(card.closest('div[style*="overflow-y: auto"]')).toBeNull()
+    expect(card).toHaveTextContent('방금 벤치프레스 20kg × 10회')
+    // 건너뛰고 다음 세트를 끝내면(같은 운동 안에서도) 휴식이 다시 시작된다 — 운동 단위가 아니라 세트마다
+    fireEvent.click(screen.getByText('건너뛰기'))
+    expect(screen.queryByRole('timer')).toBeNull()
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    expect(screen.getByRole('timer', { name: '세트 사이 휴식' })).toBeInTheDocument()
   })
 
   it('무게 추천 OFF면 루틴 시작 시 제안 모달이 안 뜬다', async () => {
@@ -540,8 +552,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
     // 제안 모달 없이 바로 운동 화면
-    expect(await screen.findByText('벤치프레스', { selector: '.title-lg' })).toBeInTheDocument()
-    expect(screen.queryByText('오늘은 무게를 조정해볼까요?')).not.toBeInTheDocument()
+    expect(await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
+    expect(screen.queryByText('가슴 루틴 시작 전에')).not.toBeInTheDocument()
   })
 
   it('자동저장: 입력값은 나갔다 와도(재마운트) 유지된다', async () => {
@@ -551,7 +563,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     fireEvent.change(screen.getAllByLabelText('횟수')[0], { target: { value: '7' } })
     unmount(); cleanup()
     renderWorkout()
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     const weights = (screen.getAllByLabelText('무게') as HTMLInputElement[]).map((x) => x.value)
     const reps = (screen.getAllByLabelText('횟수') as HTMLInputElement[]).map((x) => x.value)
     expect(weights[0]).toBe('55')
@@ -610,18 +622,19 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     }
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
-    await screen.findByText('오늘은 무게를 조정해볼까요?')
+    await screen.findByText('가슴 루틴 시작 전에') // 시작 전 점검 시트(루틴 이름이 제목)
   }
 
-  it('추천 모달은 기본 전부 해제 — 체크 없이는 적용 버튼이 비활성', async () => {
+  it('추천 모달은 기본 전부 해제 — 체크 없이는 적용 버튼 대신 그냥 운동 시작', async () => {
     await startCeilingRoutine()
-    expect(screen.getByText('선택 적용하고 시작')).toBeDisabled()
+    expect(screen.getByLabelText('벤치프레스 적용')).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByText(/개 적용하고 시작/)).not.toBeInTheDocument()
   })
 
   it('체크 안 하고 추천 없이 시작하면 원래 무게(60)로 시작한다', async () => {
     await startCeilingRoutine()
     fireEvent.click(screen.getByText('추천 없이 시작'))
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe('60')
   })
 
@@ -632,8 +645,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     // 무게 옆에 엔진이 정한 목표 횟수도 함께 보인다(증량 후 리셋 = 범위 하한 8)
     expect((screen.getByLabelText('벤치프레스 목표 횟수') as HTMLInputElement).value).toBe('8')
     fireEvent.click(screen.getByLabelText('벤치프레스 적용')) // 체크
-    fireEvent.click(screen.getByText('선택 적용하고 시작'))
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    fireEvent.click(screen.getByText('고른 1개 적용하고 시작'))
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     expect((screen.getByLabelText('무게') as HTMLInputElement).value).toBe(suggested)
     // 목표 횟수도 함께 적용돼 입력칸에 미리 채워진다
     expect((screen.getByLabelText('횟수') as HTMLInputElement).value).toBe('8')
@@ -645,8 +658,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(reps.value).toBe('8') // 엔진이 정한 목표가 미리 채워져 있다
     fireEvent.change(reps, { target: { value: '11' } })
     fireEvent.click(screen.getByLabelText('벤치프레스 적용')) // 체크
-    fireEvent.click(screen.getByText('선택 적용하고 시작'))
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    fireEvent.click(screen.getByText('고른 1개 적용하고 시작'))
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     expect((screen.getByLabelText('횟수') as HTMLInputElement).value).toBe('11')
   })
 
@@ -654,8 +667,8 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     await startCeilingRoutine()
     fireEvent.change(screen.getByLabelText('벤치프레스 목표 횟수'), { target: { value: '' } })
     fireEvent.click(screen.getByLabelText('벤치프레스 적용'))
-    fireEvent.click(screen.getByText('선택 적용하고 시작'))
-    await screen.findByText('벤치프레스', { selector: '.title-lg' })
+    fireEvent.click(screen.getByText('고른 1개 적용하고 시작'))
+    await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     expect((screen.getByLabelText('횟수') as HTMLInputElement).value).toBe('10') // 루틴 저장값
   })
 
@@ -692,7 +705,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     const s0 = await getSettings(); await saveSettings({ ...s0, recDeclineStreak: 2 })
     await startCeilingRoutine()
     fireEvent.click(screen.getByLabelText('벤치프레스 적용'))
-    fireEvent.click(screen.getByText('선택 적용하고 시작'))
+    fireEvent.click(screen.getByText('고른 1개 적용하고 시작'))
     await waitFor(async () => expect((await getSettings()).recDeclineStreak).toBe(0))
     expect(screen.queryByText(/무게 추천을 끌까요/)).not.toBeInTheDocument()
   })

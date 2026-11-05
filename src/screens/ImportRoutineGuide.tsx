@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { t, getLang } from '../i18n'
+import { PageTop } from '../routineChange/rdoParts'
+import '../styles/rd-routines.css'
 
 // "다른 앱 루틴 가져오기" 사용 설명서. 사진 → AI 프롬프트 → 붙여넣기 흐름을
 // 단계별 그림으로 안내한다. 앱 조작 단계는 실제 스크린샷, 외부(사진·챗봇) 단계는 일러스트.
@@ -27,7 +29,7 @@ const dot = (c: string): CSSProperties => ({ width: 6, height: 6, borderRadius: 
 /** 단계 카드: 번호 배지 + 제목 + 설명 + 그림 */
 function Step({ n, title, desc, children }: { n: number; title: string; desc: ReactNode; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+    <div className="m-rise" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22, ['--d' as string]: `${n * 60}ms` }}>
       <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
         <span aria-hidden style={{
           width: 28, height: 28, borderRadius: 99, flex: '0 0 auto', background: 'var(--accent)', color: '#fff',
@@ -101,7 +103,7 @@ function CopyAnswerMock() {
           {'  { "name": "가슴", "exercises": ['}<br />
           {'    { "name": "벤치프레스", … }'}<br />
           {'  ] } ] }'}
-          <span style={{ position: 'absolute', right: 8, top: 8, background: 'var(--accent)', color: '#fff', borderRadius: 8, padding: '4px 9px', fontSize: 10, fontWeight: 800, fontFamily: 'Noto Sans KR' }}>{t('import.guide.mock.copyBadge')}</span>
+          <span style={{ position: 'absolute', right: 8, top: 8, background: 'var(--accent)', color: '#fff', borderRadius: 8, padding: '4px 9px', fontSize: 10, fontWeight: 800 }}>{t('import.guide.mock.copyBadge')}</span>
         </div>
       </div>
     </div>
@@ -120,11 +122,8 @@ export default function ImportRoutineGuide() {
   const navigate = useNavigate()
   return (
     <div>
-      <div className="topbar" style={{ marginBottom: 4 }}>
-        <button className="backbtn" aria-label={t('common.back')} onClick={() => navigate('/import')}>‹</button>
-        <h1 className="title-lg">{t('import.guide.pageTitle')}</h1>
-      </div>
-      <p className="small-muted" style={{ margin: '0 0 20px', lineHeight: 1.7 }}>
+      <PageTop title={t('import.guide.pageTitle')} backLabel={t('common.back')} onBack={() => navigate('/import')} />
+      <p className="m-rise" style={{ margin: '0 0 20px', fontSize: 14, color: 'var(--slate-600)', lineHeight: 1.7 }}>
         {t('import.guide.intro.pre')}<b>{t('import.guide.intro.bold')}</b>{t('import.guide.intro.post')}
       </p>
 
@@ -153,7 +152,7 @@ export default function ImportRoutineGuide() {
         <Shot src={guideImg('import-paste')} alt={t('import.guide.step5.shotAlt')} />
       </Step>
 
-      <div style={{ background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', borderRadius: 14, padding: 14, marginTop: 4 }}>
+      <div style={{ background: 'var(--accent-tint)', border: '1px solid var(--accent-tint-border)', borderRadius: 16, padding: 14, marginTop: 4 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-press)', marginBottom: 6 }}>{t('import.guide.troubleTitle')}</div>
         <ul className="small-muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
           <li>{t('import.guide.trouble1.pre')}<b>{t('import.guide.trouble1.bold')}</b>{t('import.guide.trouble1.post')}</li>
@@ -162,7 +161,7 @@ export default function ImportRoutineGuide() {
       </div>
 
       <div className="spacer" />
-      <button className="primary block" onClick={() => navigate('/import')}>{t('import.guide.backCta')}</button>
+      <button className="rdo-btn blue lg nw m-press" style={{ width: '100%' }} onClick={() => navigate('/import')}>{t('import.guide.backCta')}</button>
     </div>
   )
 }

@@ -36,31 +36,28 @@ afterEach(cleanup)
 
 it('renders AI layout cards without AI prose on the card face', () => {
   saveLayout(LAYOUT); mount()
-  expect(screen.getAllByRole('button', { name: /hw.menu.aria|카드 메뉴|Card menu/ })).toHaveLength(4)
+  expect(document.querySelectorAll('.hw-grid > [data-key]')).toHaveLength(4)
+  expect(screen.getAllByRole('button', { name: /자세히 보기|Open/ })).toHaveLength(4)
   expect(screen.queryByText(ANALYSIS)).not.toBeInTheDocument()
   expect(m.compose).not.toHaveBeenCalled() // 7일이 안 지났다
 })
 
-it('hide moves a card to the hidden row and restore brings it back to its place', async () => {
-  saveLayout(LAYOUT); mount()
+it('a hidden card leaves the grid and restoring it from the hidden row brings it back to its place', async () => {
+  saveLayout({ ...LAYOUT, hidden: ['partSets:'] }); mount()
   const card = () => document.querySelector('[data-key="partSets:"]')
-  fireEvent.click(within(card() as HTMLElement).getByRole('button', { name: /카드 메뉴|Card menu/ }))
-  fireEvent.click(screen.getByRole('button', { name: /숨기기|Hide/ }))
-  await waitFor(() => expect(card()).toBeNull())
-  expect(loadLayout()?.hidden).toEqual(['partSets:'])
+  expect(card()).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /숨긴 카드|Hidden cards/ }))
   fireEvent.click(screen.getByRole('button', { name: /다시 보이기|Show again/ }))
   await waitFor(() => expect(card()).not.toBeNull())
-  const keys = [...document.querySelectorAll('[data-key]')].map((e) => e.getAttribute('data-key'))
+  expect(loadLayout()?.hidden).toEqual([])
+  const keys = [...document.querySelectorAll('.hw-grid > [data-key]')].map((e) => e.getAttribute('data-key'))
   expect(keys.indexOf('partSets:')).toBe(2) // 숨기기 전 자리
 })
 
-it('pin marks the card and survives a recomposition', async () => {
-  saveLayout(LAYOUT); mount()
-  fireEvent.click(within(document.querySelector('[data-key="lineEx:1"]') as HTMLElement).getByRole('button', { name: /카드 메뉴|Card menu/ }))
-  fireEvent.click(screen.getByRole('button', { name: /이 자리에 고정|Pin here/ }))
-  await waitFor(() => expect(within(document.querySelector('[data-key="lineEx:1"]') as HTMLElement).getByLabelText(/고정됨|Pinned/)).toBeInTheDocument())
-  expect(loadLayout()?.pinned).toEqual(['lineEx:1'])
+it('a pinned card shows the pin mark', () => {
+  saveLayout({ ...LAYOUT, pinned: ['lineEx:1'] }); mount()
+  expect(within(document.querySelector('[data-key="lineEx:1"]') as HTMLElement).getByLabelText(/고정됨|Pinned/)).toBeInTheDocument()
+  expect(within(document.querySelector('[data-key="partSets:"]') as HTMLElement).queryByLabelText(/고정됨|Pinned/)).toBeNull()
 })
 
 it('opening a card navigates to its detail screen', async () => {

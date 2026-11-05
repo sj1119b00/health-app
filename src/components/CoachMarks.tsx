@@ -73,7 +73,7 @@ export default function CoachMarks({ tourId, steps, always = false, onFinish }: 
     // 화면 전환 애니메이션(slide/fade)이 끝나면 변형이 풀리므로 대상 위치를 다시 잰다.
     // 전환 중에 잰 값이 어긋난 채 고정되는 것을 막는다.
     const onAnimEnd = (e: AnimationEvent) => {
-      if (e.animationName === 'slideInR' || e.animationName === 'fadeScale') measure()
+      if (['mInR', 'mInL', 'mPushIn', 'mUnderBack'].includes(e.animationName)) measure()
     }
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)

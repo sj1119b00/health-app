@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'react'
+import { Component, createRef, type ReactNode } from 'react'
 import { Routes, Route, useLocation, useNavigationType, Navigate } from 'react-router-dom'
 import { TabBar } from './components/TabBar'
+import { ROOT_TABS } from './lib/tabs'
 import AppDialog from './components/AppDialog'
 import Home from './screens/Home'
 import RoutineEdit from './screens/RoutineEdit'
@@ -23,35 +24,53 @@ import RoutineChange from './routineChange/RoutineChange'
 import FromHistory from './routineChange/FromHistory'
 import CardDetail from './home/CardDetail'
 
-// 하단 탭이 가리키는 최상위 경로(여기로 이동하면 탭 전환=페이드, 그 외=드릴인=슬라이드)
-const ROOT_PATHS = new Set(['/', '/routines', '/history', '/settings'])
+// 경로 전환 모션(2026-11 리디자인, 캔버스 App.dc.html):
+// · 탭 ↔ 탭: 카톡처럼 방향대로 옆으로 넘김 — 새 화면은 그 방향에서 들어오고, 이전 화면은 반대쪽으로 빠진다(0.36초).
+// · 탭 → 상세: 새 화면이 오른쪽에서 밀려 들어오고 이전 화면은 살짝 왼쪽으로 물러나 어두워진다.
+// · 상세에서 뒤로: 상세가 오른쪽으로 빠지고 아래 화면이 제자리로 돌아온다.
+// 이전 화면은 DOM이 바뀌기 직전(getSnapshotBeforeUpdate)에 복제해 고정 위치로 띄워 두고 끝나면 지운다.
+// 복제본은 그림일 뿐이라 누를 수 없고, 새 화면은 들어오는 동안에도 바로 누를 수 있다.
+type Snap = { mode: 'r' | 'l' | 'push' | 'pop'; clone: HTMLElement; rect: DOMRect } | null
+const ROOTS: readonly string[] = ROOT_TABS
+class RouteFrame extends Component<{ path: string; navType: string; children: ReactNode }> {
+  ref = createRef<HTMLDivElement>()
+  getSnapshotBeforeUpdate(prev: { path: string }): Snap {
+    const el = this.ref.current
+    if (!el || prev.path === this.props.path) return null
+    const from = ROOTS.indexOf(prev.path), to = ROOTS.indexOf(this.props.path)
+    let mode: NonNullable<Snap>['mode']
+    if (this.props.navType === 'POP') { if (from >= 0) return null; mode = 'pop' }
+    else if (from >= 0 && to >= 0) mode = to > from ? 'r' : 'l'
+    else if (to < 0) mode = 'push'
+    else return null
+    const clone = el.cloneNode(true) as HTMLElement
+    clone.removeAttribute('id')
+    return { mode, clone, rect: el.getBoundingClientRect() }
+  }
+  componentDidUpdate(_p: unknown, _s: unknown, snap: Snap) {
+    const el = this.ref.current
+    if (!snap || !el) return
+    const { mode, clone, rect } = snap
+    if (mode === 'r' || mode === 'l') window.scrollTo(0, 0)
+    Object.assign(clone.style, { position: 'fixed', top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, margin: '0', pointerEvents: 'none', zIndex: mode === 'pop' ? '35' : '0' })
+    clone.setAttribute('aria-hidden', 'true')
+    clone.className = `screen-anim rd-ghost ${mode === 'r' ? 'm-out-r' : mode === 'l' ? 'm-out-l' : mode === 'push' ? 'rd-under' : 'm-push-out rd-pop-ghost'}`
+    document.body.appendChild(clone)
+    const cls = mode === 'r' ? 'm-in-r' : mode === 'l' ? 'm-in-l' : mode === 'push' ? 'm-push-in rd-pushing' : 'rd-under-back'
+    cls.split(' ').forEach((c) => el.classList.add(c))
+    const done = () => { clone.remove(); cls.split(' ').forEach((c) => el.classList.remove(c)) }
+    setTimeout(done, 400)
+  }
+  render() {
+    return <div className="screen-anim" ref={this.ref} key={this.props.path}>{this.props.children}</div>
+  }
+}
 
-// 경로 전환에 방향성 애니메이션을 입힌다.
-// 탭 이동=페이드+확대, 상세 진입=오른쪽 슬라이드, 뒤로가기(POP)=왼쪽 슬라이드.
-// 방향은 react-router의 useNavigationType(PUSH/POP/REPLACE)으로 감지하며 외부 의존성은 없다.
 function AnimatedRoutes() {
   const location = useLocation()
   const navType = useNavigationType()
-  const frameRef = useRef<HTMLDivElement>(null)
-  const prevPath = useRef<string | null>(null)
-
-  // 경로가 실제로 바뀔 때만 방향성 클래스를 입힌다(첫 진입·동일 경로 재렌더는 제외).
-  // ref는 렌더가 아니라 레이아웃 이펙트에서만 읽어 안전하고, 페인트 직전에 클래스를 더해
-  // 깜빡임이 없으며 StrictMode 이중 호출에도 직전 경로 비교로 첫 진입 애니메이션을 막는다.
-  useLayoutEffect(() => {
-    const el = frameRef.current
-    // 뒤로(POP)는 iOS 가장자리 스와이프 등 네이티브 뒤로가기가 이미 전환을 해주므로
-    // 커스텀 애니메이션을 얹지 않는다(얹으면 페이지 로드 뒤 늦게 한 번 더 재생돼 어긋난 느낌).
-    // 앞으로 가는 이동만 애니메이션: 탭/홈 복귀=페이드, 드릴인=오른쪽 슬라이드.
-    if (el && prevPath.current !== null && prevPath.current !== location.pathname && navType !== 'POP') {
-      const cls = ROOT_PATHS.has(location.pathname) ? 'anim-fade' : 'anim-pushR'
-      el.classList.add(cls)
-    }
-    prevPath.current = location.pathname
-  }, [location.pathname, navType])
-
   return (
-    <div className="screen-anim" ref={frameRef} key={location.pathname}>
+    <RouteFrame path={location.pathname} navType={navType}>
       <Routes location={location}>
         <Route path="/" element={<Home />} />
         <Route path="/home/card/:key" element={<CardDetail />} />
@@ -79,7 +98,7 @@ function AnimatedRoutes() {
         {/* 삭제된 옛 라우트(/one-rm·/body-log)나 깨진 URL로 복원돼도 빈 화면 대신 홈으로 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </div>
+    </RouteFrame>
   )
 }
 
@@ -89,7 +108,7 @@ export default function App() {
       <div className="app">
         <AnimatedRoutes />
       </div>
-      {/* 하단 탭바: 모든 화면에 항상 고정 */}
+      {/* 하단 탭바: 탭 네 개의 첫 화면에서만 보인다 */}
       <TabBar />
       {/* GritSet 확인창·알림창(시스템 confirm/alert 대체) — 전역 1개 */}
       <AppDialog />

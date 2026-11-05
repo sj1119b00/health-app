@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings } from '../repo'
@@ -24,7 +24,8 @@ it('opens the exact older source session after live query loads, without changin
   expect(screen.getByText(/2024.*1/)).toBeInTheDocument()
   expect(await db.sessions.toArray()).toEqual(before)
   fireEvent.click(screen.getByLabelText('닫기'))
-  expect(screen.queryByLabelText('이 기록 삭제')).not.toBeInTheDocument()
+  // 시트는 0.22초 내려간 뒤 사라진다
+  await waitFor(() => expect(screen.queryByLabelText('이 기록 삭제')).not.toBeInTheDocument())
 })
 
 it.each(['missing', '999', '11oops'])('safely falls back for invalid session %s', async (id) => {

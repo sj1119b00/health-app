@@ -46,14 +46,15 @@ describe('Session 아코디언 운동 흐름', () => {
     renderSession(id)
     fireEvent.click(await screen.findByText('운동 시작'))
 
-    // 활성 카드: 1세트 다음 박스 → 눌러서 완료
-    expect(await screen.findByText('1세트 · 다음')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
-    // 2세트로 넘어감
-    expect(await screen.findByText('2세트 · 다음')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
+    // 이번 세트(파란 카드) → 완료
+    expect(await screen.findByText('이번 세트')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    // 1세트는 끝낸 세트(제자리 수정 가능) 줄로 내려가고, 2세트가 이번 세트가 된다
+    expect(await screen.findByLabelText('1세트 무게')).toBeInTheDocument()
+    expect(screen.getByText('이번 세트')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
 
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     await waitFor(async () => expect(await db.sessions.count()).toBe(1))
     const s = (await db.sessions.toArray())[0]
     expect(s.entries[0].sets.filter((x) => x.status !== 'skipped')).toHaveLength(2)
@@ -65,9 +66,9 @@ describe('Session 아코디언 운동 흐름', () => {
     renderSession(id)
     fireEvent.click(await screen.findByText('운동 시작'))
     fireEvent.change(screen.getByLabelText('전체 메모'), { target: { value: '오늘 컨디션 좋음' } })
-    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
-    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    fireEvent.click(screen.getByText('끝내기'))
     await waitFor(async () => expect(await db.sessions.count()).toBe(1))
     expect((await db.sessions.toArray())[0].note).toBe('오늘 컨디션 좋음')
   })
@@ -77,7 +78,7 @@ describe('Session 아코디언 운동 흐름', () => {
     renderSession(id)
     fireEvent.click(await screen.findByText('운동 시작'))
     // 1세트는 활성 입력 박스, 2·3세트는 계획 미리보기로 한눈에 보인다.
-    expect(await screen.findByText('1세트 · 다음')).toBeInTheDocument()
+    expect(await screen.findByText('이번 세트')).toBeInTheDocument()
     expect(screen.getByText('60kg × 10회')).toBeInTheDocument()
     expect(screen.getByText('70kg × 8회')).toBeInTheDocument()
   })
@@ -90,9 +91,9 @@ describe('Session 아코디언 운동 흐름', () => {
     fireEvent.click(await screen.findByText('＋ 메모'))
     fireEvent.change(await screen.findByLabelText('운동 메모'), { target: { value: '어깨 컨디션 좋음' } })
     // 한 세트 완료 후 종료
-    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
-    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    fireEvent.click(screen.getByText('끝내기'))
 
     await waitFor(async () => expect(await db.sessions.count()).toBe(1))
     expect((await db.sessions.toArray())[0].entries[0].note).toBe('어깨 컨디션 좋음')
@@ -102,13 +103,13 @@ describe('Session 아코디언 운동 흐름', () => {
     const id = await seedRoutine()
     renderSession(id)
     fireEvent.click(await screen.findByText('운동 시작'))
-    fireEvent.click(await screen.findByText('눌러서 완료 ✓'))
+    fireEvent.click(await screen.findByLabelText('이 세트 완료'))
 
     // 1세트가 완료행으로 바뀌고, 그 무게를 65로 수정
     const w = await screen.findByLabelText('1세트 무게')
     fireEvent.change(w, { target: { value: '65' } })
-    fireEvent.click(screen.getByText('눌러서 완료 ✓'))
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByLabelText('이 세트 완료'))
+    fireEvent.click(screen.getByText('끝내기'))
 
     await waitFor(async () => expect(await db.sessions.count()).toBe(1))
     expect((await db.sessions.toArray())[0].entries[0].sets[0].weight).toBe(65)
@@ -124,7 +125,7 @@ describe('Session 아코디언 운동 흐름', () => {
     expect((screen.getByLabelText('드롭 1 무게') as HTMLInputElement).value).toBe('100')
     expect((screen.getByLabelText('드롭 2 무게') as HTMLInputElement).value).toBe('80')
     fireEvent.click(screen.getByLabelText('이 세트 완료'))
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     await waitFor(async () => expect(await db.sessions.count()).toBe(1))
     expect((await db.sessions.toArray())[0].entries[0].sets[0].drops).toEqual([{ weight: 100, reps: 3 }, { weight: 80, reps: 3 }])
   })
@@ -141,7 +142,7 @@ describe('Session 아코디언 운동 흐름', () => {
     fireEvent.change(screen.getByLabelText('드롭 2 횟수'), { target: { value: '4' } })
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 1세트(드롭) 완료
     fireEvent.click(screen.getByLabelText('이 세트 완료')) // 2세트 완료
-    fireEvent.click(screen.getByText('운동 종료'))
+    fireEvent.click(screen.getByText('끝내기'))
     await waitFor(async () => expect(await db.sessions.count()).toBe(1))
     expect((await db.sessions.toArray())[0].entries[0].sets[0].drops).toEqual([{ weight: 90, reps: 4 }, { weight: 70, reps: 4 }])
   })

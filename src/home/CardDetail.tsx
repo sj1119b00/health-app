@@ -1,54 +1,138 @@
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { t } from '../i18n'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { t, tn } from '../i18n'
 import { shortMonthDay } from '../lib/dateFmt'
-import { DEFAULT_BLUEPRINT, WIDGETS, itemKey, type WidgetSize } from './blueprint'
-import { loadLayout } from './layoutStore'
-import { WIDGET_DEFS, PERIODS, type Period } from './widgets'
-import { WidgetCard } from './HomeGrid'
+import { fmtWeight } from '../lib/weight'
+import type { Session } from '../types'
+import { DEFAULT_BLUEPRINT, WIDGETS, itemKey, toggleKey, type BlueprintItem, type WidgetSize } from './blueprint'
+import { loadLayout, saveLayout } from './layoutStore'
+import { WIDGET_DEFS, PERIODS, spanWeeks, bodyIn, partName, type HomeData, type Period } from './widgets'
+import { weeks, personalBests, exerciseSetTotals, partOf, setCount, mainExercises, PARTS, type Part } from './homeData'
 import { useHomeData } from './useHomeData'
 import { CountUpContext } from './countUp'
+import { SegTabs } from '../components/rd/ui'
 import './home-widgets.css'
+import '../styles/rd-home.css'
+
+const PIN = 'M9 4h6l-1 5 4 3v2H6v-2l4-3zM12 14v6'
+const dotDate = (d: Date | string) => { const x = new Date(d); return `${String(x.getMonth() + 1).padStart(2, '0')}.${String(x.getDate()).padStart(2, '0')}` }
+const ton = (v: number) => `${(v / 1000).toFixed(1)}${t('rdh.unit.ton')}`
+
+/** 상세 아래 기록 표(캔버스 det2.rows): 그래프가 무엇으로 그려졌는지 실제 기록 줄로 보여 준다. 해당 없는 위젯은 표 없음. */
+function detailRows(it: BlueprintItem, d: HomeData): { a: ReactNode; b: ReactNode; c: ReactNode }[] {
+  const byId = new Map(d.exercises.map((e) => [e.id, e]))
+  const recentWeeks = (n: number) => weeks(d.sessions, d.now, n).slice().reverse()
+  switch (it.type) {
+    case 'lineEx': case 'beforeAfter': {
+      const id = it.exerciseId ?? mainExercises(d.sessions, d.now)[0]
+      const rows = recentWeeks(spanWeeks(d)).map((w) => {
+        let best: { weight: number; reps: number } | null = null
+        for (const s of w.sessions) for (const e of s.entries) if (e.exerciseId === id) for (const x of e.sets) if (x.status !== 'skipped' && (!best || x.weight > best.weight)) best = x
+        return best && best.weight > 0 ? { start: w.start, best } : null
+      }).filter((r): r is { start: Date; best: { weight: number; reps: number } } => !!r).slice(0, 6)
+      const top = Math.max(0, ...rows.map((r) => r.best.weight))
+      return rows.map((r) => ({ a: dotDate(r.start), b: `${fmtWeight(r.best.weight)} × ${r.best.reps}`, c: r.best.weight === top ? t('hw.best') : '' }))
+    }
+    case 'bodyTrend': {
+      const ms = [...bodyIn(d)].filter((m) => (m.weightKg ?? 0) > 0).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7)
+      return ms.slice(0, 6).map((m, i) => { const prev = ms[i + 1]?.weightKg, diff = prev ? Math.round((m.weightKg! - prev) * 10) / 10 : null; return { a: dotDate(m.date), b: `${m.weightKg}kg`, c: diff === null ? '' : `${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)}kg` } })
+    }
+    case 'bigNumber': case 'numberGroup': case 'weekDots': case 'goalRing': case 'weeklyVolume': case 'tableWeekCompare': case 'heatGrass': case 'miniCalendar':
+      return recentWeeks(4).map((w) => ({ a: dotDate(w.start), b: `${t('rdh.w.timesN', { n: w.days })} · ${tn('unit.setsN', w.sets)}`, c: ton(w.volume) }))
+    case 'partSets': case 'donutParts': case 'radarParts': case 'stackedParts': case 'bodyMap':
+      return recentWeeks(d.period === '3m' ? 13 : 4).map((w) => {
+        const o: Partial<Record<Part, number>> = {}
+        w.sessions.forEach((s: Session) => s.entries.forEach((e) => { const ex = byId.get(e.exerciseId); const n = e.sets.filter((x) => x.status !== 'skipped').length; if (ex && n) o[partOf(ex)] = (o[partOf(ex)] ?? 0) + n }))
+        const parts = PARTS.filter((p) => o[p]).sort((a, b) => (o[b] ?? 0) - (o[a] ?? 0)).slice(0, 3).map((p) => `${partName(p)} ${o[p]}`).join(' · ')
+        return { a: dotDate(w.start), b: parts || '—', c: tn('unit.setsN', w.sets) }
+      })
+    case 'tableRecent':
+      return [...d.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map((s) => ({ a: dotDate(s.date), b: d.routineName(s.routineId), c: tn('unit.setsN', setCount(s)) }))
+    case 'tablePR': case 'prBadge':
+      return [...personalBests(d.sessions)].sort((a, b) => b.weight - a.weight).slice(0, 8).map((x) => ({ a: dotDate(x.date), b: d.exName(x.exerciseId), c: fmtWeight(x.weight) }))
+    case 'rankBars':
+      return exerciseSetTotals(d.sessions, d.now, d.period === '3m' ? 91 : 30).slice(0, 8).map((x, i) => ({ a: i + 1, b: d.exName(x.exerciseId), c: tn('unit.setsN', x.sets) }))
+    default: return []
+  }
+}
 
 /**
- * 홈 카드 상세(전체 화면 — 기존 추이·통계 화면과 같은 패턴).
- * 큰 그래프 + "AI 분석". AI 문장은 앱 전체에서 여기에만 나온다. 분석이 없으면 블록 자체를 숨긴다.
+ * 홈 카드 상세(캔버스 App.dc.html 위젯 상세) — 경로 전환(밀어 넣기)은 App의 RouteFrame이 한다.
+ * 기간 탭 · 큰 숫자와 그래프 · 요약 3칸 · AI 분석(배치에 문장이 있을 때만) · 기록 표 · 홈에서 숨기기/고정.
+ * 고정·숨기기는 AI 구성 홈에서 들어왔을 때만(기본 배치 카드는 고칠 배치가 없다).
  */
 export default function CardDetail() {
   const { key = '' } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const base = useHomeData()
-  const layout = loadLayout()
+  const [layout, setLayout] = useState(() => loadLayout())
   const item = [...(layout?.items ?? []), ...DEFAULT_BLUEPRINT].find((it) => itemKey(it) === decodeURIComponent(key))
   const periods = item ? PERIODS[item.type] : undefined
   const [period, setPeriod] = useState<Period | undefined>(periods?.def)
+  const [dir, setDir] = useState<'r' | 'l'>('r')
   const data = period ? { ...base, period } : base
-  if (!item) return <div className="app"><button className="backbtn" onClick={() => navigate('/')} aria-label={t('common.back')}>‹</button></div>
+  if (!item) return <div className="rdh-detail"><button type="button" className="rdh-icon-btn m-press" onClick={() => navigate('/')} aria-label={t('common.back')}><Back /></button></div>
+  const k = itemKey(item)
+  const editable = !!(location.state as { editable?: boolean } | null)?.editable && !!layout?.items.some((it) => itemKey(it) === k)
+  const pinned = !!layout?.pinned.includes(k)
   const sizes = WIDGETS[item.type] as readonly WidgetSize[]
   const big = { ...item, size: sizes.includes('l') ? 'l' : sizes.includes('m') ? 'm' : 's' } as typeof item
   // 기록을 불러오기 전(빈 데이터)에는 그리지 않는다 — 빈 시계열로 그래프 좌표가 깨지지 않게
   const drawable = WIDGET_DEFS[big.type].ok(big, data)
   const sum = drawable ? WIDGET_DEFS[big.type].summary?.(big, data) ?? [] : []
+  const rows = drawable ? detailRows(big, data) : []
+  const save = (fn: (l: NonNullable<typeof layout>) => NonNullable<typeof layout>) => { const cur = loadLayout(); if (cur) { const next = fn(cur); saveLayout(next); setLayout(next) } }
+  const togglePin = () => save((l) => ({ ...l, pinned: toggleKey(l.pinned, k) }))
+  const hide = () => { save((l) => ({ ...l, hidden: [...l.hidden, k], pinned: l.pinned.filter((x) => x !== k) })); navigate(-1) }
+  const sub = WIDGET_DEFS[big.type].sub?.(big, data)
+  const pIdx = periods && period ? periods.options.indexOf(period) : 0
+
   return (
-    <div className="hw-detail">
-      <div className="topbar">
-        <button className="backbtn" onClick={() => navigate(-1)} aria-label={t('common.back')}>‹</button>
-        <h1 style={{ margin: 0, fontSize: '1.3rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{WIDGET_DEFS[item.type].title(item, data)}</h1>
+    <div className="rdh-detail">
+      <div className="rdh-detail-top">
+        <button type="button" className="rdh-icon-btn m-press" onClick={() => navigate(-1)} aria-label={t('common.back')}><Back /></button>
+        <h1 className="ell">{WIDGET_DEFS[item.type].title(item, data)}</h1>
+        {editable
+          ? <button type="button" className={`rdh-icon-btn m-press${pinned ? ' on' : ''}`} onClick={togglePin} aria-label={t(pinned ? 'hw.menu.unpin' : 'hw.menu.pin')} aria-pressed={pinned}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill={pinned ? '#2563eb' : 'none'} stroke={pinned ? '#2563eb' : '#475569'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
+            </button>
+          : <span />}
       </div>
-      {periods && <div className="seg hw-periods" role="group" aria-label={t('hw.period.aria')}>{periods.options.map((p) => (
-        <button key={p} type="button" className={`seg-item${p === period ? ' on' : ''}`} aria-pressed={p === period} onClick={() => setPeriod(p)}><span className="t">{t(`hw.period.${p}` as 'hw.period.3m')}</span></button>
-      ))}</div>}
-      {/* 기간을 바꾸면 다시 그린다(선 그리기·카운트업) */}
-      <div key={period ?? 'all'} className="hw-grid hw-animate" style={{ gridTemplateColumns: '1fr' }}>{drawable && <CountUpContext.Provider value><WidgetCard item={big} data={data} hideHead /></CountUpContext.Provider>}</div>
-      {base.loaded !== false && !drawable && <p className="small-muted hw-few">{t('hw.detail.few')}</p>}
-      {sum.length > 0 && <div className="hw-sum">{sum.map((c) => <div key={c.label}><b className={c.warn ? 'warn' : undefined}>{c.v}</b><span>{c.label}</span></div>)}</div>}
-      {item.analysis && (
-        <section className="hw-ai" aria-label={t('hw.detail.ai')}>
-          <div className="h"><span className="ai-tag">AI</span>{t('hw.detail.ai')}</div>
-          <p>{item.analysis}</p>
-          {layout && <div className="src">{t('hw.detail.basis', { date: shortMonthDay(layout.composedAt.slice(0, 10)) })}</div>}
-        </section>
-      )}
+      <div className="rdh-detail-body">
+        {periods && period && <div className="m-rise" style={{ '--d': '40ms' } as CSSProperties}>
+          <SegTabs label={t('hw.period.aria')} items={periods.options.map((p) => t(`hw.period.${p}` as 'hw.period.3m'))} value={pIdx} height={38}
+            onChange={(i) => { setDir(i > pIdx ? 'r' : 'l'); setPeriod(periods.options[i]) }} />
+        </div>}
+        {/* 기간을 바꾸면 다시 그린다(옆에서 밀려 들어오며 선 그리기·카운트업) */}
+        {drawable && <CountUpContext.Provider value>
+          <div key={period ?? 'all'} className={`rdh-chart-card m-sl-${dir}`} style={{ '--d': '80ms' } as CSSProperties}>
+            {sub && <span className={`hw-sub nw ${sub.tone ?? ''}`}>{sub.text}</span>}
+            <div className={`hw-body detail ${big.size}`}>{WIDGET_DEFS[big.type].body(big, data)}</div>
+          </div>
+        </CountUpContext.Provider>}
+        {base.loaded !== false && !drawable && <p className="rdh-few">{t('hw.detail.few')}</p>}
+        {sum.length > 0 && <div key={`s${period}`} className="hw-sum">{sum.map((c, i) => (
+          <div key={c.label} className="m-sl-r" style={{ '--d': `${140 + i * 60}ms` } as CSSProperties}><span className="ell">{c.label}</span><b className={`num nw${c.warn ? ' warn' : ''}`}>{c.v}</b></div>
+        ))}</div>}
+        {item.analysis && (
+          <section className="rdh-ai m-sl-r" style={{ '--d': '260ms' } as CSSProperties} aria-label={t('hw.detail.ai')}>
+            <span className="rdh-ai-h"><span className="nw rdh-ai-tag">{t('hw.detail.ai')}</span>{layout && <span className="ell">{t('rdh.detail.aiSub', { date: shortMonthDay(layout.composedAt.slice(0, 10)) })}</span>}</span>
+            <p>{item.analysis}</p>
+          </section>
+        )}
+        {rows.length > 0 && <div key={`r${period}`} className="rdh-rows m-sl-r" style={{ '--d': '320ms' } as CSSProperties}>{rows.map((r, i) => (
+          <div key={i}><span className="num nw">{r.a}</span><span className="ell">{r.b}</span><span className="num nw">{r.c}</span></div>
+        ))}</div>}
+        {editable && <div className="rdh-detail-actions">
+          <button type="button" className="rdh-btn-line m-press nw" onClick={hide}>{t('rdh.detail.hide')}</button>
+          <button type="button" className="rdh-btn-navy m-press nw" onClick={togglePin}>{t(pinned ? 'hw.menu.unpin' : 'hw.menu.pin')}</button>
+        </div>}
+      </div>
     </div>
   )
+}
+
+function Back() {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 }

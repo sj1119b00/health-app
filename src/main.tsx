@@ -8,6 +8,7 @@ import { requestPersistentStorage } from './lib/persist'
 import { backfillWorkoutOrigin } from './lib/gritBackfill'
 import { getLang } from './i18n'
 import './index.css'
+import './styles/redesign.css'
 
 // 네이티브 iOS(WKWebView)는 env(safe-area-inset-top)이 0으로 잡히는 경우가 있어
 // 헤더가 상태바·다이나믹아일랜드와 겹친다. 이 클래스로 iOS에서만 상단 바닥값을 준다.

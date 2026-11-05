@@ -19,7 +19,7 @@
   --surface-50: #eef2f7;
   --surface-100: #f8fafc;
   /* 하단 탭바 높이(콘텐츠 여백·탭바 공용 참조) */
-  --tabbar-h: 56px;
+  --tabbar-h: 84px; /* 떠 있는 탭바 64 + 아래 띄움 18 + 여유 */
   /* 강조(파랑) */
   --accent: #2563eb;
   --accent-press: #1d4ed8;
@@ -44,7 +44,7 @@
   --done-text: #16a34a;
   /* 폰트 */
   --font-sans: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-num: 'Archivo', 'Pretendard', -apple-system, sans-serif;
+  --font-num: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; /* 글꼴은 하나(2026-11) */
   /* 그림자 */
   --shadow-card: 0 6px 16px -14px rgba(20, 30, 60, .25);
   --shadow-blue: 0 14px 28px -14px rgba(37, 99, 235, .5);
@@ -83,7 +83,7 @@ body {
    iOS에만 .cap-ios 부여 → 웹·안드로이드는 위 규칙 그대로.) */
 .cap-ios .app { padding-top: max(calc(16px + env(safe-area-inset-top)), 64px); }
 
-/* 숫자(무게·횟수·통계)는 Archivo로 또렷하게 */
+/* 숫자(무게·횟수·통계)는 고정폭 숫자로 또렷하게 */
 .num-font, .archivo { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
 /* ── 헤더 ───────────────────────────────────────────────── */
@@ -120,24 +120,25 @@ p { line-height: 1.5; }
 }
 
 /* ── 하단 탭바 (홈·루틴·기록·설정) ─────────────────────── */
+/* 2026-11: 떠 있는 둥근 막대(캔버스 App.dc.html nav) */
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-  max-width: 480px; margin: 0 auto;
-  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--card); border-top: 1px solid var(--border);
-  display: flex;
+  position: fixed; left: 12px; right: 12px; bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px)); z-index: 40;
+  max-width: 456px; margin: 0 auto; height: 64px; box-sizing: border-box;
+  background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 6px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  box-shadow: 0 18px 40px -20px rgba(20, 30, 60, .35);
 }
+.tab-ind { position: absolute; top: 6px; left: 6px; width: calc((100% - 12px) / 4); height: 50px; border-radius: 18px; background: var(--accent-tint); }
 .tab-item {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: var(--slate-400); text-decoration: none;
-  font-size: 10px; font-weight: 600; letter-spacing: 0;
+  font-size: 11px; font-weight: 700; letter-spacing: 0;
   -webkit-tap-highlight-color: transparent;
-  transition: color var(--dur-fast) ease;
+  transition: color .25s ease;
 }
-.tab-item svg { width: 23px; height: 23px; display: block; }
+.tab-item svg { width: 22px; height: 22px; display: block; }
+.tab-item .m-tabicon { display: block; }
 .tab-item.on { color: var(--accent); }
-.tab-item.on span { font-weight: 700; }
 
 /* ── 버튼 ───────────────────────────────────────────────── */
 button {
@@ -154,10 +155,10 @@ button {
   /* 누르는 느낌(비대칭): 빠르게 눌리고 스프링으로 살짝 커졌다 복귀 */
   transition: transform .32s var(--ease-spring), background .12s ease;
 }
-button:active:not(:disabled) { transform: scale(0.93); transition: transform .06s ease; }
+button:active:not(:disabled) { transform: scale(0.96); transition: transform .14s cubic-bezier(.3, 0, .2, 1); } /* 2026-11: 캔버스 누름 반응 */
 /* 버튼이 아닌 탭 요소(세트 대기행·픽커·탭바·칩)도 같은 눌림 피드백 */
 [role="button"], .picker-item, .tab-item, .chip, .hchip { transition: transform .32s var(--ease-spring); }
-[role="button"]:active, .picker-item:active, .tab-item:active, .chip:active, .hchip:active { transform: scale(0.93); transition: transform .06s ease; }
+[role="button"]:active, .picker-item:active, .tab-item:active, .chip:active, .hchip:active { transform: scale(0.96); transition: transform .14s cubic-bezier(.3, 0, .2, 1); }
 button:disabled { opacity: .4; }
 /* 키보드·스위치 접근성: 탭으로 이동할 때만 링이 보인다(마우스·터치엔 안 뜸).
    :where()로 감싸 특이도 0 — 아래 버튼 변형들이 그대로 이긴다. */
@@ -528,12 +529,6 @@ button.cal-cell {
 .setcheck { width: 34px; height: 34px; min-height: 0; min-width: 0; padding: 0; border-radius: 10px; flex: 0 0 auto; background: var(--accent); border: none; color: #fff; font-size: 15px; font-weight: 700; box-shadow: none; }
 .setskip { min-height: 0; padding: 4px 7px; font-size: 11px; font-weight: 600; color: var(--slate-400); background: none; border: none; box-shadow: none; flex: 0 0 auto; }
 
-/* ── 모션: 화면 전환(앞으로 가는 이동만) ──────────────────── */
-/* 탭/홈 복귀=페이드+확대 · 드릴인=오른쪽 슬라이드. 뒤로가기는 네이티브 전환에 맡겨 애니 없음. */
-@keyframes fadeScale { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
-@keyframes slideInR  { from { opacity: .4; transform: translateX(38px); } to { opacity: 1; transform: translateX(0); } }
-.screen-anim.anim-fade  { animation: fadeScale var(--dur-base) var(--ease-out); }
-.screen-anim.anim-pushR { animation: slideInR var(--dur-base) var(--ease-out); }
 
 /* ── 모션: 차트 그리기(기록 화면 진입·탭 전환 때마다 재생) ──── */
 /* 선그래프: pathLength=1 기준으로 dashoffset 1→0 으로 그려진다 */
@@ -551,7 +546,6 @@ button.cal-cell {
 
 /* ── 모션 줄이기 설정 존중(애니메이션 끄되 최종 상태는 보이게) ── */
 @media (prefers-reduced-motion: reduce) {
-  .screen-anim.anim-fade, .screen-anim.anim-pushR { animation: none; }
   button:active:not(:disabled) { transform: none; }
   [role="button"]:active, .picker-item:active, .tab-item:active, .chip:active, .hchip:active { transform: none; }
   .grit-spin { animation: none; }
@@ -635,54 +629,6 @@ button.cal-cell {
 .grit-desc { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 2px; }
 .grit-num { position: relative; z-index: 2; font-size: 2.4rem; font-weight: 800; line-height: 1.02; letter-spacing: -1px; }
 .grit-trend { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44px; z-index: 1; }
-
-/* 운동 종료 그릿 상승 연출 — 전체 화면 오버레이(body 포털, 코치마크(1000)보다 위) */
-/* 배경은 흰색(가운데만 살짝 따뜻한 기운) — 앱의 라이트 톤과 이어지고 주황 불티가 도드라진다 */
-.grit-celebrate {
-  position: fixed; inset: 0; z-index: 1100;
-  background: radial-gradient(120% 90% at 50% 42%, #fff7ed 0%, #ffffff 72%);
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  animation: fadeScale .3s var(--ease-out);
-}
-.grit-celebrate-embers { position: absolute; inset: 0; width: 100%; height: 100%; }
-.grit-celebrate-body { position: relative; text-align: center; }
-.grit-celebrate-label { font-size: 14px; font-weight: 800; letter-spacing: .32em; color: #ea580c; text-indent: .32em; }
-.grit-celebrate-num {
-  font-size: 78px; font-weight: 900; line-height: 1.04; letter-spacing: -2px;
-  color: var(--ink); margin-top: 4px;
-  transition: color .35s, text-shadow .35s;
-}
-.grit-celebrate-num.hot {
-  color: #ea580c;
-  text-shadow: 0 0 22px rgba(255, 120, 30, .38), 0 0 52px rgba(255, 60, 0, .2);
-  animation: gritNumPop .5s var(--ease-spring);
-}
-@keyframes gritNumPop { 0% { transform: scale(1); } 45% { transform: scale(1.09); } 100% { transform: scale(1); } }
-/* "+N GRIT" 칩: 아래에서 날아 들어와 잠시 머물다 숫자 속으로 빨려 들어간다 */
-.grit-celebrate-chip {
-  display: inline-block; margin-top: 14px; padding: 7px 16px; border-radius: 999px;
-  font-size: 19px; font-weight: 900; color: #fff7ed;
-  background: linear-gradient(180deg, #f97316, #ea580c);
-  box-shadow: 0 10px 26px -8px rgba(249, 115, 22, .65);
-  opacity: 0; transform: translateY(84px);
-  animation: gritChipIn .5s var(--ease-spring) .3s forwards;
-  transition: transform .4s var(--ease-out), opacity .35s;
-}
-@keyframes gritChipIn { from { opacity: 0; transform: translateY(84px) scale(.7); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.grit-celebrate-chip.merged { animation: none; opacity: 0; transform: translateY(-58px) scale(.4); }
-/* 카운트업이 끝난 뒤 여운 문구 */
-.grit-celebrate-after {
-  min-height: 22px; margin-top: 6px; font-size: 14px; font-weight: 800; color: #c2410c;
-  opacity: 0; transition: opacity .4s;
-}
-.grit-celebrate-after.show { opacity: 1; }
-.grit-celebrate-hint {
-  position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom));
-  text-align: center; font-size: 12.5px; font-weight: 700; color: var(--muted);
-  opacity: 0; transition: opacity .4s;
-}
-.grit-celebrate-hint.show { opacity: 1; }
 
 /* 그릿 화면 히어로 숫자: 화면이 보일 때마다 코인처럼 한 바퀴 회전(1.8초) */
 .grit-spin { display: inline-block; animation: gritSpin 1.8s cubic-bezier(.2, .8, .25, 1) both; }
