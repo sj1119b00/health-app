@@ -4,12 +4,14 @@ import { makeAgentPrompt, parseAgentReply } from './model'
 import type { AgentContext, AgentReply } from './types'
 import { parseBlueprint, type Blueprint, type ComposeInput } from '../home/blueprint'
 import { makeBlueprintPrompt, ORDER_REPAIR } from '../home/composePrompt'
-import { makePlanPrompt, makeQuestionPrompt, parsePlan, parseQuestion, scopeOf, type NextStep, type Proposal, type Turn } from '../routineChange/plan'
+import { makeTipPrompt, parseTip } from '../home/homeTip'
+import { localPlan, makePlanPrompt, makeQuestionPrompt, parsePlan, parseQuestion, scopeOf, type NextStep, type Proposal, type Turn } from '../routineChange/plan'
 type History={role:'user'|'assistant';text:string}[]
 /** 고칠 수 있는 검증 실패 코드면 다시 물을 때 지시문에 붙일 문장, 아니면 undefined */
 type Repair=(code:string)=>string|undefined
 const FORMAT_REPAIR='FORMAT_REPAIR: The previous response failed validation. Generate a fresh complete object following the original schema and user scope. No prose or Markdown; no extra keys, nulls, numeric strings or invented IDs. Use no numeric characters or percent signs in analysis, flow nodes, reason or question text; put measurements only in typed numeric fields. Check catalog sizes, unique items, array/text bounds and selected routine IDs. If setTargets are present their count must equal targetSets and their first weight/reps must equal targetWeight/targetReps. Do not invent facts, permissions or successful execution.'
 const formatRepair:Repair=code=>code==='INVALID_RESPONSE'?FORMAT_REPAIR:undefined
+const NO_CHANGE_REPAIR='NO_CHANGE_REPAIR: The previous response proposed no real change, but the user opened routine change because they want their routine changed. Generate a fresh complete plan following the original schema and data.scope with at least one real change: create, delete, or an update that visibly changes an exercise, weight, reps, sets or rest. Keep the changes grounded in the records and as big as the user asked for.'
 /**
  * 네이티브 ChatGPT는 한 번에 호출 하나만 받는다(진행 중이면 다른 호출을 바로 거절). 서비스를 버려도 네이티브 호출은 끝까지 가므로
  * (답을 고쳐 다시 묻기·홈 구성 중 루틴 변경 등) 공급자마다 AI 작업을 하나씩 돌린다: 앞 작업의 네이티브 호출이 다시 묻기까지 모두 끝나야
@@ -41,15 +43,25 @@ export class AgentService {
   const repair:Repair=code=>code==='INVALID_RESPONSE'?`${FORMAT_REPAIR} ${ORDER_REPAIR}`:undefined
   return this.exec(()=>makeBlueprintPrompt(context,mainExercises,input),raw=>parseBlueprint(raw,(type,id)=>input?!!input.exercises[type]?.includes(id):ids.has(id)),repair)
  }
+ /** 홈 운동 시작 아래 한두 줄 분석: 기록 사실만 보고 문장 하나(숫자·URL·마크업 금지). 형식이 틀리면 한 번 다시 묻는다. */
+ homeTip(context:AgentContext,lang:'ko'|'en'):Promise<string>{
+  return this.exec(()=>makeTipPrompt(context,lang),parseTip,formatRepair)
+ }
  /** 루틴 변경 인터뷰: 지금까지의 문답을 보고 그 답에 이어지는 질문 하나(버튼은 선언만), 또는 충분하면 준비 완료. */
  nextRoutineQuestion(context:AgentContext,turns:Turn[]):Promise<NextStep>{
   const snapshot=structuredClone(context),approved=structuredClone(turns)
   return this.exec(()=>makeQuestionPrompt(snapshot,approved),raw=>parseQuestion(raw,snapshot,approved.length),formatRepair)
  }
- /** 루틴 변경: 인터뷰 문답을 받아 루틴별 제안(유지·수정·삭제·새 루틴). 고른 루틴 밖은 건드리지 않는다. 실행은 trusted 실행기만. */
- planRoutines(context:AgentContext,turns:Turn[]):Promise<Proposal[]>{
+ /**
+  * 루틴 변경: 인터뷰 문답을 받아 루틴별 제안(수정·삭제·새 루틴). 고른 루틴 밖은 건드리지 않는다. 실행은 trusted 실행기만.
+  * 사용자는 바꾸려고 들어왔으므로 결과는 늘 실제 변경 하나 이상: 변경 없는 답(NO_CHANGE)은 이유를 붙여 한 번 다시 묻고,
+  * 그래도 없으면 기록 규칙(localPlan)으로 만든다. 연결·시간 초과·형식 오류 같은 AI 오류는 그대로 던진다(숨기지 않는다).
+  */
+ async planRoutines(context:AgentContext,turns:Turn[]):Promise<Proposal[]>{
   const snapshot=structuredClone(context),approved=structuredClone(turns),scope=scopeOf(approved)
-  return this.exec(()=>makePlanPrompt(snapshot,approved,scope),raw=>parsePlan(raw,snapshot,scope),formatRepair)
+  const repair:Repair=code=>code==='NO_CHANGE'?NO_CHANGE_REPAIR:formatRepair(code)
+  try{return await this.exec(()=>makePlanPrompt(snapshot,approved,scope),raw=>parsePlan(raw,snapshot,scope),repair)}
+  catch(error){if(error instanceof Error&&error.message==='NO_CHANGE')return localPlan(snapshot,scope);throw error}
  }
  cancel():void {this.epoch++;this.rejectPending?.(new Error('CANCELLED'))}
  dispose():void {this.disposed=true;this.cancel()}

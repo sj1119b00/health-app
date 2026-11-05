@@ -1,8 +1,9 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { t } from '../i18n'
 import { itemKey, type BlueprintItem } from './blueprint'
 import { WIDGET_DEFS, emptyText, type HomeData } from './widgets'
 import { CountUpContext } from './countUp'
+import { useMotionReturn } from '../lib/motionVisit'
 import './home-widgets.css'
 
 const PIN = 'M9 4h6l-1 5 4 3v2H6v-2l4-3zM12 14v6'
@@ -33,49 +34,64 @@ export function WidgetCard({ item, data, pinned, hideHead, from = 'r', delay = 0
 
 /**
  * 홈 위젯 2열 격자(캔버스 App.dc.html 홈). S = 반 칸, M·L = 한 줄.
- * 첫 6장은 차례로 옆에서 들어오고, 그 아래는 스크롤해 보일 때 왼쪽·오른쪽에서 하나씩 들어온다(.m-cell-l/r).
- * 숫자는 0부터 올라가고 선은 그려지고 막대는 자란다.
- * 들어오는 방향·시각은 카드가 처음 보일 때 한 번 정한다 — AI가 순서를 바꾸면 카드는 다시 들어오지 않고 새 자리로 옮겨 간다(HomeGrid FLIP).
+ * 카드는 방문마다 화면에 처음 보이는 순간 한 번만 옆에서 들어온다(S는 칸 쪽에서, M·L은 오른쪽에서).
+ * 숫자는 0부터 올라가고 선은 그려지고 막대는 자란다 — 이것도 그 순간 한 번만.
+ * 보이기 전엔 카드 안 모션을 멈춰 둔다(.hw-wait, 화면 밖이라 보이지 않음). 처음 화면에 함께 보인 카드는 차례로, 스크롤로 만난 카드는 바로.
+ * 스크롤에 묶인 등장(.m-cell-*)과 공용 "보이면 다시 재생"(observeVisibleMotion)은 쓰지 않는다 — 같은 카드가 두 번 움직이고 깜빡였다.
+ * 들어오는 방향·시각은 처음 보일 때 정해 기억한다 — AI가 순서를 바꾸면 카드는 다시 들어오지 않고 새 자리로 옮겨 간다(HomeGrid FLIP).
  */
 export function WidgetGrid({ items, data, pinned = [], onOpen }: { items: BlueprintItem[]; data: HomeData; pinned?: string[]; onOpen: (it: BlueprintItem) => void }) {
-  // 처음 보인 카드의 방향·시각을 기억한다. 새 카드가 생기면 렌더 중에 상태를 맞춘다(React 권장 패턴 — ref를 렌더 중 읽지 않음).
-  const [first, setFirst] = useState(() => firstAppearance(items, {}))
-  const next = firstAppearance(items, first)
-  if (next !== first) setFirst(next)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState<Appear>({})
+  const sides = cellSides(items)
+  const sidesRef = useRef(new Map<string, 'l' | 'r'>())
+  useEffect(() => { sidesRef.current = new Map(items.map((it, i) => [itemKey(it), sides[i]])) })
+  const wait = canWait()
+  const back = useMotionReturn() // 뒤로 돌아온 홈은 숫자를 다시 굴리지 않는다(등장·그리기는 RouteFrame이 끝난 모습으로)
+  const order = items.map((it) => `${itemKey(it)}:${it.size}`).join('|')
+  useEffect(() => {
+    const waiting = [...(gridRef.current?.querySelectorAll<HTMLElement>('.hw-cell.hw-wait') ?? [])]
+    if (!waiting.length || !canWait()) return
+    const io = new IntersectionObserver((entries) => {
+      const keys = entries.filter((e) => e.isIntersecting).map((e) => { io.unobserve(e.target); return (e.target as HTMLElement).dataset.key! })
+      if (keys.length) setShown((prev) => reveal(prev, keys, sidesRef.current))
+    })
+    waiting.forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [order])
   return (
-    <CountUpContext.Provider value>
-      <div className="hw-grid">
-        {items.map((it) => {
-          const key = itemKey(it), title = WIDGET_DEFS[it.type].title(it, data)
-          const { from, delay } = next[key]
-          const open = () => onOpen(it)
-          return (
-            <div key={key} data-key={key} data-still={pinned.includes(key) ? '' : undefined} className={`hw-cell ${it.size} m-cell-${from}`}
-              role="button" tabIndex={0} aria-label={t('rdh.w.open', { title })} onClick={open}
-              onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}>
-              <div className="hw-press">
+    <div ref={gridRef} className="hw-grid">
+      {items.map((it, i) => {
+        const key = itemKey(it), title = WIDGET_DEFS[it.type].title(it, data)
+        // 관찰할 수 없는 환경이면 기다리지 않고 바로 보여 준다(처음 화면처럼 차례로).
+        // 뒤로 돌아온 홈도 기다리지 않는다 — 숨긴 채 IO를 기다리면 전환 첫 프레임에 빈 격자가 비치고, IO가 늦으면 전환 뒤 등장이 또 돌았다(RouteFrame이 첫 페인트 전에 끝난 모습으로 정리).
+        const seen = wait && !back ? shown[key] : { from: sides[i], delay: i < 6 ? 220 + i * 90 : 0 }
+        const { from, delay } = seen ?? { from: sides[i], delay: 0 }
+        const open = () => onOpen(it)
+        return (
+          <div key={key} data-key={key} data-still={pinned.includes(key) ? '' : undefined} className={`hw-cell ${it.size}${seen ? '' : ' hw-wait'}`}
+            role="button" tabIndex={0} aria-label={t('rdh.w.open', { title })} onClick={open}
+            onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}>
+            <div className="hw-press">
+              <CountUpContext.Provider value={!!seen && !back}>
                 <WidgetCard item={it} data={data} pinned={pinned.includes(key)} from={from} delay={delay} />
-              </div>
+              </CountUpContext.Provider>
             </div>
-          )
-        })}
-      </div>
-    </CountUpContext.Provider>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
+const canWait = () => typeof IntersectionObserver === 'function'
 type Appear = Record<string, { from: 'l' | 'r'; delay: number }>
-/** 아직 기억에 없는 카드만 지금 자리 기준으로 방향·시각을 정해 더한다(없으면 같은 객체를 돌려줘 다시 그리지 않는다). */
-function firstAppearance(items: BlueprintItem[], seen: Appear): Appear {
-  const sides = cellSides(items)
-  let out = seen
-  items.forEach((it, i) => {
-    const key = itemKey(it)
-    if (out[key]) return
-    if (out === seen) out = { ...seen }
-    out[key] = { from: sides[i], delay: i < 6 ? 220 + i * 90 : 0 }
-  })
-  return out
+/** 방금 보인 카드의 방향·시각을 더한다. 첫 화면에 함께 보인 카드는 0.22초 뒤부터 0.09초씩 차례로, 그 뒤 스크롤로 만난 카드는 바로(함께면 0.06초씩, 최대 0.18초). */
+function reveal(prev: Appear, keys: string[], sides: Map<string, 'l' | 'r'>): Appear {
+  const first = !Object.keys(prev).length
+  const next = { ...prev }
+  keys.filter((k) => !next[k]).forEach((k, j) => { next[k] = { from: sides.get(k) ?? 'r', delay: first ? 220 + Math.min(j, 5) * 90 : Math.min(j, 3) * 60 } })
+  return next
 }
 
 /** S 카드는 왼쪽 칸이면 왼쪽에서, 오른쪽 칸이면 오른쪽에서 들어온다. M·L은 오른쪽에서. */

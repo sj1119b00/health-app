@@ -17,6 +17,7 @@ import { Sheet, StatusChip, type ChipKind } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
 
 import { AIHomeSection } from '../home/HomeGrid'
+import { AITip } from '../home/AITip'
 import { useAIStatus, type AIStatus } from '../home/useAIReady'
 import { useHomeData } from '../home/useHomeData'
 import AIFirstOffer from '../ai/AIFirstOffer'
@@ -173,6 +174,9 @@ export function BasicHome() {
       </button>
       {/* 다음 차례 말고 다른 루틴·자유 운동은 고르는 화면으로 */}
       {next && <button type="button" className="rdh-start-other nw" onClick={() => startGuarded('/workout')}>{t('rdh.start.other')}</button>}
+
+      {/* AI 한두 줄 분석(AI를 쓸 수 있을 때만 — 아니면 아무것도 그리지 않음) */}
+      <AITip data={homeData} ai={aiReady} />
 
       {/* 위젯 25종(숨긴 카드만 빠짐). AI가 켜져 있으면 순서·채움을 AI가 고르고, 아니면 기본 순서로 */}
       <AIHomeSection data={homeData} ai={aiReady} />

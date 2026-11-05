@@ -22,6 +22,8 @@
 .hw-in-l { animation: hwInL .55s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--b, 0ms); }
 @keyframes hwInR { from { transform: translateX(56px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes hwInL { from { transform: translateX(-56px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 화면에 처음 보이기 전엔 카드 등장·그리기를 멈춰 둔다(처음 상태 = 투명, 화면 밖). WidgetGrid가 보이는 순간 떼면 그때 한 번만 돈다. */
+.hw-wait .hw-card, .hw-wait .hw-card * { animation-play-state: paused; }
 
 .hw-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
 .hw-title { font-size: 13px; font-weight: 700; color: #5b6878; }

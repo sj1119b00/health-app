@@ -48,6 +48,9 @@ export interface WidgetFill {
   flow?: FlowSpec
 }
 export type Fills = Partial<Record<WidgetType, WidgetFill>>
+/** 사용자가 카드 상세에서 직접 고른 것 — AI가 다시 짜도 덮어쓰지 않는다(지우면 다시 자동). flow 'routine' = AI 흐름 대신 내 루틴 순서 */
+export interface UserPick { exerciseId?: number; flow?: 'routine' }
+export type UserPicks = Partial<Record<WidgetType, UserPick>>
 /** AI 응답 = 25종 전부의 순서 + 채움 */
 export interface Blueprint { order: WidgetType[]; fills: Fills }
 /** 홈에 그리는 카드 한 장 */
@@ -133,6 +136,8 @@ export interface HomeLayout {
   composedAt: string | null
   hidden: WidgetType[]
   pinned: WidgetType[]
+  /** 사용자가 고른 대상(운동·흐름) — AI 채움보다 먼저 */
+  user?: UserPicks
 }
 
 /** 알맞은 종류만 한 번씩, 빠진 종류는 기본 순서대로 뒤에 붙인다(새 위젯이 생겨도 늘 25종) */
@@ -153,6 +158,18 @@ function safeFill(type: WidgetType, v: unknown): WidgetFill | null {
     return Object.keys(out).length ? out : null
   } catch { return null }
 }
+/** 저장된 사용자 선택: 운동 하나를 다루는 위젯의 양의 정수 id, flow의 'routine'만 남긴다 */
+function readUser(v: unknown): UserPicks {
+  const out: UserPicks = {}
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const [k, p] of Object.entries(v as Obj)) {
+    if (!isWidget(k) || !p || typeof p !== 'object') continue
+    const { exerciseId, flow } = p as Obj
+    if (isExerciseWidget(k) && typeof exerciseId === 'number' && Number.isInteger(exerciseId) && exerciseId > 0) out[k] = { exerciseId }
+    else if (k === 'flow' && flow === 'routine') out[k] = { flow }
+  }
+  return out
+}
 
 /**
  * 저장된 배치를 읽는다 — 어떤 옛 데이터에도 죽지 않는다.
@@ -171,7 +188,8 @@ export function readLayout(raw: unknown): HomeLayout | null {
       if (fill) fills[k] = fill
     }
     const composedAt = typeof o.composedAt === 'string' && !Number.isNaN(Date.parse(o.composedAt)) ? o.composedAt : null
-    return { v: LAYOUT_VERSION, order: normalizeOrder(Array.isArray(o.order) ? o.order : []), fills, composedAt, hidden, pinned }
+    const user = readUser(o.user)
+    return { v: LAYOUT_VERSION, order: normalizeOrder(Array.isArray(o.order) ? o.order : []), fills, composedAt, hidden, pinned, ...(Object.keys(user).length ? { user } : {}) }
   }
   if (Array.isArray(o.items)) {
     const items = o.items.filter((it): it is Obj => !!it && typeof it === 'object' && !Array.isArray(it))
@@ -191,14 +209,65 @@ export function defaultLayout(now: Date): HomeLayout {
   return { ...emptyLayout(), composedAt: now.toISOString() }
 }
 
-/** 홈에 그릴 카드: 순서대로, 숨긴 카드만 빼고, 크기는 캔버스 크기 */
+/** 홈에 그릴 카드: 순서대로, 숨긴 카드만 빼고, 크기는 캔버스 크기 — 반 칸(S) 옆자리가 비지 않게 맞춘다(packHalves) */
 export function homeItems(layout: HomeLayout | null): BlueprintItem[] {
   const l = layout ?? emptyLayout()
-  return l.order.filter((t) => !l.hidden.includes(t)).map((type) => ({ ...l.fills[type], type, size: HOME_SIZE[type] }))
+  return packHalves(l.order.filter((t) => !l.hidden.includes(t)).map((type) => ({ ...fillOf(l, type), type, size: HOME_SIZE[type] })), l.pinned)
+}
+
+/**
+ * 카드에 쓰는 채움 = AI 채움 위에 사용자 선택. 사용자가 AI와 다른 운동(또는 내 루틴 순서)을 골랐으면
+ * AI 분석 문장은 다른 대상에 대한 글이라 뺀다.
+ */
+export function fillOf(layout: HomeLayout | null, type: WidgetType): WidgetFill {
+  const f: WidgetFill = { ...layout?.fills[type] }, u = layout?.user?.[type]
+  if (u?.exerciseId !== undefined && u.exerciseId !== f.exerciseId) { f.exerciseId = u.exerciseId; delete f.analysis }
+  if (u?.flow === 'routine') { delete f.flow; delete f.analysis }
+  return f
+}
+/** 사용자 선택을 바꾼다(undefined = 자동으로 되돌리기) */
+export function setUserPick(layout: HomeLayout, type: WidgetType, pick: UserPick | undefined): HomeLayout {
+  const user = { ...layout.user }
+  if (pick) user[type] = pick
+  else delete user[type]
+  return { ...layout, user }
+}
+
+/**
+ * 사용자가 카드를 홈에서 한 칸 앞(-1)·뒤(+1)로 옮긴다 — 보이는 순서 기준. 옮긴 카드는 그 자리에 고정해
+ * AI가 다시 짜도 덮어쓰지 않는다(고정과 같은 원리). 숨긴 카드는 원래 자리 근처에 그대로 둔다.
+ */
+export function moveCard(layout: HomeLayout, type: WidgetType, dir: -1 | 1): HomeLayout {
+  const shown = homeItems(layout).map((i) => i.type), i = shown.indexOf(type), j = i + dir
+  if (i < 0 || j < 0 || j >= shown.length) return layout
+  ;[shown[i], shown[j]] = [shown[j], shown[i]]
+  for (const h of layout.order.filter((t) => layout.hidden.includes(t))) shown.splice(Math.min(layout.order.indexOf(h), shown.length), 0, h)
+  return { ...layout, order: shown, pinned: layout.pinned.includes(type) ? layout.pinned : [...layout.pinned, type] }
+}
+
+/**
+ * 2열 격자에서 반 칸(S) 카드 옆자리가 비지 않게 한다. 순서(중요도)는 최대한 지키고 고정 카드는 자리를 옮기지 않는다.
+ * 줄 첫 칸의 S 바로 뒤가 S가 아니면: (1) 다음 S를 끌어와 짝을 짓고, 안 되면 (2) 이 S를 다음 S 바로 앞으로 내리고,
+ * 둘 다 고정 카드를 옮겨야 하거나 남은 S가 없으면 (3) 이 S를 한 줄(M)로 넓힌다. 모든 S 위젯은 M으로도 그릴 수 있다.
+ * DOM 순서 = 보이는 순서(grid dense를 쓰지 않음 — 화면 읽기 순서가 어긋나지 않게).
+ */
+export function packHalves(items: BlueprintItem[], pinned: readonly string[] = []): BlueprintItem[] {
+  const rest = [...items], out: BlueprintItem[] = []
+  const free = (list: BlueprintItem[]) => list.every((x) => !pinned.includes(x.type))
+  while (rest.length) {
+    const it = rest.shift()!
+    if (it.size !== 's') { out.push(it); continue }
+    const j = rest.findIndex((x) => x.size === 's')
+    const between = j < 0 ? [] : rest.slice(0, j), mate = rest[j]
+    if (j === 0 || (j > 0 && free([...between, mate]))) { rest.splice(j, 1); out.push(it, mate) }
+    else if (j > 0 && free([...between, it])) { rest.splice(0, j + 1); out.push(...between, it, mate) }
+    else out.push({ ...it, size: 'm' })
+  }
+  return out
 }
 /** 숨긴 카드(맨 아래 "숨긴 카드 N개" 줄) — 숨긴 순서대로 */
 export function hiddenItems(layout: HomeLayout | null): BlueprintItem[] {
-  return (layout?.hidden ?? []).map((type) => ({ ...layout?.fills[type], type, size: HOME_SIZE[type] }))
+  return (layout?.hidden ?? []).map((type) => ({ ...fillOf(layout, type), type, size: HOME_SIZE[type] }))
 }
 
 /**
@@ -224,7 +293,7 @@ export function mergeLayout(prev: HomeLayout | null, next: Blueprint, now: Date)
   for (const h of nextOrder.filter((t) => hidden.includes(t))) order.splice(Math.min(nextOrder.indexOf(h), order.length), 0, h)
   const fills: Fills = { ...next.fills }
   for (const t of pinned) { const kept = p.fills[t] ?? next.fills[t]; if (kept) fills[t] = kept }
-  return { v: LAYOUT_VERSION, order, fills, composedAt: now.toISOString(), hidden, pinned }
+  return { v: LAYOUT_VERSION, order, fills, composedAt: now.toISOString(), hidden, pinned, user: p.user }
 }
 
 /** 처음(AI가 짠 적 없음)이거나, 지난 구성 후 7일이 지났고 그 뒤에 운동을 끝냈을 때만 다시 짠다(쉬는 주엔 아무 일도 없음). */
@@ -247,4 +316,6 @@ export interface ComposeInput {
   exercises: Partial<Record<ExerciseWidget, number[]>>
   pinned: WidgetType[]
   hidden: WidgetType[]
+  /** 사용자가 직접 고른 운동 — 앱은 늘 이걸 보여 주므로 AI도 그 카드엔 이 운동을 쓴다 */
+  chosen?: Partial<Record<ExerciseWidget, number>>
 }

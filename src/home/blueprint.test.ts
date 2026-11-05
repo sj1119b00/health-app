@@ -139,3 +139,62 @@ describe('shouldRecompose', () => {
     expect(shouldRecompose(reset, now.toISOString(), now)).toBe(false)
   })
 })
+
+describe('packHalves (no empty half slot on the 2-column home)', () => {
+  /** 칸을 차례로 채워 빈 반 칸 수를 센다: M·L이 줄 가운데서 시작하거나 마지막 줄이 반만 차면 빈칸 */
+  const gaps = (items: { size: string }[]) => {
+    let col = 0, n = 0
+    for (const it of items) {
+      if (it.size === 's') col = (col + 1) % 2
+      else { if (col === 1) n++; col = 0 }
+    }
+    return n + col
+  }
+  // 고정 시드 난수(재현 가능)
+  const rng = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+  const shuffle = <T,>(a: T[], r: () => number) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
+  const pick = <T,>(a: readonly T[], r: () => number, p: number) => a.filter(() => r() < p)
+
+  it('the default order and the default order minus one half card both leave no gap', () => {
+    expect(gaps(homeItems(null))).toBe(0)
+    const l: HomeLayout = { ...emptyLayout(), hidden: ['goalRing'] }
+    expect(gaps(homeItems(l))).toBe(0)
+    // 바로 다음 S(weekDots)가 혼자 남지 않게 다음 S(bigNumber)를 끌어와 짝을 짓는다
+    expect(homeItems(l).slice(0, 3).map((i) => i.type)).toEqual(['numberGroup', 'weekDots', 'bigNumber'])
+  })
+  it('pulls the next half card up next to a lone one instead of leaving a hole', () => {
+    const l: HomeLayout = { ...emptyLayout(), order: ['goalRing', 'numberGroup', 'lineEx', 'weekDots', ...DEFAULT_ORDER.filter((t) => !['goalRing', 'numberGroup', 'lineEx', 'weekDots'].includes(t))] }
+    expect(homeItems(l).slice(0, 4).map((i) => i.type)).toEqual(['goalRing', 'weekDots', 'numberGroup', 'lineEx'])
+  })
+  it('widens the last unpaired half card to a full row (a size it supports)', () => {
+    const halves = DEFAULT_ORDER.filter((t) => HOME_SIZE[t] === 's')
+    const l: HomeLayout = { ...emptyLayout(), hidden: halves.slice(1) }
+    const out = homeItems(l)
+    expect(out.find((i) => i.type === halves[0])?.size).toBe('m')
+    expect(gaps(out)).toBe(0)
+  })
+  it('a pinned card never moves: a lone half card next to a pinned one is widened instead', () => {
+    const l: HomeLayout = { ...emptyLayout(), hidden: ['goalRing'], pinned: ['lineEx'] }
+    const out = homeItems(l)
+    expect(out[2].type).toBe('lineEx')
+    expect(out[1]).toMatchObject({ type: 'weekDots', size: 'm' })
+    expect(gaps(out)).toBe(0)
+  })
+  it('any order × hidden × pinned combination: zero gaps, same cards, pinned cards keep their place, widening only when needed', () => {
+    const r = rng(7)
+    for (let n = 0; n < 2000; n++) {
+      const order = shuffle([...DEFAULT_ORDER], r)
+      const hidden = pick(DEFAULT_ORDER, r, r() * 0.6)
+      const pinned = pick(DEFAULT_ORDER.filter((t) => !hidden.includes(t)), r, r() * 0.4)
+      const l: HomeLayout = { ...emptyLayout(), order, hidden, pinned }
+      const visible = order.filter((t) => !hidden.includes(t))
+      const out = homeItems(l)
+      expect(gaps(out)).toBe(0)
+      expect([...out.map((i) => i.type)].sort()).toEqual([...visible].sort())
+      for (const p of pinned) expect(out.findIndex((i) => i.type === p)).toBe(visible.indexOf(p))
+      for (const it of out) expect(WIDGETS[it.type]).toContain(it.size)
+      // 아무것도 고정하지 않았으면 넓히는 건 짝 없는 마지막 하나뿐(S가 홀수일 때만)
+      if (!pinned.length) expect(out.filter((i) => i.size === 'm' && HOME_SIZE[i.type] === 's').length).toBe(visible.filter((t) => HOME_SIZE[t] === 's').length % 2)
+    }
+  })
+})

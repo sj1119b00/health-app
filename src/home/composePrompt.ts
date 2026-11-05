@@ -33,6 +33,7 @@ export function makeBlueprintPrompt(context: AgentContext, mainExercises: { id: 
     'Rank by what matters for this user\'s records and goals. Cards with ready:false have no data yet and show an empty placeholder, so place them lower. If data.body exists, weigh body-related cards (bodyTrend, bodyMap) by it.',
     'FIXED_AREA: the grit card and the start-workout button always sit above the cards; they are never in order.',
     'data.pinned cards keep their place automatically. data.hidden cards are not shown but must still appear in order.',
+    'data.chosen maps a card to the exercise the user picked for it; the app always shows that exercise, so for those cards use exactly that exerciseId and write analysis about it. For the other exercise cards pick the exercise most worth showing this user now.',
     'analysis: at most 240 characters, what the user would want to know when opening this card, in the user language (Korean unless facts suggest otherwise), one or two short sentences. Write analysis at least for the cards you rank near the top.',
     'STRICT: no digits, numbers, percent signs, URLs, HTML or code anywhere in analysis or flow nodes — the app renders all measurements itself.',
     'flow nodes: max 16 characters each, exactly 2..5 nonempty nodes; cycle is required and must be a boolean. Never invent fatigue, recovery readiness, injuries or progress the facts do not show. No medical advice.',
@@ -50,6 +51,7 @@ export function makeBlueprintPrompt(context: AgentContext, mainExercises: { id: 
     ...(context.body ? { body: context.body } : {}),
     pinned: input.pinned,
     hidden: input.hidden,
+    chosen: input.chosen ?? {},
     consultation: context.consultation.slice(-4).map((s) => s.slice(0, 400)),
   }
   const prompt = JSON.stringify({ instruction, catalog, data })

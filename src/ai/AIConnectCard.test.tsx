@@ -99,6 +99,28 @@ describe('ChatGPT 연결 카드', () => {
     expect(screen.queryByText('ChatGPT에 연결됐어요')).toBeNull()
   })
 
+  // 네이티브(iOS·안드)는 account를 "이메일 [client_id]" 또는 "subject [client_id]"로 돌려준다 — 화면엔 이메일만
+  it('계정 줄은 이메일만 보이고 뒤의 키값(client_id)은 숨긴다', async () => {
+    saveCoach({ ...loadCoach(), consent: true, model: 'gpt-a' })
+    const { p } = bridge({ connected: true, planEnabled: true, account: 'me@x.com [app_EMoamEEZ73f0CkXaXp7hrann]' })
+    renderMe(p)
+    await screen.findByText('연결됐어요')
+    expect(within(card()).getByText('me@x.com')).toBeInTheDocument()
+    expect(card()).not.toHaveTextContent('app_EMoamEEZ73f0CkXaXp7hrann')
+    expect(card()).not.toHaveTextContent('[')
+  })
+
+  it('이메일이 없으면 계정 ID 대신 "연결됨"만 보인다', async () => {
+    saveCoach({ ...loadCoach(), consent: true, model: 'gpt-a' })
+    const { p } = bridge({ connected: true, planEnabled: true, account: 'auth0|user-123 [app_EMoamEEZ73f0CkXaXp7hrann]' })
+    renderMe(p)
+    await screen.findByText('연결됐어요')
+    const dd = within(card()).getByText('계정').nextElementSibling
+    expect(dd).toHaveTextContent('연결됨')
+    expect(card()).not.toHaveTextContent('auth0|user-123')
+    expect(card()).not.toHaveTextContent('app_')
+  })
+
   it('실패하면 칩 "연결 안 됨"과 실제 실패 이유를 보여 주고 "다시 연결"을 준다', async () => {
     saveCoach({ ...loadCoach(), consent: true })
     const { p, fail } = bridge()

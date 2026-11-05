@@ -41,6 +41,15 @@
 .rdh-start:focus-visible { outline: 3px solid #0f172a; outline-offset: 2px; }
 .rdh-start-other { align-self: center; margin-top: -6px; min-height: 40px; padding: 0 12px; border: 0; background: transparent; box-shadow: none; color: #2563eb; font-size: 14px; font-weight: 700; }
 
+/* 운동 시작 아래 AI 한두 줄 분석(AI를 쓸 수 있을 때만). 등장은 투명도만 — 움직임이 없어 모션 줄이기 설정에서도 같다 */
+.rdh-tip { background: #eff6ff; border: 1px solid #dce7fb; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; animation: rdhTipIn .3s ease-out backwards; }
+.rdh-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.rdh-tip-label { flex-shrink: 0; font-size: 13px; font-weight: 800; color: #1d4ed8; }
+.rdh-tip-when { font-size: 12px; color: #5b6878; text-align: right; }
+.rdh-tip-text { margin: 0; font-size: 14px; font-weight: 600; color: #334155; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; animation: rdhTipIn .3s ease-out backwards; }
+.rdh-tip-text.wait { font-weight: 500; color: #5b6878; }
+@keyframes rdhTipIn { from { opacity: 0; } to { opacity: 1; } }
+
 /* 체험 진행 중 */
 .rdh-demo { background: #fff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .rdh-demo b { font-size: 16px; font-weight: 800; }
@@ -81,6 +90,20 @@
 .rdh-rows > div > span:first-child { color: #5b6878; font-weight: 700; }
 .rdh-rows > div > span:last-child { font-weight: 800; }
 .rdh-detail-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+/* 상세 제목 = 보이는 운동·흐름(눌러서 바꾸기) */
+.rdh-detail-top h1 > .rdh-title-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: #eef2f7; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.rdh-title-btn > svg { flex-shrink: 0; }
+/* 홈에서 순서 옮기기 */
+.rdh-move { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; gap: 4px; background: #fff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 6px 6px 6px 14px; }
+.rdh-move-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 15px; color: #0f172a; word-break: keep-all; }
+.rdh-move-t > span { font-size: 13px; color: #475569; }
+.rdh-move .rdh-icon-btn:disabled { opacity: .35; cursor: default; }
+/* 운동·흐름 고르기 시트 */
+.rdh-pick { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 2px; border: 0; border-top: 1px solid #eef2f7; border-radius: 0; background: transparent; box-shadow: none; color: #0f172a; font: inherit; text-align: left; cursor: pointer; }
+.rdh-pick-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rdh-pick-t > b { font-size: 15px; font-weight: 700; }
+.rdh-pick-t > span { font-size: 13px; color: #475569; }
+.rdh-pick.on .rdh-pick-t > b { color: #1d4ed8; font-weight: 800; }
 
 /* ── 운동 시작 전 점검 시트 ───────────────────────────────── */
 .rd-sheet.rdh-ss { padding: 10px 0 0; gap: 0; overflow: hidden; }

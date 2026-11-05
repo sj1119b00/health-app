@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
 import { chooseLang } from '../i18n'
-import { aiText, coachTitle, coachError, connectionReason } from './copy'
+import { aiText, coachTitle, coachError, connectionReason, accountEmail } from './copy'
 import { AI_MESSAGES } from './messages'
 it('localizes every message and keeps English fallbacks free of Korean text', () => {
   for (const key of Object.keys(AI_MESSAGES) as (keyof typeof AI_MESSAGES)[]) {
@@ -24,4 +24,11 @@ it('returns the English message key in English mode', () => {
   chooseLang('en')
   expect(aiText('AI workout coach (optional)')).toBe('AI workout coach (optional)')
   expect(coachTitle()).toBe('AI workout coach (optional)')
+})
+it('accountEmail shows only the email from the native "email [client_id]" account string', () => {
+  expect(accountEmail('me@x.com [app_EMoamEEZ73f0CkXaXp7hrann]')).toBe('me@x.com')
+  expect(accountEmail('me@x.com')).toBe('me@x.com')
+  expect(accountEmail('auth0|user-123 [app_EMoamEEZ73f0CkXaXp7hrann]')).toBeNull()
+  expect(accountEmail(undefined)).toBeNull()
+  expect(accountEmail('')).toBeNull()
 })

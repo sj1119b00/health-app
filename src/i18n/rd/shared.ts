@@ -2,21 +2,6 @@
 type Entry = string | { one: string; other: string }
 
 export const ko = {
-  'rd.loader.0': '바벨 조립',
-  'rd.loader.1': '덤벨 컬',
-  'rd.loader.2': '케틀벨 스윙',
-  'rd.loader.3': '심박',
-  'rd.loader.4': '원판 회전',
-  'rd.loader.5': '스톱워치',
-  'rd.loader.6': '반복 카운터',
-  'rd.loader.7': '줄넘기',
-  'rd.loader.8': '바 궤적',
-  'rd.loader.9': '세트 막대',
-  'rd.loader.10': '트랙',
-  'rd.loader.11': '원판 쌓기',
-  'rd.loader.12': '충격파',
-  'rd.loader.13': '벤치프레스',
-  'rd.loader.14': '그릿 불꽃',
   'rd.loaderAria.0': '바벨에 원판이 끼워지고 들어 올려지는 그림',
   'rd.loaderAria.1': '덤벨을 들어 올리는 팔',
   'rd.loaderAria.2': '흔들리는 케틀벨',
@@ -36,21 +21,6 @@ export const ko = {
 } as const
 
 export const en: Record<keyof typeof ko, Entry> = {
-  'rd.loader.0': 'Barbell build',
-  'rd.loader.1': 'Dumbbell curl',
-  'rd.loader.2': 'Kettlebell swing',
-  'rd.loader.3': 'Heart rate',
-  'rd.loader.4': 'Spinning plate',
-  'rd.loader.5': 'Stopwatch',
-  'rd.loader.6': 'Rep counter',
-  'rd.loader.7': 'Jump rope',
-  'rd.loader.8': 'Bar path',
-  'rd.loader.9': 'Set bars',
-  'rd.loader.10': 'Track',
-  'rd.loader.11': 'Plate stack',
-  'rd.loader.12': 'Shockwave',
-  'rd.loader.13': 'Bench press',
-  'rd.loader.14': 'Grit flame',
   'rd.loaderAria.0': 'Plates sliding onto a barbell that gets lifted',
   'rd.loaderAria.1': 'An arm curling a dumbbell',
   'rd.loaderAria.2': 'A swinging kettlebell',

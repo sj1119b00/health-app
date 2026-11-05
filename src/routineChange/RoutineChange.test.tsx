@@ -189,6 +189,18 @@ it('detail: the user can swap an exercise and add one before applying', async ()
   expect(action.exercises[1].targetSets).toBe(3) // 바꿔 넣어도 세트 수는 그대로
 })
 
+it('a record-based fallback change says so instead of AI, and never shows "nothing to change"', async () => {
+  const re = (exerciseId: number, sets = 3) => ({ exerciseId, targetWeight: 50, targetReps: 8, targetSets: sets, restSeconds: 90 })
+  m.plan.mockResolvedValue([{ operation: 'update', routineId: a, name: 'Upper A', exercises: [re(e1, 4), re(e2)], reason: 'local-reason', local: true }])
+  await answer()
+  expect(await screen.findByText(/무게·횟수 조정 1|1 adjust|adjust/i)).toBeInTheDocument()
+  expect(screen.queryByText(/바꿀 게 없어요|Nothing to change/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText('Upper A'))
+  expect(await screen.findByText('local-reason')).toBeInTheDocument()
+  expect(screen.getByText(/AI 대신 기록으로 고른 변경이에요|Picked from your logs instead of AI/)).toBeInTheDocument()
+  expect(screen.queryByText('AI')).not.toBeInTheDocument()
+})
+
 it('asks for confirmation before archiving and stops when cancelled', async () => {
   m.plan.mockResolvedValue([{ operation: 'delete', routineId: b, reason: 'split it' }])
   m.confirm.mockResolvedValue(false)
@@ -265,7 +277,8 @@ const WAIT_NEXT = /^(다음 질문 고르는 중|Picking the next question)$/
 const SLOW = /평소보다 오래 걸려요|Taking longer than usual/
 /** 시계만 가짜로(대기 경과 초) — 화면 갱신 타이머·waitFor는 진짜 시간으로 돈다 */
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
-const loaderText = () => document.querySelector('.rdo-ldname')?.textContent
+// 로딩 장면 종류는 그림의 data-kind로만 구분한다(화면엔 "벤치프레스 · 14/15" 같은 이름·번호를 띄우지 않는다)
+const loaderText = () => document.querySelector('.rd-loader')?.getAttribute('data-kind')
 
 it('waiting for the next question: real elapsed seconds, slow notice at 20 s (keep waiting / cancel), cancel then retry', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -282,6 +295,10 @@ it('waiting for the next question: real elapsed seconds, slow notice at 20 s (ke
     expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument()
     expect(screen.getByText(/^(0초|0s)$/)).toBeInTheDocument()
     const firstLoader = loaderText()
+    expect(firstLoader).toBeTruthy()
+    // 애니메이션 아래 로딩 이름·번호(예: 벤치프레스 · 14/15)는 없다
+    expect(document.querySelector('.rdo-ldname')).toBeNull()
+    expect(screen.queryByText(/\d+\s*\/\s*15/)).not.toBeInTheDocument()
     later(3000)
     expect(await screen.findByText(/^(3초|3s)$/)).toBeInTheDocument()
     expect(screen.queryByText(SLOW)).not.toBeInTheDocument()

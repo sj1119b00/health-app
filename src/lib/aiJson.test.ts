@@ -7,8 +7,8 @@ import type { AgentContext } from '../agent/types'
 const context: AgentContext = { date: '2026-11-04', catalog: [], routines: [{ id: 1, name: 'A', order: 0, exercises: [] }], sessions: [], facts: [], consultation: [] }
 const cases = [
   { name: 'home', value: { kind: 'home', order: DEFAULT_ORDER, fills: { partSets: { analysis: 'Legs are light lately' } } }, parse: (raw: string) => parseBlueprint(raw, () => false) },
-  { name: 'plan', value: { kind: 'plan', proposals: [{ operation: 'keep', routineId: 1, reason: 'Keep the routine' }] }, parse: (raw: string) => parsePlan(raw, context, {}) },
-  { name: 'question', value: { kind: 'question', text: 'Which routine?', multi: true, choices: [{ label: 'A', routineId: 1 }, { label: 'New', newRoutine: true }] }, parse: (raw: string) => parseQuestion(raw, context, 0) },
+  { name: 'plan', value: { kind: 'plan', proposals: [{ operation: 'delete', routineId: 1, reason: 'Archive the routine' }] }, parse: (raw: string) => parsePlan(raw, context, {}) },
+  { name: 'question', value: { kind: 'question', text: 'Which routine?', multi: true, choices: [{ label: 'A', routineId: 1 }, { label: 'New', newRoutine: true }] }, parse: (raw: string) => parseQuestion(raw, context, 1) },
   { name: 'agent', value: { kind: 'message', text: 'Review your records' }, parse: (raw: string) => parseAgentReply(raw, context) },
 ]
 for (const { name, value, parse } of cases) describe(`${name} JSON presentation boundary`, () => {

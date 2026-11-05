@@ -16,7 +16,34 @@ const homeReply=JSON.stringify({kind:'home',order:DEFAULT_ORDER,fills:{partSets:
 const planContext:AgentContext={...context,routines:[{id:1,name:'A',order:0,exercises:[]}]}
 // 인터뷰에서 루틴 A(1)만 골랐다 → 범위는 A만
 const answers:Turn[]=[{q:{text:'Which routine?',multi:true,choices:[{label:'A',routineId:1},{label:'B',routineId:2}]},picked:[0],note:'',skipped:false}]
-const planReply=JSON.stringify({kind:'plan',proposals:[{operation:'keep',routineId:1,reason:'Keep the routine'}]})
+// 루틴 변경 결과는 늘 실제 변경 하나 이상이어야 한다(유지만 있는 답은 NO_CHANGE)
+const planReply=JSON.stringify({kind:'plan',proposals:[{operation:'delete',routineId:1,reason:'Archive the routine'}]})
+const keepReply=JSON.stringify({kind:'plan',proposals:[{operation:'keep',routineId:1,reason:'Keep the routine'}]})
+
+describe('routine change never ends with "nothing to change"',()=>{
+ const ex=(exerciseId:number)=>({exerciseId,targetWeight:40,targetReps:10,targetSets:3,restSeconds:90})
+ const c:AgentContext={...planContext,catalog:[1,2,3].map(id=>({id,name:`e${id}`,muscle:'가슴',equipment:'freeweight',incrementKg:2.5})) as AgentContext['catalog'],routines:[{id:1,name:'A',order:0,exercises:[ex(1),ex(2)]}]} // i18n-ok: 테스트 데이터
+ it('asks once more with the reason when the model proposes no change, and uses that change',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(keepReply).mockResolvedValueOnce(planReply)
+  expect(await new AgentService(p).planRoutines(c,answers)).toEqual([{operation:'delete',routineId:1,reason:'Archive the routine'}])
+  const [first,second]=sent(p)
+  expect(second.data).toEqual(first.data)
+  expect(second.instruction).toContain('NO_CHANGE_REPAIR')
+  expect(second.instruction).not.toContain('FORMAT_REPAIR')
+ })
+ it('falls back to a record-based local change when the retry still changes nothing',async()=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValue(keepReply)
+  const out=await new AgentService(p).planRoutines(c,answers)
+  expect(p.requestChatGPT).toHaveBeenCalledTimes(2)
+  expect(out).toHaveLength(1)
+  expect(out[0]).toMatchObject({operation:'update',routineId:1,local:true})
+  expect(out[0].exercises!.map(e=>e.exerciseId)).toEqual([1,3])
+ })
+ it.each(['NETWORK','TIMEOUT'])('does not hide AI error %s behind a local plan',async code=>{
+  const p=provider();vi.mocked(p.requestChatGPT).mockResolvedValueOnce(keepReply).mockRejectedValueOnce(new Error(code))
+  await expect(new AgentService(p).planRoutines(c,answers)).rejects.toThrow(code)
+ })
+})
 
 describe('bounded response repair',()=>{
  it('validates repair against the original approved routine scope, not mutated caller objects',async()=>{

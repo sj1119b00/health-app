@@ -122,3 +122,12 @@ it('saves a successful composition and shows the new order', async () => {
   await waitFor(() => expect(keys()).toEqual(order))
   expect(within(document.querySelector('[data-key="lineEx"]') as HTMLElement).getByText('스쿼트')).toBeInTheDocument() // i18n-ok: 테스트 데이터
 })
+
+it('hiding one half card never leaves an empty half slot on the home grid (next half card moves up beside it)', () => {
+  saveLayout({ ...emptyLayout(), hidden: ['goalRing'] }); mount(data, false)
+  const cells = [...document.querySelectorAll<HTMLElement>('.hw-grid > [data-key]')]
+  let col = 0, holes = 0
+  for (const c of cells) { if (c.classList.contains('s')) col = (col + 1) % 2; else { if (col) holes++; col = 0 } }
+  expect(holes + col).toBe(0)
+  expect(keys().slice(0, 3)).toEqual(['numberGroup', 'weekDots', 'bigNumber'])
+})

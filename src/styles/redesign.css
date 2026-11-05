@@ -47,14 +47,6 @@ button, .chip, [role='tab'] { white-space: nowrap; }
   100% { box-shadow: 0 0 0 0 rgba(191, 211, 251, 0); }
 }
 
-/* 스크롤하면 위젯이 옆에서 하나씩 들어온다(지원 브라우저만 — 미지원이면 그냥 보인다) */
-@keyframes mCellR { from { transform: translateX(130px) rotate(2deg) scale(.92); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
-@keyframes mCellL { from { transform: translateX(-130px) rotate(-2deg) scale(.92); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
-@supports (animation-timeline: view()) {
-  .m-cell-r { animation: mCellR cubic-bezier(.2, .8, .3, 1) both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
-  .m-cell-l { animation: mCellL cubic-bezier(.2, .8, .3, 1) both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
-}
-
 /* ── 숫자·그래프: 선 그리기·막대 자람 ──────────────────── */
 .m-draw { stroke-dasharray: 600; stroke-dashoffset: 600; animation: mDraw 1s cubic-bezier(.65, 0, .35, 1) forwards; animation-delay: var(--d, 250ms); }
 @keyframes mDraw { to { stroke-dashoffset: 0; } }
@@ -93,6 +85,8 @@ button, .chip, [role='tab'] { white-space: nowrap; }
 
 /* 경로 전환(App.tsx RouteFrame): 상세가 밀려 들어올 때 아래 화면은 살짝 물러나 어두워지고, 뒤로 가면 돌아온다 */
 .rd-ghost { animation-fill-mode: both; }
+/* 복제본 안은 그림일 뿐 — 복제되는 순간 안의 CSS 모션(떠오름·그리기·시트)이 처음부터 다시 돌아 이미 보이던 것이 사라졌다 다시 나타났다(깜빡임). 끝난 모습 그대로 둔다. */
+.rd-ghost * { animation-delay: -60s !important; }
 .rd-under { animation: mUnder .36s cubic-bezier(.22, 1, .36, 1) both; }
 .rd-under-back { animation: mUnderBack .36s cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes mUnder { to { transform: translateX(-16%); filter: brightness(.92); } }
@@ -118,7 +112,6 @@ button, .chip, [role='tab'] { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .m-rise, .m-sl-r, .m-sl-l, .m-in-r, .m-in-l, .m-in-up, .m-pop, .m-land, .m-push-in, .m-sheet-up { animation: mFade .2s linear both; }
   .m-out-r, .m-out-l, .m-push-out, .m-sheet-down { animation: mFadeOut .15s linear both; }
-  .m-cell-r, .m-cell-l { animation: none; }
   .rd-under, .rd-under-back { animation: none; }
   .m-grow, .m-growy { animation: mFade .2s linear both; }
   .m-draw { animation: mFade .2s linear both; stroke-dashoffset: 0; }
