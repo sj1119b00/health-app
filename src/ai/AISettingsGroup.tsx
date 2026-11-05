@@ -7,7 +7,7 @@ import { coachError } from './copy'
 import AIConsentSheet from './AIConsentSheet'
 import { AI_ERROR_EVENT, loadAIError } from './lastError'
 import { shortMonthDay } from '../lib/dateFmt'
-import { DEFAULT_BLUEPRINT } from '../home/blueprint'
+import { defaultLayout } from '../home/blueprint'
 import { saveLayout } from '../home/layoutStore'
 import { appConfirm, appAlert } from '../lib/dialog'
 import { RefreshIcon, ShieldIcon } from '../components/icons'
@@ -65,7 +65,7 @@ export default function AISettingsGroup({ provider = nativeProvider }: { provide
   }
   async function resetLayout() {
     if (!(await appConfirm(t('aiSet.resetQ'), { message: t('aiSet.resetMsg'), confirmText: t('aiSet.resetCta') }))) return
-    saveLayout({ items: DEFAULT_BLUEPRINT, composedAt: new Date().toISOString(), hidden: [], pinned: [] })
+    saveLayout(defaultLayout(new Date()))
   }
 
   return (

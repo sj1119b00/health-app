@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { t } from '../i18n'
 import { shortMonthDay } from '../lib/dateFmt'
@@ -6,9 +6,9 @@ import * as nativeProvider from '../lib/chatgptNative'
 import type { Provider } from '../ai/controller'
 import { AgentService } from '../agent/service'
 import { collectAgentContext } from '../agent/facts'
-import { DEFAULT_BLUEPRINT, itemKey, mergeLayout, shouldRecompose, toggleKey, type BlueprintItem, type HomeLayout } from './blueprint'
+import { DEFAULT_BLUEPRINT, MIN_HOME_CARDS, itemKey, mergeLayout, needsRuleUpgrade, shouldRecompose, toggleKey, type BlueprintItem, type ComposeRule, type HomeLayout } from './blueprint'
 import { loadLayout, saveLayout, LAYOUT_EVENT, isLayoutSeen, markLayoutSeen } from './layoutStore'
-import { WIDGET_DEFS, renderable, type HomeData } from './widgets'
+import { WIDGET_DEFS, drawableWidgets, renderable, type HomeData } from './widgets'
 import { mainExercises } from './homeData'
 import { CountUpContext } from './countUp'
 import { exit, measure, playFlip, type Rects } from '../lib/motion'
@@ -36,14 +36,23 @@ export function WidgetCard({ item, data, pinned, onMenu, onOpen, menuOpen, hideH
   )
 }
 
+// 홈 구성은 앱 전체에서 한 번에 하나: 짜는 중에 홈을 다시 열어도(카드 상세·다른 탭에서 돌아옴) 같은 요청을 또 보내지 않는다.
+// 결과는 LAYOUT_EVENT로 어느 화면에나 오고, "구성하는 중" 표시도 여기서 함께 본다.
+let composingNow = false
+const composeListeners = new Set<() => void>()
+function setComposingNow(v: boolean) { composingNow = v; composeListeners.forEach((f) => f()) }
+const subscribeComposing = (f: () => void) => { composeListeners.add(f); return () => { composeListeners.delete(f) } }
+const getComposing = () => composingNow
+
 /**
  * AI 구성 홈의 카드 영역(헤더·그릿·운동 시작 아래). 고정 영역은 Home이 그대로 그린다.
- * 처음이거나 지난 구성 후 7일이 지나 운동을 끝냈으면 한 번 다시 짠다. 실패하면 이전 배치(없으면 기본 배치)를 그대로 둔다.
+ * 처음이거나 지난 구성 후 7일이 지나 운동을 끝냈으면 한 번 다시 짠다(shouldRecompose). 새 카드 규칙 전에 짠 배치가 새 카드를 못 보이면
+ * 주기를 기다리지 않고 한 번 다시 짠다(needsRuleUpgrade). 기록을 다 읽기 전엔 짜지 않고, 실패하면 이전 배치(없으면 기본 배치)를 그대로 둔다.
  */
 export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeData; provider?: Provider }) {
   const navigate = useNavigate()
   const [layout, setLayout] = useState<HomeLayout | null>(() => loadLayout())
-  const [composing, setComposing] = useState(false)
+  const composing = useSyncExternalStore(subscribeComposing, getComposing)
   const [menu, setMenu] = useState<BlueprintItem | null>(null)
   const [showHidden, setShowHidden] = useState(false)
   // Fresh composition stamp remains truthful; visibility replay is independent.
@@ -87,23 +96,39 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
 
   const lastWorkoutAt = data.sessions.reduce<string | undefined>((a, s) => (!a || s.date > a ? s.date : a), undefined)
   useEffect(() => {
-    if (tried.current || !shouldRecompose(layout, lastWorkoutAt, data.now)) return
-    tried.current = true
-    const service = new AgentService(provider)
     // 자주 하는 운동 목록은 모델이 추이 위젯 대상(exerciseId)을 고를 수 있게 넘긴다
     const main = mainExercises(data.sessions, data.now).slice(0, 12).map((id) => ({ id, name: data.exName(id) }))
-    setComposing(true)
+    // 기본 홈 카드·고정한 카드 말고 지금 그릴 수 있는 새 카드를 최소 2장 — 사용자가 "AI가 짰구나"를 알아보게(못 지키면 서비스가 한 번 다시 묻는다).
+    // 그릴 수 있는 위젯 판정은 기록 전체를 훑어 비싸다 — 짤 때나 규칙 전 배치를 확인할 때만 만든다
+    const makeRule = (): ComposeRule => ({
+      drawable: drawableWidgets(data, main.map((e) => e.id)),
+      canDraw: (it) => renderable([it], data).length > 0,
+      pinned: layout?.pinned ?? [], hidden: layout?.hidden ?? [],
+    })
+    // 기록을 다 읽기 전엔 짜지 않는다 — 그릴 수 있는 위젯·자주 하는 운동을 빈 기록으로 판단하게 된다
+    if (tried.current || data.loaded === false || (!shouldRecompose(layout, lastWorkoutAt, data.now) && !needsRuleUpgrade(layout, makeRule))) return
+    tried.current = true
+    if (composingNow) return // 다른 화면에서 시작한 구성이 이번 방문의 시도 — 그게 실패해도 숨기기·고정 때 다시 짜지 않는다
+    const rule = makeRule()
+    // 짜는 동안 사용자가 설정에서 처음으로 돌렸으면 그 배치를 덮지 않는다 — 고정·숨기기는 composedAt을 안 바꿔 그대로 합친다
+    const startedFrom = loadLayout()?.composedAt
+    const service = new AgentService(provider)
+    setComposingNow(true)
     collectAgentContext()
-      .then((ctx) => service.composeHome(ctx, main))
-      .then((items) => { saveLayout(mergeLayout(loadLayout(), items, new Date())); clearAIError() })
+      .then((ctx) => service.composeHome(ctx, main, rule))
+      .then((items) => {
+        const cur = loadLayout()
+        if (cur?.composedAt === startedFrom) saveLayout(mergeLayout(cur, items, new Date()))
+        clearAIError()
+      })
       .catch((e) => { recordAIError('home', e) /* 화면은 마지막 배치 또는 기본 배치를 그대로 — 원인은 설정 › AI에 */ })
-      .finally(() => { setComposing(false); service.dispose() })
+      .finally(() => { setComposingNow(false); service.dispose() })
   }, [layout, lastWorkoutAt, data, provider])
 
   const update = (fn: (l: HomeLayout) => HomeLayout) => { const cur = loadLayout(); if (cur) saveLayout(fn(cur)) }
   const hidden = layout?.hidden ?? [], pinned = layout?.pinned ?? []
   let items = renderable((layout?.items ?? []).filter((it) => !hidden.includes(itemKey(it))), data)
-  if (items.length < 3) items = renderable(DEFAULT_BLUEPRINT, data)
+  if (items.length < MIN_HOME_CARDS) items = renderable(DEFAULT_BLUEPRINT, data)
   if (data.loaded === false) items = []
   const hiddenItems = (layout?.items ?? []).filter((it) => hidden.includes(itemKey(it)))
   const editable = !!layout

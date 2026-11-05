@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } from '../repo'
 import RoutineChange from './RoutineChange'
+import type { Choice, NextStep, Turn } from './plan'
 
-const m = vi.hoisted(() => ({ plan: vi.fn(), prepare: vi.fn(), execute: vi.fn(), cancel: vi.fn(), confirm: vi.fn() }))
+const m = vi.hoisted(() => ({ plan: vi.fn(), ask: vi.fn(), prepare: vi.fn(), execute: vi.fn(), cancel: vi.fn(), confirm: vi.fn() }))
 vi.mock('../home/useAIReady', () => ({ useAIReady: () => true, useAIStatus: () => 'ready' }))
 vi.mock('../agent/facts', () => ({ collectAgentContext: async () => ({ date: '2026-11-04', facts: [], catalog: [], routines: [], sessions: [], consultation: [] }) }))
-vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; dispose() {} } }))
+vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; nextRoutineQuestion = m.ask; dispose() {} } }))
 vi.mock('../agent/actions', () => ({ prepareAgentAction: m.prepare, executeAgentAction: m.execute, cancelAgentAction: m.cancel }))
 vi.mock('../lib/dialog', () => ({ appConfirm: m.confirm }))
 
@@ -23,6 +24,7 @@ beforeEach(async () => {
   a = await saveRoutine({ name: 'Upper A', order: 0, exercises: [re(e1), re(e2)] })
   b = await saveRoutine({ name: 'Lower B', order: 1, exercises: [re(e3)] })
   Object.values(m).forEach((f) => f.mockReset())
+  m.ask.mockImplementation(async (_: unknown, turns: Turn[]) => interview(turns))
   m.prepare.mockImplementation(async (action: unknown) => ({ id: JSON.stringify(action) }))
   m.execute.mockResolvedValue(1)
   m.confirm.mockResolvedValue(true)
@@ -31,18 +33,105 @@ afterEach(cleanup)
 // 적용 후엔 루틴 목록으로 변화 요약(state.rcApplied)을 들고 돌아간다
 function Landing() { return <p>landed:{JSON.stringify((useLocation().state as { rcApplied?: unknown } | null)?.rcApplied ?? null)}</p> }
 const mount = () => render(<MemoryRouter initialEntries={['/ai-routines']}><Routes><Route path="/ai-routines" element={<RoutineChange />} /><Route path="/routines" element={<Landing />} /></Routes></MemoryRouter>)
-async function answer() {
-  mount()
-  expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
-  fireEvent.click(screen.getByRole('button', { name: /전체를 조금씩|A little everywhere/ }))
-  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^(4회|4×)$/ }))
-  fireEvent.click(screen.getByRole('button', { name: /제안 받기|Get suggestions|다음|Next/ }))
-  // 기록이 적은 사용자(이 테스트 DB)는 목표·시간 질문이 하나 더 있다
-  const more = screen.queryByText(/주로 어떤 걸 원해요|What are you after/)
-  if (more) fireEvent.click(screen.getByRole('button', { name: /제안 받기|Get suggestions/ }))
+const question = (text: string, choices: Choice[], multi = false): NextStep => ({ kind: 'question', question: { text, multi, choices } })
+const said = (t: Turn) => (t.skipped ? 'skip' : t.picked.map((i) => t.q.choices[i].label).join('+') || t.note)
+/** GPT 흉내: 첫 질문은 바꿀 루틴(여러 개 고르기), 그다음은 앞 답을 보고 이어지는 질문 — 4개 답하면 "충분해요" */
+function interview(turns: Turn[]): NextStep {
+  if (!turns.length) return question('Q1 which routines', [{ label: 'All routines' }, { label: 'Upper A', routineId: a }, { label: 'Lower B', routineId: b }, { label: 'New routine', newRoutine: true }], true)
+  if (turns.length < 4) return question(`Q${turns.length + 1} after ${said(turns[turns.length - 1])}`, [{ label: `opt${turns.length + 1}a`, sub: 'first' }, { label: `opt${turns.length + 1}b`, sub: 'second' }])
+  return { kind: 'ready' }
 }
+const NEXT = /^(다음|Next|제안 받기|Get suggestions)$/
+/** 인터뷰를 끝까지: 첫 질문은 "All routines", 그 뒤는 첫 버튼 */
+async function answer(open = mount) {
+  open()
+  await screen.findByText('Q1 which routines')
+  fireEvent.click(screen.getByRole('button', { name: 'All routines' }))
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  for (let i = 2; i <= 4; i++) {
+    await screen.findByText(new RegExp(`^Q${i} after`))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^opt${i}a`) }))
+    fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  }
+}
+
+it('GPT asks one question at a time, each built on the previous answer, then suggests from the interview', async () => {
+  m.plan.mockResolvedValue([{ operation: 'keep', routineId: a, reason: 'fine' }])
+  mount()
+  expect(await screen.findByText('Q1 which routines')).toBeInTheDocument()
+  expect(m.ask.mock.calls[0][1]).toEqual([]) // 첫 질문도 GPT가 고른다
+  // GPT가 선언한 버튼을 앱이 그린다 — 여러 개 고르기
+  fireEvent.click(screen.getByRole('button', { name: 'Upper A' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Lower B' }))
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  // 다음 질문은 앞 답을 받아서 나온다
+  expect(await screen.findByText('Q2 after Upper A+Lower B')).toBeInTheDocument()
+  expect(m.ask.mock.calls[1][1]).toMatchObject([{ picked: [1, 2], skipped: false }])
+  fireEvent.click(screen.getByRole('button', { name: /^opt2b/ }))
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  expect(await screen.findByText('Q3 after opt2b')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^(건너뛰기|Skip)$/ }))
+  expect(await screen.findByText('Q4 after skip')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /직접 입력|Type your own/ }))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'knee hurts' } })
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  // 4개 답한 뒤 GPT가 충분하다고 하면 곧바로 제안을 받는다
+  await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(1))
+  expect(m.ask).toHaveBeenCalledTimes(5)
+  expect((m.plan.mock.calls[0][1] as Turn[]).map(said)).toEqual(['Upper A+Lower B', 'opt2b', 'skip', 'knee hurts'])
+  expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+})
+
+it('never asks more than five questions: the fifth answer gets suggestions', async () => {
+  m.ask.mockImplementation(async (_: unknown, turns: Turn[]) => question(`Question ${turns.length + 1}`, [{ label: `opt${turns.length + 1}a`, sub: 's' }, { label: `opt${turns.length + 1}b`, sub: 's' }]))
+  m.plan.mockResolvedValue([{ operation: 'keep', routineId: a, reason: 'fine' }])
+  mount()
+  for (let i = 1; i <= 5; i++) {
+    await screen.findByText(`Question ${i}`)
+    expect(screen.getByText(new RegExp(`^${i} / 5$`))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^opt${i}a`) }))
+    if (i === 5) expect(screen.getByRole('button', { name: /제안 받기|Get suggestions/ })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  }
+  await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(1))
+  expect(m.ask).toHaveBeenCalledTimes(5)
+  expect(m.plan.mock.calls[0][1]).toHaveLength(5)
+})
+
+// 회귀(통합 QA 2026-11-04): 질문 단계가 브라우저 기록에 쌓여야 폰 뒤로가기가 흐름을 통째로 빠져나가지 않는다
+it('back keeps the answer; the same answer reuses the next question, a changed one asks GPT again', async () => {
+  mount()
+  await screen.findByText('Q1 which routines')
+  fireEvent.click(screen.getByRole('button', { name: 'Upper A' }))
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  expect(await screen.findByText('Q2 after Upper A')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
+  expect(await screen.findByText('Q1 which routines')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Upper A' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  expect(await screen.findByText('Q2 after Upper A')).toBeInTheDocument()
+  expect(m.ask).toHaveBeenCalledTimes(2) // 같은 답이면 받아 둔 질문을 그대로
+  fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
+  await screen.findByText('Q1 which routines')
+  fireEvent.click(screen.getByRole('button', { name: 'Upper A' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Lower B' }))
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  expect(await screen.findByText('Q2 after Lower B')).toBeInTheDocument() // 답이 바뀌면 다음 질문도 바뀐다
+  expect(m.ask).toHaveBeenCalledTimes(3)
+  expect(screen.queryByText(/^landed:/)).not.toBeInTheDocument()
+})
+
+it('a failed question shows a retry and keeps the earlier answers', async () => {
+  let failed = false
+  m.ask.mockImplementation(async (_: unknown, turns: Turn[]) => { if (turns.length === 1 && !failed) { failed = true; throw new Error('TIMEOUT') } return interview(turns) })
+  mount()
+  await screen.findByText('Q1 which routines')
+  fireEvent.click(screen.getByRole('button', { name: 'Upper A' }))
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  fireEvent.click(await screen.findByRole('button', { name: /다시 시도|Try again/ }))
+  expect(await screen.findByText('Q2 after Upper A')).toBeInTheDocument()
+  expect(m.ask.mock.calls[2][1]).toMatchObject([{ picked: [1] }])
+})
 
 it('asks questions, then shows per-routine proposals; detail lets the user undo one change', async () => {
   const re = (exerciseId: number, w = 50) => ({ exerciseId, targetWeight: w, targetReps: 8, targetSets: 3, restSeconds: 90 })
@@ -52,7 +141,7 @@ it('asks questions, then shows per-routine proposals; detail lets the user undo 
   ])
   await answer()
   await waitFor(() => expect(m.plan).toHaveBeenCalled())
-  expect(m.plan.mock.calls[0][1]).toMatchObject({ target: 'all', degree: 'light', perWeek: '4' })
+  expect((m.plan.mock.calls[0][1] as Turn[]).map(said)).toEqual(['All routines', 'opt2a', 'opt3a', 'opt4a'])
   expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
   expect(screen.queryByText('reason-a')).not.toBeInTheDocument() // 이유는 상세에만
   fireEvent.click(screen.getByText('Upper A'))
@@ -109,26 +198,53 @@ it('asks for confirmation before archiving and stops when cancelled', async () =
   expect(m.prepare).not.toHaveBeenCalled()
 })
 
+// 회귀(리뷰 2026-11-05): 생각 중에 뒤로 갔다가 같은 답으로 다시 "제안 받기" — 받던 요청을 기다리고 또 보내지 않는다(네이티브는 한 번에 하나)
+it('going back while thinking and asking again with the same answers waits for the running request', async () => {
+  let reply!: (v: unknown) => void
+  m.plan.mockImplementation(() => new Promise((r) => { reply = r }))
+  function Back() { const go = useNavigate(); return <button onClick={() => go(-1)}>test-back</button> }
+  await answer(() => render(<MemoryRouter initialEntries={['/ai-routines']}><Routes><Route path="/ai-routines" element={<><RoutineChange /><Back /></>} /></Routes></MemoryRouter>))
+  await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(1))
+  await screen.findByText(/살펴보는 중|Looking at your routines|Reviewing/)
+  fireEvent.click(screen.getByRole('button', { name: 'test-back' }))
+  await screen.findByText(/^Q4 after/)
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  await screen.findByText(/살펴보는 중|Looking at your routines|Reviewing/)
+  reply([{ operation: 'keep', routineId: a, reason: 'fine' }])
+  expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+  expect(m.plan).toHaveBeenCalledTimes(1)
+})
+
+// 회귀(리뷰 2026-11-05): 늦게 온 "충분하다"가 다른 답으로 받는 중인 제안을 제 것처럼 쓰면 안 된다
+it('a late "ready" never reuses a plan that is running for different answers', async () => {
+  const asks: ((v: NextStep) => void)[] = [], plans: { last: string; resolve: (v: unknown) => void }[] = []
+  m.ask.mockImplementation(async (_: unknown, turns: Turn[]) => (turns.length < 4 ? interview(turns) : new Promise<NextStep>((r) => { asks.push(r) })))
+  m.plan.mockImplementation((_: unknown, turns: Turn[]) => new Promise((r) => { plans.push({ last: said(turns[3]), resolve: r }) }))
+  function Back() { const go = useNavigate(); return <button onClick={() => go(-1)}>test-back</button> }
+  render(<MemoryRouter initialEntries={['/ai-routines']}><Routes><Route path="/ai-routines" element={<><RoutineChange /><Back /></>} /></Routes></MemoryRouter>)
+  const back = () => fireEvent.click(screen.getByRole('button', { name: 'test-back' }))
+  const pick = async (name: RegExp) => { fireEvent.click(await screen.findByRole('button', { name })); fireEvent.click(screen.getByRole('button', { name: NEXT })) }
+  const q4 = async (opt: string) => { await screen.findByText(/^Q4 after/); await pick(new RegExp(`^${opt}`)) }
+  await pick(/^All routines$/)
+  for (const i of [2, 3]) { await screen.findByText(new RegExp(`^Q${i} after`)); await pick(new RegExp(`^opt${i}a`)) }
+  await q4('opt4a'); await waitFor(() => expect(asks).toHaveLength(1)); asks[0]({ kind: 'ready' }) // X: 충분 → 제안 X
+  await waitFor(() => expect(plans).toHaveLength(1))
+  back(); await q4('opt4b'); await waitFor(() => expect(asks).toHaveLength(2)); back() // Y를 묻는 사이 Q4로
+  asks[1]({ kind: 'ready' }); plans[0].resolve([{ operation: 'keep', routineId: a, reason: 'for X' }]) // Y도 충분, 제안 X는 도착
+  await q4('opt4a'); await waitFor(() => expect(asks).toHaveLength(3)) // X를 다시 묻는 중에
+  back(); await q4('opt4b'); await waitFor(() => expect(plans).toHaveLength(2)) // Y로 바꿔 제안 Y를 받기 시작
+  back(); await q4('opt4a') // 다시 X — 묻던 X를 기다린다
+  asks[2]({ kind: 'ready' }) // 늦게 온 "충분하다"(X): 받는 중인 제안 Y를 쓰지 않고 X로 새로 받는다
+  await waitFor(() => expect(plans).toHaveLength(3))
+  expect(plans[2].last).toBe('opt4a')
+})
+
 it('shows a retry screen when AI fails and keeps the answers', async () => {
   m.plan.mockRejectedValueOnce(new Error('TIMEOUT')).mockResolvedValueOnce([{ operation: 'keep', routineId: a, reason: 'fine' }])
   await answer()
   fireEvent.click(await screen.findByRole('button', { name: /다시 시도|Try again/ }))
   await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(2))
-  expect(m.plan.mock.calls[1][1]).toMatchObject({ degree: 'light', perWeek: '4' })
-})
-
-// 회귀(통합 QA 2026-11-04): 질문 단계가 브라우저 기록에 쌓여야 폰 뒤로가기가 흐름을 통째로 빠져나가지 않는다
-it('back from question 2 returns to question 1 with the answer kept (history-backed steps)', async () => {
-  mount()
-  expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /직접 고르기|Pick routines/ }))
-  fireEvent.click(await screen.findByRole('button', { name: /Upper A/ }))
-  fireEvent.click(screen.getByRole('button', { name: /다음|Next/ }))
-  expect(await screen.findByText(/어느 정도 바꾸고 싶어요|How much/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /뒤로|Back/ }))
-  expect(await screen.findByText(/어떤 루틴을 바꿀까요|Which routines/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /Upper A/ })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.queryByText(/^landed:/)).not.toBeInTheDocument()
+  expect(m.plan.mock.calls[1][1]).toEqual(m.plan.mock.calls[0][1]) // 같은 답으로 다시 요청
 })
 
 it('detail back returns to the proposal list', async () => {
