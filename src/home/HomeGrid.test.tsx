@@ -133,6 +133,21 @@ it('re-composes once, without waiting a week, when an older layout shows only ba
   expect(m.compose).not.toHaveBeenCalled()
 })
 
+// 회귀(리뷰 2026-11-05): 짜는 중에 홈을 다시 열어도(카드 상세·다른 탭에서 돌아옴) 같은 요청을 또 보내지 않는다
+it('composes once across remounts while a composition is running, and every mount shows it', async () => {
+  let answer!: (items: BlueprintItem[]) => void
+  m.compose.mockImplementation(() => new Promise((r) => { answer = r })); mount()
+  await waitFor(() => expect(m.compose).toHaveBeenCalledTimes(1))
+  cleanup(); mount()
+  await new Promise((r) => setTimeout(r, 20))
+  expect(m.compose).toHaveBeenCalledTimes(1)
+  expect(screen.getByText(/홈을 구성하는 중|Arranging your home/)).toBeInTheDocument()
+  answer([{ type: 'weeklyVolume', size: 'm' }, { type: 'partSets', size: 'm' }, { type: 'bodyMap', size: 'm' }])
+  await waitFor(() => expect(loadLayout()?.items.map((i) => i.type)).toEqual(['weeklyVolume', 'partSets', 'bodyMap']))
+  await waitFor(() => expect(screen.queryByText(/홈을 구성하는 중|Arranging your home/)).toBeNull())
+  expect(m.compose).toHaveBeenCalledTimes(1)
+})
+
 // 회귀(리뷰 2026-11-05): 짜는 동안 설정에서 처음으로 돌리면, 늦게 온 AI 응답이 그 배치를 덮으면 안 된다
 it('a composition that finishes after a reset in settings does not overwrite it; hides made meanwhile still merge', async () => {
   let answer!: (items: BlueprintItem[]) => void

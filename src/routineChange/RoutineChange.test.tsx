@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { db } from '../db'
 import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } from '../repo'
 import RoutineChange from './RoutineChange'
@@ -43,8 +43,8 @@ function interview(turns: Turn[]): NextStep {
 }
 const NEXT = /^(다음|Next|제안 받기|Get suggestions)$/
 /** 인터뷰를 끝까지: 첫 질문은 "All routines", 그 뒤는 첫 버튼 */
-async function answer() {
-  mount()
+async function answer(open = mount) {
+  open()
   await screen.findByText('Q1 which routines')
   fireEvent.click(screen.getByRole('button', { name: 'All routines' }))
   fireEvent.click(screen.getByRole('button', { name: NEXT }))
@@ -196,6 +196,23 @@ it('asks for confirmation before archiving and stops when cancelled', async () =
   await waitFor(() => expect(m.confirm).toHaveBeenCalled())
   expect(String(m.confirm.mock.calls[0][0])).toContain('Lower B')
   expect(m.prepare).not.toHaveBeenCalled()
+})
+
+// 회귀(리뷰 2026-11-05): 생각 중에 뒤로 갔다가 같은 답으로 다시 "제안 받기" — 받던 요청을 기다리고 또 보내지 않는다(네이티브는 한 번에 하나)
+it('going back while thinking and asking again with the same answers waits for the running request', async () => {
+  let reply!: (v: unknown) => void
+  m.plan.mockImplementation(() => new Promise((r) => { reply = r }))
+  function Back() { const go = useNavigate(); return <button onClick={() => go(-1)}>test-back</button> }
+  await answer(() => render(<MemoryRouter initialEntries={['/ai-routines']}><Routes><Route path="/ai-routines" element={<><RoutineChange /><Back /></>} /></Routes></MemoryRouter>))
+  await waitFor(() => expect(m.plan).toHaveBeenCalledTimes(1))
+  await screen.findByText(/살펴보는 중|Looking at your routines|Reviewing/)
+  fireEvent.click(screen.getByRole('button', { name: 'test-back' }))
+  await screen.findByText(/^Q4 after/)
+  fireEvent.click(screen.getByRole('button', { name: NEXT }))
+  await screen.findByText(/살펴보는 중|Looking at your routines|Reviewing/)
+  reply([{ operation: 'keep', routineId: a, reason: 'fine' }])
+  expect(await screen.findByText(/이렇게 바꿔 볼까요|How about/)).toBeInTheDocument()
+  expect(m.plan).toHaveBeenCalledTimes(1)
 })
 
 it('shows a retry screen when AI fails and keeps the answers', async () => {

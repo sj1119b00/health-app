@@ -208,4 +208,25 @@ describe('native bridge takes one call at a time across services',()=>{
   pending[0](next);await expect(first).resolves.toMatchObject({kind:'question'})
   await tick();expect(p.listChatGPTModels).toHaveBeenCalledTimes(1);expect(p.requestChatGPT).toHaveBeenCalledTimes(1)
  })
+ it('time spent waiting for another call does not eat into the 60s budget',async()=>{
+  vi.useFakeTimers()
+  const {p,pending}=locked()
+  const first=new AgentService(p),abandoned=expect(first.nextRoutineQuestion(context,[])).rejects.toThrow('CANCELLED')
+  await vi.waitFor(()=>expect(pending).toHaveLength(1));first.dispose();await abandoned
+  const second=new AgentService(p).nextRoutineQuestion(context,[])
+  await vi.advanceTimersByTimeAsync(55000);pending[0](next) // 버린 요청이 55초 뒤에 끝나고
+  await vi.waitFor(()=>expect(pending).toHaveLength(2))
+  await vi.advanceTimersByTimeAsync(35000);pending[1](next) // 이 요청 몫은 35초 — 기다린 시간을 빼면 60초 안
+  await expect(second).resolves.toMatchObject({kind:'question'})
+ })
+ it('gives up without sending anything when the bridge stays busy past the budget',async()=>{
+  vi.useFakeTimers()
+  const {p,pending}=locked()
+  const first=new AgentService(p),abandoned=expect(first.nextRoutineQuestion(context,[])).rejects.toThrow('CANCELLED')
+  await vi.waitFor(()=>expect(pending).toHaveLength(1));first.dispose();await abandoned
+  const second=expect(new AgentService(p).nextRoutineQuestion(context,[])).rejects.toThrow('TIMEOUT')
+  await vi.advanceTimersByTimeAsync(60001);await second
+  pending[0](next);await vi.advanceTimersByTimeAsync(10)
+  expect(p.listChatGPTModels).toHaveBeenCalledTimes(1);expect(p.requestChatGPT).toHaveBeenCalledTimes(1)
+ })
 })

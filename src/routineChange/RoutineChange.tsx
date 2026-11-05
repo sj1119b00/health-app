@@ -94,6 +94,8 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   }, [outcome, navStep, navigate, location.pathname])
   // ask가 plan을 부르므로 plan을 먼저 선언한다 — 뒤에 선언된 함수를 부르면 React Compiler 린트가 이 컴포넌트를 통째로 건너뛴다
   async function plan(used: Turn[], replace = false) {
+    // 같은 답으로 받는 중이면 그 요청을 기다린다 — 생각 중에 뒤로 갔다 다시 눌러도 요청을 또 보내지 않는다(네이티브는 한 번에 하나)
+    if (planning.current && turnsKey(used) === turnsKey(planned)) { setStep('thinking', replace); return }
     planning.current?.dispose() // 답을 고쳐 다시 받으면 앞 요청은 버린다
     const service = new AgentService(provider)
     planning.current = service

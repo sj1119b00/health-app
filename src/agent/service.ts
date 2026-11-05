@@ -76,10 +76,16 @@ export class AgentService {
   const epoch=++this.epoch
   let timer:ReturnType<typeof setTimeout>|undefined
   const check=()=>{if(this.disposed||epoch!==this.epoch)throw new Error('CANCELLED');const current=loadCoach();if(!current.consent)throw new Error('CONSENT_REQUIRED');if(current.model!==state.model)throw new Error('MODEL_CHANGED');if(getCoachAccessRevision()!==accessRevision)throw new Error('ACCESS_CHANGED')}
-  const stopped=new Promise<never>((_,reject)=>{this.rejectPending=reject;timer=setTimeout(()=>{this.epoch++;reject(new Error('TIMEOUT'))},60000)})
+  let stop!:(error:Error)=>void
+  const stopped=new Promise<never>((_,reject)=>{stop=reject;this.rejectPending=reject})
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{this.epoch++;stop(new Error('TIMEOUT'))},60000)}
+  arm()
+  // 60초는 이 요청의 몫: 다른 서비스의 네이티브 호출을 기다린 시간(그것도 최대 60초)은 빼고, 처음 네이티브를 잡을 때 다시 잰다
+  let owned=false
+  const native=<R,>(call:()=>Promise<R>)=>nativeCall(this.provider,()=>{check();if(!owned){owned=true;arm()}},call)
   const work=async()=>{
    const before=await this.provider.getChatGPTConnection();check();connectionOK(before)
-   const models=await nativeCall(this.provider,check,()=>this.provider.listChatGPTModels());check()
+   const models=await native(()=>this.provider.listChatGPTModels());check()
    if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
    const current=await this.provider.getChatGPTConnection();check();connectionOK(current)
    if(current.account!==before.account||current.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -88,7 +94,7 @@ export class AgentService {
     check();this.nativePending=true
     // Cancellation cannot abort the native bridge: retain the lock until it settles.
     let raw:string
-    try {raw=await nativeCall(this.provider,check,()=>this.provider.requestChatGPT(prompt,state.model))}finally{this.nativePending=false}
+    try {raw=await native(()=>this.provider.requestChatGPT(prompt,state.model))}finally{this.nativePending=false}
     check()
     const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
     if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -98,7 +104,7 @@ export class AgentService {
      note=attempt===0&&error instanceof Error?repair?.(error.message):undefined
      if(!note)throw error
     }
-    const models=await nativeCall(this.provider,check,()=>this.provider.listChatGPTModels());check()
+    const models=await native(()=>this.provider.listChatGPTModels());check()
     if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
     const retryConnection=await this.provider.getChatGPTConnection();check();connectionOK(retryConnection)
     if(retryConnection.account!==before.account||retryConnection.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
