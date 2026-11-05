@@ -32,7 +32,7 @@ function renderMe(provider: Provider) {
     <MemoryRouter initialEntries={['/settings']}>
       <Routes>
         <Route path="/settings" element={<AISettingsGroup provider={provider} heading={<h1>나</h1>} />} />
-        <Route path="/ai-coach" element={<p>coach-screen</p>} />
+        <Route path="/ai-routines" element={<p>coach-screen</p>} />
       </Routes>
     </MemoryRouter>,
   )

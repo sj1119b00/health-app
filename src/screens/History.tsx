@@ -372,11 +372,13 @@ function PartTab({ real, exercises, groups, period, onPeriod }: { real: Session[
             <div className="rdr-muted num">{tn('history.part.summary', g.count, { total: Math.round(kgToDisplay(g.total)).toLocaleString(), unit: unitLabel() })}</div>
           </div>
           <span className="rdr-label nw" style={{ fontSize: 12 }}>{t('history.part.dailyVolumeHeader', { unit: unitLabel() })}</span>
+          <div className="rdr-vscroll" ref={(el) => { if (el) el.scrollLeft = el.scrollWidth }}>
+          <div style={{ minWidth: g.sessions.length > 8 ? g.sessions.length * 58 : undefined }}>
           <div className="rdr-vbars" style={{ height: 110 }}>
             {g.sessions.map((s, i) => (
               <div key={i} className="rdr-vbar">
                 <span className="num nw rdr-vbar-v on">{Math.round(kgToDisplay(s.volume)).toLocaleString()}</span>
-                <i className="m-growy on" style={{ ...delay(120 + i * 60), height: `${s.barPct * 0.82}%` }} />
+                <i className="m-growy on" style={{ ...delay(120 + Math.min(i, 12) * 60), height: `${s.barPct * 0.82}%` }} />
               </div>
             ))}
           </div>
@@ -384,6 +386,8 @@ function PartTab({ real, exercises, groups, period, onPeriod }: { real: Session[
             {g.sessions.map((s, i) => (
               <span key={i} className="num nw">{s.dateMini}<small>{tn('unit.setsN', s.sets)}·{tn('unit.repsN', s.reps)}</small></span>
             ))}
+          </div>
+          </div>
           </div>
         </div>
       ))}

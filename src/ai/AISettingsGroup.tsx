@@ -231,7 +231,7 @@ export default function AISettingsGroup({ provider = nativeProvider, heading, ch
         <div className="aic-toast" role="status">
           <span className="aic-toast-dot" aria-hidden />
           <span className="aic-toast-txt"><b>{t('rdm.toast.title')}</b><span>{t('rdm.toast.sub')}</span></span>
-          <button type="button" className="aic-toast-open nw" onClick={() => { setToast(false); navigate('/ai-coach') }}>{t('rdm.toast.open')}</button>
+          <button type="button" className="aic-toast-open nw" onClick={() => { setToast(false); navigate('/ai-routines') }}>{t('rdm.toast.open')}</button>
         </div>,
         document.body,
       )}
