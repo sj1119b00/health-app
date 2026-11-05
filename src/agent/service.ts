@@ -12,14 +12,10 @@ const FORMAT_REPAIR='FORMAT_REPAIR: The previous response failed validation. Gen
 const formatRepair:Repair=code=>code==='INVALID_RESPONSE'?FORMAT_REPAIR:undefined
 /**
  * 네이티브 ChatGPT는 한 번에 호출 하나만 받는다(진행 중이면 다른 호출을 바로 거절). 서비스를 버려도 네이티브 호출은 끝까지 가므로
- * (답을 고쳐 다시 묻기·홈 구성 중 루틴 변경 등) 공급자마다 앞 호출이 끝나길 기다렸다가, 그때도 유효할 때(check)만 보낸다.
+ * (답을 고쳐 다시 묻기·홈 구성 중 루틴 변경 등) 공급자마다 AI 작업을 하나씩 돌린다: 앞 작업의 네이티브 호출이 다시 묻기까지 모두 끝나야
+ * 다음 작업이 시작하고, 그때도 유효할 때(check)만 보낸다. 공급자 → 마지막 작업이 끝나면 풀리는 약속.
  */
-const nativeQueue=new WeakMap<Provider,Promise<unknown>>()
-function nativeCall<T>(provider:Provider,check:()=>void,call:()=>Promise<T>):Promise<T>{
- const run=(nativeQueue.get(provider)??Promise.resolve()).then(()=>{check();return call()})
- nativeQueue.set(provider,run.catch(()=>undefined))
- return run
-}
+const nativeQueue=new WeakMap<Provider,Promise<void>>()
 function connectionOK(c:Connection):void {if(!c.supported)throw new Error('UNSUPPORTED');if(!c.connected)throw new Error('NOT_CONNECTED');if(!c.planEnabled)throw new Error('PLAN_REQUIRED');if(!c.account&&!c.registrationId)throw new Error('IDENTITY_REQUIRED')}
 /** Subscription bridge only. No execution, fixture fallback or credentials in JS. */
 export class AgentService {
@@ -80,12 +76,14 @@ export class AgentService {
   const stopped=new Promise<never>((_,reject)=>{stop=reject;this.rejectPending=reject})
   const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{this.epoch++;stop(new Error('TIMEOUT'))},60000)}
   arm()
-  // 60초는 이 요청의 몫: 다른 서비스의 네이티브 호출을 기다린 시간(그것도 최대 60초)은 빼고, 처음 네이티브를 잡을 때 다시 잰다
-  let owned=false
-  const native=<R,>(call:()=>Promise<R>)=>nativeCall(this.provider,()=>{check();if(!owned){owned=true;arm()}},call)
+  // 앞 작업이 끝나길 기다린다(최대 60초). 기다린 시간은 이 작업의 60초에서 빼고, 차례가 오면 60초를 다시 잰다
+  const prev=nativeQueue.get(this.provider)??Promise.resolve()
+  let release!:()=>void
+  nativeQueue.set(this.provider,new Promise<void>(r=>{release=r}))
   const work=async()=>{
+   await prev;check();arm()
    const before=await this.provider.getChatGPTConnection();check();connectionOK(before)
-   const models=await native(()=>this.provider.listChatGPTModels());check()
+   const models=await this.provider.listChatGPTModels();check()
    if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
    const current=await this.provider.getChatGPTConnection();check();connectionOK(current)
    if(current.account!==before.account||current.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -94,7 +92,7 @@ export class AgentService {
     check();this.nativePending=true
     // Cancellation cannot abort the native bridge: retain the lock until it settles.
     let raw:string
-    try {raw=await native(()=>this.provider.requestChatGPT(prompt,state.model))}finally{this.nativePending=false}
+    try {raw=await this.provider.requestChatGPT(prompt,state.model)}finally{this.nativePending=false}
     check()
     const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
     if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -104,7 +102,7 @@ export class AgentService {
      note=attempt===0&&error instanceof Error?repair?.(error.message):undefined
      if(!note)throw error
     }
-    const models=await native(()=>this.provider.listChatGPTModels());check()
+    const models=await this.provider.listChatGPTModels();check()
     if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
     const retryConnection=await this.provider.getChatGPTConnection();check();connectionOK(retryConnection)
     if(retryConnection.account!==before.account||retryConnection.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -115,6 +113,8 @@ export class AgentService {
    }
    throw new Error('INVALID_RESPONSE')
   }
-  try{return await Promise.race([work(),stopped])}finally{if(timer)clearTimeout(timer);this.rejectPending=undefined;this.busy=false}
+  const job=work()
+  job.then(release,release) // 취소·시간 초과로 먼저 돌아가도 이 작업의 네이티브 호출이 끝나야 다음 작업 차례
+  try{return await Promise.race([job,stopped])}finally{if(timer)clearTimeout(timer);this.rejectPending=undefined;this.busy=false}
  }
 }

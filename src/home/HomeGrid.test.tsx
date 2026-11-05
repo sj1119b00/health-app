@@ -148,6 +148,21 @@ it('composes once across remounts while a composition is running, and every moun
   expect(m.compose).toHaveBeenCalledTimes(1)
 })
 
+it('a remount that joined a running composition does not start its own after it fails (e.g. on hide)', async () => {
+  saveLayout({ ...LAYOUT, composedAt: new Date(2026, 9, 1).toISOString() }) // 주 1회 재구성 차례
+  let fail!: (e: Error) => void
+  m.compose.mockImplementation(() => new Promise((_, r) => { fail = r })); mount()
+  await waitFor(() => expect(m.compose).toHaveBeenCalledTimes(1))
+  cleanup(); mount()
+  fail(new Error('TIMEOUT'))
+  await waitFor(() => expect(screen.queryByText(/홈을 구성하는 중|Arranging your home/)).toBeNull())
+  fireEvent.click(within(document.querySelector('[data-key="partSets:"]') as HTMLElement).getByRole('button', { name: /카드 메뉴|Card menu/ }))
+  fireEvent.click(screen.getByRole('button', { name: /숨기기|Hide/ }))
+  await waitFor(() => expect(loadLayout()?.hidden).toEqual(['partSets:']))
+  await new Promise((r) => setTimeout(r, 20))
+  expect(m.compose).toHaveBeenCalledTimes(1)
+})
+
 // 회귀(리뷰 2026-11-05): 짜는 동안 설정에서 처음으로 돌리면, 늦게 온 AI 응답이 그 배치를 덮으면 안 된다
 it('a composition that finishes after a reset in settings does not overwrite it; hides made meanwhile still merge', async () => {
   let answer!: (items: BlueprintItem[]) => void

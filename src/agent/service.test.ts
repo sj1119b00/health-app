@@ -208,6 +208,16 @@ describe('native bridge takes one call at a time across services',()=>{
   pending[0](next);await expect(first).resolves.toMatchObject({kind:'question'})
   await tick();expect(p.listChatGPTModels).toHaveBeenCalledTimes(1);expect(p.requestChatGPT).toHaveBeenCalledTimes(1)
  })
+ it('one job finishes on the bridge, its repair retry included, before the next service starts',async()=>{
+  const {p,pending}=locked()
+  const a=new AgentService(p).nextRoutineQuestion(context,[]),b=new AgentService(p).nextRoutineQuestion(context,[])
+  await vi.waitFor(()=>expect(pending).toHaveLength(1));pending[0]('not json') // A의 첫 답은 형식 오류 → 한 번 다시
+  await vi.waitFor(()=>expect(pending).toHaveLength(2))
+  expect(p.listChatGPTModels).toHaveBeenCalledTimes(2) // 둘 다 A — B는 A의 다시 묻기 사이에 끼어들지 않는다
+  pending[1](next);await expect(a).resolves.toMatchObject({kind:'question'})
+  await vi.waitFor(()=>expect(pending).toHaveLength(3));pending[2](next)
+  await expect(b).resolves.toMatchObject({kind:'question'})
+ })
  it('time spent waiting for another call does not eat into the 60s budget',async()=>{
   vi.useFakeTimers()
   const {p,pending}=locked()

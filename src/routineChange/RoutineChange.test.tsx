@@ -215,6 +215,30 @@ it('going back while thinking and asking again with the same answers waits for t
   expect(m.plan).toHaveBeenCalledTimes(1)
 })
 
+// 회귀(리뷰 2026-11-05): 늦게 온 "충분하다"가 다른 답으로 받는 중인 제안을 제 것처럼 쓰면 안 된다
+it('a late "ready" never reuses a plan that is running for different answers', async () => {
+  const asks: ((v: NextStep) => void)[] = [], plans: { last: string; resolve: (v: unknown) => void }[] = []
+  m.ask.mockImplementation(async (_: unknown, turns: Turn[]) => (turns.length < 4 ? interview(turns) : new Promise<NextStep>((r) => { asks.push(r) })))
+  m.plan.mockImplementation((_: unknown, turns: Turn[]) => new Promise((r) => { plans.push({ last: said(turns[3]), resolve: r }) }))
+  function Back() { const go = useNavigate(); return <button onClick={() => go(-1)}>test-back</button> }
+  render(<MemoryRouter initialEntries={['/ai-routines']}><Routes><Route path="/ai-routines" element={<><RoutineChange /><Back /></>} /></Routes></MemoryRouter>)
+  const back = () => fireEvent.click(screen.getByRole('button', { name: 'test-back' }))
+  const pick = async (name: RegExp) => { fireEvent.click(await screen.findByRole('button', { name })); fireEvent.click(screen.getByRole('button', { name: NEXT })) }
+  const q4 = async (opt: string) => { await screen.findByText(/^Q4 after/); await pick(new RegExp(`^${opt}`)) }
+  await pick(/^All routines$/)
+  for (const i of [2, 3]) { await screen.findByText(new RegExp(`^Q${i} after`)); await pick(new RegExp(`^opt${i}a`)) }
+  await q4('opt4a'); await waitFor(() => expect(asks).toHaveLength(1)); asks[0]({ kind: 'ready' }) // X: 충분 → 제안 X
+  await waitFor(() => expect(plans).toHaveLength(1))
+  back(); await q4('opt4b'); await waitFor(() => expect(asks).toHaveLength(2)); back() // Y를 묻는 사이 Q4로
+  asks[1]({ kind: 'ready' }); plans[0].resolve([{ operation: 'keep', routineId: a, reason: 'for X' }]) // Y도 충분, 제안 X는 도착
+  await q4('opt4a'); await waitFor(() => expect(asks).toHaveLength(3)) // X를 다시 묻는 중에
+  back(); await q4('opt4b'); await waitFor(() => expect(plans).toHaveLength(2)) // Y로 바꿔 제안 Y를 받기 시작
+  back(); await q4('opt4a') // 다시 X — 묻던 X를 기다린다
+  asks[2]({ kind: 'ready' }) // 늦게 온 "충분하다"(X): 받는 중인 제안 Y를 쓰지 않고 X로 새로 받는다
+  await waitFor(() => expect(plans).toHaveLength(3))
+  expect(plans[2].last).toBe('opt4a')
+})
+
 it('shows a retry screen when AI fails and keeps the answers', async () => {
   m.plan.mockRejectedValueOnce(new Error('TIMEOUT')).mockResolvedValueOnce([{ operation: 'keep', routineId: a, reason: 'fine' }])
   await answer()

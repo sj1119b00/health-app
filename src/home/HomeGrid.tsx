@@ -106,8 +106,9 @@ export function AIHomeSection({ data, provider = nativeProvider }: { data: HomeD
       pinned: layout?.pinned ?? [], hidden: layout?.hidden ?? [],
     })
     // 기록을 다 읽기 전엔 짜지 않는다 — 그릴 수 있는 위젯·자주 하는 운동을 빈 기록으로 판단하게 된다
-    if (tried.current || composingNow || data.loaded === false || (!shouldRecompose(layout, lastWorkoutAt, data.now) && !needsRuleUpgrade(layout, makeRule))) return
+    if (tried.current || data.loaded === false || (!shouldRecompose(layout, lastWorkoutAt, data.now) && !needsRuleUpgrade(layout, makeRule))) return
     tried.current = true
+    if (composingNow) return // 다른 화면에서 시작한 구성이 이번 방문의 시도 — 그게 실패해도 숨기기·고정 때 다시 짜지 않는다
     const rule = makeRule()
     // 짜는 동안 사용자가 설정에서 처음으로 돌렸으면 그 배치를 덮지 않는다 — 고정·숨기기는 composedAt을 안 바꿔 그대로 합친다
     const startedFrom = loadLayout()?.composedAt

@@ -61,7 +61,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const [readyAt, setReadyAt] = useState<string | null>(null) // GPT가 "이제 제안할 수 있다"고 한 앞 문답 지문
   const asking = useRef<{ key: string; service: AgentService } | null>(null)
   const waitingFor = useRef<string | null>(null) // 지금 화면이 기다리는 질문 — 뒤로 간 사이 온 결과는 화면을 빼앗지 않는다
-  const planning = useRef<AgentService | null>(null)
+  const planning = useRef<{ key: string; service: AgentService } | null>(null) // 받는 중인 제안 요청과 그 답들의 지문
   const [planned, setPlanned] = useState<Turn[]>([]) // 제안을 요청한 문답(생각 중 요약·다시 시도)
   const [freeOpen, setFreeOpen] = useState<Record<string, boolean>>({})
   const [proposals, setProposals] = useState<Proposal[]>([])
@@ -95,10 +95,11 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   // ask가 plan을 부르므로 plan을 먼저 선언한다 — 뒤에 선언된 함수를 부르면 React Compiler 린트가 이 컴포넌트를 통째로 건너뛴다
   async function plan(used: Turn[], replace = false) {
     // 같은 답으로 받는 중이면 그 요청을 기다린다 — 생각 중에 뒤로 갔다 다시 눌러도 요청을 또 보내지 않는다(네이티브는 한 번에 하나)
-    if (planning.current && turnsKey(used) === turnsKey(planned)) { setStep('thinking', replace); return }
-    planning.current?.dispose() // 답을 고쳐 다시 받으면 앞 요청은 버린다
+    const key = turnsKey(used)
+    if (planning.current?.key === key) { setStep('thinking', replace); return }
+    planning.current?.service.dispose() // 답을 고쳐 다시 받으면 앞 요청은 버린다
     const service = new AgentService(provider)
-    planning.current = service
+    planning.current = { key, service }
     setPlanned(used)
     // 기록 기간(첫 기록 ~ 마지막 기록)을 주 단위로
     const times = sessions.map((s) => Date.parse(s.date)).filter(Number.isFinite)
@@ -106,15 +107,15 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     setWorking(true); setOutcome(null); setStep('thinking', replace) // 다시 시도는 실패 화면 자리에서, "충분하다"는 질문 기다리던 자리에서
     try {
       const out = await service.planRoutines(await collectAgentContext(), used)
-      if (planning.current !== service) return
+      if (planning.current?.service !== service) return
       setProposals(out)
       setChecked(new Set(out.map((p, i) => (p.operation === 'keep' ? -1 : i)).filter((i) => i >= 0)))
       setOutcome('list'); clearAIError()
     } catch (e) {
-      if (planning.current !== service) return
+      if (planning.current?.service !== service) return
       recordAIError('routines', e); setOutcome('failed')
     } finally {
-      if (planning.current === service) { planning.current = null; setWorking(false) }
+      if (planning.current?.service === service) { planning.current = null; setWorking(false) }
       service.dispose()
     }
   }
@@ -153,7 +154,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   })
   useEffect(() => () => {
     asking.current?.service.dispose(); asking.current = null
-    planning.current?.dispose(); planning.current = null
+    planning.current?.service.dispose(); planning.current = null
   }, [])
 
   if (status !== 'ready') return (
