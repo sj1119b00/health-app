@@ -83,6 +83,20 @@ body {
    iOS에만 .cap-ios 부여 → 웹·안드로이드는 위 규칙 그대로.) */
 .cap-ios .app { padding-top: max(calc(16px + env(safe-area-inset-top)), 64px); }
 
+/* 상단 흐림 띠: 스크롤된 내용이 상태바·다이나믹 아일랜드 밑에서 또렷이 비치지 않게,
+   안전영역보다 16px 더 내려와 아래로 갈수록 사라진다(맨 위만 아주 살짝 흐리게).
+   웹처럼 안전영역이 0이면 min()이 0이 되어 띠도 0. 터치는 그대로 통과, 시트(z 50) 아래.
+   iOS는 inset이 0으로 잡혀도 아일랜드를 덮도록 바닥값(위 .cap-ios .app과 같은 이유). */
+.top-veil {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 45; pointer-events: none;
+  height: calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 16px));
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+}
+.top-veil::before { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: .55; }
+.cap-ios .top-veil { height: calc(max(env(safe-area-inset-top), 48px) + 16px); }
+
 /* 숫자(무게·횟수·통계)는 고정폭 숫자로 또렷하게 */
 .num-font, .archivo { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 

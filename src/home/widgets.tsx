@@ -422,7 +422,9 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
     ok: (it, d) => { const id = exId(it, d); return id !== undefined && exerciseFits('beforeAfter', id, d) },
     body: (it, d) => {
       const S = it.size === 's'
-      const ids = S ? [exId(it, d)] : mainExercises(d.sessions, d.now).filter((id) => exerciseSeries(d.sessions, id, d.now).length >= 13).slice(0, 2)
+      // 고른 운동(AI·사용자·앱 기본값)이 맨 앞 — M은 그 옆에 자주 하는 운동 하나를 더 보인다
+      const first = exId(it, d)
+      const ids = S ? [first] : [first, ...mainExercises(d.sessions, d.now).filter((id) => id !== first && exerciseSeries(d.sessions, id, d.now).length >= 13)].slice(0, 2)
       const rows = ids.map((id) => { const v = exerciseSeries(d.sessions, id, d.now); return { id, a: v[v.length - 13], b: v[v.length - 1] } })
       return <div className="hw-fill center" style={{ gap: 8 }}>
         {rows.map((r, i) => (
@@ -491,5 +493,12 @@ export function emptyText(type: WidgetType): string {
 export function composeInput(d: HomeData, exerciseIds: number[], layout: HomeLayout | null): ComposeInput {
   const ready = (Object.keys(WIDGETS) as WidgetType[]).filter((type) => WIDGET_DEFS[type].ok({ type, size: HOME_SIZE[type] }, d))
   const exercises = Object.fromEntries(EXERCISE_WIDGETS.map((type) => [type, exerciseIds.filter((id) => exerciseFits(type, id, d))]))
-  return { ready, exercises, pinned: layout?.pinned ?? [], hidden: layout?.hidden ?? [] }
+  // 이 카드가 지금 그릴 수 있는(exerciseIds에 든) 운동만 — 아니면 "그 id를 써라"가 파서 거부와 부딪혀 구성 전체가 실패한다
+  const chosen = Object.fromEntries(EXERCISE_WIDGETS.flatMap((type) => { const id = layout?.user?.[type]?.exerciseId; return id !== undefined && exercises[type].includes(id) ? [[type, id]] : [] }))
+  return { ready, exercises, pinned: layout?.pinned ?? [], hidden: layout?.hidden ?? [], chosen }
+}
+
+/** 카드 상세에서 사용자가 고를 수 있는 운동: 기록이 있고 이 위젯이 그릴 수 있는 운동(자주 한 순) */
+export function exerciseChoices(type: ExerciseWidget, d: HomeData): number[] {
+  return mainExercises(d.sessions, d.now).filter((id) => exerciseFits(type, id, d))
 }

@@ -382,16 +382,18 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     body = failCard('plan', planWhy, 'rc.failed', 'rc.failedSub')
   }
 
+  // 유지 제안은 서비스가 걸러 낸다(사용자는 바꾸려고 들어왔다 — "바꿀 게 없어요"는 보이지 않는다)
   const summary = (p: Proposal) => {
-    if (p.operation === 'keep') return t('rc.sum.keep')
+    if (p.operation === 'keep') return ''
     if (p.operation === 'delete') return t('rc.sum.delete')
     if (p.operation === 'create') return t('rc.sum.create', { n: p.exercises?.length ?? 0, sets: (p.exercises ?? []).reduce((x, e) => x + e.targetSets, 0) })
     // 목업 05: "운동 1개 교체 · 무게 조정 2"처럼 무엇이 바뀌는지
-    const rows = diffRoutine(routines.find((r) => r.id === p.routineId)?.exercises, p.exercises)
+    const before = routines.find((r) => r.id === p.routineId)
+    const rows = diffRoutine(before?.exercises, p.exercises)
     const ins = rows.filter((r) => r.kind === 'in').length, outs = rows.filter((r) => r.kind === 'out').length, chg = rows.filter((r) => r.kind === 'chg').length
     const swap = Math.min(ins, outs)
-    const parts = [swap && t('rc.sum.swap', { n: swap }), ins - swap && t('rc.sum.add', { n: ins - swap }), outs - swap && t('rc.sum.remove', { n: outs - swap }), chg && t('rc.sum.adjust', { n: chg })].filter(Boolean)
-    return parts.length ? parts.join(' · ') : t('rc.sum.keep')
+    const parts = [swap && t('rc.sum.swap', { n: swap }), ins - swap && t('rc.sum.add', { n: ins - swap }), outs - swap && t('rc.sum.remove', { n: outs - swap }), chg && t('rc.sum.adjust', { n: chg }), !!before && !!p.name && p.name !== before.name && t('rc.sum.rename')].filter(Boolean)
+    return parts.join(' · ')
   }
   const pill = (op: Proposal['operation']) => <span className={`rc-pill nw ${op}`}>{t(`rc.op.${op}` as 'rc.op.keep')}</span>
 
@@ -431,7 +433,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
           <button type="button" className="small m-press" onClick={() => setEdit('which')}><span aria-hidden="true">⇄</span> {t('rc.detail.swap')}</button>
           <button type="button" className="small m-press" onClick={() => setEdit('add')}><span aria-hidden="true">＋</span> {t('rc.detail.add')}</button>
         </div>}
-        <section className="hw-ai m-land" style={d(60)}><div className="h"><span className="ai-tag">AI</span>{t('rc.detail.why')}</div><p>{p.reason}</p></section>
+        <section className="hw-ai m-land" style={d(60)}><div className="h">{!p.local && <span className="ai-tag">AI</span>}{t(p.local ? 'rc.fb.why' : 'rc.detail.why')}</div><p>{p.reason}</p></section>
         <div className="rdo-foot one"><button type="button" className="rdo-btn navy lg nw m-press" onClick={() => navigate(-1)}>{t('rc.detail.done')}</button></div>
         {edit === 'which' && (
           <div className="sheet-backdrop" onClick={() => setEdit(null)}>
@@ -473,7 +475,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
               <div className="top">
                 {keep ? <span className="ss-ck" style={{ visibility: 'hidden' }} /> : <button type="button" role="checkbox" aria-checked={on} aria-label={p.name ?? routineName(p.routineId)} className="ss-ckbtn" onClick={(e) => { e.stopPropagation(); setChecked((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n }) }}><span className={`ss-ck${on ? ' on blue' : ''}`}>{on ? '✓' : ''}</span></button>}
                 <b className="ell nm">{p.name ?? routineName(p.routineId)}</b>
-                {p.operation === 'create' && <span className="ai-tag">AI</span>}
+                {p.operation === 'create' && !p.local && <span className="ai-tag">AI</span>}
                 {pill(p.operation)}
                 {!keep && <span className="rc-chev" aria-hidden="true"><ChevIcon size={14} /></span>}
               </div>

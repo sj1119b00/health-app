@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parsePlan, parseQuestion, scopeOf, turnsKey, makeQuestionPrompt, MIN_QUESTIONS, MAX_QUESTIONS, diffRoutine, revertRow, toAction, addExerciseTo, swapExerciseIn, type Question, type Scope, type Turn } from './plan'
+import { parsePlan, localPlan, parseQuestion, interviewSignals, scopeOf, turnsKey, makeQuestionPrompt, MIN_QUESTIONS, MAX_QUESTIONS, diffRoutine, revertRow, toAction, addExerciseTo, swapExerciseIn, type Question, type Scope, type Turn } from './plan'
 import type { Exercise, Session } from '../types'
 import type { AgentContext } from '../agent/types'
+import { t } from '../i18n'
 
 const ex = (exerciseId: number, targetWeight = 50) => ({ exerciseId, targetWeight, targetReps: 8, targetSets: 3, restSeconds: 90 })
 const ctx = {
@@ -39,7 +40,78 @@ describe('parsePlan', () => {
   ])('rejects %s', (_, proposals) => expect(() => parsePlan(json(proposals), ctx, all)).toThrow('INVALID_RESPONSE'))
   it('rejects touching routines the user did not pick (new routines are still fine)', () => {
     expect(() => parsePlan(json([{ operation: 'delete', routineId: 11, reason: '지워요' }]), ctx, { routineIds: [10] })).toThrow() // i18n-ok: 테스트 데이터
-    expect(parsePlan(json([{ operation: 'keep', routineId: 11, reason: '유지' }, { operation: 'create', name: 'C', exercises: [ex(3)], reason: '추가' }]), ctx, { routineIds: [10] })).toHaveLength(2) // i18n-ok: 테스트 데이터
+    // 유지(keep)는 보여 주지 않는다 — 실제로 바뀌는 새 루틴만 남는다
+    expect(parsePlan(json([{ operation: 'keep', routineId: 11, reason: '유지' }, { operation: 'create', name: 'C', exercises: [ex(3)], reason: '추가' }]), ctx, { routineIds: [10] }).map((p) => p.operation)).toEqual(['create']) // i18n-ok: 테스트 데이터
+  })
+  it('never answers "nothing to change": keep-only or identical updates are NO_CHANGE, not a plan', () => {
+    expect(() => parsePlan(json([{ operation: 'keep', routineId: 10, reason: '유지' }, { operation: 'keep', routineId: 11, reason: '유지' }]), ctx, all)).toThrow('NO_CHANGE') // i18n-ok: 테스트 데이터
+    expect(() => parsePlan(json([{ operation: 'update', routineId: 10, name: 'A', exercises: [ex(1), ex(2)], reason: '그대로' }]), ctx, all)).toThrow('NO_CHANGE') // i18n-ok: 테스트 데이터
+    // 이름만 바꿔도 변경이다
+    expect(parsePlan(json([{ operation: 'update', routineId: 10, name: 'A2', exercises: [ex(1), ex(2)], reason: '이름' }]), ctx, all)).toHaveLength(1) // i18n-ok: 테스트 데이터
+    // 같은 루틴 그대로 + 다른 변경 하나 → 변경만
+    expect(parsePlan(json([{ operation: 'update', routineId: 10, name: 'A', exercises: [ex(1), ex(2)], reason: '그대로' }, { operation: 'delete', routineId: 11, reason: '지워요' }]), ctx, all).map((p) => p.operation)).toEqual(['delete']) // i18n-ok: 테스트 데이터
+  })
+  it('tells the model the user came to change something (at least one real change)', () => {
+    const { instruction } = JSON.parse(makePlanPrompt(ctx, [], all, 'en'))
+    expect(instruction).toContain('at least one proposal MUST be a real change')
+    expect(instruction).not.toContain('Prefer keep')
+  })
+})
+
+// ── AI가 끝내 바꿀 곳을 내지 못하면 기록 규칙으로 — 결과는 늘 실제 변경 하나 이상 ──
+describe('localPlan', () => {
+  const changed = (out: ReturnType<typeof localPlan>, c: AgentContext) => {
+    expect(out.length).toBeGreaterThan(0)
+    for (const p of out) {
+      expect(p.local).toBe(true)
+      if (p.operation === 'update') expect(diffRoutine(c.routines.find((r) => r.id === p.routineId)!.exercises, p.exercises).some((r) => r.kind !== 'same')).toBe(true)
+    }
+  }
+  const day = (d: string, w: number, reps: number) => ({ id: Number(d.replace(/-/g, '')), date: `${d}T10:00:00`, routineId: 10, note: '', entries: [{ exerciseId: 1, targetWeight: w, targetReps: 8, targetSets: 3, sets: [0, 1, 2].map(() => ({ status: 'done', weight: w, reps })) }] })
+  it('raises weights the v2 recommendation engine says are due', () => {
+    const c = { ...ctx, sessions: [day('2026-11-03', 50, 12), day('2026-11-01', 50, 12)] } as unknown as AgentContext
+    const out = localPlan(c, all, Date.parse('2026-11-04T10:00:00'))
+    changed(out, c)
+    expect(out[0]).toMatchObject({ operation: 'update', routineId: 10 })
+    expect(out[0].exercises![0].targetWeight).toBeGreaterThan(50)
+  })
+  it('otherwise swaps one exercise for a same-muscle variation, only inside the chosen routines', () => {
+    const out = localPlan(ctx, { routineIds: [11] }, Date.parse('2026-11-04'))
+    changed(out, ctx)
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ operation: 'update', routineId: 11, name: 'B' })
+    expect(out[0].exercises!.map((e) => e.exerciseId)).toEqual([1])
+  })
+  // 리뷰: 루틴 목표가 기록보다 이미 높으면 "올렸어요"라며 무게를 내리던 문제
+  it('never lowers a weight it calls a raise (routine target already above the logged lift)', () => {
+    const c = { ...ctx, routines: [{ id: 10, name: 'A', order: 0, exercises: [ex(1, 60), ex(2)] }], sessions: [day('2026-11-03', 50, 12), day('2026-11-01', 50, 12)] } as unknown as AgentContext
+    const out = localPlan(c, all, Date.parse('2026-11-04T10:00:00'))
+    changed(out, c)
+    expect(out[0].reason).not.toBe(t('rc.fb.raise'))
+    expect(out[0].exercises!.find((e) => e.exerciseId === 1)?.targetWeight ?? 60).toBe(60)
+  })
+  it('adds a set when no variation exists', () => {
+    const c = { ...ctx, catalog: ctx.catalog.map((e, i) => ({ ...e, muscle: `m${i}` })) } as unknown as AgentContext
+    const out = localPlan(c, { routineIds: [10] }, Date.parse('2026-11-04'))
+    changed(out, c)
+    expect(out[0].exercises![0].targetSets).toBe(4)
+  })
+  // 리뷰: 세트별 목표가 있는 운동에 세트만 늘리면 적용 검증(setTargets 수 = targetSets)에서 막혔다
+  it('keeps per-set targets in step when it adds a set', () => {
+    const st = [{ weight: 50, reps: 8 }, { weight: 45, reps: 10 }, { weight: 40, reps: 12 }]
+    const c = { ...ctx, catalog: ctx.catalog.map((e, i) => ({ ...e, muscle: `m${i}` })), routines: [{ id: 10, name: 'A', order: 0, exercises: [{ ...ex(1), setTargets: st }, ex(2)] }] } as unknown as AgentContext
+    const first = localPlan(c, { routineIds: [10] }, Date.parse('2026-11-04'))[0].exercises![0]
+    expect(first.targetSets).toBe(4)
+    expect(first.setTargets).toEqual([...st, st[2]])
+  })
+  it('creates a new routine when only a new routine was asked for or none exist', () => {
+    for (const [c, scope] of [[ctx, { newOnly: true }], [{ ...ctx, routines: [] }, all]] as [AgentContext, Scope][]) {
+      const out = localPlan(c, scope, Date.parse('2026-11-04'))
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ operation: 'create', local: true })
+      expect(out[0].exercises!.length).toBeGreaterThan(0)
+      expect(toAction(out[0])).toMatchObject({ kind: 'action', operation: 'create' })
+    }
   })
   it('new-routine mode only creates', () => {
     expect(() => parsePlan(json([{ operation: 'delete', routineId: 10, reason: '지워요' }]), ctx, { newOnly: true })).toThrow() // i18n-ok: 테스트 데이터
@@ -55,7 +127,7 @@ describe('parseQuestion', () => {
   const raw = (v: unknown) => JSON.stringify(v)
   const good = { kind: 'question', text: '어떤 루틴을 바꿀까요?', sub: '고른 루틴만 살펴봐요', multi: true, choices: [{ label: 'A', routineId: 10 }, { label: '새 루틴 추가', newRoutine: true }, { label: '주 3회', sub: '지금처럼' }] } // i18n-ok: 테스트 데이터
   it('accepts a declared question: text, buttons (routine / new routine / plain), multi-select', () => {
-    expect(parseQuestion(raw(good), ctx, 0)).toEqual({ kind: 'question', question: { text: good.text, sub: good.sub, multi: true, choices: good.choices } })
+    expect(parseQuestion(raw(good), ctx, 1)).toEqual({ kind: 'question', question: { text: good.text, sub: good.sub, multi: true, choices: good.choices } })
     // multi는 생략하면 한 개 고르기
     expect(parseQuestion(raw({ kind: 'question', text: '얼마나 바꿀까요?', choices: [{ label: '조금' }, { label: '많이' }] }), ctx, 1)).toMatchObject({ kind: 'question', question: { multi: false } }) // i18n-ok: 테스트 데이터
   })
@@ -71,17 +143,24 @@ describe('parseQuestion', () => {
     ['extra keys', { ...good, onClick: 'x' }],
     ['code in a button', { ...good, choices: [{ label: '<b>X</b>' }, { label: 'Y' }] }],
     ['multi that is not a boolean', { ...good, multi: 'yes' }],
-  ])('rejects %s', (_, v) => expect(() => parseQuestion(raw(v), ctx, 0)).toThrow('INVALID_RESPONSE'))
+  ])('rejects %s', (_, v) => expect(() => parseQuestion(raw(v), ctx, 1)).toThrow('INVALID_RESPONSE'))
   // 회귀(리뷰 2026-11-05): 루틴이 5개 이상이면 "루틴마다 버튼 + 전체 + 새 루틴"이 7개를 넘어 첫 질문부터 막혔다
   it('lets the routine-picking question list every routine plus "all" and "new"', () => {
     const many = { ...ctx, routines: Array.from({ length: 8 }, (_, i) => ({ id: 20 + i, name: `R${i}`, order: i, exercises: [] })) }
     const choices = [{ label: 'All' }, ...many.routines.map((r) => ({ label: r.name, routineId: r.id })), { label: 'New', newRoutine: true }]
-    expect(parseQuestion(raw({ ...good, choices }), many, 0)).toMatchObject({ kind: 'question', question: { choices } })
-    expect(() => parseQuestion(raw({ ...good, choices: [...choices, ...[1, 2, 3, 4, 5].map((n) => ({ label: `c${n}` }))] }), many, 0)).toThrow('INVALID_RESPONSE') // 루틴 아닌 버튼은 6개까지
+    expect(parseQuestion(raw({ ...good, choices }), many, 1)).toMatchObject({ kind: 'question', question: { choices } })
+    expect(() => parseQuestion(raw({ ...good, choices: [...choices, ...[1, 2, 3, 4, 5].map((n) => ({ label: `c${n}` }))] }), many, 1)).toThrow('INVALID_RESPONSE') // 루틴 아닌 버튼은 6개까지
   })
   it('treats harmless empties (null, "", false) as absent instead of stopping the interview', () => {
     const v = { kind: 'question', text: 'Q', sub: '', multi: null, choices: [{ label: 'X', sub: null, routineId: null, newRoutine: false }, { label: 'Y', sub: ' ' }] }
     expect(parseQuestion(raw(v), ctx, 0)).toEqual({ kind: 'question', question: { text: 'Q', multi: false, choices: [{ label: 'X' }, { label: 'Y' }] } })
+  })
+  // 첫 질문은 "바꾸고 싶은 이유" — 루틴 고르기(루틴·새 루틴 버튼)가 먼저 오면 거부해 다시 묻는다
+  it('rejects routine or new-routine buttons on the first question (it must be the reason)', () => {
+    expect(() => parseQuestion(raw(good), ctx, 0)).toThrow('INVALID_RESPONSE')
+    expect(() => parseQuestion(raw({ ...good, choices: [{ label: 'New', newRoutine: true }, { label: 'Y' }] }), ctx, 0)).toThrow('INVALID_RESPONSE')
+    const why = { kind: 'question', text: '루틴을 왜 바꾸고 싶어요?', multi: true, choices: [{ label: '벤치프레스가 정체된 느낌' }, { label: '시간이 부족해요' }] } // i18n-ok: 테스트 데이터
+    expect(parseQuestion(raw(why), ctx, 0)).toMatchObject({ kind: 'question', question: { multi: true, choices: why.choices } })
   })
   it(`"ready" only after ${MIN_QUESTIONS} answers, and no question past ${MAX_QUESTIONS}`, () => {
     expect(() => parseQuestion(raw({ kind: 'ready' }), ctx, MIN_QUESTIONS - 1)).toThrow('INVALID_RESPONSE')
@@ -128,6 +207,68 @@ describe('makeQuestionPrompt', () => {
     expect(p.instruction).not.toContain('"kind":"ready"')
     expect(JSON.parse(makeQuestionPrompt(ctx, [...turns, turn(scopeQ, [0])], 'ko')).instruction).toContain('"kind":"ready"')
     expect(p.data.routines.map((r: { id: number }) => r.id)).toEqual([10, 11])
+  })
+  it('asks the reason first with personal choices, then scope, then follow-ups on the reason', () => {
+    const { instruction, data } = JSON.parse(makeQuestionPrompt(ctx, [], 'en'))
+    expect(instruction).toContain('The FIRST question (none answered yet) MUST ask why the user wants to change their routine (multi=true)')
+    expect(instruction).toContain('personal from data.signals')
+    expect(instruction.indexOf('MUST ask why')).toBeLessThan(instruction.indexOf('ask what to change'))
+    expect(instruction).toContain('Then dig into the chosen reasons')
+    expect(instruction).toContain('STRICT: no digits')
+    expect(instruction).toContain('name that contains digits may appear only in labels')
+    expect(data.signals).toEqual([{ type: 'fewRecords', sessions: 0 }])
+  })
+})
+
+describe('interviewSignals', () => {
+  const s = (id: number, date: string, routineId: number, lifts: [number, number][]): Session => ({ id, routineId, date: `${date}T10:00:00Z`, note: '', entries: lifts.map(([exerciseId, w]) => ({ exerciseId, targetWeight: w, targetReps: 8, targetSets: 1, sets: [{ status: w < 0 ? 'skipped' : 'done', weight: Math.abs(w), reps: 8 }] })) })
+  const base = { ...ctx, date: '2026-11-04', routines: [{ id: 10, name: 'A', order: 0, exercises: [ex(1), ex(2)] }, { id: 11, name: 'B', order: 1, exercises: [ex(3)] }] }
+  it('only fewRecords when there are under three sessions', () => {
+    expect(interviewSignals({ ...base, sessions: [s(1, '2026-11-01', 10, [[1, 50]])] } as unknown as AgentContext)).toEqual([{ type: 'fewRecords', sessions: 1 }])
+  })
+  it('finds stalled, progressing, often skipped, fewer workouts and long-running routines from real records', () => {
+    const sessions = [
+      // 루틴 A: e1은 같은 무게로 정체, e2는 거의 안 함(건너뜀 포함). 첫 기록이 여섯 주 넘게 전
+      s(1, '2026-09-10', 10, [[1, 60], [2, 30]]),
+      s(2, '2026-10-08', 10, [[1, 60]]),
+      s(3, '2026-10-12', 10, [[1, 60], [2, -30]]),
+      s(4, '2026-10-16', 10, [[1, 60]]),
+      // 루틴 B: e3 상승. 최근 두 주(10-22~11-04)는 그 전 두 주보다 적게
+      s(5, '2026-10-10', 11, [[3, 40]]),
+      s(6, '2026-10-14', 11, [[3, 42.5]]),
+      s(7, '2026-10-30', 11, [[3, 45]]),
+    ]
+    const out = interviewSignals({ ...base, sessions } as unknown as AgentContext)
+    expect(out).toContainEqual({ type: 'stalled', exerciseId: 1, name: 'e1', weightKg: 60, sessions: 4, weeks: 5 })
+    expect(out).toContainEqual({ type: 'progressing', exerciseId: 3, name: 'e3', fromKg: 40, toKg: 45 })
+    expect(out).toContainEqual({ type: 'oftenSkipped', routineId: 10, routineName: 'A', exerciseId: 2, name: 'e2', missed: 3, of: 4 })
+    expect(out).toContainEqual({ type: 'sameRoutineLong', routineId: 10, name: 'A', weeks: 7, sessions: 4 })
+    expect(out).toContainEqual({ type: 'fewerWorkouts', last14Days: 1, prior14Days: 5 })
+    expect(out.some((x) => x.type === 'oftenSkipped' && x.exerciseId === 1)).toBe(false)
+    expect(out.some((x) => x.type === 'sameRoutineLong' && x.routineId === 11)).toBe(false)
+  })
+  it('does not call a lift stalled within two weeks or at bodyweight zero', () => {
+    const sessions = [s(1, '2026-10-25', 10, [[1, 60], [2, 0]]), s(2, '2026-10-28', 10, [[1, 60], [2, 0]]), s(3, '2026-10-31', 10, [[1, 60], [2, 0]])]
+    expect(interviewSignals({ ...base, sessions } as unknown as AgentContext).filter((x) => x.type === 'stalled')).toEqual([])
+  })
+  it('does not call same-weight rising reps stalled, nor a newly added exercise often skipped', () => {
+    // e1 60kg 고정·횟수만 다름. 마지막 기록에서 e2를 루틴에 새로 넣었다
+    const at = (id: number, date: string, reps: number, more: [number, number][] = []): Session => {
+      const x = s(id, date, 10, [[1, 60], ...more]); x.entries[0].sets[0].reps = reps; return x
+    }
+    const rising = interviewSignals({ ...base, sessions: [at(1, '2026-10-01', 8), at(2, '2026-10-08', 9), at(3, '2026-10-15', 10), at(4, '2026-10-22', 11, [[2, 20]])] } as unknown as AgentContext)
+    expect(rising.some((x) => x.type === 'stalled' || x.type === 'oftenSkipped')).toBe(false)
+    // 횟수도 멈추면 정체
+    const flat = interviewSignals({ ...base, sessions: [at(1, '2026-10-01', 8), at(2, '2026-10-08', 10), at(3, '2026-10-15', 10), at(4, '2026-10-22', 10)] } as unknown as AgentContext)
+    expect(flat).toContainEqual(expect.objectContaining({ type: 'stalled', exerciseId: 1, sessions: 4 }))
+  })
+  it('puts fewer workouts first so many per-exercise signals cannot crowd it out', () => {
+    const catalog = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `e${i + 1}`, muscle: 'chest', equipment: 'freeweight', incrementKg: 2.5 }))
+    const lifts = (w: number) => catalog.map((e) => [e.id, w] as [number, number])
+    const sessions = [s(1, '2026-10-08', 0, lifts(40)), s(2, '2026-10-10', 0, lifts(42.5)), s(3, '2026-10-12', 0, lifts(45)), s(4, '2026-11-01', 0, lifts(47.5))]
+    const out = interviewSignals({ ...base, catalog, sessions } as unknown as AgentContext)
+    expect(out).toHaveLength(20)
+    expect(out[0]).toEqual({ type: 'fewerWorkouts', last14Days: 1, prior14Days: 3 })
   })
 })
 
@@ -188,6 +329,11 @@ describe('prompts carry real numbers', () => {
     const data = JSON.parse(makePlanPrompt(context, turns)).data
     expect(data.scope).toEqual({ routineIds: [1] })
     expect(data.interview[0]).toMatchObject({ question: 'Which?', answer: ['A'] })
+    expect(data.signals).toEqual([{ type: 'fewRecords', sessions: 2 }])
+  })
+  it('routine plan prompt makes the first answer (the reason) the primary basis of the change', () => {
+    const { instruction } = JSON.parse(makePlanPrompt(context, [], {}, 'en'))
+    expect(instruction).toContain('The first answer is why the user wants a change: make it the primary basis')
   })
   it('routine plan prompt includes recent working sets and trend points', () => {
     const data = JSON.parse(makePlanPrompt(context, [])).data

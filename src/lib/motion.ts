@@ -38,7 +38,8 @@ export function pop(el: Element | null | undefined, { delay = 0 } = {}): Promise
 
 // Explicit presentation-only allowlist: never replay toast, deletion, set burst,
 // fresh-layout stamp, celebration or live progress as if a new event happened.
-export const VISIBLE_MOTION = '.hw-card, .hw-draw, .chart-line, .chart-dot, .chart-bar, .chart-label, .sheet, .ss-tabs, .ss-row.arrive, .grit-spin, [data-motion-count], [data-motion-enter]'
+// 홈 카드(.hw-card·카운트업)는 넣지 않는다 — WidgetGrid가 처음 보일 때 한 번 등장시킨다. 여기서 또 틀면 등장이 두 번 돌고 깜빡였다.
+export const VISIBLE_MOTION = '.hw-draw, .chart-line, .chart-dot, .chart-bar, .chart-label, .sheet, .ss-tabs, .ss-row.arrive, .grit-spin, [data-motion-enter]'
 export const MOTION_VISIBLE = 'gritset:motion-visible'
 const GLOBAL_OVERLAY_CHANGED = 'gritset:motion-overlay'
 let globalOverlay: Element | null = null
@@ -48,77 +49,60 @@ export function setGlobalMotionOverlay(el: Element | null): void {
   document.dispatchEvent(new Event(GLOBAL_OVERLAY_CHANGED))
 }
 
-/** Observe late content as well as retained/hidden regions; no component remounts. */
-export function observeVisibleMotion(root: Element): () => void {
-  const seen = new Map<Element, boolean>()
-  const entering = new Map<Element, number>()
-  let disposed = false
-  const track = (el: Element, completion: Promise<unknown>) => {
-    entering.set(el, (entering.get(el) ?? 0) + 1)
-    const settled = () => {
-      const remaining = (entering.get(el) ?? 1) - 1
-      if (remaining) { entering.set(el, remaining); return }
-      entering.delete(el)
-      // Re-observation delivers actual geometry after ALL entrance transforms end.
-      // Keep seen=true until that sample so a temporary transform cannot loop.
-      if (!disposed && seen.has(el) && root.contains(el)) {
-        observer?.unobserve(el)
-        observer?.observe(el)
-      }
-    }
-    void completion.then(settled, settled)
-  }
+/**
+ * 화면에 들어온 그림 모션(차트 그리기·시트·탭 줄 등)을 방문마다 처음 보일 때 한 번만 재생한다. 늦게 생긴 요소도 찾아 지켜본다.
+ * - 이미 돌고 있거나(화면 안에서 마운트돼 시작됨) 주인이 멈춰 둔(.hw-wait) 모션은 건드리지 않는다 — 처음부터 다시 틀면 두 번 돌고 깜빡였다.
+ * - 화면 밖에서 마운트돼 이미 끝난 모션만, 처음 보일 때 처음부터 다시 튼다.
+ * - 스크롤로 나갔다 들어오거나 시트·확인창이 닫혀도 다시 틀지 않는다(차트가 지워졌다 다시 그려지는 깜빡임). 앱으로 돌아왔을 때만 보이는 것을 다시 튼다.
+ * - quietMs: 그 시간 안에 처음 보인 것은 틀지 않고 본 것으로 친다(뒤로 돌아온 화면은 원래 모습 그대로 — RouteFrame).
+ */
+export function observeVisibleMotion(root: Element, { quietMs = 0 } = {}): () => void {
+  const visible = new Map<Element, boolean>()
+  const played = new Set<Element>()
+  const quietUntil = quietMs ? Date.now() + quietMs : 0
   let overlay: Element | null = null
-  const replay = (el: Element) => {
+  const play = (el: Element) => {
+    // 시트·확인창 아래 화면은 틀지 않는다(닫힐 때도 다시 틀지 않음)
     if (overlay && !overlay.contains(el)) return
     if (el.closest('[data-ghost], [aria-hidden="true"]:not(svg), .rc-toast, .grit-celebrate')) return
     el.dispatchEvent(new Event(MOTION_VISIBLE))
-    if (el.matches('.hw-card, [data-motion-enter]')) {
-      track(el, enter(el, { delay: staggerDelay([...root.querySelectorAll('.hw-card, [data-motion-enter]')].indexOf(el)) }))
-    }
-    // Recreate finished non-filling CSS animations (sheets/tab rows included).
-    if (!reducedMotion() && el instanceof HTMLElement && getComputedStyle(el).animationName && getComputedStyle(el).animationName !== 'none') {
+    if (el.matches('[data-motion-enter]')) void enter(el, { delay: staggerDelay([...root.querySelectorAll('[data-motion-enter]')].indexOf(el)) })
+    if (reducedMotion() || !(el instanceof HTMLElement)) return
+    const css = () => (el.getAnimations?.() ?? []).filter((a) => 'animationName' in a)
+    if (css().some((a) => a.playState === 'running' || a.playState === 'paused')) return
+    // 끝난 CSS 모션을 처음부터(채움 없는 것은 목록에서 빠지므로 스타일로 다시 만든다)
+    const name = getComputedStyle(el).animationName
+    if (name && name !== 'none') {
       const old = el.style.animation
       el.style.animation = 'none'; void el.offsetWidth; el.style.animation = old
     }
-    if (!reducedMotion()) el.getAnimations?.().forEach((animation) => {
-      // Only CSS animations belonging to this element, not FLIP/exit WAAPI.
-      if ('animationName' in animation) {
-        animation.currentTime = 0; animation.play()
-        if (animation.finished) {
-          track(el, animation.finished)
-        }
-      }
-    })
+    css().forEach((a) => { a.currentTime = 0; a.play() })
   }
   const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      // Ignore geometry changes caused by this element's own entrance.
-      if (entering.has(entry.target)) continue
-      if (entry.isIntersecting && !seen.get(entry.target)) replay(entry.target)
-      seen.set(entry.target, entry.isIntersecting)
+      visible.set(entry.target, entry.isIntersecting)
+      if (!entry.isIntersecting || played.has(entry.target)) continue
+      played.add(entry.target)
+      if (Date.now() >= quietUntil) play(entry.target)
     }
   }) : null
   const scan = () => {
-    const nextOverlay = globalOverlay ?? [...root.querySelectorAll('.sheet-backdrop')].at(-1) ?? null
-    const uncovered = overlay !== null && overlay !== nextOverlay
-    overlay = nextOverlay
-    if (uncovered) seen.forEach((visible, el) => { if (visible && root.contains(el)) replay(el) })
-    for (const el of seen.keys()) if (!root.contains(el)) { observer?.unobserve(el); seen.delete(el) }
+    overlay = globalOverlay ?? [...root.querySelectorAll('.sheet-backdrop')].at(-1) ?? null
+    for (const el of visible.keys()) if (!root.contains(el)) { observer?.unobserve(el); visible.delete(el); played.delete(el) }
     root.querySelectorAll(VISIBLE_MOTION).forEach((el) => {
-      if (seen.has(el)) return
-      seen.set(el, false)
+      if (visible.has(el)) return
+      visible.set(el, false)
       if (observer) observer.observe(el)
-      else { replay(el); seen.set(el, true) }
+      else { visible.set(el, true); played.add(el); play(el) }
     })
   }
   const mutations = new MutationObserver(scan)
   mutations.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] })
-  const resume = () => { if (document.visibilityState === 'visible') seen.forEach((visible, el) => { if (visible) replay(el) }) }
+  const resume = () => { if (document.visibilityState === 'visible') visible.forEach((on, el) => { if (on) play(el) }) }
   document.addEventListener('visibilitychange', resume)
   document.addEventListener(GLOBAL_OVERLAY_CHANGED, scan)
   scan()
-  return () => { disposed = true; document.removeEventListener(GLOBAL_OVERLAY_CHANGED, scan); observer?.disconnect(); mutations.disconnect(); document.removeEventListener('visibilitychange', resume); seen.clear() }
+  return () => { document.removeEventListener(GLOBAL_OVERLAY_CHANGED, scan); observer?.disconnect(); mutations.disconnect(); document.removeEventListener('visibilitychange', resume); visible.clear(); played.clear() }
 }
 
 export type Rects = Map<string, DOMRect>

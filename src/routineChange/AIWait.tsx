@@ -1,6 +1,5 @@
 import { t, type MsgKey } from '../i18n'
 import { Loader } from '../components/rd/Loader'
-import { loaderName, LOADER_COUNT } from '../components/rd/loaderPick'
 
 /** 20초부터 "평소보다 오래 걸려요"(캔버스 Motion.dc.html 시간 기준). 60초 실패는 AgentService의 기존 제한 시간 그대로. */
 export const SLOW_AT = 20
@@ -23,7 +22,6 @@ export function AIWaitStage({ label, elapsed, loader, slow, onKeep, onCancel }: 
           <span className="num nw rdo-sec">{t('rdo.wait.sec', { n: elapsed })}</span>
         </div>
         <Loader kind={loader} />
-        <span className="nw rdo-ldname">{t('rdo.wait.loader', { name: loaderName(loader), n: loader + 1, total: LOADER_COUNT })}</span>
         <p key={tip} className="rdo-tip"><span className="nw rdo-tip-k">{t('rdo.tip')}</span>{t(TIPS[tip])}</p>
       </div>
       {slow ? (

@@ -82,6 +82,11 @@ export default function RoutineEdit() {
 
   // 저장 안 된 변경이 있는지(현재 루틴 ≠ 마지막 저장 스냅샷)
   const dirty = JSON.stringify(routine) !== savedSnapshot
+  // 취소(아이폰은 가장자리 스와이프로도 눌린다): 저장 안 된 변경이 있으면 한 번 묻는다
+  async function cancel() {
+    if (dirty && !(await appConfirm(t('routine.discard.title'), { confirmText: t('routine.discard.cta'), danger: true }))) return
+    navigate(backTo, { replace: true })
+  }
 
   const exById = useMemo(() => {
     const m: Record<number, Exercise> = {}
@@ -333,7 +338,7 @@ export default function RoutineEdit() {
 
   return (
     <div>
-      <PageTop title={id ? t('routine.editTitle') : t('routine.create')} backLabel={t('common.cancel')} onBack={() => navigate(backTo, { replace: true })} />
+      <PageTop title={id ? t('routine.editTitle') : t('routine.create')} backLabel={t('common.cancel')} onBack={() => void cancel()} />
 
 
       <div className="rdo-label m-rise">{t('routine.nameLabel')}</div>

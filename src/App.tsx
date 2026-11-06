@@ -1,6 +1,8 @@
 import { Routes, Route, useLocation, useNavigationType, Navigate } from 'react-router-dom'
+import { Capacitor } from '@capacitor/core'
 import { RouteFrame } from './lib/RouteFrame'
 import { MotionVisit } from './lib/motionVisit'
+import { useEdgeSwipeBack } from './hooks/useEdgeSwipeBack'
 import { TabBar } from './components/TabBar'
 import AppDialog from './components/AppDialog'
 import Home from './screens/Home'
@@ -26,6 +28,8 @@ import CardDetail from './home/CardDetail'
 function AnimatedRoutes() {
   const location = useLocation()
   const navType = useNavigationType()
+  // 아이폰: 왼쪽 가장자리에서 오른쪽으로 밀면 뒤로(안드로이드는 시스템 뒤로가 있고, 웹 브라우저는 자체 제스처가 있다)
+  useEdgeSwipeBack(Capacitor.getPlatform() === 'ios', location.pathname)
   return (
     <MotionVisit.Provider value={location.key}>
     <RouteFrame path={location.pathname} navType={navType} visit={location.key}>
@@ -67,6 +71,8 @@ export default function App() {
       <div className="app">
         <AnimatedRoutes />
       </div>
+      {/* 상단 흐림 띠(상태바·다이나믹 아일랜드 아래로 살짝) — 장식, 터치 통과 */}
+      <div className="top-veil" aria-hidden="true" />
       {/* 하단 탭바: 탭 네 개의 첫 화면에서만 보인다 */}
       <TabBar />
       {/* GritSet 확인창·알림창(시스템 confirm/alert 대체) — 전역 1개 */}

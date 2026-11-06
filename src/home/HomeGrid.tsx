@@ -6,7 +6,7 @@ import * as nativeProvider from '../lib/chatgptNative'
 import type { Provider } from '../ai/controller'
 import { AgentService } from '../agent/service'
 import { collectAgentContext } from '../agent/facts'
-import { emptyLayout, hiddenItems, homeItems, itemKey, mergeLayout, shouldRecompose, type HomeLayout } from './blueprint'
+import { EXERCISE_WIDGETS, emptyLayout, hiddenItems, homeItems, itemKey, mergeLayout, shouldRecompose, type HomeLayout } from './blueprint'
 import { loadLayout, saveLayout, LAYOUT_EVENT, isLayoutSeen, markLayoutSeen } from './layoutStore'
 import { WIDGET_DEFS, composeInput, type HomeData } from './widgets'
 import { mainExercises } from './homeData'
@@ -67,7 +67,8 @@ export function AIHomeSection({ data, ai = true, provider = nativeProvider }: { 
     // 사라짐 모션 뒤에도 남은 카드는 다시 보이게
     exiting.current.forEach((el) => { if (el.isConnected) el.getAnimations?.().forEach((a) => a.cancel()) })
     exiting.current = []
-    if (rootRef.current && before.current) playFlip(rootRef.current, before.current)
+    // 새로 생긴 카드는 자기 등장(WidgetGrid)으로 들어온다 — 여기서 또 내려앉히면 두 번 움직인다
+    if (rootRef.current && before.current) playFlip(rootRef.current, before.current, { enterNew: false })
     before.current = null
   }, [layout])
 
@@ -78,7 +79,9 @@ export function AIHomeSection({ data, ai = true, provider = nativeProvider }: { 
     tried.current = true
     const service = new AgentService(provider)
     // 자주 하는 운동 목록은 모델이 운동 하나를 다루는 위젯의 대상(exerciseId)을 고를 수 있게 넘긴다
-    const ids = mainExercises(data.sessions, data.now).slice(0, 12)
+    // 사용자가 카드에 고른 운동도 넣는다 — AI가 그 운동으로 분석을 쓸 수 있게
+    const picked = EXERCISE_WIDGETS.flatMap((type) => layout?.user?.[type]?.exerciseId ?? [])
+    const ids = [...new Set([...picked, ...mainExercises(data.sessions, data.now).slice(0, 12)])]
     const main = ids.map((id) => ({ id, name: data.exName(id) })), input = composeInput(data, ids, layout)
     setComposing(true)
     collectAgentContext()
@@ -105,7 +108,7 @@ export function AIHomeSection({ data, ai = true, provider = nativeProvider }: { 
         <WidgetGrid items={items} data={data} pinned={pinned}
           onOpen={(it) => navigate(`/home/card/${encodeURIComponent(itemKey(it))}`, { state: { editable: true } })} />
         {hiddenList.length > 0 && (
-          <button type="button" className="hw-hidden-row m-press nw" data-key="__hidden" onClick={hiddenSheet.show}>
+          <button type="button" className="hw-hidden-row m-rise m-press nw" data-key="__hidden" onClick={hiddenSheet.show}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={EYE_OFF} /></svg>
             {t('hw.hidden.row', { n: hiddenList.length })}
           </button>

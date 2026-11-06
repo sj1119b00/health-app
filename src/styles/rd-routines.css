@@ -110,7 +110,6 @@ h2.rdo-q { margin: 0; font-size: 23px; line-height: 1.4; font-weight: 800; lette
 .rdo-stage-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; }
 .rdo-stage-top .ell { font-size: 14px; color: var(--faint); }
 .rdo-sec { font-weight: 800; font-size: 20px; }
-.rdo-ldname { font-size: 12px; color: #94a3b8; text-align: right; }
 .rdo-tip { margin: 0; font-size: 15px; line-height: 1.5; color: #fff; min-height: 46px; animation: rdoTip .3s ease-out both; }
 .rdo-tip-k { color: #93c5fd; font-weight: 800; margin-right: 4px; }
 @keyframes rdoTip { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

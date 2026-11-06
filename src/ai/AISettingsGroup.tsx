@@ -5,7 +5,7 @@ import * as nativeProvider from '../lib/chatgptNative'
 import type { Connection, Provider } from './controller'
 import { loadCoach } from './storage'
 import { enableAI, disableAI } from './aiSwitch'
-import { coachError, connectionReason } from './copy'
+import { accountEmail, coachError, connectionReason } from './copy'
 import AIConsentSheet from './AIConsentSheet'
 import { AI_ERROR_EVENT, loadAIError } from './lastError'
 import { shortMonthDay } from '../lib/dateFmt'
@@ -202,7 +202,7 @@ export default function AISettingsGroup({ provider = nativeProvider, heading, ch
           <>
             {conn.account && (
               <dl className="aic-dl">
-                <div><dt className="nw">{t('rdm.account')}</dt><dd className="ell">{conn.account}</dd></div>
+                <div><dt className="nw">{t('rdm.account')}</dt><dd className="ell">{accountEmail(conn.account) ?? t('rdm.chip.on')}</dd></div>
               </dl>
             )}
             <button type="button" className="aic-ghost m-press nw" onClick={() => void unlink()}>{t('aiSet.unlink')}</button>

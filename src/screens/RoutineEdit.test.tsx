@@ -290,6 +290,19 @@ describe('돌아가는 곳', () => {
     mountAt(); fireEvent.click(screen.getByRole('button', { name: '취소' })) // 머리줄 뒤로(아이콘) 버튼의 이름이 '취소'
     expect(await screen.findByText('at-routines')).toBeInTheDocument()
   })
+  it('저장 안 된 변경이 있으면 취소 전에 묻고, 머무르기를 고르면 그대로 남는다', async () => {
+    mountAt()
+    fireEvent.change(screen.getByLabelText('루틴 이름'), { target: { value: 'R' } })
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(await screen.findByText('저장하지 않고 나갈까요? 바꾼 내용은 사라져요')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '취소' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.queryByText('at-routines')).toBeNull()
+    expect(screen.getByLabelText('루틴 이름')).toHaveValue('R')
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    fireEvent.click(await screen.findByRole('button', { name: '나가기' }))
+    expect(await screen.findByText('at-routines')).toBeInTheDocument()
+  })
   it('저장 → 루틴 목록', async () => {
     mountAt()
     fireEvent.change(screen.getByLabelText('루틴 이름'), { target: { value: 'R' } })
