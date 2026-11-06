@@ -16,7 +16,7 @@ final class ChatGPTClient {
         String send(String url, String method, String bearer, String body, boolean stream) throws Exception;
         default void cancel() {}
     }
-    static final String RELEASE_REASON = "ChatGPT subscription activation is disabled in release builds: commercial and Android mobile eligibility have not been verified.";
+    static final String RELEASE_REASON = "ChatGPT connection is disabled by this build's configuration.";
     private final Store store;
     private final Transport http;
     private final Browser browser;

@@ -24,12 +24,12 @@ public final class ChatGPTPlugin extends Plugin {
             });
             getActivity().runOnUiThread(open);
             try { open.get(10, TimeUnit.SECONDS); } finally { open.cancel(false); }
-        }, BuildConfig.DEBUG);
+        }, BuildConfig.CHATGPT_ENABLED);
     }
     private interface Work { JSObject run() throws Exception; }
     private void submit(PluginCall call, boolean requireEnabled, Work work) {
         if (destroyed) { call.reject("ChatGPT operation canceled."); return; }
-        if (requireEnabled && !BuildConfig.DEBUG) { call.reject(ChatGPTClient.RELEASE_REASON); return; }
+        if (requireEnabled && !BuildConfig.CHATGPT_ENABLED) { call.reject(ChatGPTClient.RELEASE_REASON); return; }
         pending.add(call);
         try {
             workers.execute(() -> {

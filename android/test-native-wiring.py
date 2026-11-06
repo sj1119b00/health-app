@@ -9,7 +9,11 @@ for method in ('getConnection', 'connect', 'disconnect', 'listModels', 'request'
     assert '@PluginMethod public void ' + method + '(PluginCall call)' in plugin, method
 assert 'registerPlugin(ChatGPTPlugin.class)' in (java / 'MainActivity.java').read_text()
 assert 'new ChatGPTSecureStore(getContext())' in plugin
-assert 'BuildConfig.DEBUG' in plugin
+assert 'BuildConfig.DEBUG' not in plugin, 'AI activation must not depend on Android debuggability'
+assert plugin.count('BuildConfig.CHATGPT_ENABLED') == 2, 'client and submit must share the explicit AI configuration gate'
+gradle = (root / 'app/build.gradle').read_text()
+assert gradle.count('buildConfigField "boolean", "CHATGPT_ENABLED", "true"') == 2, 'default and release must explicitly enable AI'
+assert 'debuggable true' not in gradle, 'release must remain non-debuggable'
 assert 'client.cancel()' in plugin and 'shutdownNow()' in plugin
 assert 'call.reject(safe)' in plugin and 'call.reject(safe,' not in plugin
 manifest = ET.parse(root / 'app/src/main/AndroidManifest.xml').getroot()
@@ -24,4 +28,4 @@ assert 'coreLibraryDesugaringEnabled true' in (root / 'app/build.gradle').read_t
 assert 'applicationIdSuffix ".coachdebug"' in (root / 'app/build.gradle').read_text()
 debug = ET.parse(root / 'app/src/debug/AndroidManifest.xml').getroot()
 assert debug.find('application').get(ns + 'label') == 'GritSet AI 개발'
-print('PASS: isolated debug package/label; native methods, registration, debug gate, secure-store wiring, lifecycle cancellation, sanitized bridge errors, backup exclusions')
+print('PASS: isolated debug package/label; native methods, registration, explicit release AI configuration independent of debuggability, secure-store wiring, lifecycle cancellation, sanitized bridge errors, backup exclusions')

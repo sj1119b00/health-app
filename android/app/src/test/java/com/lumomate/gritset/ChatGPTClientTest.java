@@ -109,7 +109,7 @@ public final class ChatGPTClientTest {
         catch (IOException warning) { ChatGPTSecurityTest.check(warning.getMessage().contains("locally disconnected"), "remote logout warning"); }
         ChatGPTSecurityTest.check(!stored[0].has("refresh_token"), "offline logout still clears local tokens");
         ChatGPTClient release = new ChatGPTClient(store, transport, browser, false);
-        ChatGPTSecurityTest.check(!release.connection().getBoolean("supported") && release.connection().getString("reason").contains("commercial"), "release gate");
+        ChatGPTSecurityTest.check(!release.connection().getBoolean("supported") && release.connection().getString("reason").contains("configuration"), "explicit disabled configuration gate");
         ChatGPTSecurityTest.rejects(release::connect);
         ChatGPTSecurityTest.check(calls.isEmpty(), "release never opens network");
         System.out.println("PASS: unlinked no network, real loopback fixture OAuth, issued registration, refresh rotation, public whitelist, catalog restriction, disconnect, release gate");
