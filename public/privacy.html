@@ -8,11 +8,7 @@
   <style>
     :root { --blue: #2563eb; --ink: #1f2328; --muted: #5b6370; --line: #e5e7eb; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; background: #f4f5f7; color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-      line-height: 1.7; -webkit-text-size-adjust: 100%;
-    }
+    body { margin: 0; background: #f4f5f7; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; line-height: 1.7; -webkit-text-size-adjust: 100%; }
     .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
     header { border-bottom: 2px solid var(--blue); padding-bottom: 16px; margin-bottom: 28px; }
     h1 { font-size: 1.5rem; margin: 0 0 4px; }
@@ -27,90 +23,94 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <main class="wrap">
     <header>
       <h1>GritSet 개인정보처리방침</h1>
-      <div class="sub">시행일: 2026년 6월 22일 · 개정: 2026년 7월 9일 · 운영자: lumomate</div>
+      <div class="sub">시행일: 2026년 6월 22일 · 개정: 2026년 11월 6일 · 운영자: lumomate</div>
     </header>
+    <div class="note"><strong>요약:</strong> 수동 운동 기록과 루틴은 계정 연결 없이 오프라인으로 사용할 수 있습니다. 기록은 기본적으로 기기에 저장됩니다. 선택 기능인 AI를 연결하고 별도 전송 동의 후 사용하면 운동·신체 정보와 대화 내용이 OpenAI로 전송됩니다. 구글 드라이브 백업을 직접 연결하면 암호화된 백업이 본인의 Google Drive에 업로드됩니다.</div>
 
-    <div class="note">
-      <strong>요약:</strong> GritSet은 어떤 개인정보도 수집하지 않습니다. 모든 운동 기록과 설정은
-      <strong>사용자 기기 안에만</strong> 저장되며, 운영자의 서버로 전송되지 않습니다.
-      다만 사용자가 직접 '구글 드라이브 백업'을 연결한 경우에 한해, 암호화된 백업본이
-      <strong>사용자 본인의 구글 드라이브</strong>에만 저장됩니다(옵트인, 기본값 꺼짐).
-    </div>
+    <h2>1. 기기에 저장하는 데이터</h2>
+    <p>GritSet은 운동 목록, 루틴, 운동 날짜·시간·중량·횟수·세트·드롭세트·메모, 신체 기록(체중·골격근량·체지방률), 사용자가 입력한 운동 목표·성별·키·나이 등 프로필과 앱 설정을 기기의 로컬 저장소(IndexedDB 및 localStorage)에 저장합니다. AI 대화, 응답, 루틴 초안, 일일 조언과 동의 설정도 기기에 저장됩니다. 수동 기록 기능에 별도의 GritSet 회원가입은 필요하지 않습니다.</p>
 
-    <h2>1. 수집하는 개인정보</h2>
-    <p>GritSet은 회원가입이나 로그인이 없으며, 이름·이메일·전화번호 등 어떠한 개인정보도 수집·요구하지 않습니다.</p>
+    <h2>2. 선택적 AI 및 OpenAI 전송</h2>
+    <p>AI는 선택 기능이며, 지원되는 네이티브 앱에서 사용자가 ChatGPT 계정을 연결하고 <strong>운동 데이터 전송에 명시적으로 동의</strong>한 뒤 사용할 수 있습니다. 계정 연결만으로 운동 데이터 전송에 동의한 것으로 처리하지 않습니다. 웹에서는 ChatGPT 연결을 지원하지 않으며, 앱 버전이나 서비스 이용 자격에 따라 연결이 제한될 수 있습니다.</p>
+    <p>AI 상담·루틴 생성/수정·일일 조언 및 분석 요청을 처리하기 위해 다음 데이터 중 해당 기능에 필요한 내용을 <strong>OpenAI</strong>로 전송합니다.</p>
+    <ul>
+      <li>질문, 답변, 수정 요청, 이전 상담 내용과 루틴 초안 등 AI에 입력하거나 대화에서 생성된 내용</li>
+      <li>운동 목록(이름·근육군·장비 등), 루틴과 목표 중량·횟수·세트·휴식시간, 운동 이력(날짜·시간·중량·횟수·세트·드롭세트 및 운동/세션 메모), 기록에서 계산한 요약과 추이</li>
+      <li>입력되어 있는 운동 목표·성별·키·체중·골격근량·나이와 날짜별 체중·골격근량·체지방률 기록</li>
+    </ul>
+    <p>상담 기능은 전체 운동 목록·루틴·운동 이력·신체 기록을 사용할 수 있으며, 다른 분석 기능은 최근 기록 등 제한된 범위를 사용할 수 있습니다. 메모와 자유 입력 내용에도 민감한 정보가 포함될 수 있으므로 전송 전에 확인하세요. 인증 토큰, 백업 파일 및 관련 없는 앱 설정은 AI 운동 문맥에 포함하지 않습니다. 인증 토큰은 계정 인증과 OpenAI 요청의 권한 확인에 별도로 사용됩니다.</p>
+    <p>AI 전송 동의와 자동 일일 갱신은 기본적으로 꺼져 있습니다. 자동 갱신을 별도로 켜면 연결·동의 및 해당 카드 활성화 상태에서 날짜나 운동 데이터 변경에 따라 추가 요청이 전송될 수 있습니다. AI를 끄거나 동의를 철회하면 이후 AI 운동 데이터 전송을 중단할 수 있으며 수동 기록과 기존 로컬 기록은 유지됩니다.</p>
 
-    <h2>2. 데이터 저장 위치</h2>
-    <p>사용자가 입력하는 모든 데이터(운동 기록, 루틴, 신체 정보, 메모 등)는 사용자 기기의 로컬 저장소(브라우저 IndexedDB)에만 저장됩니다. 이 데이터는 운영자의 서버나 제3자에게 전송되지 않으며, 운영자는 이 데이터에 접근할 수 없습니다.</p>
-    <p><strong>예외(구글 드라이브 백업):</strong> 사용자가 설정에서 직접 '구글 드라이브 백업'을 연결한 경우에만, 운동 기록 백업본이 <strong>암호화된 상태</strong>로 <strong>사용자 본인의 구글 드라이브</strong>(앱 전용 숨김 공간)에 업로드됩니다. 이 백업은 사용자의 구글 계정에만 저장되며 운영자는 접근할 수 없습니다. 이 기능은 옵트인(기본값 꺼짐)이며, 언제든 설정에서 연결을 해제할 수 있습니다.</p>
+    <h2>3. 계정 연결 정보와 네이티브 저장소</h2>
+    <p>ChatGPT 연결 시 OpenAI에서 발급한 액세스·갱신·ID 토큰, 권한 범위·만료 정보, 계정 식별자와 제공된 경우 이메일, 클라이언트·기기 연결 식별자를 네이티브 연결 저장소에 보관합니다. Android는 Android Keystore의 키로 암호화한 앱 전용 백업 제외 파일을, iOS는 기기 전용 Keychain 항목을 사용합니다. 토큰은 웹 화면의 JavaScript 인터페이스로 반환하지 않으며, 화면에는 연결 상태와 계정 표시 정보가 전달될 수 있습니다.</p>
+    <p>연결 해제는 로컬 인증 토큰을 제거하고 제공자 측 권한 철회를 시도합니다. 네트워크 등의 이유로 원격 철회가 확인되지 않으면 ChatGPT 계정 설정에서 직접 접근 권한을 철회해야 할 수 있습니다. 다시 연결하기 위한 일부 계정·등록 식별 정보는 기기에 남을 수 있습니다.</p>
 
-    <h2>3. 제3자 제공 및 분석 도구</h2>
-    <p>GritSet은 광고, 사용자 분석(analytics), 추적(tracking) 목적의 외부 SDK나 서비스를 일절 사용하지 않습니다. 따라서 제3자에게 제공되는 데이터가 없습니다. 다만 사용자가 직접 '구글 드라이브 백업'을 연결한 경우, 구글 드라이브(Google LLC)가 사용자 본인의 백업 저장처로 사용됩니다. 이는 옵트인이며 기본값은 꺼짐입니다.</p>
+    <h2>4. 선택적 Google Drive 백업 및 파일 내보내기</h2>
+    <p>Google Drive 백업은 기본적으로 꺼져 있으며 사용자가 Google 계정을 직접 연결할 때 사용합니다. 운동 기록 등의 백업을 기기에서 암호화한 후 <strong>본인의 Google Drive 앱 전용 숨김 공간</strong>에 업로드하며, 백업·복원과 연결 계정 표시에 Google 인증 및 Drive 서비스를 사용합니다. 연결 해제는 이후 백업을 중단하는 것이며 이미 업로드된 백업 삭제와는 다릅니다. 백업은 Google 계정의 앱 데이터 관리 기능으로 별도로 관리하세요.</p>
+    <p>파일 내보내기/가져오기는 사용자가 직접 실행합니다. 내보낸 파일은 선택한 위치에 저장되며 파일의 보관·공유·삭제는 사용자가 관리합니다.</p>
 
-    <h2>4. 데이터 내보내기 / 가져오기</h2>
-    <p>앱은 백업을 위한 내보내기/가져오기 기능을 제공합니다. 이 기능은 사용자가 직접 실행하며, 생성된 백업 파일은 사용자가 선택한 위치에만 저장됩니다. 파일의 보관과 공유는 전적으로 사용자가 관리합니다.</p>
+    <h2>5. 외부 서비스와 기기 기능</h2>
+    <p>선택한 기능에 따라 OpenAI(ChatGPT 인증·AI 처리)와 Google(Google 계정 인증·Drive 백업)이 데이터를 처리합니다. 제공자 측 처리·보관·삭제는 각 서비스의 정책과 계정 설정을 확인하세요: <a href="https://openai.com/policies/privacy-policy/">OpenAI 개인정보처리방침</a>, <a href="https://policies.google.com/privacy">Google 개인정보처리방침</a>. GritSet은 광고·사용자 분석·추적을 위한 외부 SDK를 사용하지 않습니다. 휴식 타이머 알림과 진동은 기기 내에서 동작합니다.</p>
 
-    <h2>5. 알림 및 진동</h2>
-    <p>휴식 타이머 알림과 진동(햅틱)은 사용자 기기 내에서만 동작하며, 이를 위해 외부로 전송되는 정보는 없습니다.</p>
-
-    <h2>6. 데이터 삭제</h2>
-    <p>모든 데이터는 사용자 기기에만 있으므로, 앱의 데이터를 삭제하거나 앱을 제거하면 관련 기록이 함께 삭제됩니다.</p>
+    <h2>6. 보관, 삭제 및 동의 철회</h2>
+    <p>로컬 기록은 앱의 데이터 삭제 또는 기기의 앱 데이터/사이트 데이터 삭제 기능으로 삭제할 수 있습니다. 네이티브 연결 정보는 연결 해제로 토큰을 제거할 수 있습니다. AI를 끄거나 연결을 해제해도 기존 로컬 대화·초안·기록이 자동으로 삭제되지는 않습니다.</p>
+    <p><strong>AI 끄기·연결 해제·로컬 데이터 삭제·앱 제거는 이미 OpenAI에 전송된 데이터나 Google Drive 백업의 삭제 요청이 아닙니다.</strong> 제공자 보관 데이터와 계정 권한은 해당 서비스의 개인정보 관리·삭제 기능을 통해 별도로 관리해야 합니다. 직접 내보낸 파일도 별도로 삭제해야 합니다. 이 방침은 외부 서비스의 특정 보관기간이나 즉시 삭제를 보장하지 않습니다.</p>
 
     <h2>7. 아동의 개인정보</h2>
-    <p>GritSet은 아동을 주 대상으로 하지 않으며, 개인정보를 수집하지 않으므로 아동으로부터 수집되는 정보도 없습니다.</p>
-
+    <p>GritSet은 아동을 주 대상으로 하지 않습니다. 선택적 외부 서비스에는 해당 서비스의 연령 및 계정 이용 조건이 적용됩니다.</p>
     <h2>8. 방침의 변경</h2>
-    <p>본 방침이 변경될 경우 이 페이지를 통해 공지합니다. 향후 분석·크래시 수집 도구가 추가되는 등 데이터 처리 방식이 바뀌면 변경 사항을 반영합니다.</p>
-
+    <p>데이터 처리 방식이 변경되면 이 페이지의 방침과 개정일을 업데이트합니다.</p>
     <h2>9. 문의</h2>
     <p>개인정보 관련 문의: <a href="mailto:sj1119b00@gmail.com">sj1119b00@gmail.com</a></p>
 
     <hr class="lang-divider" />
+    <section lang="en">
+      <header style="margin-top:32px;">
+        <h1>GritSet Privacy Policy</h1>
+        <div class="sub">Effective: June 22, 2026 · Revised: November 6, 2026 · Operator: lumomate</div>
+      </header>
+      <div class="note"><strong>Summary:</strong> Manual workout logging and routines work offline without linking an account. Records are stored on your device by default. If you link and use optional AI after separate transfer consent, fitness/body information and conversation content are sent to OpenAI. If you connect Google Drive backup, encrypted backups are uploaded to your own Google Drive.</div>
 
-    <header style="margin-top:32px;">
-      <h1>GritSet Privacy Policy</h1>
-      <div class="sub">Effective: June 22, 2026 · Revised: July 9, 2026 · Operator: lumomate</div>
-    </header>
+      <h2>1. Data Stored on Your Device</h2>
+      <p>GritSet stores your exercise catalog, routines, workout dates/durations/weights/reps/sets/drop sets/notes, body measurements (weight, skeletal muscle mass, body fat percentage), profile information you enter such as fitness goal, sex, height and age, and app settings in local device storage (IndexedDB and localStorage). AI conversations, responses, routine drafts, daily advice and consent settings are also saved locally. Manual logging does not require a separate GritSet registration.</p>
 
-    <div class="note">
-      <strong>Summary:</strong> GritSet does not collect any personal data. All workout records and
-      settings are stored <strong>only on your device</strong> and are never transmitted to the operator's server.
-      The one exception: if you connect "Google Drive backup" yourself, an encrypted copy is stored
-      <strong>only in your own Google Drive</strong> (opt-in, off by default).
-    </div>
+      <h2>2. Optional AI and Transfers to OpenAI</h2>
+      <p>AI is optional and can be used in supported native apps after you link your ChatGPT account and <strong>explicitly consent to fitness data transfer</strong>. Linking an account alone is not consent to transfer fitness data. ChatGPT connection is not supported on the web, and connection may be restricted by app version or service eligibility.</p>
+      <p>To process AI consultations, routine generation/revisions, daily advice and analysis requests, the following data relevant to the feature is sent to <strong>OpenAI</strong>:</p>
+      <ul>
+        <li>Questions, answers, revision requests, previous consultation content and routine drafts, including content you enter or generate in the conversation</li>
+        <li>Your exercise catalog (names, muscle groups, equipment, etc.), routines and target weights/reps/sets/rest periods, workout history (dates, durations, weights, reps, sets, drop sets and exercise/session notes), and summaries and trends derived from your records</li>
+        <li>Fitness goal, sex, height, body weight, skeletal muscle mass and age when entered, and dated body weight, skeletal muscle mass and body fat percentage records</li>
+      </ul>
+      <p>Consultations can use the full exercise catalog, routines, workout history and body records; other analysis features may use a limited range such as recent records. Notes and free-text input may contain sensitive information: review them before sending. Authentication tokens, backup files and unrelated app settings are not included in the AI fitness context. Tokens are used separately for account authentication and authorizing OpenAI requests.</p>
+      <p>AI transfer consent and automatic daily refresh are off by default. If you separately enable automatic refresh, additional requests can be sent when the date or fitness data changes while connected, consented and the relevant card is enabled. Turning off AI or withdrawing consent stops subsequent AI fitness data transfers; manual logging and existing local records remain available.</p>
 
-    <h2>1. Personal Data We Collect</h2>
-    <p>GritSet has no sign-up or login and does not collect or request any personal information such as name, email, or phone number.</p>
+      <h2>3. Account Connection Information and Native Storage</h2>
+      <p>When you connect ChatGPT, the native connection store holds OpenAI-issued access, refresh and ID tokens, permissions and expiry information, account identifiers and email when supplied, and client/device connection identifiers. Android uses an app-private, backup-excluded file encrypted with a key in Android Keystore; iOS uses a device-only Keychain item. Tokens are not returned through the web screen's JavaScript interface. Connection status and account display information may be passed to the screen.</p>
+      <p>Disconnecting removes local authentication tokens and attempts provider-side authorization revocation. If remote revocation cannot be confirmed, for example because of network failure, you may need to revoke access in your ChatGPT account settings. Some account/registration identifiers may remain locally to support reconnection.</p>
 
-    <h2>2. Where Your Data Is Stored</h2>
-    <p>All data you enter (workout logs, routines, body metrics, notes, etc.) is stored only in your device's local storage (browser IndexedDB). This data is not sent to the operator's server or any third party, and the operator cannot access it.</p>
-    <p><strong>Exception (Google Drive backup):</strong> only if you explicitly connect "Google Drive backup" in Settings, an <strong>encrypted</strong> copy of your workout data is uploaded to <strong>your own Google Drive</strong> (app-private hidden storage). It is stored only in your Google account; the operator cannot access it. This is opt-in (off by default), and you can disconnect at any time in Settings.</p>
+      <h2>4. Optional Google Drive Backup and File Export</h2>
+      <p>Google Drive backup is off by default and requires you to connect a Google account. Backups of workout records and other backup data are encrypted on your device before upload to <strong>your own Google Drive app-private hidden storage</strong>. Google authentication and Drive services are used for backup, restore and displaying the connected account. Disconnecting stops future backups; it is not deletion of previously uploaded backups. Manage those separately through your Google account's app-data controls.</p>
+      <p>File export/import is initiated by you. Exported files are saved to a location you choose; you manage their storage, sharing and deletion.</p>
 
-    <h2>3. Third Parties and Analytics</h2>
-    <p>GritSet uses no advertising, analytics, or tracking SDKs or services whatsoever. No data is shared with any third party. However, if you opt in, Google Drive (Google LLC) is used as the storage destination for your own backup. This is opt-in and off by default.</p>
+      <h2>5. External Services and Device Features</h2>
+      <p>Depending on the features you choose, OpenAI (ChatGPT authentication and AI processing) and Google (Google account authentication and Drive backup) process data. Consult their policies and account controls for provider-side processing, retention and deletion: <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. GritSet does not use external advertising, analytics or tracking SDKs. Rest-timer notifications and haptics operate on your device.</p>
 
-    <h2>4. Export / Import</h2>
-    <p>The app provides export/import for backups. These actions are initiated by you, and any backup file is saved only to a location you choose. Storage and sharing of such files are entirely under your control.</p>
+      <h2>6. Retention, Deletion and Withdrawing Consent</h2>
+      <p>Local records can be removed using the app's data-deletion function or your device's app/site-data controls. Disconnecting removes native connection tokens. Turning off AI or disconnecting does not automatically delete existing local conversations, drafts or records.</p>
+      <p><strong>Turning off AI, disconnecting, clearing local data or uninstalling is not a request to delete data already sent to OpenAI or backups in Google Drive.</strong> Manage provider-held data and account permissions separately through the relevant service's privacy and deletion controls. Delete any exported files separately as well. This policy does not guarantee a particular external-service retention period or immediate deletion.</p>
 
-    <h2>5. Notifications and Haptics</h2>
-    <p>Rest-timer notifications and haptic feedback operate only on your device. No information is transmitted externally for these features.</p>
-
-    <h2>6. Data Deletion</h2>
-    <p>Because all data resides only on your device, clearing the app's data or uninstalling the app deletes the associated records.</p>
-
-    <h2>7. Children's Privacy</h2>
-    <p>GritSet is not directed at children, and since no personal data is collected, no data is collected from children.</p>
-
-    <h2>8. Changes to This Policy</h2>
-    <p>If this policy changes, we will post updates on this page, including any change to data handling (for example, if analytics or crash-reporting tools are added in the future).</p>
-
-    <h2>9. Contact</h2>
-    <p>Privacy inquiries: <a href="mailto:sj1119b00@gmail.com">sj1119b00@gmail.com</a></p>
-
+      <h2>7. Children's Privacy</h2>
+      <p>GritSet is not directed at children. Optional external services are subject to their own age and account requirements.</p>
+      <h2>8. Changes to This Policy</h2>
+      <p>When data handling changes, we will update this page and its revision date.</p>
+      <h2>9. Contact</h2>
+      <p>Privacy inquiries: <a href="mailto:sj1119b00@gmail.com">sj1119b00@gmail.com</a></p>
+    </section>
     <footer>© 2026 lumomate · GritSet</footer>
-  </div>
+  </main>
 </body>
 </html>
