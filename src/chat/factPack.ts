@@ -6,7 +6,7 @@ import { exName } from '../data/exerciseNamesEn'
 import { dateKey } from '../logic/calendar'
 import { gritToday } from '../logic/grit'
 import { interviewSignals } from '../routineChange/plan'
-import { PARTS, mondayOf, partOf, type Part } from '../home/homeData'
+import { PARTS, mondayOf, partOf, weeks, type Part } from '../home/homeData'
 import { dayKeys, daysLogged, fieldStats, goalDays, streak } from '../tracker/summary'
 import { listTrackers } from '../tracker/store'
 import { listChats, listMemory } from './store'
@@ -60,6 +60,9 @@ export function buildFactPack(input: FactPackInput): FactPack {
     put('freq:4w', 'perWeek', r1(days(sessions.filter((s) => inWin(s, 0, 28))) / 4), L('rdc.f.freq'))
     put('freq:prev4w', 'perWeek', r1(days(sessions.filter((s) => inWin(s, 28, 56))) / 4), L('rdc.f.freq'))
   }
+
+  // 주별 운동한 날 수(최근 8주, 이번 주 포함) — 막대 블록 weeklyCount
+  series['freq:weekly'] = { id: 'freq:weekly', label: L('rdc.f.freq'), unit: 'times', points: weeks(sessions, now, 8).map((w) => ({ at: dateKey(w.start), v: w.days })) }
 
   // ── 운동별(실제로 한 운동 전부) ──
   const signals = interviewSignals({ date: dateKey(now), sessions, routines, catalog: input.exercises, facts: [], consultation: [] } as AgentContext)
@@ -199,6 +202,8 @@ export function buildFactPack(input: FactPackInput): FactPack {
     ...(Object.keys(pick('body:')).length ? { body: { ...pick('body:'), ...(wSeries.length ? { series: wSeries.slice(-12).map((p) => [p.at, p.v]) } : {}) } } : {}),
     ...(facts['calc:protein.daily'] ? { calc: pick('calc:') } : {}),
     knowledge: pick('k:'),
+    // 루틴에 넣을 수 있는 운동(부위별 [id, 이름]) — 해 본 운동·루틴 운동 먼저, 부위마다 50개까지
+    catalog: catalogByPart(input.exercises, new Set([...exIds, ...routines.flatMap((r) => r.exercises.map((e) => e.exerciseId))]), name),
     recentSessions: [...sessions].reverse().slice(0, 10).map((s) => ({ date: dateKey(new Date(s.date)), routineId: s.routineId, routine: routineName(s.routineId), entries: s.entries.filter((e) => byId.has(e.exerciseId)).map((e) => ({ exerciseId: e.exerciseId, sets: setsOf(e.sets) })).filter((e) => e.sets.length) })),
     trackers: trackers.map((tr) => ({
       uid: tr.uid, name: tr.name, kind: tr.kind, entryMode: tr.entryMode,
@@ -224,11 +229,19 @@ export function buildFactPack(input: FactPackInput): FactPack {
   }
 }
 
-/** 프롬프트 크기 목표(40,000자): 덜 한 운동의 주별 시계열 → 최근 원본 수 → 덜 한 운동 순으로 줄인다. 사실(토큰 값)은 그대로. */
+function catalogByPart(exercises: Exercise[], used: Set<number>, name: (id: number) => string): Record<string, [number, string][]> {
+  const out: Record<string, [number, string][]> = {}
+  const sorted = exercises.filter((e) => e.id !== undefined).sort((a, b) => Number(used.has(b.id!)) - Number(used.has(a.id!)) || a.id! - b.id!)
+  for (const e of sorted) { const p = partOf(e); const list = (out[p] ??= []); if (list.length < 50) list.push([e.id!, name(e.id!)]) }
+  return out
+}
+
+/** 프롬프트 크기 목표(40,000자): 덜 한 운동의 주별 시계열 → 최근 원본 수 → 카탈로그(부위당 25개) → 덜 한 운동 순으로 줄인다. 사실(토큰 값)은 그대로. */
 function trimData(data: Record<string, unknown>, exData: { sessions: number; weekly: unknown[] }[]): void {
   const size = () => JSON.stringify(data).length
   for (const e of [...exData].sort((a, b) => a.sessions - b.sessions)) { if (size() <= PACK_TARGET) return; e.weekly = [] }
   for (const keep of [5, 3]) { if (size() <= PACK_TARGET) return; data.recentSessions = (data.recentSessions as unknown[]).slice(0, keep) }
+  if (size() > PACK_TARGET) for (const list of Object.values(data.catalog as Record<string, unknown[]>)) list.splice(25)
   const order = [...exData].sort((a, b) => a.sessions - b.sessions)
   while (size() > PACK_TARGET && exData.length > 12) exData.splice(exData.indexOf(order.shift()!), 1)
 }

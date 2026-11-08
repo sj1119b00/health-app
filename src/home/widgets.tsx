@@ -9,6 +9,7 @@ import {
 } from './homeData'
 import { Num, Line, VBars, Ring, Rows, WeekDots, Medal, Arrow, LineBody } from './charts'
 import { W, CH, ms } from './chartMath'
+import { BodyFigure } from './BodyFigure'
 
 /**
  * 위젯 카탈로그 — 겉모습은 캔버스 docs/design/redesign-2026-11/canvas/Widget.dc.html(25종 × S·M·L), 숫자는 전부 앱 기록에서.
@@ -373,14 +374,7 @@ export const WIDGET_DEFS: Record<keyof typeof WIDGETS, Def> = {
       const f = (p: Part) => { const r = rank.indexOf(p); return r < 0 ? (rank.length ? W.caution : W.empty) : RAMP[Math.min(r, 2)] }
       const list = [...rank, ...zero].slice(0, it.size === 'l' ? 4 : 3)
       return <div className="hw-body-map" style={{ gridTemplateColumns: it.size === 'l' ? '130px minmax(0, 1fr)' : '96px minmax(0, 1fr)' }}>
-        <svg className="hw-w-fade" width="100%" height={it.size === 'l' ? CH.l : 96} viewBox="0 0 120 170" aria-hidden="true">
-          <circle cx="60" cy="16" r="11" fill={W.grid} />
-          <rect x="26" y="32" width="30" height="16" rx="7" fill={f('shoulders')} /><rect x="64" y="32" width="30" height="16" rx="7" fill={f('shoulders')} />
-          <rect x="36" y="50" width="22" height="26" rx="6" fill={f('chest')} /><rect x="62" y="50" width="22" height="26" rx="6" fill={f('chest')} />
-          <rect x="14" y="50" width="16" height="38" rx="7" fill={f('arms')} /><rect x="90" y="50" width="16" height="38" rx="7" fill={f('arms')} />
-          <rect x="42" y="80" width="36" height="28" rx="7" fill={f('core')} />
-          <rect x="36" y="112" width="22" height="52" rx="8" fill={f('legs')} /><rect x="62" y="112" width="22" height="52" rx="8" fill={f('legs')} />
-        </svg>
+        <BodyFigure className="hw-w-fade" height={it.size === 'l' ? CH.l : 96} fill={f} />
         <div className="hw-donut-list" style={{ gap: 7 }}>{list.map((p) => <span key={p}><i style={{ background: f(p) }} /><span className="ell">{partName(p)}</span><b className="nw dim">{tn('unit.setsN', tot[p] ?? 0)}</b></span>)}</div>
       </div>
     },

@@ -88,6 +88,12 @@ describe('Fact Pack — 전 기간 기록을 앱이 계산(스펙 7.2)', () => {
     expect(data.trackers[0].recent.every((r) => r.values.f2 === undefined)).toBe(true)
     expect(data.userData.trackerNotes[0].text.length).toBeLessThanOrEqual(40)
   })
+  it('lists the catalog by body part so the model can add exercises by id (done or routine exercises first)', () => {
+    const extra: Exercise[] = [{ id: 7, name: '인클라인 덤벨 프레스', muscle: '가슴', equipment: 'freeweight', incrementKg: 2.5 }] // i18n-ok: 테스트 데이터
+    const cat = (buildFactPack(input({ exercises: [...ex, ...extra] })).data as { catalog: Record<string, [number, string][]> }).catalog
+    expect(cat.chest.map(([id]) => id)).toEqual([1, 7])
+    expect(cat.legs[0]).toEqual([2, '스쿼트']) // i18n-ok: 테스트 데이터
+  })
   it('trims to the 40,000-character target, keeping the most-done lift', () => {
     const many: Exercise[] = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, name: `꽤 긴 이름의 머신 동작 ${String.fromCharCode(0xac00 + i)}`, muscle: '등', equipment: 'machine', incrementKg: 2.5 })) // i18n-ok: 테스트 데이터
     const day = (w: number, d = 0) => new Date(now.getTime() - (w * 7 + d + 1) * 864e5).toISOString().slice(0, 10)

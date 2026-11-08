@@ -68,6 +68,7 @@ describe('호출별 예산·단계·연장·진짜 취소', () => {
     expect(settled).toBe(false)
     await vi.advanceTimersByTimeAsync(1_100)
     await expect(out).rejects.toThrow('TIMEOUT')
+    s.dispose() // 화면이 사라져도 이미 보낸 취소를 또 보내지 않는다
     expect(p.cancelChatGPT).toHaveBeenCalledTimes(1)
   })
 

@@ -818,7 +818,7 @@ export const ko = {
   'aiConsent.infoTitle': "AI에 보내는 정보",
   'aiConsent.sub': "켜면 홈 카드 배치, 운동 시작 추천, 루틴 변경 제안을 AI가 만들어요. 내 ChatGPT 구독으로 로그인해서 써요.",
   'aiConsent.sendK': "보내는 것",
-  'aiConsent.sendV': "운동 이름·무게·횟수·날짜, 루틴 이름, 운동 메모, 적어 둔 신체 정보(성별·키·몸무게·골격근량·나이·체성분 기록), AI 상담 대화(한 경우)",
+  'aiConsent.sendV': "운동 이름·무게·횟수·날짜, 루틴 이름, 운동 메모, 적어 둔 신체 정보(성별·키·몸무게·골격근량·나이·체성분 기록), AI 상담(쓴 경우): 질문과 기록 요약·AI가 기억한 내용·지난 상담 요약·내 기록장 내용",
   'aiConsent.notK': "보내지 않는 것",
   'aiConsent.notV': "로그인 정보, 백업 파일, 다른 설정, 사진·연락처·위치",
   'aiConsent.whereK': "받는 곳",

@@ -24,6 +24,9 @@ import AICoach from './screens/AICoach'
 import RoutineChange from './routineChange/RoutineChange'
 import FromHistory from './routineChange/FromHistory'
 import CardDetail from './home/CardDetail'
+import AIChat from './chat/AIChat'
+import { MemoryPage, PastChatsPage } from './chat/Panels'
+import { ToastHost } from './components/rd/Toast'
 
 function AnimatedRoutes() {
   const location = useLocation()
@@ -39,6 +42,9 @@ function AnimatedRoutes() {
         <Route path="/routines" element={<Routines />} />
         <Route path="/ai-coach" element={<AICoach />} />
         <Route path="/ai-routines" element={<RoutineChange />} />
+        <Route path="/ai-chat" element={<AIChat />} />
+        <Route path="/ai-chat/past" element={<PastChatsPage />} />
+        <Route path="/ai-chat/memory" element={<MemoryPage />} />
         <Route path="/routines/from-history" element={<FromHistory />} />
         <Route path="/routine/new" element={<RoutineEdit />} />
         <Route path="/routine/:id" element={<RoutineEdit />} />
@@ -77,6 +83,8 @@ export default function App() {
       <TabBar />
       {/* GritSet 확인창·알림창(시스템 confirm/alert 대체) — 전역 1개 */}
       <AppDialog />
+      {/* 화면이 바뀌어도 보이는 짧은 토스트(예: 상담 → 운동 시작) */}
+      <ToastHost />
     </>
   )
 }

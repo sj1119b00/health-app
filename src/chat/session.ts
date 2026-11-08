@@ -82,6 +82,8 @@ export class ChatSession {
   private ended = false
   private saved = false
   private stopping = false
+  /** 진행 중인 턴 저장(끝내기는 이걸 기다린다 — 답이 보인 직후 뒤로를 눌러도 요약·기억이 끝 시트에 나온다) */
+  private saving: Promise<void> | null = null
 
   constructor(deps: ChatDeps, onChange: () => void) {
     this.deps = deps
@@ -141,7 +143,9 @@ export class ChatSession {
       turn.status = 'done'
       this.closeSteps(turn)
       if (loadAIError()?.where === 'chat') clearAIError()
-      await this.saveTurn(turn, answer)
+      this.saving = this.saveTurn(turn, answer)
+      await this.saving
+      this.saving = null
     } catch (e) {
       if (this.disposed) return
       if (this.stopping || (e instanceof Error && e.message === 'CANCELLED')) {
@@ -259,9 +263,17 @@ export class ChatSession {
   /** 끝내기(뒤로·스와이프): 진행 중이면 멈추고, 모델 호출 없이 "완료"로. 끝 시트에 보일 요약을 돌려준다. */
   async end(): Promise<EndSummary> {
     if (this.busy) this.stop()
+    if (this.saving) await this.saving.catch(() => {})
     this.ended = true
     if (this.saved) await finishChat(this.uid, new Date(this.now()))
     return { title: this.title, lines: this.lines, newMemory: this.newMemory, applied: this.applied, trackers: this.trackers }
+  }
+  /**
+   * 화면에 다시 붙음. React StrictMode(개발)는 처음 붙일 때 한 번 떼었다 다시 붙인다 — 그때 dispose가 불리지만
+   * 아직 아무 질문도 없었으면 끝낼 것이 없으니 되살린다. 실제로 화면을 떠난 대화(질문이 있었던)는 되살리지 않는다.
+   */
+  attach(): void {
+    if (this.disposed && !this.turns.length && !this.saved) { this.disposed = false; this.ended = false }
   }
   /** 화면이 사라짐(하드웨어 뒤로·앱 이동·unmount): 묻지 않고 끝낸다 — 요청은 네이티브 취소, 그때까지의 요약만 남긴다. */
   dispose(): void {

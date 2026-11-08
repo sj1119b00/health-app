@@ -822,7 +822,7 @@ export const en: Record<MsgKey, Entry> = {
   'aiConsent.infoTitle': "What AI receives",
   'aiConsent.sub': "When on, AI arranges your home cards, suggests weights before a workout, and proposes routine changes. It runs on your own ChatGPT subscription.",
   'aiConsent.sendK': "Sent",
-  'aiConsent.sendV': "Exercise names, weights, reps and dates, routine names, workout notes, the body info you entered (sex, height, weight, muscle mass, age, body logs), AI consultation chat (if used)",
+  'aiConsent.sendV': "Exercise names, weights, reps and dates, routine names, workout notes, the body info you entered (sex, height, weight, muscle mass, age, body logs), and for AI chat (if used): your questions with a record summary, what AI remembers, past chat summaries and your tracker entries",
   'aiConsent.notK': "Not sent",
   'aiConsent.notV': "Sign-in details, backup files, other settings; photos, contacts, location",
   'aiConsent.whereK': "Goes to",

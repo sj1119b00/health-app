@@ -40,6 +40,8 @@ export class AgentService {
  private disposed=false
  private busy=false
  private nativePending=false
+ /** 이 작업의 네이티브 취소를 이미 보냈나(시간 초과 뒤 dispose가 또 보내지 않게) */
+ private cancelSent=false
  private rejectPending?: (error:Error)=>void
  private control?:{extend:(ms:number)=>boolean;canExtend:(ms:number)=>boolean;remaining:()=>number}
  private readonly provider:Provider
@@ -93,7 +95,9 @@ export class AgentService {
  dispose():void {this.disposed=true;this.cancel()}
  /** 내 요청이 네이티브에 걸려 있을 때만 실제로 끊는다(다른 화면의 짧은 호출은 건드리지 않는다). */
  private abortNative():void {
-  if(!this.nativePending||!this.provider.cancelChatGPT){if(this.nativePending)this.lastCancelReachedNative=false;return}
+  if(!this.nativePending||this.cancelSent)return
+  this.cancelSent=true
+  if(!this.provider.cancelChatGPT){this.lastCancelReachedNative=false;return}
   this.provider.cancelChatGPT().then(ok=>{this.lastCancelReachedNative=ok},()=>{this.lastCancelReachedNative=false})
  }
  private run(context:AgentContext,history:History,intent:'home'|'chat'):Promise<AgentReply>{
@@ -120,6 +124,7 @@ export class AgentService {
   const stopped=new Promise<never>((_,reject)=>{stop=reject;this.rejectPending=reject})
   const armAt=(at:number)=>{clearTimeout(timer);deadline=at;timer=setTimeout(()=>{this.epoch++;this.abortNative();stop(new Error('TIMEOUT'))},Math.max(0,at-Date.now()))}
   this.lastCancelReachedNative=undefined
+  this.cancelSent=false
   this.control={
    extend:ms=>{if(!started||granted+ms>cap)return false;granted+=ms;armAt(deadline+ms);return true},
    canExtend:ms=>started&&granted+ms<=cap,

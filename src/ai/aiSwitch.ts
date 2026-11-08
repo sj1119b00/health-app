@@ -1,5 +1,6 @@
 import type { Connection, Provider } from './controller'
 import { loadCoach, saveCoach } from './storage'
+import { markChatNoticeSeen } from '../chat/flags'
 
 /** AI 기능 켜기/끄기 — 홈 첫 안내 시트와 설정 스위치가 같이 쓴다. 켜기 = 전송 동의 + (필요하면) ChatGPT 로그인 + 모델 자동 선택. */
 const ASKED = 'gritset.ai.asked.v1'
@@ -18,6 +19,7 @@ export function shouldOfferAI(connection: Pick<Connection, 'supported'>, workout
 
 export async function enableAI(provider: Provider): Promise<Connection> {
   markAIAsked()
+  markChatNoticeSeen() // 바뀐 동의 문구(AI 상담 포함)로 동의했으니 상담 첫 안내는 띄우지 않는다(스펙 14장)
   saveCoach({ ...loadCoach(), consent: true })
   let c = await provider.getChatGPTConnection()
   if (c.supported && !c.connected) c = await provider.connectChatGPT()
