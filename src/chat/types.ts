@@ -1,5 +1,7 @@
-import type { Exercise, Routine } from '../types'
-import type { Tracker } from '../tracker/types'
+import type { Exercise, Routine, RoutineExercise, Session, Settings } from '../types'
+import type { Tracker, TrackerSpec } from '../tracker/types'
+import type { Part } from '../home/homeData'
+import type { WidgetType } from '../home/blueprint'
 
 // ── 기억·지난 상담(스펙 9장) ────────────────────────────────────
 export type MemoryKind = 'goal' | 'preference' | 'condition' | 'dislike'
@@ -62,6 +64,44 @@ export interface FactPack {
   routines: Routine[]
   exercises: Exercise[]
   trackers: Tracker[]
+  /** 체험 루틴을 뺀 기록(무게 보정 v2 엔진 입력)과 설정 */
+  sessions: Session[]
+  settings: Settings
   /** 프롬프트에 넣는 데이터(크기 목표 40,000자) */
   data: Record<string, unknown>
 }
+
+// ── 답 블록(스펙 7.4) ──────────────────────────────────────────
+/** 모델 글 조각: 글(굵게 선택) · 사실 토큰 {{f:id}} · 운동 이름 {{ex:id}} · 루틴 이름 {{rt:id}} — 숫자는 토큰으로만 */
+export type Seg = { s: string; b?: true } | { f: string } | { ex: number } | { rt: number }
+export type Rich = Seg[]
+export type Topic = 'fitness' | 'offTopic' | 'medical'
+/** NDJSON 첫 줄: 주제·대화 제목·이번 턴 요약(지난 상담에 남음)·기억 후보(검사 통과한 것만) */
+export interface Meta { topic: Topic; title: Rich; summary: Rich; memory: MemoryCandidate[] }
+export type SeriesRange = '8w' | '3m' | '6m' | 'all'
+/** 루틴 비교 제안(앱이 무게를 기록과 맞춘 뒤). adjusted = "기록 기준으로 맞췄어요" 표시할 운동 */
+export interface DiffPlan { op: 'update' | 'create'; routineId?: number; name: string; exercises: RoutineExercise[]; adjusted: number[]; reason: Rich; declineNote?: Rich }
+/** 기록장 바꾸기 비교 줄 */
+export interface ChangeRow { kind: 'tracker' | 'rename' | 'add' | 'remove' | 'unit' | 'goal'; key?: string; from?: string; to?: string }
+export type TextB = { t: 'text'; text: Rich }
+export type StatB = { t: 'stat'; ids: string[]; label?: Rich }
+export type LineB = { t: 'line'; series: string[]; range: SeriesRange; title?: Rich; takeaway: Rich }
+export type BarsMetric = 'partSets' | 'exerciseSets' | 'weeklyCount' | 'tracker'
+export type BarsB = { t: 'bars'; metric: BarsMetric; range: '4w' | 'prev4w' | '8w' | '7d' | '28d'; highlight: string[]; series?: string; title?: Rich; takeaway: Rich }
+export type TableB = { t: 'table'; rows: string[]; title?: Rich; takeaway: Rich }
+export type FlowB = { t: 'flow'; shape: 'line' | 'merge'; nodes: { kind: 'cause' | 'effect' | 'step'; text: Rich }[]; title?: Rich; takeaway: Rich }
+export type RoutineDiffB = { t: 'routineDiff'; plan: DiffPlan; baseline?: Routine }
+export type RoutineCardB = { t: 'routineCard'; routineId: number; start: boolean }
+export type BodyMapB = { t: 'bodyMap'; mode: 'week' | 'focus'; parts: Part[]; title?: Rich; takeaway?: Rich }
+export type WeekPlanB = { t: 'weekPlan'; days: (number | null)[]; newDays: number[]; title?: Rich; takeaway?: Rich }
+export type ChipsB = { t: 'chips'; items: string[] }
+export type WidgetB = { t: 'widget'; type: WidgetType; size: 'm' | 'l'; exerciseId?: number }
+export type OffTopicB = { t: 'offTopic'; chips: string[] }
+export type KnowledgeB = { t: 'knowledge'; id: string; calc: string[]; takeaway?: Rich }
+export type SafetyB = { t: 'safety' }
+/** 앱 고정 안내(기록장 10개가 다 참 등) */
+export type NoticeB = { t: 'notice'; kind: 'trackersFull' }
+export type TrackerProposalB = { t: 'trackerProposal'; spec: TrackerSpec }
+export type TrackerChangeB = { t: 'trackerChange'; trackerUid: string; next: TrackerSpec; rows: ChangeRow[] }
+export type ChatBlock = TextB | StatB | LineB | BarsB | TableB | FlowB | RoutineDiffB | RoutineCardB | BodyMapB | WeekPlanB | ChipsB | WidgetB | OffTopicB | KnowledgeB | SafetyB | NoticeB | TrackerProposalB | TrackerChangeB
+export interface Answer { meta: Meta; blocks: ChatBlock[]; dropped: number }

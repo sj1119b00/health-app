@@ -220,7 +220,7 @@ export function buildFactPack(input: FactPackInput): FactPack {
   return {
     facts, series,
     counts: { sessions: n, routines: routines.length, body: !!weight || metrics.length > 0, memory: input.memory.length, summaries: Math.min(3, input.summaries.length), trackers: trackers.length },
-    routines, exercises: input.exercises, trackers, data,
+    routines, exercises: input.exercises, trackers, sessions, settings: input.settings, data,
   }
 }
 

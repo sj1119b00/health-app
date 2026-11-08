@@ -149,3 +149,20 @@ export function createAgentActionExecutor(provider: () => Promise<ChatGPTConnect
 }
 const executor = createAgentActionExecutor()
 export const { prepareAgentAction, executeAgentAction, cancelAgentAction, invalidateAgentActions } = executor
+
+/** 루틴 지문(적용 직후 상태를 기억해 두었다가 되돌리기 전에 비교) */
+export function routineFingerprint(r: Routine | undefined): string { return fingerprint(r) }
+/**
+ * 되돌리기 신뢰 경로(스펙 8장 4). 현재 루틴이 적용 직후 그대로일 때만 before로 되돌린다 — 그 사이 사용자가 또 고쳤으면 ROUTINE_CHANGED.
+ * ChatGPT 연결·동의 검사 없이 동작한다(되돌리기는 항상 되어야 한다). 새 루틴(before 없음)은 보관 처리 — 운동 기록은 그대로.
+ */
+export async function restoreRoutineSnapshot(before: Routine | undefined, after: { routineId: number; fingerprint: string }): Promise<'restored' | 'archived'> {
+  return db.transaction('rw', db.routines, async () => {
+    const cur = await db.routines.get(after.routineId)
+    if (!cur || fingerprint(cur) !== after.fingerprint) throw new Error('ROUTINE_CHANGED')
+    if (!before) { await db.routines.put({ ...cur, aiArchived: true, aiArchivedAt: new Date().toISOString() }); return 'archived' as const }
+    if (before.id !== after.routineId) throw new Error('ROUTINE_CHANGED')
+    await db.routines.put(clone(before))
+    return 'restored' as const
+  })
+}

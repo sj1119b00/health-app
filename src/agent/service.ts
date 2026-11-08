@@ -18,7 +18,9 @@ export type CallPhase={kind:'queue';ahead:JobLabel}|{kind:'connect'}|{kind:'send
  * 호출별 예산(스펙 5.3). budgetMs = 차례가 온 뒤(연결 확인부터) 이 작업이 쓸 시간, maxBudgetMs = 연장을 더한 총 상한,
  * queueMs = 앞 작업을 기다리는 최대 시간(이 시간은 예산에서 빼고 따로 잰다), minRepairMs = 형식 수리 재요청을 보낼 최소 남은 예산.
  */
-export interface CallOptions{label:JobLabel;budgetMs?:number;maxBudgetMs?:number;queueMs?:number;minRepairMs?:number;onPhase?:(p:CallPhase)=>void;onProgress?:(e:ChatGPTProgress)=>void}
+export interface CallOptions{label:JobLabel;budgetMs?:number;maxBudgetMs?:number;queueMs?:number;minRepairMs?:number;onPhase?:(p:CallPhase)=>void;onProgress?:(e:ChatGPTProgress)=>void;
+ /** 이 호출에 쓸 모델을 연결된 목록에서 고른다(없으면 설정의 모델). 채팅 모델 선택을 한 곳(src/chat/model.ts)에 모으려고. */
+ pickModel?:(models:{slug:string;displayName:string}[],current:string)=>string}
 const FORMAT_REPAIR='FORMAT_REPAIR: The previous response failed validation. Generate a fresh complete object following the original schema and user scope. No prose or Markdown; no extra keys, nulls, numeric strings or invented IDs. Use no numeric characters or percent signs in analysis, flow nodes, reason or question text; put measurements only in typed numeric fields. Check catalog sizes, unique items, array/text bounds and selected routine IDs. If setTargets are present their count must equal targetSets and their first weight/reps must equal targetWeight/targetReps. Do not invent facts, permissions or successful execution.'
 const formatRepair:Repair=code=>code==='INVALID_RESPONSE'?FORMAT_REPAIR:undefined
 const NO_CHANGE_REPAIR='NO_CHANGE_REPAIR: The previous response proposed no real change, but the user opened routine change because they want their routine changed. Generate a fresh complete plan following the original schema and data.scope with at least one real change: create, delete, or an update that visibly changes an exercise, weight, reps, sets or rest. Keep the changes grounded in the records and as big as the user asked for.'
@@ -39,7 +41,7 @@ export class AgentService {
  private busy=false
  private nativePending=false
  private rejectPending?: (error:Error)=>void
- private control?:{extend:(ms:number)=>boolean;remaining:()=>number}
+ private control?:{extend:(ms:number)=>boolean;canExtend:(ms:number)=>boolean;remaining:()=>number}
  private readonly provider:Provider
  /** 마지막 멈추기·시간 초과가 네이티브 요청을 실제로 끊었나(옛 앱이면 false). 아직 모르면 undefined */
  lastCancelReachedNative:boolean|undefined
@@ -83,6 +85,8 @@ export class AgentService {
  consult<T>(build:()=>string,parse:(raw:string)=>T,repair:Repair|undefined,opts:CallOptions):Promise<T>{return this.exec(build,parse,repair,opts)}
  /** 진행 중인 작업의 마감을 실제로 ms만큼 늘린다(스펙 5.3 "계속 기다리기"). 총 상한을 넘거나 아직 차례 전이면 false. */
  extend(ms:number):boolean{return this.control?.extend(ms)??false}
+ /** 지금 ms를 더 늘릴 수 있나(총 상한 안인가) — "계속 기다리기" 버튼을 보일지 */
+ canExtend(ms:number):boolean{return this.control?.canExtend(ms)??false}
  /** 진행 중인 작업의 남은 예산(ms). 차례 전이면 예산 전체, 작업이 없으면 0. */
  remainingMs():number{return this.control?.remaining()??0}
  cancel():void {this.epoch++;this.abortNative();this.rejectPending?.(new Error('CANCELLED'))}
@@ -118,6 +122,7 @@ export class AgentService {
   this.lastCancelReachedNative=undefined
   this.control={
    extend:ms=>{if(!started||granted+ms>cap)return false;granted+=ms;armAt(deadline+ms);return true},
+   canExtend:ms=>started&&granted+ms<=cap,
    remaining:()=>started?Math.max(0,deadline-Date.now()):budget,
   }
   // 앞 작업이 끝나길 기다린다(최대 queueMs). 기다린 시간은 이 작업의 예산에서 빼고, 차례가 오면 예산을 잰다.
@@ -132,7 +137,8 @@ export class AgentService {
    opts.onPhase?.({kind:'connect'})
    const before=await this.provider.getChatGPTConnection();check();connectionOK(before)
    const models=await this.provider.listChatGPTModels();check()
-   if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
+   const model=opts.pickModel?opts.pickModel(models,state.model):state.model
+   if(!models.some(m=>m.slug===model))throw new Error('MODEL_UNAVAILABLE')
    const current=await this.provider.getChatGPTConnection();check();connectionOK(current)
    if(current.account!==before.account||current.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
    let prompt=build()
@@ -141,7 +147,7 @@ export class AgentService {
     opts.onPhase?.({kind:attempt?'repair':'send'})
     // 네이티브 취소(cancelChatGPT)가 없는 옛 앱이면 이 호출은 끝날 때까지 간다: 그때까지 줄을 잡고 있는다.
     let raw:string
-    try {raw=await (opts.onProgress?this.provider.requestChatGPT(prompt,state.model,{onProgress:opts.onProgress}):this.provider.requestChatGPT(prompt,state.model))}finally{this.nativePending=false}
+    try {raw=await (opts.onProgress?this.provider.requestChatGPT(prompt,model,{onProgress:opts.onProgress}):this.provider.requestChatGPT(prompt,model))}finally{this.nativePending=false}
     check()
     const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
     if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
@@ -153,7 +159,7 @@ export class AgentService {
      if(!note||(opts.minRepairMs!==undefined&&this.remainingMs()<opts.minRepairMs))throw error
     }
     const models=await this.provider.listChatGPTModels();check()
-    if(!models.some(m=>m.slug===state.model))throw new Error('MODEL_UNAVAILABLE')
+    if(!models.some(m=>m.slug===model))throw new Error('MODEL_UNAVAILABLE')
     const retryConnection=await this.provider.getChatGPTConnection();check();connectionOK(retryConnection)
     if(retryConnection.account!==before.account||retryConnection.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')
     // Reuse approved input only, never feed back/log an untrusted raw reply.

@@ -318,7 +318,7 @@ export function revertRow(after: RoutineExercise[], row: DiffRow): RoutineExerci
 }
 
 /** 새로 넣는 운동의 시작 값 — 운동 화면과 같은 기준(가장 최근 기록의 가장 무거운 세트, 없으면 기구 20kg·맨몸 0kg) */
-function seedFor(ex: Exercise, sessions: Session[]): { targetWeight: number; reps?: number } {
+export function seedFor(ex: Exercise, sessions: Session[]): { targetWeight: number; reps?: number } {
   let top: { weight: number; reps: number } | undefined, at = ''
   for (const s of sessions) for (const e of s.entries) {
     if (e.exerciseId !== ex.id || s.date < at) continue

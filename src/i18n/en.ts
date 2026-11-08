@@ -878,6 +878,7 @@ export const en: Record<MsgKey, Entry> = {
   'aiSet.where.start': "Start suggestions",
   'aiSet.where.routines': "Routine changes",
   'aiSet.where.connection': "Connection check",
+  'aiSet.where.chat': "AI chat",
   'aiSet.connError': "Couldn't check the ChatGPT connection",
   'aiSet.resetLink': "Reset connection",
   'aiSet.resetLinkSub': "Clear the saved connection and sign in again",

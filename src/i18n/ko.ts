@@ -874,6 +874,7 @@ export const ko = {
   'aiSet.where.start': "시작 추천",
   'aiSet.where.routines': "루틴 변경",
   'aiSet.where.connection': "연결 확인",
+  'aiSet.where.chat': "AI 상담",
   'aiSet.connError': "ChatGPT 연결 상태를 확인하지 못했어요",
   'aiSet.resetLink': "연결 초기화",
   'aiSet.resetLinkSub': "저장된 연결을 지우고 다시 로그인해요",
