@@ -26,6 +26,10 @@ export interface BlockCtx {
   openRoutine: (id: number) => void
   startRoutine: (id: number) => void
   openWidget: (b: WidgetB) => void
+  /** 입력창에 글을 채운다(기록장 [고쳐줘]) */
+  fill: (text: string) => void
+  /** 기록장 빠른 입력 시트를 채팅 위에 연다 */
+  openEntry: (trackerUid: string) => void
 }
 
 // ── 모델 글: 굵게·사실 토큰(앱 값)·운동/루틴 이름 ──

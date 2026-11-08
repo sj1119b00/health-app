@@ -18,6 +18,8 @@ import { collectFactPack } from './factPack'
 import { completeStaleChats, listMemory } from './store'
 import { BlockView, type BlockCtx } from './Blocks'
 import { RoutineDiffBlock } from './RoutineDiffBlock'
+import { TrackerChangeBlock, TrackerProposalBlock } from './TrackerBlocks'
+import { EntrySheet } from '../tracker/EntrySheet'
 import { WaitCard } from './WaitCard'
 import { readList, suggestions } from './labels'
 import { MemoryPanel, PastPanel } from './Panels'
@@ -180,6 +182,8 @@ function ChatScreen({ provider }: { provider: Provider }) {
   const [routineId, setRoutineId] = useState<number | null>(null)
   const widgetSheet = useClosable()
   const [widget, setWidget] = useState<WidgetB | null>(null)
+  const entrySheet = useClosable()
+  const [entryUid, setEntryUid] = useState<string | null>(null)
   const startRoutine = async (id: number) => {
     const active = loadActiveWorkout()
     if (active && active.work.length) {
@@ -194,6 +198,11 @@ function ChatScreen({ provider }: { provider: Provider }) {
     openRoutine: (id) => { setRoutineId(id); routineSheet.show() },
     startRoutine: (id) => void startRoutine(id),
     openWidget: (b) => { setWidget(b); widgetSheet.show() },
+    fill: (text) => {
+      setDraft(text)
+      requestAnimationFrame(() => { const el = document.getElementById('rdc-in') as HTMLInputElement | null; el?.focus(); el?.setSelectionRange(text.length, text.length) })
+    },
+    openEntry: (uid) => { setEntryUid(uid); entrySheet.show() },
   }
 
   // 처음 여는 안내(이미 동의한 사용자) — 새로 동의한 사용자는 enableAI가 본 것으로 둔다
@@ -250,6 +259,7 @@ function ChatScreen({ provider }: { provider: Provider }) {
       {panel === 'memory' && <MemoryPanel onBack={() => setPanel(null)} freshUids={session.newMemory.map((m) => m.uid)} />}
       {routineSheet.open && sheetRoutine && <RoutineSheet routine={sheetRoutine} exercises={exercises} closing={routineSheet.closing} onClose={() => routineSheet.hide()} />}
       {widgetSheet.open && widget && <WidgetSheet b={widget} data={data} closing={widgetSheet.closing} onClose={() => widgetSheet.hide()} />}
+      {entrySheet.open && entryUid && <EntrySheet uid={entryUid} showOpen={false} closing={entrySheet.closing} onClose={() => entrySheet.hide()} />}
       {endSheet.open && endSum && (
         <EndSheet sum={endSum} closing={endSheet.closing} onNew={newChat} onHome={() => navigate('/')}
           onForget={(m) => { void session.forgetNew(m.uid); setEndSum((s) => (s ? { ...s, newMemory: s.newMemory.filter((x) => x.uid !== m.uid) } : s)) }} />
@@ -296,7 +306,11 @@ function TurnView({ turn, shown, now, session, ctx, onRetry }: { turn: ChatTurn;
         <div className="rdc-blocks">
           {turn.blocks.slice(0, shown).map((b, i) => (b.t === 'routineDiff'
             ? <BlockView key={i} b={b} ctx={ctx}><RoutineDiffBlock b={b} ctx={ctx} session={session} turnId={turn.id} /></BlockView>
-            : <BlockView key={i} b={b} ctx={ctx} />))}
+            : b.t === 'trackerProposal'
+              ? <BlockView key={i} b={b} ctx={ctx}><TrackerProposalBlock b={b} ctx={ctx} session={session} turnId={turn.id} /></BlockView>
+              : b.t === 'trackerChange'
+                ? <BlockView key={i} b={b} ctx={ctx}><TrackerChangeBlock b={b} ctx={ctx} session={session} turnId={turn.id} /></BlockView>
+                : <BlockView key={i} b={b} ctx={ctx} />))}
         </div>
       )}
       {turn.status === 'failed' && (

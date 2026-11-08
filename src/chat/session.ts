@@ -250,7 +250,7 @@ export class ChatSession {
   async recordApplied(a: AIChatApplied): Promise<void> { this.applied = [...this.applied.filter((x) => x.routineId !== a.routineId), a]; await this.persist(); this.changed() }
   async recordUndo(routineId: number): Promise<void> { this.applied = this.applied.map((x) => (x.routineId === routineId ? { ...x, undone: true as const } : x)); await this.persist(); this.changed() }
   async recordTracker(tr: AIChatTracker): Promise<void> { this.trackers = [...this.trackers.filter((x) => !(x.uid === tr.uid && x.kind === tr.kind)), tr]; await this.persist(); this.changed() }
-  async recordTrackerUndo(uid: string): Promise<void> { this.trackers = this.trackers.map((x) => (x.uid === uid ? { ...x, undone: true as const } : x)); await this.persist(); this.changed() }
+  async recordTrackerUndo(uid: string, kind: AIChatTracker['kind'] = 'create'): Promise<void> { this.trackers = this.trackers.map((x) => (x.uid === uid && x.kind === kind ? { ...x, undone: true as const } : x)); await this.persist(); this.changed() }
   async recordDeclined(): Promise<void> { this.declined++; await this.persist(); this.changed() }
   /** 끝 시트의 [지우기]: 이번에 새로 기억한 것 지우기(같은 글은 다시 쓰지 않는다) */
   async forgetNew(uid: string): Promise<AIMemoryItem | undefined> {

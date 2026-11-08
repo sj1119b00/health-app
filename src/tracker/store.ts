@@ -5,7 +5,8 @@ import { MAX_TRACKERS, type EntryValue, type Tracker, type TrackerEntry, type Tr
 /** 내 기록장 저장소(폰에만, 스펙 17.6). 삭제는 보관(기록은 남는다). */
 const byUid = (uid: string) => db.trackers.where('uid').equals(uid).first()
 const specKey = (s: TrackerSpec) => JSON.stringify([s.name, s.icon, s.kind, s.entryMode, s.fields, s.goal ?? null])
-const pick = (s: TrackerSpec): TrackerSpec => ({ name: s.name, icon: s.icon, kind: s.kind, entryMode: s.entryMode, fields: s.fields, ...(s.goal ? { goal: s.goal } : {}) })
+/** 기록장에서 설계도만 꺼낸다(비교·되돌리기용) */
+export const specOf = (s: TrackerSpec): TrackerSpec => ({ name: s.name, icon: s.icon, kind: s.kind, entryMode: s.entryMode, fields: s.fields, ...(s.goal ? { goal: s.goal } : {}) })
 
 /** 보관하지 않은 기록장(만든 순). archived: true면 보관함. */
 export async function listTrackers(opts: { archived?: boolean } = {}): Promise<Tracker[]> {
@@ -19,7 +20,7 @@ export async function createTracker(spec: TrackerSpec, sourceChatUid?: string, a
   return db.transaction('rw', db.trackers, async () => {
     if ((await activeCount()) >= MAX_TRACKERS) throw new Error('TRACKERS_FULL')
     const now = at.toISOString()
-    const t: Tracker = { ...pick(spec), uid: crypto.randomUUID(), createdAt: now, updatedAt: now, ...(sourceChatUid ? { sourceChatUid } : {}) }
+    const t: Tracker = { ...specOf(spec), uid: crypto.randomUUID(), createdAt: now, updatedAt: now, ...(sourceChatUid ? { sourceChatUid } : {}) }
     t.id = await db.trackers.add({ ...t })
     return t
   })
@@ -30,9 +31,21 @@ export async function updateTracker(uid: string, next: TrackerSpec): Promise<{ b
     const before = await byUid(uid)
     if (!before) throw new Error('TRACKER_NOT_FOUND')
     const { goal: _goal, ...rest } = before
-    const after: Tracker = { ...rest, ...pick(next), updatedAt: new Date().toISOString() }
+    const after: Tracker = { ...rest, ...specOf(next), updatedAt: new Date().toISOString() }
     await db.trackers.put(after)
     return { before, after }
+  })
+}
+/** 채팅 제안 적용(스펙 17.2-5): 제안을 받은 뒤 기록장이 그대로일 때만(expected = 제안 때 설계도). 보관한 기록장은 바꾸지 않는다. */
+export async function applyTrackerChange(uid: string, expected: TrackerSpec, next: TrackerSpec): Promise<Tracker> {
+  return db.transaction('rw', db.trackers, async () => {
+    const cur = await byUid(uid)
+    if (!cur) throw new Error('TRACKER_NOT_FOUND')
+    if (cur.archived || specKey(cur) !== specKey(expected)) throw new Error('TRACKER_CHANGED')
+    const { goal: _goal, ...rest } = cur
+    const after: Tracker = { ...rest, ...specOf(next), updatedAt: new Date().toISOString() }
+    await db.trackers.put(after)
+    return after
   })
 }
 /** 채팅에서 한 변경 되돌리기: 그 뒤로 아무도 안 바꿨을 때만(expected = 변경 직후 설계도) */
@@ -41,7 +54,7 @@ export async function restoreTrackerSpec(uid: string, prev: TrackerSpec, expecte
     const cur = await byUid(uid)
     if (!cur || specKey(cur) !== specKey(expected)) throw new Error('TRACKER_CHANGED')
     const { goal: _goal, ...rest } = cur
-    await db.trackers.put({ ...rest, ...pick(prev), updatedAt: new Date().toISOString() })
+    await db.trackers.put({ ...rest, ...specOf(prev), updatedAt: new Date().toISOString() })
   })
 }
 export async function archiveTracker(uid: string): Promise<void> {

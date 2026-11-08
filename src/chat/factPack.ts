@@ -160,7 +160,7 @@ export function buildFactPack(input: FactPackInput): FactPack {
   for (const tr of trackers) {
     const es = input.entries.filter((e) => e.trackerUid === tr.uid)
     for (const f of tr.fields.filter((x) => !x.hidden && (x.type === 'number' || x.type === 'rating' || x.type === 'check'))) {
-      const st = fieldStats(tr, es, f.key, now), unit = f.type === 'number' ? f.unit ?? '' : '', nm = `${tr.name} ${f.name}`.trim()
+      const st = fieldStats(tr, es, f.key, now), unit = f.type === 'number' ? f.unit ?? '' : '', nm = tr.name.includes(f.name) ? tr.name : `${tr.name} · ${f.name}` // "단백질 기록 단백질"처럼 겹치지 않게
       const base = `tr:${tr.uid}:${f.key}`
       if (st.today !== undefined) put(`${base}:today`, 'tracker', st.today, L('rdc.f.trToday', { name: nm }), { unit })
       if (st.avg7 !== undefined) put(`${base}:avg7`, 'tracker', st.avg7, L('rdc.f.trAvg7', { name: nm }), { unit })
