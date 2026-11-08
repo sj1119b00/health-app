@@ -1,4 +1,6 @@
 import type { Exercise, Routine, Session, Settings, BodyMetric } from '../types'
+import type { AIChatRecord, AIMemoryItem } from '../chat/types'
+import type { Tracker, TrackerEntry } from '../tracker/types'
 import { t } from '../i18n'
 
 export interface BackupData {
@@ -9,6 +11,11 @@ export interface BackupData {
   settings: Settings[]
   /** 체성분 추이 기록. 옛 백업엔 없을 수 있어 선택. */
   bodyMetrics?: BodyMetric[]
+  /** AI 상담 요약·AI 기억·내 기록장(2026-11). 옛 백업엔 없어 선택 — 버전은 1 그대로(bodyMetrics 선례). */
+  aiChats?: AIChatRecord[]
+  aiMemory?: AIMemoryItem[]
+  trackers?: Tracker[]
+  trackerEntries?: TrackerEntry[]
   /** 진행 중인 운동(localStorage health:freeWorkout). 진행 중이 없으면 생략된다. */
   activeWorkout?: unknown
 }

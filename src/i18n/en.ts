@@ -5,13 +5,14 @@ import { en as rdWorkout } from './rd/workout'
 import { en as rdRecords } from './rd/records'
 import { en as rdRoutines } from './rd/routines'
 import { en as rdMe } from './rd/me'
+import { en as rdChat } from './rd/chat'
 
 // 영어 사전. ko의 모든 키를 타입으로 강제 — 누락은 컴파일 에러.
 // 값이 { one, other }면 tn()이 개수로 고른다.
 type Entry = string | { one: string; other: string }
 
 export const en: Record<MsgKey, Entry> = {
-  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe,
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat,
   'common.confirm': 'OK',
   'common.cancel': 'Cancel',
   'common.close': 'Close',

@@ -1,5 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Exercise, Routine, Session, Settings, BodyMetric } from './types'
+import type { AIChatRecord, AIMemoryItem } from './chat/types'
+import type { Tracker, TrackerEntry } from './tracker/types'
 
 export class HealthDB extends Dexie {
   exercises!: Table<Exercise, number>
@@ -7,6 +9,10 @@ export class HealthDB extends Dexie {
   sessions!: Table<Session, number>
   settings!: Table<Settings, number>
   bodyMetrics!: Table<BodyMetric, number>
+  aiChats!: Table<AIChatRecord, number>
+  aiMemory!: Table<AIMemoryItem, number>
+  trackers!: Table<Tracker, number>
+  trackerEntries!: Table<TrackerEntry, number>
 
   constructor() {
     super('health-routine-db')
@@ -53,6 +59,19 @@ export class HealthDB extends Dexie {
       sessions: '++id, routineId, date',
       settings: 'id',
       bodyMetrics: '++id, date',
+    })
+    // v4: AI 상담 요약·AI 기억·내 기록장(설계도·기록) — 기존 테이블은 그대로.
+    // 보관 여부(archived)는 불리언이라 IndexedDB 색인에 넣을 수 없어 색인하지 않는다(목록에서 거른다).
+    this.version(4).stores({
+      exercises: '++id, name, muscle, equipment',
+      routines: '++id, order',
+      sessions: '++id, routineId, date',
+      settings: 'id',
+      bodyMetrics: '++id, date',
+      aiChats: '++id, &uid, endedAt',
+      aiMemory: '++id, &uid, kind, updatedAt',
+      trackers: '++id, &uid',
+      trackerEntries: '++id, &uid, trackerUid, date',
     })
   }
 }

@@ -4,10 +4,11 @@ import { ko as rdWorkout } from './rd/workout'
 import { ko as rdRecords } from './rd/records'
 import { ko as rdRoutines } from './rd/routines'
 import { ko as rdMe } from './rd/me'
+import { ko as rdChat } from './rd/chat'
 // 한국어 마스터 사전 — 키의 원천. 값은 반드시 string(복수형 분기는 en에서만).
 // 키 규칙: '<화면|도메인>.<의미>' 플랫 키. 보간은 {x}, 개수는 {n}.
 export const ko = {
-  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe,
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat,
   'common.confirm': '확인',
   'common.cancel': '취소',
   'common.close': '닫기',
