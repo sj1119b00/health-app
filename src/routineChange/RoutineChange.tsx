@@ -73,6 +73,7 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
   const [planned, setPlanned] = useState<Turn[]>([]) // 제안을 요청한 문답(생각 중 요약·다시 시도)
   const [freeOpen, setFreeOpen] = useState<Record<string, boolean>>({})
   const [proposals, setProposals] = useState<Proposal[]>([])
+  const baselines = useRef<Record<number, Routine>>({}) // 제안을 요청할 때 본 루틴(적용 전 비교 기준)
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [open, setOpen] = useState<number | null>(null)
   // 상세에서 사용자가 직접 고치기(목업 05): 'add' = 운동 추가, 숫자 = 바꿀 운동 id, 'which' = 바꿀 운동 고르는 중
@@ -129,8 +130,11 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     setLogWeeks(times.length ? Math.max(1, Math.ceil((Math.max(...times) - Math.min(...times) + 86400000) / (7 * 86400000))) : 0)
     setWorking(true); setOutcome(null); setStep('thinking', replace) // 다시 시도는 실패 화면 자리에서, "충분하다"는 질문 기다리던 자리에서
     try {
+      // 기준 스냅샷: AI가 본 그 시점의 루틴. 적용 직전 DB와 비교해 그 사이 사용자가 고쳤으면 덮어쓰지 않는다(스펙 8장)
+      const base = await listRoutines()
       const out = await service.planRoutines(await collectAgentContext(), used)
       if (planning.current?.service !== service) return
+      baselines.current = Object.fromEntries(base.map((r) => [r.id!, r]))
       setProposals(out)
       setChecked(new Set(out.map((p, i) => (p.operation === 'keep' ? -1 : i)).filter((i) => i >= 0)))
       setOutcome('list'); clearAIError()
@@ -234,12 +238,13 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
     let done = 0
     try {
       for (const { p } of chosen) {
-        const preview = await prepareAgentAction(toAction(p)!)
+        const baseline = p.routineId !== undefined ? baselines.current[p.routineId] : undefined
+        const preview = await prepareAgentAction(toAction(p)!, baseline ? { baseline } : {})
         try { await executeAgentAction(preview.id); done++ } catch (e) { cancelAgentAction(preview.id); throw e }
       }
       const applied: RoutineFx = { n: done, prev, updated: chosen.flatMap(({ p }) => (p.operation === 'update' && p.routineId !== undefined ? [p.routineId] : [])), deleted: chosen.flatMap(({ p }) => (p.operation === 'delete' && p.routineId !== undefined ? [p.routineId] : [])) }
       navigate('/routines', { state: { rcApplied: applied } })
-    } catch { setError(t('rc.applyFailed')) }
+    } catch (e) { setError(t(e instanceof Error && e.message === 'ROUTINE_CHANGED' ? 'rc.changedSince' : 'rc.applyFailed')) }
     finally { setWorking(false) }
   }
 
@@ -255,9 +260,11 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
       setAskWhy('cancelled'); setAskFailed(basis)
     }
   }
+  // 계속 기다리기 = 받는 중인 요청의 예산을 실제로 60초 늘린다(거짓 버튼 금지, 스펙 5.3)
+  const keepWaiting = () => { (step === 'thinking' ? planning.current : asking.current)?.service.extend(60000); setKept(waitId) }
   const waitStage = (label: string) => (
     <AIWaitStage label={label} elapsed={elapsed} loader={Math.max(0, clock?.loader ?? 0)} slow={slow}
-      onKeep={() => setKept(waitId)} onCancel={cancelWait} />
+      onKeep={keepWaiting} onCancel={cancelWait} />
   )
   // 다시 시도: 질문 실패는 같은 앞 답으로 다시 묻고(effect가 받는다), 제안 실패는 같은 답으로 다시 받는다
   const failCard = (of: 'ask' | 'plan', why: Why, title: MsgKey, msg: MsgKey) => (
@@ -422,9 +429,9 @@ export default function RoutineChange({ provider = nativeProvider }: { provider?
           {pill(p.operation)}
         </div>
         {p.operation !== 'keep' && <div className="rc-diff m-land">{rows.map((r) => (
-          <div key={`${r.kind}${r.exerciseId}`} className={`rc-dr ${r.kind}`}>
+          <div key={`${r.kind}${r.exerciseId}`} className={`rc-dr ${r.kind}${r.perSet ? ' perset' : ''}`}>
             <span className="sym">{r.kind === 'chg' ? changeSym(r.before!, r.after!) : ({ same: '·', out: '−', in: '+' } as const)[r.kind]}</span>
-            <span className="nm">{name(r.exerciseId)}</span>
+            <span className="nm">{name(r.exerciseId)}{r.perSet && <span className="rc-perset">{t('rc.detail.perSet')}</span>}</span>
             <span className="val">{r.kind === 'chg' ? (() => { const rest = r.before!.restSeconds !== r.after!.restSeconds; const v = (e: RoutineExercise) => fmt(e) + (rest ? ` · ${t('rc.detail.rest', { n: e.restSeconds })}` : ''); return <><s>{v(r.before!)}</s> {v(r.after!)}</> })() : fmt(r.after ?? r.before)}</span>
             {canUndo(r.kind) && <button type="button" className="rc-x" aria-label={`${t('rc.detail.undo')} · ${name(r.exerciseId)}`} onClick={() => update(revertRow(p.exercises ?? [], r))}>✕</button>}
           </div>

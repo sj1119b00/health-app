@@ -6,10 +6,10 @@ import { ensureSettings, ensureDefaultExercises, saveRoutine, listExercises } fr
 import RoutineChange from './RoutineChange'
 import type { Choice, NextStep, Turn } from './plan'
 
-const m = vi.hoisted(() => ({ plan: vi.fn(), ask: vi.fn(), prepare: vi.fn(), execute: vi.fn(), cancel: vi.fn(), confirm: vi.fn() }))
+const m = vi.hoisted(() => ({ plan: vi.fn(), ask: vi.fn(), prepare: vi.fn(), execute: vi.fn(), cancel: vi.fn(), confirm: vi.fn(), extend: vi.fn() }))
 vi.mock('../home/useAIReady', () => ({ useAIReady: () => true, useAIStatus: () => 'ready' }))
 vi.mock('../agent/facts', () => ({ collectAgentContext: async () => ({ date: '2026-11-04', facts: [], catalog: [], routines: [], sessions: [], consultation: [] }) }))
-vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; nextRoutineQuestion = m.ask; dispose() {} } }))
+vi.mock('../agent/service', () => ({ AgentService: class { planRoutines = m.plan; nextRoutineQuestion = m.ask; extend = m.extend; dispose() {} } }))
 vi.mock('../agent/actions', () => ({ prepareAgentAction: m.prepare, executeAgentAction: m.execute, cancelAgentAction: m.cancel }))
 vi.mock('../lib/dialog', () => ({ appConfirm: m.confirm }))
 
@@ -163,6 +163,17 @@ it('asks questions, then shows per-routine proposals; detail lets the user undo 
   expect(landed.prev.map((r: { name: string }) => r.name)).toEqual(['Upper A', 'Lower B'])
 })
 
+it('applies against the routine the AI saw: a routine changed since then is not overwritten (스펙 8장)', async () => {
+  const re = (exerciseId: number, w = 50) => ({ exerciseId, targetWeight: w, targetReps: 8, targetSets: 3, restSeconds: 90 })
+  m.plan.mockImplementation(async () => [{ operation: 'update', routineId: a, name: 'Upper A', exercises: [re(e1, 52.5), re(e2)], reason: 'r' }])
+  m.prepare.mockRejectedValueOnce(new Error('ROUTINE_CHANGED'))
+  await answer()
+  fireEvent.click(await screen.findByRole('button', { name: /체크한 1개 적용|Apply 1 checked/ }))
+  expect(await screen.findByText(/제안을 받은 뒤 루틴이 바뀌었어요|The routine changed after/)).toBeInTheDocument()
+  expect(m.execute).not.toHaveBeenCalled()
+  expect((m.prepare.mock.calls[0][1] as { baseline?: { id: number; name: string } }).baseline).toMatchObject({ id: a, name: 'Upper A' })
+})
+
 it('detail: the user can swap an exercise and add one before applying', async () => {
   const re = (exerciseId: number, w = 50) => ({ exerciseId, targetWeight: w, targetReps: 8, targetSets: 3, restSeconds: 90 })
   m.plan.mockImplementation(async () => [{ operation: 'update', routineId: a, name: 'Upper A', exercises: [re(e1, 52.5), re(e2)], reason: 'reason-a' }, { operation: 'keep', routineId: b, reason: 'r' }])
@@ -307,6 +318,7 @@ it('waiting for the next question: real elapsed seconds, slow notice at 20 s (ke
     expect(screen.getByText(/^(오래 걸리는 중|Taking longer)$/)).toBeInTheDocument()
     // 계속 기다리기: 안내는 닫히고 초는 이어서 센다(이 요청 동안은 다시 띄우지 않는다)
     fireEvent.click(screen.getByRole('button', { name: /^(계속 기다리기|Keep waiting)$/ }))
+    expect(m.extend).toHaveBeenCalledWith(60000) // 거짓 버튼이 아니다: 받는 중인 요청의 예산을 실제로 늘린다
     expect(screen.queryByText(SLOW)).not.toBeInTheDocument()
     later(5000)
     expect(await screen.findByText(/^(25초|25s)$/)).toBeInTheDocument()
@@ -351,9 +363,9 @@ it('waiting for suggestions: the plan wait has its own stage; slow → cancel �
   } finally { vi.useRealTimers() }
 })
 
-it('a 60 s timeout says so on the failure card', async () => {
+it('a timeout says so on the failure card', async () => {
   m.plan.mockRejectedValueOnce(new Error('TIMEOUT'))
   await answer()
-  expect(await screen.findByText(/60초 안에 답하지 않았어요|within 60 seconds/)).toBeInTheDocument()
+  expect(await screen.findByText(/너무 늦어 기다리기를 멈췄어요|took too long/)).toBeInTheDocument()
   expect(screen.getByText(/^(응답 실패|No reply)$/)).toBeInTheDocument()
 })

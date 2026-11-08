@@ -16,6 +16,7 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "listModels", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
     ]
 
     // AI_BETA = TestFlight 테스트 빌드에서만 켜는 표시(scripts/ios-testflight.command가 넣는다). 스토어 정식 빌드는 표시 없이 잠금.
@@ -45,6 +46,8 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func request(_ call: CAPPluginCall) {
         run(call) { ["text": try await self.client.request(input: call.getString("input"), model: call.getString("model"))] }
     }
+    /// 멈추기·시간 초과·화면 떠남: 진행 중인 요청을 실제로 끊는다(진행 중 Task 취소 → 요청이 곧 실패로 끝나고 busy가 풀린다).
+    @objc func cancel(_ call: CAPPluginCall) { client.cancel(); call.resolve() }
 
     deinit { client.cancel() }
 }

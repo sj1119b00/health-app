@@ -25,7 +25,8 @@ final class ChatGPTTransport implements ChatGPTClient.Transport {
         try {
             if (epoch != generation.get()) throw new ChatGPTFailure("ChatGPT request canceled.");
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(15000); connection.setReadTimeout(stream ? 90000 : 20000);
+            // 스트림 유휴 제한은 JS 예산 상한(240초, "계속 기다리기" 포함)보다 짧지 않게 — 끝내는 판단은 JS가 cancel로 한다
+            connection.setConnectTimeout(15000); connection.setReadTimeout(stream ? 240000 : 20000);
             connection.setUseCaches(false); connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", stream ? "text/event-stream" : "application/json");
             if (bearer != null) connection.setRequestProperty("Authorization", "Bearer " + bearer);

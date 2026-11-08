@@ -8,7 +8,8 @@ final class ChatGPTTransport: NSObject, URLSessionTaskDelegate, @unchecked Senda
         config.httpShouldSetCookies = false
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        config.timeoutIntervalForRequest = 20
+        // 세션 기본값이 요청별 값(스트림 240초)보다 먼저 끊지 않게 같은 상한으로 둔다. 짧은 호출은 요청별 20초.
+        config.timeoutIntervalForRequest = 240
         return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }()
     private let lock = NSLock()
@@ -45,7 +46,8 @@ final class ChatGPTTransport: NSObject, URLSessionTaskDelegate, @unchecked Senda
     private func perform(_ url: String, method: String, bearer: String?, body: String?, stream: Bool) async throws -> String {
         var request = URLRequest(url: URL(string: url)!)
         request.httpMethod = method
-        request.timeoutInterval = stream ? 90 : 20
+        // 스트림 유휴 제한은 JS 예산 상한(240초, "계속 기다리기" 포함)보다 짧지 않게 — 끝내는 판단은 JS가 cancel로 한다
+        request.timeoutInterval = stream ? 240 : 20
         request.setValue(stream ? "text/event-stream" : "application/json", forHTTPHeaderField: "Accept")
         if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
         if let body {

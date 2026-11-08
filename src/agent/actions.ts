@@ -91,13 +91,18 @@ export function createAgentActionExecutor(provider: () => Promise<ChatGPTConnect
     if (rows.some(r => !r)) return fail()
     return fingerprint(rows)
   }
-  async function prepareAgentAction(input: AgentAction): Promise<AgentPreview> {
+  /**
+   * baseline = 제안을 만들 때 본 루틴(기준 스냅샷). 주면 DB의 지금 루틴과 지문을 비교해, 그 사이 사용자가 고쳤으면
+   * 적용하지 않고 ROUTINE_CHANGED를 던진다 — 제안 뒤에 고친 내용이 덮어써지지 않게(스펙 8장).
+   */
+  async function prepareAgentAction(input: AgentAction, opts: { baseline?: Routine } = {}): Promise<AgentPreview> {
     const action = validate(input)
     const startEpoch = epoch
     const accessRevision = getCoachAccessRevision()
     const account = await capability()
     const before = action.routineId === undefined ? undefined : await db.routines.get(action.routineId)
     if (action.operation !== 'create' && (!before || before.aiArchived)) return fail()
+    if (opts.baseline !== undefined && fingerprint(before) !== fingerprint(opts.baseline)) throw new Error('ROUTINE_CHANGED')
     const exercises = action.exercises ?? before?.exercises ?? []
     const catalogSnapshot = await catalog(exercises)
     const after: Routine | undefined = action.operation === 'delete' ? undefined : {

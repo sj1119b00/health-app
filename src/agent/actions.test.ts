@@ -28,6 +28,16 @@ it('requires consent and native capability for previews and performs no write be
   await executor.prepareAgentAction({ kind: 'action', operation: 'delete', routineId: 1 })
   expect((await db.routines.get(1))?.aiArchived).toBeUndefined()
 })
+it('rejects a stale baseline without writing: the user edited the routine after the proposal (스펙 8장)', async () => {
+  const baseline = (await db.routines.get(1))!
+  await db.routines.update(1, { name: 'Edited by user' })
+  await expect(executor.prepareAgentAction({ kind: 'action', operation: 'update', routineId: 1, name: 'AI' }, { baseline })).rejects.toThrow('ROUTINE_CHANGED')
+  expect((await db.routines.get(1))?.name).toBe('Edited by user')
+  const fresh = (await db.routines.get(1))!
+  const preview = await executor.prepareAgentAction({ kind: 'action', operation: 'update', routineId: 1, name: 'AI' }, { baseline: fresh })
+  await executor.executeAgentAction(preview.id)
+  expect((await db.routines.get(1))?.name).toBe('AI')
+})
 it('creates, updates and archives routines while every protected table remains byte-identical', async () => {
   const protectedRows = async () => JSON.stringify(await Promise.all([db.sessions.toArray(), db.bodyMetrics.toArray(), db.exercises.toArray(), db.settings.toArray()]))
   const before = await protectedRows()
