@@ -14,6 +14,8 @@ final class ChatGPTClient {
     interface Browser { void open(String url) throws Exception; }
     interface Transport {
         String send(String url, String method, String bearer, String body, boolean stream) throws Exception;
+        /** 스트림 진행 사건을 받는 전송(M5). 기본은 진행 없이 보낸다(테스트 대역·옛 전송). */
+        default String send(String url, String method, String bearer, String body, boolean stream, ChatGPTProtocol.Progress progress) throws Exception { return send(url, method, bearer, body, stream); }
         default void cancel() {}
     }
     static final String RELEASE_REASON = "ChatGPT subscription activation is disabled in release builds: commercial and Android mobile eligibility have not been verified.";
@@ -178,7 +180,8 @@ final class ChatGPTClient {
         try { JSONObject tokens = credentials(epoch); JSONArray result = catalog(tokens); check(epoch); return result; } catch (ChatGPTFailure failure) { expireIfNeeded(epoch, failure); throw failure; } finally { operation.unlock(); }
     }
     private JSONArray catalog(JSONObject tokens) throws Exception { return ChatGPTProtocol.models(new JSONObject(http.send(ChatGPTSecurity.MODELS, "GET", tokens.getString("access_token"), null, false))); }
-    String request(String input, String model) throws Exception {
+    String request(String input, String model) throws Exception { return request(input, model, null); }
+    String request(String input, String model, ChatGPTProtocol.Progress progress) throws Exception {
         gate();
         if (input == null || input.trim().isEmpty() || input.length() > 250000 || model == null || model.isEmpty()) throw new ChatGPTFailure("Provide a model and a nonempty coach request under 250,000 characters. Nothing was truncated or sent.");
         if (!operation.tryLock()) throw new ChatGPTFailure("Another ChatGPT operation is already in progress.");
@@ -190,7 +193,7 @@ final class ChatGPTClient {
             if (!allowed) throw new ChatGPTFailure("The selected model is not available to this ChatGPT account. Refresh model choices.");
             JSONObject body = new JSONObject().put("model", model).put("input", new JSONArray().put(new JSONObject().put("role", "user").put("content", input))).put("store", false).put("stream", true);
             check(epoch);
-            String result = http.send(ChatGPTSecurity.RESPONSES, "POST", tokens.getString("access_token"), body.toString(), true);
+            String result = http.send(ChatGPTSecurity.RESPONSES, "POST", tokens.getString("access_token"), body.toString(), true, progress);
             check(epoch); return result;
         } catch (ChatGPTFailure failure) { expireIfNeeded(epoch, failure); throw failure; } finally { operation.unlock(); }
     }

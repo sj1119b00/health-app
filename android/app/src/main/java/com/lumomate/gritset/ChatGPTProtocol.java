@@ -26,8 +26,13 @@ final class ChatGPTProtocol {
             default: return "ChatGPT request failed. No partial response was saved. Try again or reconnect.";
         }
     }
-    static String readCompleted(java.io.Reader source) throws Exception {
+    /** SSE 진행 사건(M5): created(요청을 받음)·writing(첫 글자)·line(줄 하나 완성). 결과는 여전히 response.completed에서만 낸다. */
+    interface Progress { void event(String stage, String text); }
+    static String readCompleted(java.io.Reader source) throws Exception { return readCompleted(source, null); }
+    static String readCompleted(java.io.Reader source, Progress progress) throws Exception {
         java.io.BufferedReader reader = new java.io.BufferedReader(source);
+        StringBuilder pendingLine = new StringBuilder();
+        boolean writing = false;
         StringBuilder data = new StringBuilder();
         // store:false 응답은 response.completed의 output이 비어 있고, 완료된 메시지는 response.output_item.done으로만 온다.
         // 결과는 여전히 response.completed가 와야만 낸다(부분 응답은 버림).
@@ -50,6 +55,16 @@ final class ChatGPTProtocol {
                 JSONObject response = event.optJSONObject("response");
                 JSONObject error = response == null ? event.optJSONObject("error") : response.optJSONObject("error");
                 throw new ChatGPTFailure(errorMessage(error == null ? event.optString("code") : error.optString("code")));
+            }
+            if ("response.created".equals(type)) { notify(progress, "created", null); continue; }
+            if ("response.output_text.delta".equals(type)) {
+                if (!writing) { writing = true; notify(progress, "writing", null); }
+                pendingLine.append(event.optString("delta"));
+                for (int nl = pendingLine.indexOf("\n"); nl >= 0; nl = pendingLine.indexOf("\n")) {
+                    String done = pendingLine.substring(0, nl).trim(); pendingLine.delete(0, nl + 1);
+                    if (!done.isEmpty()) notify(progress, "line", done);
+                }
+                continue;
             }
             if ("response.output_item.done".equals(type)) {
                 JSONObject item = event.optJSONObject("item");
@@ -79,6 +94,8 @@ final class ChatGPTProtocol {
         }
         throw new ChatGPTFailure("ChatGPT stream interrupted before response.completed. No partial answer was saved.");
     }
+    /** 진행 알림은 보조 정보 — 실패해도 응답 읽기를 멈추지 않는다 */
+    private static void notify(Progress progress, String stage, String text) { if (progress != null) try { progress.event(stage, text); } catch (RuntimeException ignored) {} }
     static JSONObject verifyIdToken(String token, JSONObject jwks, String client, String nonce, long now) throws Exception {
         if (token.length() > 65536) throw new SecurityException("Invalid identity token");
         String[] parts = token.split("\\.", -1);

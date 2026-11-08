@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const native = vi.hoisted(() => ({ enabled: false, platform: 'android', available: false, plugin: { getConnection: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), listModels: vi.fn(), request: vi.fn(), cancel: vi.fn() } }));
+const native = vi.hoisted(() => ({ enabled: false, platform: 'android', available: false, plugin: { getConnection: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), listModels: vi.fn(), request: vi.fn(), cancel: vi.fn(), addListener: vi.fn() } }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => native.enabled ? native.platform : 'web', isPluginAvailable: () => native.available }, registerPlugin: (name: string) => { if (name !== 'ChatGPT') throw new Error('Native plugin name must be ChatGPT'); return native.plugin; } }));
 import { getChatGPTConnection, connectChatGPT, disconnectChatGPT, listChatGPTModels, requestChatGPT, cancelChatGPT } from './chatgptNative';
 describe('local native subscription bridge', () => {
@@ -56,6 +56,56 @@ describe('local native subscription bridge', () => {
     native.plugin.cancel.mockRejectedValue(new Error('"cancel" is not implemented on android'));
     expect(await cancelChatGPT()).toBe(false);
   });
+  // ── 진행 이벤트(M5): 요청마다 id를 붙여 그 요청 것만 받고, 끝나면 구독을 푼다. 이벤트가 없어도(옛 빌드) 답은 그대로 ──
+  function withEvents() {
+    const listeners: ((e: unknown) => void)[] = []
+    const remove = vi.fn(async () => {})
+    native.plugin.addListener.mockImplementation(async (_name: string, fn: (e: unknown) => void) => { listeners.push(fn); return { remove } })
+    return { listeners, remove, emit: (e: unknown) => listeners.forEach((fn) => fn(e)) }
+  }
+  it('passes a request id, forwards only that requests events, and removes the listener', async () => {
+    native.enabled = native.available = true
+    const ev = withEvents()
+    const got: unknown[] = []
+    let finish!: (v: { text: string }) => void
+    native.plugin.request.mockImplementation(() => new Promise((r) => { finish = r }))
+    const out = requestChatGPT('hello', 'm', { onProgress: (e) => got.push(e) })
+    await vi.waitFor(() => expect(native.plugin.request).toHaveBeenCalled())
+    const id = native.plugin.request.mock.calls[0][0].requestId
+    expect(id).toEqual(expect.any(String))
+    expect(native.plugin.addListener).toHaveBeenCalledWith('chatgptProgress', expect.any(Function))
+    ev.emit({ id, stage: 'created' })
+    ev.emit({ id: 'someone-else', stage: 'line', text: 'not mine' })
+    ev.emit({ id, stage: 'writing' })
+    ev.emit({ id, stage: 'line', text: '{"t":"text"}' })
+    ev.emit({ id, stage: 'bogus' })
+    finish({ text: 'done' })
+    await expect(out).resolves.toBe('done')
+    expect(got).toEqual([{ stage: 'created' }, { stage: 'writing' }, { stage: 'line', text: '{"t":"text"}' }])
+    expect(ev.remove).toHaveBeenCalledTimes(1)
+  })
+  it('removes the listener when the request fails too', async () => {
+    native.enabled = native.available = true
+    const ev = withEvents()
+    native.plugin.request.mockRejectedValue(new Error('ChatGPT request canceled.'))
+    await expect(requestChatGPT('hello', 'm', { onProgress: () => {} })).rejects.toThrow('canceled')
+    expect(ev.remove).toHaveBeenCalledTimes(1)
+  })
+  it('without events (older binary or no listener support) the answer still arrives', async () => {
+    native.enabled = native.available = true
+    native.plugin.addListener.mockRejectedValue(new Error('not implemented'))
+    native.plugin.request.mockResolvedValue({ text: 'done' })
+    const got: unknown[] = []
+    await expect(requestChatGPT('hello', 'm', { onProgress: (e) => got.push(e) })).resolves.toBe('done')
+    expect(got).toEqual([])
+  })
+  it('no progress callback: no listener and the exact old contract', async () => {
+    native.enabled = native.available = true
+    native.plugin.request.mockResolvedValue({ text: 'done' })
+    await requestChatGPT('hello', 'm')
+    expect(native.plugin.addListener).not.toHaveBeenCalled()
+    expect(native.plugin.request).toHaveBeenCalledWith({ input: 'hello', model: 'm' })
+  })
   it('handles an iOS binary without the plugin as unsupported', async () => {
     native.enabled = true; native.platform = 'ios';
     expect((await getChatGPTConnection()).supported).toBe(false);

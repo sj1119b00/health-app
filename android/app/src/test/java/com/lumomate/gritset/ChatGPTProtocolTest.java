@@ -45,6 +45,18 @@ public final class ChatGPTProtocolTest {
         String item = "data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"{\\\"ok\\\":true}\"}]}}\n\n";
         ChatGPTSecurityTest.check(ChatGPTProtocol.readCompleted(new StringReader(delta + item + empty)).equals("{\"ok\":true}"), "store:false completed uses output_item.done");
         ChatGPTSecurityTest.rejects(() -> ChatGPTProtocol.readCompleted(new StringReader(delta + item))); // completed 없이는 여전히 거부
+        // 진행 사건(M5): created → writing(첫 조각에 한 번) → 줄이 완성될 때마다 line. 줄 중간에서 잘린 조각은 이어 붙인다. 결과는 completed에서만.
+        List<String> seen = new ArrayList<>();
+        String created = "data: {\"type\": \"response.created\", \"response\": {\"status\": \"in_progress\"}}\n\n";
+        String d1 = "data: {\"type\": \"response.output_text.delta\", \"delta\": \"{\\\"t\\\":\\\"meta\\\"}\\n{\\\"t\\\":\"}\n\n";
+        String d2 = "data: {\"type\": \"response.output_text.delta\", \"delta\": \"\\\"text\\\"}\\n\\n{\\\"t\\\":\\\"chips\\\"}\"}\n\n";
+        String doneAll = "data: {\"type\": \"response.completed\", \"response\": {\"status\": \"completed\", \"output\": [{\"type\": \"message\", \"content\": [{\"type\": \"output_text\", \"text\": \"{\\\"t\\\":\\\"meta\\\"}\\n{\\\"t\\\":\\\"text\\\"}\\n\\n{\\\"t\\\":\\\"chips\\\"}\"}]}]}}\n\n";
+        String streamed = ChatGPTProtocol.readCompleted(new StringReader(created + d1 + d2 + doneAll), (stage, text) -> seen.add(text == null ? stage : stage + ":" + text));
+        ChatGPTSecurityTest.check(seen.equals(Arrays.asList("created", "writing", "line:{\"t\":\"meta\"}", "line:{\"t\":\"text\"}")), "progress events " + seen);
+        ChatGPTSecurityTest.check(streamed.equals("{\"t\":\"meta\"}\n{\"t\":\"text\"}\n\n{\"t\":\"chips\"}"), "result still from completed");
+        ChatGPTSecurityTest.check(ChatGPTProtocol.readCompleted(new StringReader(created + d1 + d2 + doneAll), (stage, text) -> { throw new IllegalStateException("listener broke"); }).equals(streamed), "a broken listener never breaks the answer");
+        ChatGPTSecurityTest.rejects(() -> ChatGPTProtocol.readCompleted(new StringReader(created + d1), (stage, text) -> {})); // completed 없이 끝나면 여전히 거부
+        System.out.println("PASS: SSE progress created/writing/line, result only from completed, listener failures isolated");
         JSONArray models = ChatGPTProtocol.models(new JSONObject("{\"models\":[{\"slug\":\"a\",\"display_name\":\"A\",\"visibility\":\"list\"},{\"slug\":\"hidden\",\"display_name\":\"H\",\"visibility\":\"hidden\"}]}"));
         ChatGPTSecurityTest.check(models.length() == 1 && models.getJSONObject(0).getString("displayName").equals("A"), "visible catalog only");
         System.out.println("PASS: completed-only SSE, EOF/DONE/failure/incomplete/error rejection, usage errors, model filtering");

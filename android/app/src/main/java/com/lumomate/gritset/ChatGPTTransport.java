@@ -17,7 +17,8 @@ final class ChatGPTTransport implements ChatGPTClient.Transport {
     ChatGPTTransport() { this(url -> (HttpURLConnection)new URL(url).openConnection()); }
     ChatGPTTransport(Opener opener) { this.opener = opener; }
     public void cancel() { generation.incrementAndGet(); for (HttpURLConnection connection : active) connection.disconnect(); }
-    public String send(String url, String method, String bearer, String body, boolean stream) throws Exception {
+    public String send(String url, String method, String bearer, String body, boolean stream) throws Exception { return send(url, method, bearer, body, stream, null); }
+    public String send(String url, String method, String bearer, String body, boolean stream, ChatGPTProtocol.Progress progress) throws Exception {
         ChatGPTSecurity.requireEndpoint(url);
         int epoch = generation.get();
         HttpURLConnection connection = opener.open(url);
@@ -51,7 +52,7 @@ final class ChatGPTTransport implements ChatGPTClient.Transport {
             }
             String result;
             try (InputStream input = connection.getInputStream()) {
-                result = stream ? ChatGPTProtocol.readCompleted(new InputStreamReader(input, StandardCharsets.UTF_8)) : readBounded(input, 4 * 1024 * 1024);
+                result = stream ? ChatGPTProtocol.readCompleted(new InputStreamReader(input, StandardCharsets.UTF_8), progress) : readBounded(input, 4 * 1024 * 1024);
             }
             if (epoch != generation.get()) throw new ChatGPTFailure("ChatGPT request canceled.");
             return result;

@@ -48,7 +48,16 @@ public final class ChatGPTPlugin extends Plugin {
     @PluginMethod public void connect(PluginCall call) { submit(call, true, () -> JSObject.fromJSONObject(client.connect())); }
     @PluginMethod public void disconnect(PluginCall call) { submit(call, true, () -> { client.disconnect(); return new JSObject(); }); }
     @PluginMethod public void listModels(PluginCall call) { submit(call, true, () -> { JSObject result = new JSObject(); result.put("models", client.listModels()); return result; }); }
-    @PluginMethod public void request(PluginCall call) { submit(call, true, () -> { JSObject result = new JSObject(); result.put("text", client.request(call.getString("input"), call.getString("model"))); return result; }); }
+    /** requestId가 오면 SSE 진행 사건을 그 id로 알린다(chatgptProgress {id, stage, text?}). 답 글 외에는 아무것도 싣지 않는다. */
+    @PluginMethod public void request(PluginCall call) {
+        String id = call.getString("requestId");
+        ChatGPTProtocol.Progress progress = id == null ? null : (stage, text) -> {
+            if (destroyed) return;
+            JSObject event = new JSObject(); event.put("id", id); event.put("stage", stage); if (text != null) event.put("text", text);
+            notifyListeners("chatgptProgress", event);
+        };
+        submit(call, true, () -> { JSObject result = new JSObject(); result.put("text", client.request(call.getString("input"), call.getString("model"), progress)); return result; });
+    }
     /** 멈추기·시간 초과·화면 떠남: 진행 중인 요청을 실제로 끊는다(소켓을 닫아 작업 스레드가 곧바로 실패로 끝나고 잠금이 풀린다). 작업 스레드를 거치지 않는다. */
     @PluginMethod public void cancel(PluginCall call) { if (client != null) client.cancel(); call.resolve(); }
     @Override protected void handleOnDestroy() {
