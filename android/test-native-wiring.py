@@ -11,6 +11,7 @@ assert 'registerPlugin(ChatGPTPlugin.class)' in (java / 'MainActivity.java').rea
 assert 'new ChatGPTSecureStore(getContext())' in plugin
 assert 'BuildConfig.DEBUG' in plugin
 assert 'client.cancel()' in plugin and 'shutdownNow()' in plugin
+assert 'handleOnResume' in plugin and 'awaitForeground' in plugin and 'android.intent.category.BROWSABLE' in (root / 'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8'), 'Android 16 blocks background network: exchange the code only after GritSet is back in front (return link)'
 assert 'call.getString("requestId")' in plugin and 'notifyListeners("chatgptProgress", event)' in plugin, 'SSE progress events must reach JS tagged with the request id'
 assert 'setReadTimeout(stream ? 240000 : 20000)' in (java / 'ChatGPTTransport.java').read_text(encoding='utf-8'), 'stream idle timeout must not undercut the JS budget (max 240 s)'
 assert 'call.reject(safe)' in plugin and 'call.reject(safe,' not in plugin

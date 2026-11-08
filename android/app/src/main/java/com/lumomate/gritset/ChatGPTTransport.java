@@ -14,6 +14,8 @@ final class ChatGPTTransport implements ChatGPTClient.Transport {
     private final Opener opener;
     private final Set<HttpURLConnection> active = ConcurrentHashMap.newKeySet();
     private final AtomicInteger generation = new AtomicInteger();
+    /** 디버그 빌드에서만: 네트워크 실패의 예외 종류와 호스트만 남긴다(본문·헤더·토큰·메시지는 남기지 않음) */
+    static volatile boolean debugLog;
     ChatGPTTransport() { this(url -> (HttpURLConnection)new URL(url).openConnection()); }
     ChatGPTTransport(Opener opener) { this.opener = opener; }
     public void cancel() { generation.incrementAndGet(); for (HttpURLConnection connection : active) connection.disconnect(); }
@@ -57,7 +59,7 @@ final class ChatGPTTransport implements ChatGPTClient.Transport {
             if (epoch != generation.get()) throw new ChatGPTFailure("ChatGPT request canceled.");
             return result;
         } catch (ChatGPTFailure safe) { throw safe; }
-        catch (Exception unsafe) { throw new ChatGPTFailure("ChatGPT network request failed or was canceled. No partial response was saved. Try again."); }
+        catch (Exception unsafe) { if (debugLog) System.err.println("GritSetChatGPT transport failure: " + unsafe.getClass().getName() + " host=" + new URL(url).getHost()); throw new ChatGPTFailure("ChatGPT network request failed or was canceled. No partial response was saved. Try again."); }
         finally { active.remove(connection); connection.disconnect(); }
     }
     private static String readBounded(InputStream input, int limit) throws Exception {

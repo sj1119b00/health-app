@@ -13,17 +13,28 @@ public final class ChatGPTPlugin extends Plugin {
     private final Set<PluginCall> pending = ConcurrentHashMap.newKeySet();
     private volatile boolean destroyed;
     private ChatGPTClient client;
+    private volatile boolean foreground = true;
     @Override public void load() {
-        client = new ChatGPTClient(new ChatGPTSecureStore(getContext()), new ChatGPTTransport(), url -> {
-            FutureTask<Void> open = new FutureTask<>(() -> {
-                if (destroyed) throw new IllegalStateException();
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                intent.addCategory(Intent.CATEGORY_BROWSABLE);
-                getActivity().startActivity(intent);
-                return null;
-            });
-            getActivity().runOnUiThread(open);
-            try { open.get(10, TimeUnit.SECONDS); } finally { open.cancel(false); }
+        ChatGPTTransport.debugLog = BuildConfig.DEBUG;
+        client = new ChatGPTClient(new ChatGPTSecureStore(getContext()), new ChatGPTTransport(), new ChatGPTClient.Browser() {
+            @Override public void open(String url) throws Exception {
+                FutureTask<Void> open = new FutureTask<>(() -> {
+                    if (destroyed) throw new IllegalStateException();
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                    foreground = false;
+                    getActivity().startActivity(intent);
+                    return null;
+                });
+                getActivity().runOnUiThread(open);
+                try { open.get(10, TimeUnit.SECONDS); } finally { open.cancel(false); }
+            }
+            // 사용자가 링크를 눌러야 앱이 앞으로 온다(뒤에 있는 앱이 스스로 화면을 띄우는 건 막혀 있음)
+            @Override public String returnLink() { return getContext().getPackageName() + "://auth-done"; }
+            @Override public void awaitForeground(long ms) throws InterruptedException {
+                long until = System.currentTimeMillis() + ms;
+                while (!foreground && !destroyed && System.currentTimeMillis() < until) Thread.sleep(200);
+            }
         }, BuildConfig.DEBUG);
     }
     private interface Work { JSObject run() throws Exception; }
@@ -60,6 +71,8 @@ public final class ChatGPTPlugin extends Plugin {
     }
     /** 멈추기·시간 초과·화면 떠남: 진행 중인 요청을 실제로 끊는다(소켓을 닫아 작업 스레드가 곧바로 실패로 끝나고 잠금이 풀린다). 작업 스레드를 거치지 않는다. */
     @PluginMethod public void cancel(PluginCall call) { if (client != null) client.cancel(); call.resolve(); }
+    @Override protected void handleOnResume() { foreground = true; super.handleOnResume(); }
+    @Override protected void handleOnPause() { foreground = false; super.handleOnPause(); }
     @Override protected void handleOnDestroy() {
         destroyed = true;
         if (client != null) client.cancel();

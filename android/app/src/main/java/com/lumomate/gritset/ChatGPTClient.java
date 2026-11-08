@@ -11,7 +11,13 @@ import java.util.concurrent.locks.ReentrantLock;
 /** No Android dependencies: transport, protected persistence and browser are native-owned ports. */
 final class ChatGPTClient {
     interface Store { JSONObject read() throws Exception; void write(JSONObject value) throws Exception; }
-    interface Browser { void open(String url) throws Exception; }
+    interface Browser {
+        void open(String url) throws Exception;
+        /** 로그인 완료 페이지의 "GritSet으로 돌아가기" 링크(앱을 앞으로). 없으면 글만. */
+        default String returnLink() { return null; }
+        /** 안드로이드 16+는 뒤에 있는 앱의 네트워크를 막는다 — 토큰 교환 전에 앱이 다시 앞에 올 때까지 기다린다(최대 ms). */
+        default void awaitForeground(long ms) throws InterruptedException {}
+    }
     interface Transport {
         String send(String url, String method, String bearer, String body, boolean stream) throws Exception;
         /** 스트림 진행 사건을 받는 전송(M5). 기본은 진행 없이 보낸다(테스트 대역·옛 전송). */
@@ -75,6 +81,7 @@ final class ChatGPTClient {
                 auth.put("code_challenge_method", "S256"); auth.put("code_challenge", ChatGPTSecurity.challenge(verifier));
                 check(epoch); browser.open(ChatGPTSecurity.AUTHORIZE + "?" + form(auth));
                 Map<String,String> callback = awaitCallback(server, state, returning, epoch);
+                browser.awaitForeground(120_000);
                 synchronized (stateLock) { check(epoch); saved.put("client_id", callback.get("client_id")); store.write(saved); }
                 Map<String,String> grant = new LinkedHashMap<>();
                 grant.put("grant_type", "authorization_code"); grant.put("client_id", callback.get("client_id"));
@@ -112,7 +119,7 @@ final class ChatGPTClient {
                 if (!request[1].startsWith("/auth/callback?")) { reply(socket, 404); continue; }
                 try {
                     Map<String,String> result = ChatGPTSecurity.callback(request[1], state, returning);
-                    reply(socket, 200); return result;
+                    reply(socket, 200, browser.returnLink()); return result;
                 } catch (Exception invalid) {
                     reply(socket, 400);
                     // A valid-state denial must finish the pending attempt, not hang for three minutes.
@@ -127,10 +134,13 @@ final class ChatGPTClient {
         while ((c = reader.read()) != -1) { if (c == '\n') return line.toString().replaceFirst("\\r$", ""); if (line.length() >= 8192) throw new ChatGPTFailure("Callback header too large"); line.append((char)c); }
         throw new ChatGPTFailure("Callback disconnected");
     }
-    private static void reply(Socket socket, int status) throws Exception {
-        byte[] body = (status == 200 ? "Return to GritSet to finish connecting. You can close this browser tab." : "Invalid sign-in callback. Return to GritSet.").getBytes(StandardCharsets.UTF_8);
+    private static void reply(Socket socket, int status) throws Exception { reply(socket, status, null); }
+    private static void reply(Socket socket, int status, String returnLink) throws Exception {
+        boolean link = status == 200 && returnLink != null;
+        String text = status == 200 ? "Return to GritSet to finish connecting. You can close this browser tab." : "Invalid sign-in callback. Return to GritSet.";
+        byte[] body = (link ? "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><p style='font:18px sans-serif;margin:32px 20px'>Signed in. <a href='" + returnLink + "' style='display:block;margin-top:20px;padding:16px;border-radius:12px;background:#2563eb;color:#fff;text-align:center;text-decoration:none;font-weight:700'>Return to GritSet</a></p>" : text).getBytes(StandardCharsets.UTF_8);
         OutputStream out = socket.getOutputStream();
-        out.write(("HTTP/1.1 " + status + " " + (status == 200 ? "OK" : "Error") + "\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        out.write(("HTTP/1.1 " + status + " " + (status == 200 ? "OK" : "Error") + "\r\nContent-Type: " + (link ? "text/html" : "text/plain") + "; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         out.write(body); out.flush();
     }
     private JSONObject validate(String token, String client, String nonce) throws Exception {
