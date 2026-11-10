@@ -188,8 +188,11 @@ function block(v: unknown, ctx: ParseCtx): ChatBlock | null {
 function routineDiff(v: Obj, ctx: ParseCtx): ChatBlock | null {
   if (!keysOk(v, ['op', 'routineId', 'name', 'exercises', 'reason', 'declineNote']) || (v.op !== 'update' && v.op !== 'create')) return null
   const { pack } = ctx
+  // 실제 모델은 이름을 {{rt:id}} 토큰으로 쓰기도 한다 — 그 루틴의 이름으로 바꾼다.
+  const tok = typeof v.name === 'string' ? /^\{\{rt:(\d+)\}\}$/.exec(v.name.trim()) : null
+  const name = tok ? pack.routines.find((r) => r.id === Number(tok[1]))?.name : v.name
   const agentCtx = { date: '', facts: [], sessions: [], consultation: [], catalog: pack.exercises, routines: pack.routines } as unknown as AgentContext
-  const action = parseAgentReply(JSON.stringify({ kind: 'action', operation: v.op, ...(v.op === 'update' ? { routineId: v.routineId } : {}), name: v.name, exercises: v.exercises }), agentCtx) as AgentAction
+  const action = parseAgentReply(JSON.stringify({ kind: 'action', operation: v.op, ...(v.op === 'update' ? { routineId: v.routineId } : {}), name, exercises: v.exercises }), agentCtx) as AgentAction
   if (action.kind !== 'action' || !action.exercises || !action.name) return null
   const baseline = action.routineId !== undefined ? pack.routines.find((r) => r.id === action.routineId) : undefined
   if (v.op === 'update' && !baseline) return null

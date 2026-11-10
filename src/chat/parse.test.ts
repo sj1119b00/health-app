@@ -84,6 +84,10 @@ describe('블록 종류별 검사', () => {
     expect(parseBlockLine(same, fixtureCtx())).toBeNull()
     expect(parseBlockLine(L({ t: 'routineDiff', op: 'delete', routineId: 2, reason: '지워요' }), fixtureCtx())).toBeNull() // i18n-ok
   })
+  it('a routine name written as a {{rt:id}} token (real model output) becomes that routine name', () => {
+    const b = parseBlockLine(diff.replace('"name":"상체 A"', '"name":"{{rt:1}}"'), fixtureCtx()) // i18n-ok
+    expect(b?.t === 'routineDiff' && b.plan.name).toBe('상체 A') // i18n-ok
+  })
   it('a tracker of a non-fitness kind is dropped', () => {
     expect(parseBlockLine(L({ t: 'trackerProposal', name: '가계부', icon: 'note', kind: 'budget', entryMode: 'multi', fields: [{ name: '금액', type: 'number', unit: '원' }] }), fixtureCtx())).toBeNull() // i18n-ok
   })
