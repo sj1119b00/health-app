@@ -1,11 +1,14 @@
 import { getLang } from '../i18n'
 import { collectContext, makePrompt, parseReply, type Message, type Plan } from './domain'
 import { loadCoach, saveCoach, applyDraft, type CoachState } from './storage'
+import type { RequestOptions } from '../lib/chatgptNative'
 export interface Connection { supported: boolean; connected: boolean; planEnabled: boolean; account?: string; reason?: string; registrationId?: string }
 export interface Provider {
  getChatGPTConnection(): Promise<Connection>; connectChatGPT(): Promise<Connection>; disconnectChatGPT(): Promise<void>;
- listChatGPTModels(): Promise<{ slug: string; displayName: string }[]>; requestChatGPT(input: string, model: string): Promise<string>;
+ listChatGPTModels(): Promise<{ slug: string; displayName: string }[]>; requestChatGPT(input: string, model: string, opts?: RequestOptions): Promise<string>;
  resetChatGPT?(): Promise<void>;
+ /** 진행 중인 네이티브 요청을 실제로 끊는다. 끊겼으면 true(웹·옛 빌드는 false). */
+ cancelChatGPT?(): Promise<boolean>;
 }
 export class CoachController {
  state: CoachState = loadCoach()

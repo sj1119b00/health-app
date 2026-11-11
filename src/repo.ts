@@ -1,3 +1,4 @@
+import type { Table } from 'dexie'
 import { db } from './db'
 import {
   DEFAULT_SETTINGS, incrementFor, FREE_ROUTINE_ID,
@@ -125,25 +126,36 @@ export async function exportAll(): Promise<BackupData> {
     sessions: await db.sessions.toArray(),
     settings: await db.settings.toArray(),
     bodyMetrics: await db.bodyMetrics.toArray(),
+    aiChats: await db.aiChats.toArray(),
+    aiMemory: await db.aiMemory.toArray(),
+    trackers: await db.trackers.toArray(),
+    trackerEntries: await db.trackerEntries.toArray(),
     ...(active ? { activeWorkout: active } : {}),
   }
 }
+/** 새 표(상담·기억·기록장): uid로 같은 것을 가리므로 백업 id는 버리고 새로 받는다 */
+const noId = <T extends { id?: number }>(rows: T[]): Omit<T, 'id'>[] => rows.map(({ id: _id, ...rest }) => rest)
 
 export function exportAllJson(): Promise<string> {
   return exportAll().then(serializeBackup)
 }
 
 export async function importAll(data: BackupData): Promise<void> {
-  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.settings, db.bodyMetrics], async () => {
+  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.settings, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries], async () => {
     await Promise.all([
       db.exercises.clear(), db.routines.clear(), db.sessions.clear(), db.settings.clear(), db.bodyMetrics.clear(),
+      db.aiChats.clear(), db.aiMemory.clear(), db.trackers.clear(), db.trackerEntries.clear(),
     ])
     await db.exercises.bulkAdd(data.exercises)
     await db.routines.bulkAdd(data.routines)
     await db.sessions.bulkAdd(data.sessions)
     await db.settings.bulkAdd(data.settings)
-    // 옛 백업엔 bodyMetrics가 없을 수 있다(전체 교체이므로 없으면 현재도 비워 일치).
+    // 옛 백업엔 bodyMetrics·상담·기억·기록장이 없을 수 있다(전체 교체이므로 없으면 현재도 비워 일치).
     if (Array.isArray(data.bodyMetrics)) await db.bodyMetrics.bulkAdd(data.bodyMetrics)
+    if (Array.isArray(data.aiChats)) await db.aiChats.bulkAdd(noId(data.aiChats))
+    if (Array.isArray(data.aiMemory)) await db.aiMemory.bulkAdd(noId(data.aiMemory))
+    if (Array.isArray(data.trackers)) await db.trackers.bulkAdd(noId(data.trackers))
+    if (Array.isArray(data.trackerEntries)) await db.trackerEntries.bulkAdd(noId(data.trackerEntries))
   })
   // 전체 교체: 백업에 진행 중 운동이 있으면 복원, 없으면 현재 진행 중도 정리해 백업과 일치시킨다.
   // 손편집/손상된 백업의 깨진 값은 저장하지 않는다(형태 검증).
@@ -199,7 +211,7 @@ export async function importAllSafely(data: BackupData): Promise<void> {
   await importAll(data)
 }
 
-export interface MergeResult { sessions: number; routines: number; exercises: number; bodyMetrics: number }
+export interface MergeResult { sessions: number; routines: number; exercises: number; bodyMetrics: number; aiChats: number; aiMemory: number; trackers: number; trackerEntries: number }
 
 /**
  * 백업을 지우지 않고 합친다: 폰에 이미 있는 것은 그대로 두고, 백업에만 있는 것만 추가.
@@ -208,8 +220,8 @@ export interface MergeResult { sessions: number; routines: number; exercises: nu
  * - 설정·진행 중 운동은 폰 것을 유지한다.
  */
 export async function mergeBackup(data: BackupData): Promise<MergeResult> {
-  const added: MergeResult = { sessions: 0, routines: 0, exercises: 0, bodyMetrics: 0 }
-  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.bodyMetrics], async () => {
+  const added: MergeResult = { sessions: 0, routines: 0, exercises: 0, bodyMetrics: 0, aiChats: 0, aiMemory: 0, trackers: 0, trackerEntries: 0 }
+  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries], async () => {
     // 운동: 백업 id → 폰 id 매핑(이름 기준). 없는 운동은 추가.
     const exByName = new Map((await db.exercises.toArray()).map((e) => [e.name, e.id!]))
     const exIdMap = new Map<number, number>()
@@ -266,6 +278,22 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
         added.bodyMetrics++
       }
     }
+
+    // 상담 요약·기억·기록장·기록: uid가 폰에 없는 것만(폰 쪽 우선). 기록은 기록장 uid로 이어진다.
+    const addNew = async <T extends { id?: number; uid: string }>(table: Table<T, number>, rows: T[] | undefined, key: keyof MergeResult) => {
+      if (!Array.isArray(rows)) return
+      const have = new Set((await table.toArray()).map((r) => r.uid))
+      for (const r of rows) {
+        if (!r || typeof r.uid !== 'string' || have.has(r.uid)) continue
+        const { id: _id, ...rest } = r
+        await table.add(rest as T)
+        have.add(r.uid); added[key]++
+      }
+    }
+    await addNew(db.aiChats, data.aiChats, 'aiChats')
+    await addNew(db.aiMemory, data.aiMemory, 'aiMemory')
+    await addNew(db.trackers, data.trackers, 'trackers')
+    await addNew(db.trackerEntries, data.trackerEntries, 'trackerEntries')
   })
   return added
 }

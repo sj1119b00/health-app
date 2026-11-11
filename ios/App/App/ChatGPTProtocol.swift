@@ -28,6 +28,10 @@ enum ChatGPTProtocol {
         /// store:false 응답은 response.completed의 output이 비어 있고 완료 메시지는 response.output_item.done으로만 온다.
         /// 결과는 여전히 response.completed가 와야만 낸다(부분 응답은 버림). 안드로이드 ChatGPTProtocol.java와 같은 규칙.
         private var doneItems: [[String: Any]] = []
+        /// SSE 진행 사건(M5): created(요청을 받음)·writing(첫 글자)·line(줄 하나 완성). 보조 정보일 뿐 — 결과는 response.completed에서만.
+        var onEvent: ((String, String?) -> Void)?
+        private var pendingLine = ""
+        private var writing = false
         /// 한 줄(개행 제외)을 넣는다. 완료 시 텍스트를 돌려준다.
         mutating func feed(_ line: String) throws -> String? {
             total += line.utf8.count
@@ -53,6 +57,17 @@ enum ChatGPTProtocol {
                 let error = (response?["error"] ?? event["error"]) as? [String: Any]
                 let code = (error?["code"] as? String) ?? (event["code"] as? String) ?? ""
                 throw ChatGPTFailure.message(errorMessage(code))
+            }
+            if type == "response.created" { onEvent?("created", nil); return nil }
+            if type == "response.output_text.delta" {
+                if !writing { writing = true; onEvent?("writing", nil) }
+                pendingLine += (event["delta"] as? String) ?? ""
+                while let nl = pendingLine.firstIndex(of: "\n") {
+                    let done = pendingLine[..<nl].trimmingCharacters(in: .whitespaces)
+                    pendingLine.removeSubrange(...nl)
+                    if !done.isEmpty { onEvent?("line", done) }
+                }
+                return nil
             }
             if type == "response.output_item.done" {
                 if let item = event["item"] as? [String: Any] { doneItems.append(item) }

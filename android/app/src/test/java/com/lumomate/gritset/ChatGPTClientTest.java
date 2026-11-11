@@ -81,6 +81,27 @@ public final class ChatGPTClientTest {
         concurrentRead.listModels();
         ChatGPTSecurityTest.check(client.connection().getString("registrationId").equals(duringRefreshId[0]), "legacy migration during refresh does not lose identity");
         ChatGPTSecurityTest.check(client.request("hello", "fixture").equals("fixture completed"), "inference result");
+        // 멈추기(JS cancelChatGPT → 플러그인 cancel): 진행 중 요청을 실제로 끊고 잠금을 푼다
+        final java.util.concurrent.CountDownLatch inFlight = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch canceled = new java.util.concurrent.CountDownLatch(1);
+        ChatGPTClient.Transport blocking = new ChatGPTClient.Transport() {
+            public String send(String url, String method, String bearer, String body, boolean stream) throws Exception {
+                if (!url.equals(ChatGPTSecurity.RESPONSES) || canceled.getCount() == 0) return transport.send(url, method, bearer, body, stream);
+                inFlight.countDown();
+                if (!canceled.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("cancel never arrived");
+                throw new ChatGPTFailure("ChatGPT request canceled.");
+            }
+            public void cancel() { canceled.countDown(); }
+        };
+        ChatGPTClient cancellable = new ChatGPTClient(store, blocking, browser, true);
+        final Exception[] thrown = { null };
+        Thread waiting = new Thread(() -> { try { cancellable.request("hello", "fixture"); } catch (Exception e) { thrown[0] = e; } });
+        waiting.start();
+        ChatGPTSecurityTest.check(inFlight.await(5, java.util.concurrent.TimeUnit.SECONDS), "request in flight");
+        cancellable.cancel();
+        waiting.join(5000);
+        ChatGPTSecurityTest.check(thrown[0] instanceof ChatGPTFailure, "cancel aborts the in-flight request");
+        ChatGPTSecurityTest.check(cancellable.request("hello", "fixture").equals("fixture completed"), "lock released after cancel");
         ChatGPTSecurityTest.rejects(() -> client.request("hello", "not-in-catalog"));
         JSONObject linkedFixture = new JSONObject(stored[0].toString());
         stored[0].put("expires_at", 0);

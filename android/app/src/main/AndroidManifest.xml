@@ -20,6 +20,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- ChatGPT 로그인 완료 페이지의 "Return to GritSet" 링크(앱만 앞으로 가져온다, 데이터 없음). 스킴 = 패키지 이름이라 디버그·정식이 겹치지 않는다 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:host="auth-done" />
+            </intent-filter>
         </activity>
 
         <provider

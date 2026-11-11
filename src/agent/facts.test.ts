@@ -40,6 +40,14 @@ describe('grounded facts',()=>{
  expect(c.sessions[0].routineId).toBe(99)
  expect(c.sessions[0].entries[0].exerciseId).toBe(397)
  })
+ it('context routines keep per-set targets so an AI edit cannot silently drop them',async()=>{
+  const setTargets=[{weight:20,reps:10,drops:[{weight:15,reps:10}]},{weight:20,reps:8}]
+  vi.mocked(listExercises).mockResolvedValue(catalog)
+  vi.mocked(listRoutines).mockResolvedValue([{id:2,name:'R',order:0,exercises:[{exerciseId:1,targetWeight:20,targetReps:10,targetSets:2,restSeconds:90,setTargets}]}])
+  vi.mocked(listAllSessions).mockResolvedValue([])
+  const c=await collectAgentContext()
+  expect(c.routines[0].exercises[0].setTargets).toEqual(setTargets)
+ })
  it('uses only performed sets for numerical trend and real source ids',()=>{
   const facts=buildAgentFacts(catalog,[],[session(1,20),session(2,25)],new Date('2026-11-03T10:00:00'))
   expect(facts.find(f=>f.type==='trend')?.points?.map(p=>p.value)).toEqual([200,250])

@@ -22,6 +22,8 @@ import HistoryDetailSheet from '../components/HistoryDetailSheet'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import NumberField from '../components/NumberField'
 import { SegTabs } from '../components/rd/ui'
+import { TrackerList } from '../tracker/TrackerList'
+import { useAIReady } from '../home/useAIReady'
 import { useCountUp } from '../components/rd/hooks'
 import { DrawLine } from '../components/RecordsUI'
 import { delay, fmtLike, displayTitle } from '../components/recordsFmt'
@@ -43,8 +45,8 @@ function historyTour(): CoachStep[] {
   ]
 }
 
-type Tab = 'date' | 'ex' | 'part' | 'body'
-const TAB_KEYS: Tab[] = ['date', 'ex', 'part', 'body']
+type Tab = 'date' | 'ex' | 'part' | 'body' | 'mine'
+const TAB_KEYS: Tab[] = ['date', 'ex', 'part', 'body', 'mine']
 const PART_KEY: Record<Part, 'hw.part.chest' | 'hw.part.back' | 'hw.part.legs' | 'hw.part.shoulders' | 'hw.part.arms' | 'hw.part.core'> = {
   chest: 'hw.part.chest', back: 'hw.part.back', legs: 'hw.part.legs', shoulders: 'hw.part.shoulders', arms: 'hw.part.arms', core: 'hw.part.core',
 }
@@ -54,9 +56,10 @@ export default function History() {
   const routines = useLiveQuery(listRoutinesIncludingArchived, [], [])
   const exercises = useLiveQuery(listExercises, [], [])
   const [params] = useSearchParams()
+  const aiReady = useAIReady()
 
   // 설정·루틴 편집 등 외부에서 신체 탭으로 바로 들어올 수 있게(?tab=body)
-  const [tab, setTabRaw] = useState<Tab>(params.get('tab') === 'body' ? 'body' : 'date')
+  const [tab, setTabRaw] = useState<Tab>(() => { const q = params.get('tab'); return q === 'body' || q === 'mine' ? q : 'date' })
   // 탭 이동 방향(오른쪽 탭이면 오른쪽에서, 왼쪽 탭이면 왼쪽에서 밀려 들어온다)
   const [fromIdx, setFromIdx] = useState(0)
   const setTab = (next: Tab) => { setFromIdx(TAB_KEYS.indexOf(tab)); setTabRaw(next) }
@@ -139,7 +142,7 @@ export default function History() {
 
       <div data-tour="tabs" className="m-rise" style={delay(50)}>
         <SegTabs label={t('rdr.tabsAria')} value={tabIdx} onChange={(i) => setTab(TAB_KEYS[i])}
-          items={[t('rdr.tab.cal'), t('rdr.tab.ex'), t('rdr.tab.part'), t('rdr.tab.body')]} />
+          items={[t('rdr.tab.cal'), t('rdr.tab.ex'), t('rdr.tab.part'), t('rdr.tab.body'), t('rdr.tab.mine')]} />
       </div>
 
       <div key={tab} className={`rdr-pane ${paneCls}`}>
@@ -153,6 +156,7 @@ export default function History() {
         {tab === 'ex' && <ExerciseTab groups={exGroups} period={period} onPeriod={setPeriod} />}
         {tab === 'part' && <PartTab real={real} exercises={exercises} groups={partGroups} period={period} onPeriod={setPeriod} />}
         {tab === 'body' && <BodyTab />}
+        {tab === 'mine' && <TrackerList ai={aiReady} />}
       </div>
 
       {sheetSession && (

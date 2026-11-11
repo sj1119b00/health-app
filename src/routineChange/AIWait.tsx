@@ -1,7 +1,7 @@
 import { t, type MsgKey } from '../i18n'
 import { Loader } from '../components/rd/Loader'
 
-/** 20초부터 "평소보다 오래 걸려요"(캔버스 Motion.dc.html 시간 기준). 60초 실패는 AgentService의 기존 제한 시간 그대로. */
+/** 20초부터 "평소보다 오래 걸려요"(캔버스 Motion.dc.html 시간 기준). 제한은 AgentService 예산 60초, "계속 기다리기"마다 실제로 +60초(최대 240초). */
 export const SLOW_AT = 20
 const TIPS: MsgKey[] = ['rdo.tip.0', 'rdo.tip.1', 'rdo.tip.2', 'rdo.tip.3', 'rdo.tip.4']
 

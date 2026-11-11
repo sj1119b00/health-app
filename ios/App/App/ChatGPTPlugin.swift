@@ -16,6 +16,7 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "listModels", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
     ]
 
     // AI_BETA = TestFlight 테스트 빌드에서만 켜는 표시(scripts/ios-testflight.command가 넣는다). 스토어 정식 빌드는 표시 없이 잠금.
@@ -42,9 +43,20 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func disconnect(_ call: CAPPluginCall) { run(call) { try await self.client.disconnect(); return [:] } }
     @objc func reset(_ call: CAPPluginCall) { run(call, requireEnabled: false) { self.client.reset(); return [:] } }
     @objc func listModels(_ call: CAPPluginCall) { run(call) { ["models": try await self.client.listModels()] } }
+    /// requestId가 오면 SSE 진행 사건을 그 id로 알린다(chatgptProgress {id, stage, text?}). 답 글 외에는 아무것도 싣지 않는다.
     @objc func request(_ call: CAPPluginCall) {
-        run(call) { ["text": try await self.client.request(input: call.getString("input"), model: call.getString("model"))] }
+        let id = call.getString("requestId")
+        let progress: ((String, String?) -> Void)? = id.map { id in
+            { [weak self] stage, text in
+                var event: [String: Any] = ["id": id, "stage": stage]
+                if let text { event["text"] = text }
+                DispatchQueue.main.async { self?.notifyListeners("chatgptProgress", data: event) }
+            }
+        }
+        run(call) { ["text": try await self.client.request(input: call.getString("input"), model: call.getString("model"), progress: progress)] }
     }
+    /// 멈추기·시간 초과·화면 떠남: 진행 중인 요청을 실제로 끊는다(진행 중 Task 취소 → 요청이 곧 실패로 끝나고 busy가 풀린다).
+    @objc func cancel(_ call: CAPPluginCall) { client.cancel(); call.resolve() }
 
     deinit { client.cancel() }
 }

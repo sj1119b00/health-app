@@ -15,6 +15,9 @@ import { exit, measure, playFlip, type Rects } from '../lib/motion'
 import { clearAIError, recordAIError } from '../ai/lastError'
 import { Sheet, StatusChip } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
+import { TrackerCards } from '../tracker/TrackerCards'
+import { useTrackerViews } from '../tracker/useTrackerViews'
+import { setTrackerHomeHidden } from '../tracker/store'
 import './home-widgets.css'
 
 export { WidgetCard } from './WidgetCard'
@@ -33,6 +36,8 @@ export function AIHomeSection({ data, ai = true, provider = nativeProvider }: { 
   const [layout, setLayout] = useState<HomeLayout | null>(() => loadLayout())
   const [composing, setComposing] = useState(false)
   const hiddenSheet = useClosable()
+  // 내 기록장 카드(스펙 17.5): AI 순서 대상이 아닌 고정 줄 — 25종 설계도·AI 응답 형식은 그대로 둔다
+  const trackerViews = useTrackerViews({ days: 28 })
   // 새 배치를 처음 보는 순간에만 "이번 주 배치" 라벨을 한 번 강조한다
   const [play, setPlay] = useState<string | null>(() => { const at = loadLayout()?.composedAt; return at && !isLayoutSeen(at) ? at : null })
   const fresh = !!layout?.composedAt && play === layout.composedAt
@@ -95,9 +100,12 @@ export function AIHomeSection({ data, ai = true, provider = nativeProvider }: { 
   const pinned: string[] = layout?.pinned ?? []
   const items = data.loaded === false ? [] : homeItems(layout)
   const hiddenList = hiddenItems(layout)
+  const hiddenTr = trackerViews.filter((v) => v.tr.homeHidden)
+  const hiddenCount = hiddenList.length + hiddenTr.length
 
   return (
     <>
+      <TrackerCards views={trackerViews.filter((v) => !v.tr.homeHidden)} />
       {ai && <div className="hw-zone-head">
         <span className="t">{t('hw.zone.title')}</span>
         {composing ? <StatusChip kind="wait" label={t('hw.zone.composing')} />
@@ -107,22 +115,28 @@ export function AIHomeSection({ data, ai = true, provider = nativeProvider }: { 
         {/* 순서가 바뀌어도 같은 카드(키 = 위젯 종류)를 옮긴다 — 다시 만들지 않아야 FLIP으로 미끄러진다 */}
         <WidgetGrid items={items} data={data} pinned={pinned}
           onOpen={(it) => navigate(`/home/card/${encodeURIComponent(itemKey(it))}`, { state: { editable: true } })} />
-        {hiddenList.length > 0 && (
+        {hiddenCount > 0 && (
           <button type="button" className="hw-hidden-row m-rise m-press nw" data-key="__hidden" onClick={hiddenSheet.show}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={EYE_OFF} /></svg>
-            {t('hw.hidden.row', { n: hiddenList.length })}
+            {t('hw.hidden.row', { n: hiddenCount })}
           </button>
         )}
       </div>
 
       {hiddenSheet.open && (
-        <Sheet closing={hiddenSheet.closing} onClose={() => hiddenSheet.hide()} label={t('hw.hidden.row', { n: hiddenList.length })}>
-          <h2 className="rdh-sheet-title">{t('hw.hidden.row', { n: hiddenList.length })}</h2>
+        <Sheet closing={hiddenSheet.closing} onClose={() => hiddenSheet.hide()} label={t('hw.hidden.row', { n: hiddenCount })}>
+          <h2 className="rdh-sheet-title">{t('hw.hidden.row', { n: hiddenCount })}</h2>
           <p className="rdh-sheet-desc">{t('hw.hidden.desc')}</p>
           {hiddenList.map((it) => (
             <div key={itemKey(it)} className="rdh-hidden-item">
               <span className="ell">{WIDGET_DEFS[it.type].title(it, data)}</span>
-              <button type="button" className="rdh-btn-soft m-press nw" onClick={() => { update((l) => ({ ...l, hidden: l.hidden.filter((k) => k !== it.type) })); if (hiddenList.length === 1) hiddenSheet.hide() }}>{t('hw.hidden.restore')}</button>
+              <button type="button" className="rdh-btn-soft m-press nw" onClick={() => { update((l) => ({ ...l, hidden: l.hidden.filter((k) => k !== it.type) })); if (hiddenCount === 1) hiddenSheet.hide() }}>{t('hw.hidden.restore')}</button>
+            </div>
+          ))}
+          {hiddenTr.map((v) => (
+            <div key={v.tr.uid} className="rdh-hidden-item">
+              <span className="ell">{v.tr.name}</span>
+              <button type="button" className="rdh-btn-soft m-press nw" onClick={() => { void setTrackerHomeHidden(v.tr.uid, false); if (hiddenCount === 1) hiddenSheet.hide() }}>{t('hw.hidden.restore')}</button>
             </div>
           ))}
           <button type="button" className="rdh-btn-ghost nw" onClick={() => hiddenSheet.hide()}>{t('hw.menu.close')}</button>

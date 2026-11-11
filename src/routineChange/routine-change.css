@@ -52,6 +52,8 @@
 .rc-dr.in { background: var(--green-bg); } .rc-dr.in .sym { background: #d7f5e1; color: var(--green-600); }
 .rc-dr.chg .sym { background: var(--accent-tint); color: var(--accent); }
 .rc-dr.same .sym { background: var(--surface-50); color: var(--slate-400); }
+/* 세트별 목표·드롭이 새 값으로 통일되는 줄(스펙 7.6) — 숨기지 않고 호박색으로 */
+.rc-perset { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: #b45309; word-break: keep-all; }
 .rc-x { width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--slate-400); position: relative; }
 .rc-x::after { content: ''; position: absolute; inset: -8px; }
 .primary-link { display: block; text-align: center; background: var(--accent); color: #fff; border-radius: 14px; padding: 14px; font-weight: 700; }

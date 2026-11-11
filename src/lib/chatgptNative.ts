@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export interface ChatGPTConnection {
   supported: boolean;
@@ -10,13 +10,20 @@ export interface ChatGPTConnection {
   reason?: string;
 }
 export interface ChatGPTModel { slug: string; displayName: string }
+/** 네이티브 SSE에서 실제로 받은 사건(M5): ChatGPT가 요청을 받음 · 첫 글자 도착 · 줄 하나 완성(NDJSON 블록 한 줄). */
+export type ChatGPTProgress = { stage: 'created' } | { stage: 'writing' } | { stage: 'line'; text: string }
+export interface RequestOptions { onProgress?: (e: ChatGPTProgress) => void }
 interface NativeChatGPTPlugin {
   getConnection(): Promise<ChatGPTConnection>;
   connect(): Promise<ChatGPTConnection>;
   disconnect(): Promise<void>;
   reset(): Promise<void>;
   listModels(): Promise<{ models: ChatGPTModel[] }>;
-  request(options: { input: string; model: string }): Promise<{ text: string }>;
+  request(options: { input: string; model: string; requestId?: string }): Promise<{ text: string }>;
+  /** SSE 진행 이벤트 {id, stage, text?} — 옛 빌드는 보내지 않는다 */
+  addListener(event: 'chatgptProgress', fn: (e: { id?: string; stage?: string; text?: string }) => void): Promise<PluginListenerHandle>;
+  /** 진행 중인 네이티브 작업(요청)을 실제로 끊는다. 옛 빌드엔 없어 UNIMPLEMENTED로 거절된다. */
+  cancel(): Promise<void>;
 }
 const plugin = registerPlugin<NativeChatGPTPlugin>('ChatGPT');
 // Android(ChatGPTPlugin.java)·iOS(ChatGPTPlugin.swift) 네이티브 플러그인이 같은 계약을 구현한다. 웹은 미지원.
@@ -42,7 +49,33 @@ export async function listChatGPTModels(): Promise<ChatGPTModel[]> {
   if (!available()) return [];
   return (await plugin.listModels()).models.map(({ slug, displayName }) => ({ slug, displayName }));
 }
-export async function requestChatGPT(input: string, model: string): Promise<string> {
+let seq = 0;
+function toProgress(e: { stage?: string; text?: string }): ChatGPTProgress | null {
+  if (e.stage === 'created' || e.stage === 'writing') return { stage: e.stage };
+  if (e.stage === 'line' && typeof e.text === 'string') return { stage: 'line', text: e.text };
+  return null;
+}
+/**
+ * 요청 하나. onProgress가 있으면 요청마다 id를 붙여 네이티브 SSE 진행 이벤트를 그 요청 것만 받고, 끝나면(성공·실패) 구독을 푼다.
+ * 이벤트를 못 받는 옛 빌드여도 답은 그대로 온다 — 그때는 단계 표시가 "보냄"에 머문다(가짜 진행 없음).
+ */
+export async function requestChatGPT(input: string, model: string, opts?: RequestOptions): Promise<string> {
   if (!available()) throw new Error(unsupported().reason);
-  return (await plugin.request({ input, model })).text;
+  const on = opts?.onProgress;
+  if (!on) return (await plugin.request({ input, model })).text;
+  const requestId = `q${Date.now().toString(36)}${(++seq).toString(36)}`;
+  let handle: PluginListenerHandle | undefined;
+  try {
+    handle = await plugin.addListener('chatgptProgress', (e) => { if (e?.id !== requestId) return; const p = toProgress(e); if (p) on(p); });
+  } catch { /* 진행 이벤트가 없는 빌드 */ }
+  try { return (await plugin.request({ input, model, requestId })).text; }
+  finally { void handle?.remove(); }
+}
+/**
+ * 진행 중인 요청을 네이티브에서 실제로 끊는다(멈추기·시간 초과·화면 떠남). 끊겼으면 true.
+ * 웹이거나 이 메서드가 없는 옛 앱이면 false — 부르는 쪽이 "이전 요청을 마무리하는 중"이라고 정직하게 보여 준다. 던지지 않는다.
+ */
+export async function cancelChatGPT(): Promise<boolean> {
+  if (!available()) return false;
+  try { await plugin.cancel(); return true } catch { return false }
 }

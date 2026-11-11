@@ -12,6 +12,8 @@ import { shortMonthDay } from '../lib/dateFmt'
 import { defaultLayout } from '../home/blueprint'
 import { saveLayout } from '../home/layoutStore'
 import { appConfirm } from '../lib/dialog'
+import { clearAIRecords } from '../chat/store'
+import { showToast as showGlobalToast } from '../components/rd/toastBus'
 import { StatusChip, Switch, type ChipKind } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
 import { MeGroup, MeRow } from '../components/MeRows'
@@ -155,6 +157,12 @@ export default function AISettingsGroup({ provider = nativeProvider, heading, ch
   const failTitle = failMsg ?? (connError ? t('aiSet.connError') : planIssue)
   const failDetail = !failMsg && connError ? connError : null
 
+  async function clearChats() {
+    if (!(await appConfirm(t('rdc.set.clearConfirm'), { message: t('rdc.set.clearMsg'), confirmText: t('rdc.set.clearCta'), danger: true }))) return
+    await clearAIRecords()
+    showGlobalToast(t('rdc.set.cleared'))
+  }
+
   return (
     <>
       <div className="me-head">{heading}<StatusChip kind={CHIP[phase]} label={chipLabel} /></div>
@@ -224,6 +232,10 @@ export default function AISettingsGroup({ provider = nativeProvider, heading, ch
         {(connError || conn.connected) && !run && <MeRow label={t('aiSet.resetLink')} sub={t('aiSet.resetLinkSub')} onClick={() => void resetLink()} />}
         <MeRow label={t('aiSet.info')} onClick={() => openSheet('info')} />
         <MeRow label={t('aiSet.reset')} sub={t('aiSet.resetSub')} onClick={() => void resetLayout()} />
+        {/* AI 상담 기록 — AI를 꺼도 보고 지울 수 있게(스펙 9.3) */}
+        <MeRow label={t('rdc.set.memory')} onClick={() => navigate('/ai-chat/memory')} />
+        <MeRow label={t('rdc.set.past')} onClick={() => navigate('/ai-chat/past')} />
+        <MeRow label={t('rdc.set.clear')} sub={t('rdc.set.clearSub')} onClick={() => void clearChats()} />
       </MeGroup>
 
       {sheet && <AIConsentSheet mode={sheet} closing={sheetMotion.closing} onEnable={startFromSheet} onClose={closeSheet} />}

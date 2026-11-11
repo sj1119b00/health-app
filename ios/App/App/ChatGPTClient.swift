@@ -187,7 +187,7 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
         } catch let failure as ChatGPTFailure { try expireIfNeeded(epoch, failure); throw failure }
     }
 
-    func request(input: String?, model: String?) async throws -> String {
+    func request(input: String?, model: String?, progress: ((String, String?) -> Void)? = nil) async throws -> String {
         try gate()
         guard let input, !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, input.count <= 250_000, let model, !model.isEmpty else {
             throw ChatGPTFailure.message("Provide a model and a nonempty coach request under 250,000 characters. Nothing was truncated or sent.")
@@ -203,7 +203,7 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
             let body: [String: Any] = ["model": model, "input": [["role": "user", "content": input]], "store": false, "stream": true]
             let text = String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)
             try check(epoch)
-            let result = try await http.send(ChatGPTSecurity.responses, method: "POST", bearer: tokens["access_token"] as? String, body: text, stream: true)
+            let result = try await http.send(ChatGPTSecurity.responses, method: "POST", bearer: tokens["access_token"] as? String, body: text, stream: true, progress: progress)
             try check(epoch)
             return result
         } catch let failure as ChatGPTFailure { try expireIfNeeded(epoch, failure); throw failure }

@@ -4,10 +4,12 @@ import { ko as rdWorkout } from './rd/workout'
 import { ko as rdRecords } from './rd/records'
 import { ko as rdRoutines } from './rd/routines'
 import { ko as rdMe } from './rd/me'
+import { ko as rdChat } from './rd/chat'
+import { ko as rdTracker } from './rd/tracker'
 // 한국어 마스터 사전 — 키의 원천. 값은 반드시 string(복수형 분기는 en에서만).
 // 키 규칙: '<화면|도메인>.<의미>' 플랫 키. 보간은 {x}, 개수는 {n}.
 export const ko = {
-  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe,
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat, ...rdTracker,
   'common.confirm': '확인',
   'common.cancel': '취소',
   'common.close': '닫기',
@@ -786,6 +788,8 @@ export const ko = {
   'rc.retry': "다시 시도",
   'rc.later': "나중에 할게요",
   'rc.applyFailed': "일부를 적용하지 못했어요. 다시 시도해 주세요.",
+  'rc.changedSince': "제안을 받은 뒤 루틴이 바뀌었어요. 덮어쓰지 않았어요. 제안을 다시 받아 주세요.",
+  'rc.detail.perSet': "세트별 설정·드롭이 새 값으로 바뀌어요",
   'rc.needAI': "AI 연결과 데이터 전송 동의 후 질문 몇 개로 루틴을 바꿀 수 있어요. 직접 편집은 언제나 할 수 있어요.",
   'rc.unsupported': "AI 루틴 변경은 GritSet 앱(안드로이드·iOS)에서 쓸 수 있어요. 루틴은 루틴 화면에서 직접 고칠 수 있어요.",
   'rc.connect': "AI 연결하기",
@@ -815,7 +819,7 @@ export const ko = {
   'aiConsent.infoTitle': "AI에 보내는 정보",
   'aiConsent.sub': "켜면 홈 카드 배치, 운동 시작 추천, 루틴 변경 제안을 AI가 만들어요. 내 ChatGPT 구독으로 로그인해서 써요.",
   'aiConsent.sendK': "보내는 것",
-  'aiConsent.sendV': "운동 이름·무게·횟수·날짜, 루틴 이름, 운동 메모, 적어 둔 신체 정보(성별·키·몸무게·골격근량·나이·체성분 기록), AI 상담 대화(한 경우)",
+  'aiConsent.sendV': "운동 이름·무게·횟수·날짜, 루틴 이름, 운동 메모, 적어 둔 신체 정보(성별·키·몸무게·골격근량·나이·체성분 기록), AI 상담(쓴 경우): 질문과 기록 요약·AI가 기억한 내용·지난 상담 요약·내 기록장 내용",
   'aiConsent.notK': "보내지 않는 것",
   'aiConsent.notV': "로그인 정보, 백업 파일, 다른 설정, 사진·연락처·위치",
   'aiConsent.whereK': "받는 곳",
@@ -871,6 +875,7 @@ export const ko = {
   'aiSet.where.start': "시작 추천",
   'aiSet.where.routines': "루틴 변경",
   'aiSet.where.connection': "연결 확인",
+  'aiSet.where.chat': "AI 상담",
   'aiSet.connError': "ChatGPT 연결 상태를 확인하지 못했어요",
   'aiSet.resetLink': "연결 초기화",
   'aiSet.resetLinkSub': "저장된 연결을 지우고 다시 로그인해요",

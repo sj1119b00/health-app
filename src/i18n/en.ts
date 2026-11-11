@@ -5,13 +5,15 @@ import { en as rdWorkout } from './rd/workout'
 import { en as rdRecords } from './rd/records'
 import { en as rdRoutines } from './rd/routines'
 import { en as rdMe } from './rd/me'
+import { en as rdChat } from './rd/chat'
+import { en as rdTracker } from './rd/tracker'
 
 // 영어 사전. ko의 모든 키를 타입으로 강제 — 누락은 컴파일 에러.
 // 값이 { one, other }면 tn()이 개수로 고른다.
 type Entry = string | { one: string; other: string }
 
 export const en: Record<MsgKey, Entry> = {
-  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe,
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat, ...rdTracker,
   'common.confirm': 'OK',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -790,6 +792,8 @@ export const en: Record<MsgKey, Entry> = {
   'rc.retry': "Try again",
   'rc.later': "Later",
   'rc.applyFailed': "Some changes couldn’t be applied. Try again.",
+  'rc.changedSince': "The routine changed after this suggestion, so nothing was overwritten. Get new suggestions.",
+  'rc.detail.perSet': "Per-set targets and drops switch to the new values",
   'rc.needAI': "Connect AI and consent to data sharing to change routines with a few questions. Manual editing is always available.",
   'rc.unsupported': "AI routine changes are available in the GritSet app (Android/iOS). You can always edit routines yourself on the Routines screen.",
   'rc.connect': "Connect AI",
@@ -819,7 +823,7 @@ export const en: Record<MsgKey, Entry> = {
   'aiConsent.infoTitle': "What AI receives",
   'aiConsent.sub': "When on, AI arranges your home cards, suggests weights before a workout, and proposes routine changes. It runs on your own ChatGPT subscription.",
   'aiConsent.sendK': "Sent",
-  'aiConsent.sendV': "Exercise names, weights, reps and dates, routine names, workout notes, the body info you entered (sex, height, weight, muscle mass, age, body logs), AI consultation chat (if used)",
+  'aiConsent.sendV': "Exercise names, weights, reps and dates, routine names, workout notes, the body info you entered (sex, height, weight, muscle mass, age, body logs), and for AI chat (if used): your questions with a record summary, what AI remembers, past chat summaries and your tracker entries",
   'aiConsent.notK': "Not sent",
   'aiConsent.notV': "Sign-in details, backup files, other settings; photos, contacts, location",
   'aiConsent.whereK': "Goes to",
@@ -875,6 +879,7 @@ export const en: Record<MsgKey, Entry> = {
   'aiSet.where.start': "Start suggestions",
   'aiSet.where.routines': "Routine changes",
   'aiSet.where.connection': "Connection check",
+  'aiSet.where.chat': "AI chat",
   'aiSet.connError': "Couldn't check the ChatGPT connection",
   'aiSet.resetLink': "Reset connection",
   'aiSet.resetLinkSub': "Clear the saved connection and sign in again",

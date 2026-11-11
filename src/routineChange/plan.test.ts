@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePlan, localPlan, parseQuestion, interviewSignals, scopeOf, turnsKey, makeQuestionPrompt, MIN_QUESTIONS, MAX_QUESTIONS, diffRoutine, revertRow, toAction, addExerciseTo, swapExerciseIn, type Question, type Scope, type Turn } from './plan'
+import { parsePlan, localPlan, parseQuestion, interviewSignals, scopeOf, turnsKey, makeQuestionPrompt, MIN_QUESTIONS, MAX_QUESTIONS, diffRoutine, revertRow, reconcileSetTargets, toAction, addExerciseTo, swapExerciseIn, type Question, type Scope, type Turn } from './plan'
 import type { Exercise, Session } from '../types'
 import type { AgentContext } from '../agent/types'
 import { t } from '../i18n'
@@ -280,6 +280,33 @@ describe('diff', () => {
     expect(revertRow(after, rows[3]).map((e) => e.exerciseId)).toEqual([1, 2])
     expect(revertRow(after, rows[1]).find((e) => e.exerciseId === 2)?.targetWeight).toBe(50)
     expect(revertRow(after, rows[2]).map((e) => e.exerciseId)).toEqual([1, 2, 4, 3])
+  })
+})
+
+describe('세트별 목표·드롭 보존(스펙 7.6)', () => {
+  // 세트별 목표 + 첫 세트 드롭이 있는 운동(저장 규칙: targetWeight/Reps = 첫 세트, targetSets = 세트 수)
+  const perSet = { exerciseId: 1, targetWeight: 60, targetReps: 8, targetSets: 2, restSeconds: 90, setTargets: [{ weight: 60, reps: 8, drops: [{ weight: 45, reps: 8 }] }, { weight: 57.5, reps: 8 }] }
+  const flat = (w: number, r = 8) => ({ exerciseId: 1, targetWeight: w, targetReps: r, targetSets: 2, restSeconds: 90 })
+  it('reconcile keeps per-set targets of untouched exercises', () => {
+    const after = reconcileSetTargets([perSet], [flat(60)])
+    expect(after[0].setTargets).toEqual(perSet.setTargets)
+    expect(diffRoutine([perSet], after)[0].kind).toBe('same')
+  })
+  it('reconcile drops per-set targets when the AI changes that exercise, and the diff says so', () => {
+    const after = reconcileSetTargets([perSet], [flat(62.5, 5)])
+    expect(after[0].setTargets).toBeUndefined()
+    expect(diffRoutine([perSet], after)[0]).toMatchObject({ kind: 'chg', perSet: true })
+    // 그 줄만 되돌리면 세트별 목표·드롭까지 원래대로
+    expect(revertRow(after, diffRoutine([perSet], after)[0])[0]).toEqual(perSet)
+  })
+  it('diff counts a setTargets-only change as chg', () => {
+    const same = { ...perSet, setTargets: [{ weight: 60, reps: 8 }, { weight: 57.5, reps: 8 }] }
+    expect(diffRoutine([perSet], [same])[0]).toMatchObject({ kind: 'chg', perSet: true })
+  })
+  it('parsePlan keeps per-set targets the model did not touch', () => {
+    const c = { ...ctx, routines: [{ id: 10, name: 'A', order: 0, exercises: [perSet, ex(2)] }] } as unknown as AgentContext
+    const out = parsePlan(json([{ operation: 'update', routineId: 10, name: 'A', exercises: [flat(60), ex(2, 55)], reason: '바꿔요' }]), c, all) // i18n-ok: 테스트 데이터
+    expect(out[0].exercises![0].setTargets).toEqual(perSet.setTargets)
   })
 })
 
