@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>GritSet 앱 시안</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+.gs{font-family:'Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:break-word;line-break:strict;-webkit-font-smoothing:antialiased;letter-spacing:-0.01em}
+.gs h1,.gs h2{text-wrap:balance}
+.gs p{text-wrap:pretty}
+.gs button{font-family:inherit;color:inherit;letter-spacing:inherit}
+.gs button,.gs a{-webkit-tap-highlight-color:transparent}
+.gs button:focus-visible,.gs a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
+.nw{white-space:nowrap}
+.ell{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unit{font-size:.5em;font-weight:700;margin-left:2px;color:inherit;opacity:.7}
+.hscroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+.hscroll::-webkit-scrollbar{display:none}
+.press{transition:transform .14s cubic-bezier(.3,0,.2,1)}
+.press:active{transform:scale(.96)}
+.layer{position:absolute;inset:0;transition:transform .36s cubic-bezier(.22,1,.36,1),filter .36s}
+.layer.under{transform:translateX(-16%);filter:brightness(.92)}
+.scr{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.in-r{animation:inR .36s cubic-bezier(.22,1,.36,1) both}
+.in-l{animation:inL .36s cubic-bezier(.22,1,.36,1) both}
+.out-r{animation:outR .36s cubic-bezier(.22,1,.36,1) both}
+.out-l{animation:outL .36s cubic-bezier(.22,1,.36,1) both}
+.in-up{animation:inUp .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes inR{from{transform:translateX(30%);opacity:0}to{transform:none;opacity:1}}
+@keyframes inL{from{transform:translateX(-30%);opacity:0}to{transform:none;opacity:1}}
+@keyframes outR{to{transform:translateX(-24%);opacity:0}}
+@keyframes outL{to{transform:translateX(24%);opacity:0}}
+@keyframes inUp{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.rise{animation:rise .52s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0ms)}
+.sl-r{animation:inR .55s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0ms)}
+.sl-l{animation:inL .55s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0ms)}
+.vscroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.vscroll > *{flex-shrink:0}
+.vscroll::-webkit-scrollbar{display:none}
+@keyframes cellR{from{transform:translateX(130px) rotate(2deg) scale(.92);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+@keyframes cellL{from{transform:translateX(-130px) rotate(-2deg) scale(.92);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+@supports (animation-timeline: view()){
+.cell-r{animation:cellR cubic-bezier(.2,.8,.3,1) both;animation-timeline:view();animation-range:entry 0% cover 42%}
+.cell-l{animation:cellL cubic-bezier(.2,.8,.3,1) both;animation-timeline:view();animation-range:entry 0% cover 42%}
+}
+.wbtn{all:unset;display:block;width:100%;height:100%;cursor:pointer;border-radius:18px;transition:transform .14s cubic-bezier(.3,0,.2,1)}
+.wbtn:active{transform:scale(.97)}
+.wbtn:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+@keyframes landIn{0%{opacity:0;transform:translateY(14px);box-shadow:0 0 0 3px #bfd3fb}60%{opacity:1;transform:none;box-shadow:0 0 0 3px #bfd3fb}100%{box-shadow:0 0 0 0 rgba(191,211,251,0)}}
+.land{animation:landIn .5s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--d,0ms)}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.eq i{display:inline-block;width:3px;height:14px;margin-right:2px;border-radius:2px;background:#2563eb;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.15s}.eq i:nth-child(3){animation-delay:.3s}.eq i:nth-child(4){animation-delay:.45s}
+.dpulse{animation:pulse 1.2s ease-in-out infinite}
+.growy{transform-origin:center bottom;animation:growy .7s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0ms)}
+@keyframes growy{from{transform:scaleY(0)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){.land{animation:fade .2s linear both}.eq i{animation:none}}
+@keyframes rise{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+.draw{stroke-dasharray:420;stroke-dashoffset:420;animation:draw 1s cubic-bezier(.65,0,.35,1) .25s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.fade{animation:fade .6s ease-out both;animation-delay:var(--d,0ms)}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.pop{animation:pop .42s cubic-bezier(.34,1.5,.5,1) both;animation-delay:var(--d,0ms)}
+@keyframes pop{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
+.grow{transform-origin:left center;animation:grow .7s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0ms)}
+@keyframes grow{from{transform:scaleX(0)}to{transform:none}}
+.shine{position:relative;overflow:hidden}
+.shine::after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:shine 3.6s ease-in-out 1.2s infinite}
+@keyframes shine{0%{left:-80px}35%,100%{left:110%}}
+.nudge{animation:nudge 1.8s ease-in-out 1.4s infinite}
+@keyframes nudge{0%,60%,100%{transform:none}30%{transform:translateX(4px)}}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+.push-in{animation:pushIn .38s cubic-bezier(.22,1,.36,1) both}
+.push-out{animation:pushOut .3s cubic-bezier(.4,0,1,1) both}
+@keyframes pushIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes pushOut{to{transform:translateX(100%)}}
+.back-in{animation:fade .24s ease-out both}
+.back-out{animation:fadeOut .22s ease-in both}
+@keyframes fadeOut{to{opacity:0}}
+.sheet-up{animation:sheetUp .42s cubic-bezier(.2,1.15,.35,1) both}
+.sheet-down{animation:sheetDown .22s cubic-bezier(.4,0,1,1) both}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes sheetDown{to{transform:translateY(100%)}}
+.ring{position:absolute;inset:-6px;border-radius:50%;border:3px solid #22c55e;animation:ring .6s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+@keyframes ring{from{transform:scale(.5);opacity:1}to{transform:scale(1.9);opacity:0}}
+.check{stroke-dasharray:24;stroke-dashoffset:24;animation:checkd .32s ease-out .08s forwards}
+@keyframes checkd{to{stroke-dashoffset:0}}
+.ind{transition:transform .42s cubic-bezier(.34,1.3,.5,1)}
+.tabicon{transition:transform .3s cubic-bezier(.34,1.6,.5,1)}
+.tabicon.on{transform:translateY(-2px) scale(1.08)}
+.thumb{transition:transform .38s cubic-bezier(.34,1.25,.5,1)}
+.knob{transition:transform .3s cubic-bezier(.34,1.4,.5,1)}
+.track{transition:background .2s}
+.bar{transform-origin:left center;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion: reduce){
+.in-r,.in-l,.in-up,.rise,.push-in,.sheet-up,.pop{animation:fade .2s linear both}
+.out-r,.out-l,.push-out,.sheet-down{animation:fadeOut .15s linear both}
+.grow,.draw{animation:none;stroke-dashoffset:0}
+.shine::after,.nudge,.pulse{animation:none}
+.layer.under{transform:none}
+.ind,.tabicon,.thumb,.knob{transition:none}
+}
+</style>
+</helmet>
+<div class="gs" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #f4f6f9; color: #0f172a">
+
+  <div class="{{layerCls}}">
+    <sc-if value="{{showHome}}" hint-placeholder-val="{{ true }}">
+      <div class="scr vscroll {{homeCls}}">
+        <div style="padding: 20px 16px 112px; display: flex; flex-direction: column; gap: 12px">
+          <div class="rise" style="--d: 0ms; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+            <span class="ell" style="font-size: 15px; font-weight: 700; color: #475569">11월 5일 수요일</span>
+            <a href="AIConnect.dc.html" class="press nw" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 99px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; font-size: 13px; font-weight: 700; text-decoration: none"><span class="pulse" style="width: 7px; height: 7px; border-radius: 50%; background: #22c55e"></span>AI 연결됨</a>
+          </div>
+
+          <div class="sl-r" style="--d: 60ms; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 20px; padding: 16px 16px 0; box-shadow: 0 6px 16px -14px rgba(20,30,60,.25); overflow: hidden">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+              <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span class="nw" style="font-size: 13px; font-weight: 800; color: #c2410c">GRIT · 성실</span>
+                <span class="num nw" style="font-weight: 900; font-size: 64px; line-height: 1; color: #ea580c">{{grit}}</span>
+              </div>
+              <span class="nw" style="flex-shrink: 0; margin-top: 2px; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 99px; background: #fff7ed; color: #c2410c">오늘 +6</span>
+            </div>
+            <svg width="100%" height="64" viewBox="0 0 354 64" preserveAspectRatio="none" style="display: block; margin-top: 6px" aria-hidden="true">
+              <path class="fade" style="--d: 500ms" d="M0 56 L40 52 L80 50 L120 42 L160 40 L200 30 L240 24 L290 16 L354 6 L354 64 L0 64 Z" fill="#ea580c" fill-opacity=".1"/>
+              <polyline class="draw" points="0,56 40,52 80,50 120,42 160,40 200,30 240,24 290,16 354,6" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <button type="button" onClick="{{openSuggest}}" class="sl-l press shine" style="--d: 140ms; display: flex; align-items: center; gap: 14px; background: #2563eb; color: #ffffff; border: 0; border-radius: 20px; padding: 14px 16px 14px 18px; min-height: 76px; text-align: left; cursor: pointer; box-shadow: 0 14px 28px -14px rgba(37,99,235,.5)">
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <b class="nw" style="font-size: 20px; font-weight: 800">운동 시작</b>
+              <span class="ell" style="font-size: 14px; color: #dbe7ff">다음 차례 하체 A · 5일 만이에요</span>
+            </span>
+            <span class="nudge" style="flex-shrink: 0; width: 46px; height: 46px; border-radius: 50%; background: #ffffff; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span>
+          </button>
+
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <sc-for list="{{homeWidgets}}" as="w" hint-placeholder-count="6">
+              <div class="{{w.cell}}" style="grid-column: span {{w.span}}; min-width: 0">
+                <button type="button" class="wbtn" onClick="{{w.open}}" aria-label="{{w.aria}}">
+                  <dc-import name="Widget" type="{{w.type}}" size="{{w.size}}" variant="{{w.variant}}" delay="{{w.delay}}" from="{{w.from}}" hint-size="100%,{{w.hh}}"></dc-import>
+                </button>
+              </div>
+            </sc-for>
+          </div>
+          <span class="nw" style="text-align: center; font-size: 12px; color: #94a3b8; padding: 6px 0 4px">위젯 25종 · 아래로 내리면 옆에서 하나씩 들어와요</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showRoutines}}" hint-placeholder-val="{{ false }}">
+      <div class="scr {{routinesCls}}">
+        <div style="padding: 20px 16px 112px; display: flex; flex-direction: column; gap: 12px">
+          <div class="rise" style="--d: 0ms; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+            <h1 class="nw" style="margin: 0; font-size: 26px; font-weight: 800">루틴</h1>
+            <button type="button" onClick="{{openSheet}}" class="press nw" style="flex-shrink: 0; height: 42px; padding: 0 16px 0 12px; border-radius: 12px; border: 0; background: #2563eb; color: #ffffff; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>루틴 추가</button>
+          </div>
+          <a href="AICoach.dc.html" class="rise press" style="--d: 60ms; display: grid; grid-template-columns: 40px minmax(0, 1fr) 18px; align-items: center; gap: 12px; background: #eff6ff; border: 1px solid #dce7fb; color: #0f172a; border-radius: 18px; padding: 14px 16px; text-decoration: none">
+            <span class="nw" style="width: 40px; height: 40px; border-radius: 12px; background: #2563eb; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900">AI</span>
+            <span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><b class="ell" style="font-size: 16px; font-weight: 800">AI로 루틴 다시 짜기</b><span class="ell" style="font-size: 13px; color: #475569">질문 4개 · 지금 루틴은 그대로 둬요</span></span>
+            <svg class="nudge" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </a>
+          <sc-for list="{{routines}}" as="r" hint-placeholder-count="4">
+            <div class="rise" style="--d: {{r.d}}; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 12px 12px 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; gap: 12px">
+              <div style="min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><b class="ell" style="font-size: 17px; font-weight: 800">{{r.name}}</b>
+                  <sc-if value="{{r.isNew}}" hint-placeholder-val="{{ false }}"><span class="pop nw" style="--d: 500ms; flex-shrink: 0; font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 99px; background: #eff6ff; color: #1d4ed8">새로</span></sc-if>
+                </span>
+                <span class="ell" style="font-size: 13px; color: #5b6878">{{r.meta}}</span>
+              </div>
+              <button type="button" onClick="{{openSuggest}}" class="press" aria-label="{{r.startLabel}}" style="width: 48px; height: 48px; border-radius: 50%; border: 0; background: #2563eb; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showRecords}}" hint-placeholder-val="{{ false }}">
+      <div class="scr {{recordsCls}}">
+        <div style="padding: 20px 16px 112px; display: flex; flex-direction: column; gap: 12px">
+          <h1 class="rise nw" style="--d: 0ms; margin: 0; font-size: 26px; font-weight: 800">기록</h1>
+          <div class="rise" style="--d: 50ms; position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #eef2f7; border-radius: 14px; padding: 4px" role="tablist" aria-label="기록 보기">
+            <span class="thumb" style="position: absolute; top: 4px; left: 4px; width: calc((100% - 8px) / 4); height: 40px; border-radius: 11px; background: #ffffff; box-shadow: 0 2px 6px -2px rgba(20,30,60,.2); transform: translateX({{segX}})"></span>
+            <sc-for list="{{segs}}" as="g" hint-placeholder-count="4">
+              <button type="button" role="tab" aria-selected="{{g.on}}" onClick="{{g.go}}" class="nw" style="position: relative; height: 40px; border: 0; background: transparent; font-size: 14px; font-weight: {{g.w}}; color: {{g.c}}; cursor: pointer; transition: color .25s">{{g.l}}</button>
+            </sc-for>
+          </div>
+
+          <sc-if value="{{segCal}}" hint-placeholder-val="{{ true }}">
+            <div class="{{segCls}}" style="display: flex; flex-direction: column; gap: 12px">
+              <div style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+                <b class="nw" style="font-size: 16px; font-weight: 800; text-align: center; padding: 4px 0">2026년 11월</b>
+                <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: 12px; color: #5b6878"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+                <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+                  <sc-for list="{{days}}" as="d" hint-placeholder-count="35">
+                    <button type="button" onClick="{{d.pick}}" disabled="{{d.off}}" class="pop num" style="--d: {{d.dl}}; height: 40px; border-radius: 12px; border: 0; background: {{d.bg}}; color: {{d.fg}}; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; transition: background .2s, color .2s">{{d.n}}<span style="width: 5px; height: 5px; border-radius: 50%; background: {{d.dot}}"></span></button>
+                  </sc-for>
+                </div>
+              </div>
+              <sc-if value="{{detA}}" hint-placeholder-val="{{ true }}">
+                <div class="in-up" style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><b class="ell" style="font-size: 16px; font-weight: 800">{{det.t}}</b><span class="nw" style="flex-shrink: 0; font-size: 13px; color: #5b6878">{{det.m}}</span></div>
+                  <sc-for list="{{det.rows}}" as="x" hint-placeholder-count="3"><div class="rise" style="--d: {{x.d}}; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; font-size: 14px"><span class="ell">{{x.a}}</span><span class="num nw" style="font-weight: 700">{{x.b}}</span></div></sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{detB}}" hint-placeholder-val="{{ false }}">
+                <div class="in-up" style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><b class="ell" style="font-size: 16px; font-weight: 800">{{det.t}}</b><span class="nw" style="flex-shrink: 0; font-size: 13px; color: #5b6878">{{det.m}}</span></div>
+                  <sc-for list="{{det.rows}}" as="x" hint-placeholder-count="3"><div class="rise" style="--d: {{x.d}}; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; font-size: 14px"><span class="ell">{{x.a}}</span><span class="num nw" style="font-weight: 700">{{x.b}}</span></div></sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{segEx}}" hint-placeholder-val="{{ false }}">
+            <div class="{{segCls}}" style="display: flex; flex-direction: column; gap: 10px">
+              <sc-for list="{{exs}}" as="e" hint-placeholder-count="3">
+                <div class="rise" style="--d: {{e.d}}; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr) 110px; align-items: center; gap: 12px">
+                  <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><b class="ell" style="font-size: 15px; font-weight: 700">{{e.n}}</b><span class="num nw" style="font-size: 24px; font-weight: 900">{{e.v}}<span class="unit">{{e.u}}</span></span></div>
+                  <svg width="110" height="44" viewBox="0 0 120 44" aria-hidden="true"><polyline class="draw" points="{{e.pts}}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{segPart}}" hint-placeholder-val="{{ false }}">
+            <div class="{{segCls}}" style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+              <b class="nw" style="font-size: 16px; font-weight: 800">최근 4주 세트 수</b>
+              <sc-for list="{{parts}}" as="p" hint-placeholder-count="4">
+                <div style="display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 10px; font-size: 14px"><span class="nw">{{p.n}}</span><span style="height: 12px; border-radius: 6px; background: #eef2f7"><span class="grow" style="--d: {{p.d}}; display: block; width: {{p.w}}; height: 12px; border-radius: 6px; background: {{p.c}}"></span></span><span class="num nw" style="text-align: right; font-size: 15px; font-weight: 800">{{p.s}}</span></div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{segBody}}" hint-placeholder-val="{{ false }}">
+            <div class="{{segCls}}" style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+              <span class="nw" style="font-size: 13px; font-weight: 700; color: #5b6878">몸무게 · 최근 8회</span>
+              <span class="num nw" style="font-size: 40px; font-weight: 900; line-height: 1.1">74.2<span class="unit">kg</span></span>
+              <svg width="100%" height="80" viewBox="0 0 320 80" preserveAspectRatio="none" aria-hidden="true"><polyline class="draw" points="0,20 45,26 90,24 135,36 180,40 225,44 270,52 320,56" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showMe}}" hint-placeholder-val="{{ false }}">
+      <div class="scr {{meCls}}">
+        <div style="padding: 20px 16px 112px; display: flex; flex-direction: column; gap: 10px">
+          <h1 class="rise nw" style="--d: 0ms; margin: 0 0 4px; font-size: 26px; font-weight: 800">나</h1>
+          <a href="AIConnect.dc.html" class="rise press" style="--d: 50ms; display: grid; grid-template-columns: 40px minmax(0, 1fr) 10px; align-items: center; gap: 12px; background: #ffffff; border: 1px solid #e6eaf0; color: #0f172a; border-radius: 18px; padding: 14px 16px; text-decoration: none">
+            <span style="width: 40px; height: 40px; border-radius: 12px; background: #2563eb; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900">AI</span>
+            <span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><b class="ell" style="font-size: 16px; font-weight: 800">ChatGPT 연결</b><span class="ell" style="font-size: 13px; color: #15803d">연결됨 · a••••@gmail.com</span></span>
+            <span class="pulse" style="width: 9px; height: 9px; border-radius: 50%; background: #22c55e"></span>
+          </a>
+          <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+            <div class="rise" style="--d: {{g.d}}; display: flex; flex-direction: column; gap: 6px">
+              <span class="nw" style="font-size: 13px; font-weight: 700; color: #5b6878; margin: 6px 4px 0">{{g.t}}</span>
+              <div style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; overflow: hidden">
+                <sc-for list="{{g.rows}}" as="row" hint-placeholder-count="3">
+                  <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-bottom: 1px solid #eef2f7; font-size: 15px">
+                    <span class="ell">{{row.l}}</span>
+                    <sc-if value="{{row.isToggle}}" hint-placeholder-val="{{ false }}">
+                      <button type="button" role="switch" aria-checked="{{row.on}}" aria-label="{{row.l}}" onClick="{{row.flip}}" class="track" style="width: 50px; height: 30px; border-radius: 99px; border: 0; padding: 0; position: relative; background: {{row.track}}; cursor: pointer"><span class="knob" style="position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(15,23,42,.25); transform: translateX({{row.knobX}})"></span></button>
+                    </sc-if>
+                    <sc-if value="{{row.isValue}}" hint-placeholder-val="{{ true }}"><span class="nw" style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: #5b6878; font-size: 14px">{{row.v}}</span></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <nav aria-label="주 메뉴" style="position: absolute; left: 12px; right: 12px; bottom: 18px; height: 64px; box-sizing: border-box; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 24px; padding: 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); box-shadow: 0 18px 40px -20px rgba(20,30,60,.35)">
+      <span class="ind" aria-hidden="true" style="position: absolute; top: 6px; left: 6px; width: calc((100% - 12px) / 4); height: 50px; border-radius: 18px; background: #eff6ff; transform: translateX({{indX}})"></span>
+      <button type="button" onClick="{{goHome}}" aria-current="{{tabHome.cur}}" class="nw" style="position: relative; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: {{tabHome.c}}; cursor: pointer; transition: color .25s"><svg class="tabicon {{tabHome.on}}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>홈</button>
+      <button type="button" onClick="{{goRoutines}}" aria-current="{{tabRoutines.cur}}" class="nw" style="position: relative; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: {{tabRoutines.c}}; cursor: pointer; transition: color .25s"><svg class="tabicon {{tabRoutines.on}}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2M19 12h2M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/></svg>루틴</button>
+      <button type="button" onClick="{{goRecords}}" aria-current="{{tabRecords.cur}}" class="nw" style="position: relative; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: {{tabRecords.c}}; cursor: pointer; transition: color .25s"><svg class="tabicon {{tabRecords.on}}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>기록</button>
+      <button type="button" onClick="{{goMe}}" aria-current="{{tabMe.cur}}" class="nw" style="position: relative; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: {{tabMe.c}}; cursor: pointer; transition: color .25s"><svg class="tabicon {{tabMe.on}}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>나</button>
+    </nav>
+  </div>
+
+  <sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="{{backCls}}" onClick="{{closeSheet}}" style="position: absolute; inset: 0; background: rgba(15,23,42,.45); z-index: 30"></div>
+    <div class="{{sheetCls}}" role="dialog" aria-modal="true" aria-label="루틴 추가" style="position: absolute; left: 0; right: 0; bottom: 0; z-index: 31; background: #ffffff; border-radius: 24px 24px 0 0; padding: 12px 16px 28px; display: flex; flex-direction: column; gap: 8px">
+      <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1"></span>
+      <h2 class="nw" style="margin: 4px 4px 6px; font-size: 20px; font-weight: 800">어떻게 만들까요?</h2>
+      <sc-for list="{{sources}}" as="s" hint-placeholder-count="5">
+        <button type="button" class="rise press" style="--d: {{s.d}}; min-height: 60px; border-radius: 14px; border: 1px solid {{s.bd}}; background: {{s.bg}}; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 12px; text-align: left; cursor: pointer">
+          <span style="min-width: 0; display: flex; flex-direction: column; gap: 1px"><b class="ell" style="font-size: 16px; font-weight: 800; color: #0f172a">{{s.t}}</b><span class="ell" style="font-size: 13px; color: #5b6878">{{s.s}}</span></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{s.ic}}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{wkOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="{{wkCls}}" style="position: absolute; inset: 0; z-index: 20; background: #f4f6f9; display: flex; flex-direction: column; box-shadow: -20px 0 40px -20px rgba(15,23,42,.35)">
+      <dc-import name="WorkoutScreen" on-close="{{closeWorkout}}" hint-size="390px,844px"></dc-import>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{detOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="{{detCls}}" style="position: absolute; inset: 0; z-index: 22; background: #f4f6f9; display: flex; flex-direction: column; box-shadow: -20px 0 40px -20px rgba(15,23,42,.35)">
+      <div style="background: #ffffff; border-bottom: 1px solid #e6eaf0; padding: 14px 12px 10px; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px">
+        <button type="button" onClick="{{closeDetail}}" class="press" aria-label="홈으로" style="width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <b class="ell" style="font-size: 17px; font-weight: 800; text-align: center">{{det2.title}}</b>
+        <button type="button" onClick="{{togglePin}}" class="press" aria-label="{{det2.pinLabel}}" aria-pressed="{{det2.pinned}}" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: {{det2.pinBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{det2.pinFill}}" stroke="{{det2.pinStroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 4 3v2H6v-2l4-3z"/><path d="M12 14v6"/></svg></button>
+      </div>
+      <div class="vscroll" style="flex: 1; min-height: 0; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+        <sc-if value="{{det2.hasPer}}" hint-placeholder-val="{{ true }}">
+          <div class="rise" style="--d: 40ms; position: relative; display: grid; grid-template-columns: repeat({{det2.perN}}, minmax(0, 1fr)); background: #eef2f7; border-radius: 14px; padding: 4px" role="tablist" aria-label="기간">
+            <span class="thumb" style="position: absolute; top: 4px; left: 4px; width: {{det2.thumbW}}; height: 38px; border-radius: 11px; background: #ffffff; box-shadow: 0 2px 6px -2px rgba(20,30,60,.2); transform: translateX({{det2.thumbX}})"></span>
+            <sc-for list="{{det2.pers}}" as="p" hint-placeholder-count="3">
+              <button type="button" role="tab" aria-selected="{{p.on}}" onClick="{{p.go}}" class="nw" style="position: relative; height: 38px; border: 0; background: transparent; font-size: 14px; font-weight: {{p.w}}; color: {{p.c}}; cursor: pointer">{{p.l}}</button>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{det2.isFlow}}" hint-placeholder-val="{{ false }}">
+          <div class="sl-r" style="--d: 80ms; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 12px; display: flex; align-items: center; justify-content: center; min-height: 220px; background-image: radial-gradient(#dbe4f0 1px, transparent 1px); background-size: 14px 14px">
+            <img src="{{det2.flowSrc}}" alt="{{det2.flowAlt}}" style="max-width: 100%; max-height: 300px; object-fit: contain">
+          </div>
+        </sc-if>
+        <sc-if value="{{det2.chartA}}" hint-placeholder-val="{{ true }}">
+          <div class="sl-r" style="--d: 80ms; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px"><span class="num nw" style="font-size: 36px; font-weight: 900; line-height: 1.1">{{det2.big}}<span class="unit">{{det2.unit}}</span></span><span class="nw" style="font-size: 13px; font-weight: 800; color: #16a34a">{{det2.delta}}</span></div>
+            <sc-if value="{{det2.isLine}}" hint-placeholder-val="{{ true }}">
+              <svg width="100%" height="190" viewBox="0 0 350 190" preserveAspectRatio="none" aria-hidden="true"><g stroke="#eef2f7"><line x1="0" y1="50" x2="350" y2="50"/><line x1="0" y1="100" x2="350" y2="100"/><line x1="0" y1="150" x2="350" y2="150"/></g><polyline class="draw" points="{{det2.pts}}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+            </sc-if>
+            <sc-if value="{{det2.isBar}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; align-items: flex-end; gap: 6px; height: 190px"><sc-for list="{{det2.bars}}" as="b" hint-placeholder-count="8"><span class="growy" style="--d: {{b.d}}; flex: 1; height: {{b.h}}; border-radius: 6px 6px 2px 2px; background: {{b.c}}"></span></sc-for></div>
+            </sc-if>
+            <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5b6878"><span class="nw">{{det2.from}}</span><span class="nw">지금</span></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{det2.chartB}}" hint-placeholder-val="{{ false }}">
+          <div class="sl-l" style="--d: 40ms; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px"><span class="num nw" style="font-size: 36px; font-weight: 900; line-height: 1.1">{{det2.big}}<span class="unit">{{det2.unit}}</span></span><span class="nw" style="font-size: 13px; font-weight: 800; color: #16a34a">{{det2.delta}}</span></div>
+            <sc-if value="{{det2.isLine}}" hint-placeholder-val="{{ true }}">
+              <svg width="100%" height="190" viewBox="0 0 350 190" preserveAspectRatio="none" aria-hidden="true"><g stroke="#eef2f7"><line x1="0" y1="50" x2="350" y2="50"/><line x1="0" y1="100" x2="350" y2="100"/><line x1="0" y1="150" x2="350" y2="150"/></g><polyline class="draw" points="{{det2.pts}}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+            </sc-if>
+            <sc-if value="{{det2.isBar}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; align-items: flex-end; gap: 6px; height: 190px"><sc-for list="{{det2.bars}}" as="b" hint-placeholder-count="8"><span class="growy" style="--d: {{b.d}}; flex: 1; height: {{b.h}}; border-radius: 6px 6px 2px 2px; background: {{b.c}}"></span></sc-for></div>
+            </sc-if>
+            <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5b6878"><span class="nw">{{det2.from}}</span><span class="nw">지금</span></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{det2.notFlow}}" hint-placeholder-val="{{ true }}">
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{det2.sum}}" as="m" hint-placeholder-count="3">
+              <div class="sl-r" style="--d: {{m.d}}; min-width: 0; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+                <span class="ell" style="font-size: 12px; color: #5b6878">{{m.l}}</span>
+                <span class="num nw" style="font-size: 18px; font-weight: 900">{{m.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <div class="sl-r" style="--d: 260ms; background: #eff6ff; border: 1px solid #dce7fb; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <span style="display: flex; align-items: center; gap: 8px"><span class="nw" style="font-size: 11px; font-weight: 900; padding: 3px 8px; border-radius: 6px; background: #2563eb; color: #ffffff">AI 분석</span><span class="ell" style="font-size: 12px; color: #475569">이번 주 홈을 짤 때 쓴 이유예요</span></span>
+          <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #0f172a">{{det2.ai}}</p>
+        </div>
+
+        <div class="sl-r" style="--d: 320ms; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; overflow: hidden">
+          <sc-for list="{{det2.rows}}" as="r" hint-placeholder-count="4">
+            <div style="display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-bottom: 1px solid #eef2f7; font-size: 14px">
+              <span class="num nw" style="color: #5b6878; font-weight: 700">{{r.a}}</span><span class="ell">{{r.b}}</span><span class="num nw" style="font-weight: 800">{{r.c}}</span>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px">
+          <button type="button" onClick="{{closeDetail}}" class="press nw" style="height: 48px; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 15px; font-weight: 700; color: #0f172a; cursor: pointer">홈에서 숨기기</button>
+          <button type="button" onClick="{{togglePin}}" class="press nw" style="height: 48px; border-radius: 14px; border: 0; background: #0f172a; color: #ffffff; font-size: 15px; font-weight: 700; cursor: pointer">{{det2.pinCta}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sugOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="{{sugBackCls}}" onClick="{{closeSuggest}}" style="position: absolute; inset: 0; background: rgba(15,23,42,.45); z-index: 32"></div>
+    <div class="{{sugCls}}" role="dialog" aria-modal="true" aria-label="운동 시작 전 점검" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 92%; z-index: 33; background: #ffffff; border-radius: 24px 24px 0 0; display: flex; flex-direction: column">
+      <div style="padding: 10px 16px 0; display: flex; flex-direction: column; gap: 10px">
+        <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1"></span>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px">
+          <h2 class="ell" style="margin: 0; font-size: 20px; font-weight: 800">하체 A 시작 전에</h2>
+          <span role="status" class="nw" style="display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: {{sug.chipBg}}; color: {{sug.chipFg}}"><span class="{{sug.dotCls}}" style="width: 7px; height: 7px; border-radius: 50%; background: {{sug.dot}}"></span>{{sug.chip}}</span>
+        </div>
+        <span style="font-size: 13px; color: #475569; line-height: 1.5">고른 것만 이번 운동에 적용돼요. 루틴은 그대로예요.</span>
+        <sc-if value="{{sug.ready}}" hint-placeholder-val="{{ false }}">
+          <div class="land" style="position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #eef2f7; border-radius: 12px; padding: 4px" role="tablist" aria-label="제안 종류">
+            <span class="thumb" style="position: absolute; top: 4px; left: 4px; width: calc((100% - 8px) / 2); height: 36px; border-radius: 9px; background: #ffffff; box-shadow: 0 2px 6px -2px rgba(20,30,60,.2); transform: translateX({{sug.tabX}})"></span>
+            <button type="button" role="tab" aria-selected="{{sug.upOn}}" onClick="{{sug.goUp}}" class="nw" style="position: relative; height: 36px; border: 0; background: transparent; font-size: 14px; font-weight: 700; color: {{sug.upC}}; cursor: pointer">바꾸기 {{sug.upN}}</button>
+            <button type="button" role="tab" aria-selected="{{sug.newOn}}" onClick="{{sug.goNew}}" class="nw" style="position: relative; height: 36px; border: 0; background: transparent; font-size: 14px; font-weight: 700; color: {{sug.newC}}; cursor: pointer">새 운동 {{sug.newN}}</button>
+          </div>
+        </sc-if>
+      </div>
+
+      <div class="vscroll" style="flex: 1; min-height: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{sug.rows}}" as="r" hint-placeholder-count="3">
+          <div class="land" style="--d: {{r.d}}; border: 1px solid {{r.bd}}; background: {{r.bg}}; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px">
+              <button type="button" role="checkbox" aria-checked="{{r.on}}" aria-label="{{r.name}} 적용" onClick="{{r.toggle}}" style="width: 28px; height: 28px; border-radius: 8px; border: 2px solid {{r.ckBd}}; background: {{r.ckBg}}; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity: {{r.ckOp}}"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+              <span style="min-width: 0; display: flex; align-items: center; gap: 6px"><b class="ell" style="font-size: 15px; font-weight: 800">{{r.name}}</b><span class="nw" style="flex-shrink: 0; font-size: 10.5px; font-weight: 900; padding: 2px 6px; border-radius: 5px; background: {{r.tagBg}}; color: {{r.tagFg}}">{{r.tag}}</span></span>
+              <button type="button" onClick="{{r.why}}" aria-expanded="{{r.whyOn}}" class="nw" style="height: 32px; padding: 0 8px; border: 0; background: transparent; color: #2563eb; font-size: 13px; font-weight: 700; cursor: pointer">이유 ›</button>
+            </div>
+            <div style="padding-left: 38px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px">
+              <span class="num nw" style="font-size: 14px; color: #94a3b8; text-decoration: line-through">{{r.before}}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+              <span class="num nw" style="font-size: 15px; font-weight: 900; color: {{r.afterC}}">{{r.after}}</span>
+            </div>
+            <sc-if value="{{r.whyOn}}" hint-placeholder-val="{{ false }}">
+              <p class="in-up" style="margin: 0 0 0 38px; font-size: 13px; line-height: 1.55; color: #334155; background: #f8fafc; border-radius: 10px; padding: 8px 10px">{{r.reason}}</p>
+            </sc-if>
+          </div>
+        </sc-for>
+        <sc-if value="{{sug.pending}}" hint-placeholder-val="{{ true }}">
+          <div aria-busy="true" style="border: 1px dashed #bfd3fb; background: #f8fbff; border-radius: 16px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px">
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="ell" style="font-size: 14px; color: #1d4ed8; font-weight: 700">AI가 오늘 기록을 살펴보는 중</span>
+            <span class="num nw" style="font-size: 13px; color: #475569">{{sug.sec}}초</span>
+          </div>
+          <span style="font-size: 12.5px; color: #5b6878; text-align: center">기다리지 않고 바로 시작해도 돼요</span>
+        </sc-if>
+        <sc-if value="{{sug.failed}}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="border: 1px solid #fde68a; background: #fffbeb; border-radius: 14px; padding: 10px 12px; font-size: 13.5px; color: #92400e; line-height: 1.5">AI 점검을 못 했어요. 기록으로 계산한 추천만 보여요.</div>
+        </sc-if>
+        <button type="button" class="nw" style="height: 46px; border-radius: 14px; border: 1px dashed #cbd5e1; background: transparent; font-size: 14px; font-weight: 700; color: #334155; cursor: pointer">직접 운동 추가</button>
+      </div>
+
+      <div style="padding: 10px 16px 22px; border-top: 1px solid #eef2f7; display: flex; flex-direction: column; gap: 6px">
+        <button type="button" onClick="{{applySuggest}}" class="press nw" style="height: 52px; border-radius: 14px; border: 0; background: {{sug.ctaBg}}; color: #ffffff; font-size: 16px; font-weight: 800; cursor: pointer">{{sug.cta}}</button>
+        <button type="button" onClick="{{skipSuggest}}" class="nw" style="height: 42px; border: 0; background: transparent; color: #475569; font-size: 14px; font-weight: 700; cursor: pointer">추천 없이 시작</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["home","routines","records","me","workout"],"default":"home","section":"시작 화면"},"aiCheck":{"editor":"enum","options":["성공","실패"],"default":"성공","section":"운동 전 AI 점검"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const start = props.start ?? 'home';
+    const tab = start === 'workout' ? 'home' : start;
+    const t = Date.now();
+    this.TABS = ['home', 'routines', 'records', 'me'];
+    this.TITLES = { bigNumber: '이번 주 세트', numberGroup: '이번 주', prBadge: '개인 최고기록', lineEx: '벤치프레스', lineMulti: '주요 운동 비교', sparkline: '운동별 흐름', bodyTrend: '체중', weeklyVolume: '주간 볼륨', partSets: '부위별 세트', stackedParts: '부위 비중 변화', goalRing: '이번 주 운동', heatGrass: '운동 잔디', weekDots: '이번 주', miniCalendar: '이번 달', dayHourHeat: '운동하는 시간', donutParts: '부위 비중', radarParts: '부위 균형', bodyMap: '이번 주 자극 부위', tableRecent: '최근 기록', tablePR: '운동별 최고기록', tableWeekCompare: '지난주 대비', weightChange: '지난주 대비 무게 변화', beforeAfter: '3개월 전과 비교', rankBars: '많이 한 운동', flow: '운동 흐름' };
+    this.state = { tab, prev: null, dir: 'up', at: t, now: t, wk: start === 'workout', wkClosing: false, sheet: false, sheetClosing: false, seg: 0, segPrev: 0, sel: 3, selN: 0, st: ['done', 'active', 'pending', 'pending'], restEnd: 0, restTotal: 90000, toggles: { rec: true, ai: true }, detail: null, detClosing: false, per: 0, perN: 0, pinned: {}, sug: false, sugClosing: false, sugT0: 0, sugTab: 'up', picked: {}, whyId: null };
+  }
+  componentDidMount() {
+    const loop = () => {
+      const s = this.state, t = Date.now();
+      if (t - s.at < 1500 || s.restEnd + 400 > t || (s.sug && t - s.sugT0 < 3400)) this.setState({ now: t });
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3); }
+  go(tab) {
+    const s = this.state;
+    if (tab === s.tab) return;
+    const dir = this.TABS.indexOf(tab) > this.TABS.indexOf(s.tab) ? 'r' : 'l';
+    this.setState({ prev: s.tab, tab, dir, at: Date.now() });
+    clearTimeout(this.t1);
+    this.t1 = setTimeout(() => this.setState({ prev: null }), 380);
+  }
+  cls(name) {
+    const s = this.state;
+    if (s.tab === name) return s.dir === 'up' ? 'in-up' : 'in-' + s.dir;
+    if (s.prev === name) return 'out-' + s.dir;
+    return '';
+  }
+  renderVals() {
+    const s = this.state;
+    const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+    const p = ease((s.now - s.at - 120) / 800);
+    const idx = this.TABS.indexOf(s.tab);
+    const tabV = (name) => ({ c: s.tab === name ? '#2563eb' : '#687484', on: s.tab === name ? 'on' : '', cur: s.tab === name ? 'page' : 'false' });
+    const wkDays = [['월', 1], ['화', 0], ['수', 1], ['목', 0], ['금', 0], ['토', 0], ['일', 0]];
+    const partsRaw = [['가슴', 90, 22], ['등', 74, 18], ['어깨', 52, 13], ['하체', 24, 6]];
+    const did = { 1: 1, 3: 1, 5: 1 };
+    const det = {
+      1: { t: '11월 1일 · 하체 A', m: '55분', rows: [['백스쿼트', '100kg × 6 · 4세트'], ['레그프레스', '160kg × 10 · 3세트'], ['카프레이즈', '60kg × 15 · 3세트']] },
+      3: { t: '11월 3일 · 상체 B', m: '48분', rows: [['벤치프레스', '72.5kg × 5 · 3세트'], ['바벨 로우', '60kg × 8 · 3세트'], ['오버헤드 프레스', '40kg × 8 · 2세트']] },
+      5: { t: '11월 5일 · 오늘', m: '진행 중', rows: [['백스쿼트', '100kg × 6 · 1세트'], ['루마니안 데드리프트', '아직 안 했어요'], ['레그프레스', '아직 안 했어요']] }
+    };
+    const days = [];
+    for (let i = 0; i < 6; i++) days.push({ n: '', off: true, bg: 'transparent', fg: '#0f172a', dot: 'transparent', dl: '0ms', pick: () => {} });
+    for (let d = 1; d <= 29; d++) {
+      const i = d + 5, sel = s.sel === d;
+      days.push({ n: d, off: !did[d], bg: sel ? '#2563eb' : 'transparent', fg: sel ? '#ffffff' : (d > 5 ? '#94a3b8' : '#0f172a'), dot: did[d] ? (sel ? '#ffffff' : '#2563eb') : 'transparent', dl: ((Math.floor(i / 7) + (i % 7)) * 22) + 'ms', pick: () => { if (did[d]) this.setState({ sel: d, selN: s.selN + 1 }); } });
+    }
+    const dd = det[s.sel] || det[3];
+    const segL = ['달력', '운동별', '부위', '신체'];
+    const st = s.st, order = [];
+    ['active', 'pending', 'done'].forEach((k) => st.forEach((v, i) => { if (v === k) order.push(i); }));
+    const data = [[100, 6], [100, 6], [100, 6], [95, 8]];
+    const setSt = (fn) => this.setState({ st: fn(st.slice()) });
+    const left = Math.max(0, s.restEnd - s.now);
+    const leftS = Math.ceil(left / 1000);
+    const doneN = st.filter((v) => v === 'done').length;
+    const tg = s.toggles;
+    const flip = (k) => () => this.setState({ toggles: Object.assign({}, tg, { [k]: !tg[k] }) });
+    const tog = (l, k) => ({ l, isToggle: true, isValue: false, on: tg[k] ? 'true' : 'false', track: tg[k] ? '#2563eb' : '#cbd5e1', knobX: tg[k] ? '20px' : '0px', flip: flip(k) });
+    const val = (l, v) => ({ l, v, isToggle: false, isValue: true });
+    const openWorkout = () => this.setState({ wk: true, wkClosing: false });
+    return {
+      layerCls: s.wk && !s.wkClosing ? 'layer under' : 'layer',
+      showHome: s.tab === 'home' || s.prev === 'home', homeCls: this.cls('home'),
+      showRoutines: s.tab === 'routines' || s.prev === 'routines', routinesCls: this.cls('routines'),
+      showRecords: s.tab === 'records' || s.prev === 'records', recordsCls: this.cls('records'),
+      showMe: s.tab === 'me' || s.prev === 'me', meCls: this.cls('me'),
+      indX: (idx * 100) + '%',
+      tabHome: tabV('home'), tabRoutines: tabV('routines'), tabRecords: tabV('records'), tabMe: tabV('me'),
+      goHome: () => this.go('home'), goRoutines: () => this.go('routines'), goRecords: () => this.go('records'), goMe: () => this.go('me'),
+      grit: Math.round(184 * p), bench: (67.5 + 5 * p).toFixed(1), weekCount: Math.round(2 * p),
+      week: wkDays.map((w, i) => ({ l: w[0], bg: w[1] ? '#2563eb' : '#eef2f7', ring: i === 2 ? '0 0 0 2px #ffffff, 0 0 0 4px #bfd3fb' : 'none', d: (300 + i * 50) + 'ms' })),
+      parts: partsRaw.map((x, i) => ({ n: x[0], w: x[1] + '%', s: x[2], c: i === 3 ? '#d97706' : '#2563eb', d: (350 + i * 70) + 'ms' })),
+      homeWidgets: (() => {
+        const list = [['numberGroup', 'm'], ['goalRing', 's'], ['weekDots', 's'], ['lineEx', 'm'], ['bigNumber', 's'], ['prBadge', 's'], ['tableRecent', 'm'], ['weightChange', 'm'], ['flow', 'm', 'linear'], ['sparkline', 'm'], ['donutParts', 's'], ['bodyTrend', 's'], ['weeklyVolume', 'm'], ['partSets', 's'], ['miniCalendar', 's'], ['lineMulti', 'm'], ['heatGrass', 'm'], ['radarParts', 's'], ['beforeAfter', 's'], ['bodyMap', 'm'], ['stackedParts', 'm'], ['dayHourHeat', 'm'], ['tablePR', 'm'], ['tableWeekCompare', 'm'], ['rankBars', 'm'], ['flow', 'l', 'cycle']];
+        let col = 0;
+        return list.map((x, i) => {
+          const isS = x[1] === 's';
+          const from = isS ? (col === 0 ? 'l' : 'r') : 'r';
+          col = isS ? (col + 1) % 2 : 0;
+          const meta = { type: x[0], size: x[1], variant: x[2] || 'linear' };
+          return { open: () => this.setState({ detail: meta, detClosing: false, per: 0, perN: 0 }), aria: (this.TITLES[x[0]] || x[0]) + ' 자세히 보기', type: x[0], size: x[1], variant: x[2] || 'linear', span: isS ? 1 : 2, from, cell: from === 'l' ? 'cell-l' : 'cell-r', delay: i < 6 ? 220 + i * 90 : 0, hh: (isS ? 160 : (x[1] === 'l' ? 250 : 150)) + 'px' };
+        });
+      })(),
+      openWorkout,
+      detOpen: !!s.detail, detCls: s.detClosing ? 'push-out' : 'push-in',
+      closeDetail: () => { this.setState({ detClosing: true }); clearTimeout(this.t4); this.t4 = setTimeout(() => this.setState({ detail: null, detClosing: false }), 300); },
+      togglePin: () => { const d = s.detail; if (!d) return; const k = d.type + d.size + d.variant; this.setState({ pinned: Object.assign({}, s.pinned, { [k]: !s.pinned[k] }) }); },
+      det2: (() => {
+        const d = s.detail || { type: 'lineEx', size: 'm', variant: 'linear' };
+        const lineKinds = ['lineEx', 'bodyTrend', 'lineMulti', 'sparkline', 'prBadge', 'beforeAfter', 'weightChange', 'tablePR'];
+        const isFlow = d.type === 'flow', isLine = lineKinds.indexOf(d.type) >= 0, isBar = !isFlow && !isLine;
+        const pinK = d.type + d.size + d.variant, pinned = !!s.pinned[pinK];
+        const pl = isLine ? ['3개월', '6개월', '전체'] : ['최근 4주', '3개월'];
+        const per = Math.min(s.per, pl.length - 1);
+        const linePts = ['0,150 50,146 100,130 150,128 200,100 250,96 300,70 350,40', '0,170 50,160 100,158 150,140 200,130 250,110 300,80 350,40', '0,182 50,176 100,168 150,150 200,140 250,120 300,90 350,40'];
+        const lineSum = [[['기간 첫 기록', '67.5kg'], ['지금', '72.5kg'], ['변화', '+5kg']], [['기간 첫 기록', '62.5kg'], ['지금', '72.5kg'], ['변화', '+10kg']], [['기간 첫 기록', '55kg'], ['지금', '72.5kg'], ['변화', '+17.5kg']]];
+        const barSets = [[38, 52, 46, 70], [30, 42, 38, 55, 48, 60, 52, 70, 46, 58, 64, 72]];
+        const barSum = [[['4주 합계', '124세트'], ['주 평균', '31세트'], ['가장 많은 주', '40세트']], [['3개월 합계', '372세트'], ['주 평균', '29세트'], ['가장 많은 주', '42세트']]];
+        const flowImg = { 'm-linear': '/_blob/b9f1d8cf312aa6325ac2d0c70497cf5e', 'm-cycle': '/_blob/70f4b0090527bbefa411d5c57f24d210', 'l-cycle': '/_blob/4fcbb766db3e235c5c6e287fc80d510a', 'l-linear': '/_blob/dc6e9aa26c47d5851f7b3c29800e8b44' };
+        const ai = isFlow ? '최근 기록을 보면 상체와 하체를 번갈아 하는 날이 많았어요. 쉬는 날을 사이에 두면 같은 부위를 다시 할 때 무게를 유지하기 쉬워서 이 순서로 묶었어요.'
+          : isLine ? '꾸준히 오르고 있어요. 최근 2주는 같은 무게에서 횟수를 먼저 늘렸는데, 다음 증량을 준비하는 좋은 흐름이에요.'
+          : '가슴과 등은 충분한데 하체가 적게 쌓였어요. 하체 날을 한 번 더 넣으면 부위 균형이 맞춰져요.';
+        const rows = isFlow ? [['1', '상체', '가슴·등·어깨'], ['2', '하체', '스쿼트·런지'], ['3', '휴식', '가벼운 걷기'], ['4', '전신', '복합 운동']]
+          : isLine ? [['11.03', '72.5kg × 5', '최고'], ['10.30', '70kg × 6', ''], ['10.27', '70kg × 5', ''], ['10.23', '67.5kg × 6', '']]
+          : [['이번 주', '가슴 8 · 등 6 · 하체 2', '16세트'], ['지난주', '가슴 9 · 등 8 · 하체 4', '21세트'], ['2주 전', '가슴 8 · 등 7 · 하체 3', '18세트'], ['3주 전', '가슴 7 · 등 6 · 하체 5', '18세트']];
+        const bars = (barSets[per] || barSets[0]);
+        const maxB = Math.max.apply(null, bars);
+        return {
+          title: this.TITLES[d.type] || d.type, isFlow, notFlow: !isFlow, isLine, isBar,
+          chartA: !isFlow && s.perN % 2 === 0, chartB: !isFlow && s.perN % 2 === 1,
+          hasPer: !isFlow, perN: pl.length, thumbW: 'calc((100% - 8px) / ' + pl.length + ')', thumbX: (per * 100) + '%',
+          pers: pl.map((l, i) => ({ l, on: per === i ? 'true' : 'false', c: per === i ? '#0f172a' : '#5b6878', w: per === i ? 800 : 600, go: () => { if (i !== per) this.setState({ per: i, perN: s.perN + 1 }); } })),
+          big: isLine ? '72.5' : (per === 0 ? '124' : '372'), unit: isLine ? 'kg' : '세트', delta: isLine ? (lineSum[per] || lineSum[0])[2][1] : '지난 기간 +8%',
+          from: isLine ? pl[per] + ' 전' : pl[per],
+          pts: linePts[per] || linePts[0],
+          bars: bars.map((h, i) => ({ h: Math.round(h / maxB * 100) + '%', c: i === bars.length - 1 ? '#2563eb' : '#bfd3fb', d: (100 + i * 40) + 'ms' })),
+          sum: (isLine ? (lineSum[per] || lineSum[0]) : (barSum[per] || barSum[0])).map((m, i) => ({ l: m[0], v: m[1], d: (140 + i * 60) + 'ms' })),
+          ai, rows: rows.map((r) => ({ a: r[0], b: r[1], c: r[2] })),
+          flowSrc: flowImg[(d.size === 'l' ? 'l-' : 'm-') + d.variant], flowAlt: '운동 흐름도',
+          pinned: pinned ? 'true' : 'false', pinLabel: pinned ? '고정 풀기' : '이 카드 고정', pinBg: pinned ? '#eff6ff' : 'transparent', pinFill: pinned ? '#2563eb' : 'none', pinStroke: pinned ? '#2563eb' : '#475569', pinCta: pinned ? '고정 풀기' : '이 자리에 고정'
+        };
+      })(),
+      openSuggest: () => this.setState({ sug: true, sugClosing: false, sugT0: Date.now(), now: Date.now(), sugTab: 'up', picked: {}, whyId: null }),
+      sugOpen: s.sug, sugCls: s.sugClosing ? 'sheet-down' : 'sheet-up', sugBackCls: s.sugClosing ? 'back-out' : 'back-in',
+      closeSuggest: () => { this.setState({ sugClosing: true }); clearTimeout(this.t5); this.t5 = setTimeout(() => this.setState({ sug: false, sugClosing: false }), 220); },
+      applySuggest: () => { this.setState({ sugClosing: true }); clearTimeout(this.t5); this.t5 = setTimeout(() => this.setState({ sug: false, sugClosing: false, wk: true, wkClosing: false }), 220); },
+      skipSuggest: () => { this.setState({ sugClosing: true }); clearTimeout(this.t5); this.t5 = setTimeout(() => this.setState({ sug: false, sugClosing: false, wk: true, wkClosing: false }), 220); },
+      sug: (() => {
+        const el = s.now - s.sugT0;
+        const failMode = (this.props.aiCheck ?? '성공') === '실패';
+        const pending = s.sug && el < 2600;
+        const ready = s.sug && !pending && !failMode;
+        const failed = s.sug && !pending && failMode;
+        const all = [
+          { id: 'e1', tab: 'up', name: '백스쿼트', tag: '기록', before: '100kg × 6', after: '102.5kg × 6', up: true, reason: '지난 두 번 모두 6회를 다 채웠어요. 2.5kg 올려도 될 때예요.' },
+          { id: 'a1', tab: 'up', ai: true, name: '루마니안 데드리프트', tag: 'AI', before: '3세트', after: '4세트', up: true, reason: '하체 세트가 최근 4주 동안 적었어요. 세트를 하나 늘려 채워요.' },
+          { id: 'a2', tab: 'up', ai: true, name: '레그프레스', tag: 'AI', before: '160kg × 10', after: '160kg × 12', up: true, reason: '무게는 그대로 두고 횟수를 먼저 늘려 다음 증량을 준비해요.' },
+          { id: 'a3', tab: 'up', ai: true, name: '카프레이즈', tag: 'AI', before: '60kg × 15', after: '55kg × 15', up: false, reason: '지난번 마지막 세트를 다 못 채웠어요. 오늘은 조금 가볍게 가요.' },
+          { id: 'n1', tab: 'new', ai: true, name: '불가리안 스플릿 스쿼트', tag: '새 운동', before: '없음', after: '맨몸 3 × 10', up: true, reason: '한쪽 다리씩 하는 운동이 없었어요. 좌우 균형을 맞추는 데 좋아요.' },
+          { id: 'n2', tab: 'new', ai: true, name: '힙 쓰러스트', tag: '새 운동', before: '없음', after: '40kg × 10 · 3세트', up: true, reason: '엉덩이 근육 운동이 루틴에 없어서 하나 더했어요.' }
+        ];
+        const tab = ready ? s.sugTab : 'up';
+        const visible = all.filter((r) => (r.ai ? ready : true) && r.tab === tab);
+        const n = Object.keys(s.picked).filter((k) => s.picked[k]).length;
+        return {
+          pending, ready, failed, sec: Math.floor(Math.max(0, el) / 1000),
+          chip: pending ? 'AI 점검 중' : failed ? 'AI 점검 못 함' : 'AI 제안 5개',
+          chipBg: pending ? '#eff6ff' : failed ? '#fffbeb' : '#f0fdf4', chipFg: pending ? '#1d4ed8' : failed ? '#b45309' : '#15803d', dot: pending ? '#2563eb' : failed ? '#d97706' : '#22c55e', dotCls: pending ? 'dpulse' : '',
+          tabX: tab === 'up' ? '0%' : '100%', upOn: tab === 'up' ? 'true' : 'false', newOn: tab === 'new' ? 'true' : 'false', upC: tab === 'up' ? '#0f172a' : '#5b6878', newC: tab === 'new' ? '#0f172a' : '#5b6878',
+          upN: all.filter((r) => r.tab === 'up').length, newN: all.filter((r) => r.tab === 'new').length,
+          goUp: () => this.setState({ sugTab: 'up' }), goNew: () => this.setState({ sugTab: 'new' }),
+          rows: visible.map((r, i) => { const on = !!s.picked[r.id]; return {
+            name: r.name, tag: r.tag, before: r.before, after: r.after, reason: r.reason, d: (r.ai ? 80 + i * 80 : 0) + 'ms',
+            on: on ? 'true' : 'false', ckBd: on ? '#2563eb' : '#cbd5e1', ckBg: on ? '#2563eb' : '#ffffff', ckOp: on ? 1 : 0,
+            bd: on ? '#bfd3fb' : '#e6eaf0', bg: on ? '#f8fbff' : '#ffffff',
+            tagBg: r.ai ? '#eff6ff' : '#eef2f7', tagFg: r.ai ? '#1d4ed8' : '#475569', afterC: r.up ? '#2563eb' : '#b45309',
+            whyOn: s.whyId === r.id,
+            toggle: () => this.setState({ picked: Object.assign({}, s.picked, { [r.id]: !on }) }),
+            why: () => this.setState({ whyId: s.whyId === r.id ? null : r.id })
+          }; }),
+          cta: n ? '고른 ' + n + '개 적용하고 시작' : '운동 시작', ctaBg: '#2563eb'
+        };
+      })(),
+      routines: [
+        { name: '하체 A', meta: '4개 운동 · AI가 만든 루틴', isNew: true },
+        { name: '상체 B', meta: '4개 운동 · AI가 만든 루틴', isNew: true },
+        { name: '가슴·삼두', meta: '5개 운동 · 마지막 11월 3일', isNew: false },
+        { name: '등·이두', meta: '5개 운동 · 마지막 10월 31일', isNew: false }
+      ].map((r, i) => Object.assign({ d: (120 + i * 60) + 'ms', startLabel: r.name + ' 시작' }, r)),
+      sheetOpen: s.sheet, sheetCls: s.sheetClosing ? 'sheet-down' : 'sheet-up', backCls: s.sheetClosing ? 'back-out' : 'back-in',
+      openSheet: () => this.setState({ sheet: true, sheetClosing: false }),
+      closeSheet: () => { this.setState({ sheetClosing: true }); clearTimeout(this.t2); this.t2 = setTimeout(() => this.setState({ sheet: false, sheetClosing: false }), 220); },
+      sources: [
+        ['AI로 만들기', '질문 몇 개에 답하면 짜 줘요', true], ['직접 만들기', '운동을 하나씩 골라 담아요'], ['추천 루틴에서', '잘 알려진 분할 11개'], ['다른 앱 사진으로', '캡처를 AI에 보내 옮겨 와요'], ['지난 기록에서', '했던 운동 그대로 루틴으로']
+      ].map((x, i) => ({ t: x[0], s: x[1], bg: x[2] ? '#eff6ff' : '#ffffff', bd: x[2] ? '#dce7fb' : '#e6eaf0', ic: x[2] ? '#2563eb' : '#94a3b8', d: (80 + i * 45) + 'ms' })),
+      segX: (s.seg * 100) + '%',
+      segs: segL.map((l, i) => ({ l, on: s.seg === i ? 'true' : 'false', c: s.seg === i ? '#0f172a' : '#5b6878', w: s.seg === i ? 800 : 600, go: () => { if (i !== s.seg) this.setState({ seg: i, segPrev: s.seg }); } })),
+      segCls: s.seg >= s.segPrev ? 'in-r' : 'in-l',
+      segCal: s.seg === 0, segEx: s.seg === 1, segPart: s.seg === 2, segBody: s.seg === 3,
+      days, detA: s.selN % 2 === 0, detB: s.selN % 2 === 1,
+      det: { t: dd.t, m: dd.m, rows: dd.rows.map((r, i) => ({ a: r[0], b: r[1], d: (80 + i * 50) + 'ms' })) },
+      exs: [['벤치프레스', '72.5', 'kg', '0,38 30,34 60,30 90,20 120,8'], ['백스쿼트', '100', 'kg', '0,30 30,30 60,22 90,18 120,14'], ['풀업', '9', '회', '0,36 30,30 60,30 90,22 120,16']].map((e, i) => ({ n: e[0], v: e[1], u: e[2], pts: e[3], d: (i * 70) + 'ms' })),
+      groups: [
+        { t: '운동', rows: [val('훈련 목표', '근비대'), val('기본 휴식', '1분 30초'), tog('시작할 때 무게 제안', 'rec'), val('신체 정보', '178cm · 74kg')] },
+        { t: '데이터', rows: [val('백업', '3일 전'), val('복원하기', '지금 기록과 합쳐요'), val('파일로 내보내기', '')] },
+        { t: '앱', rows: [val('언어', '시스템 기본값'), tog('홈에 AI 카드 보이기', 'ai'), val('1분 체험 다시 하기', '')] }
+      ].map((g, i) => Object.assign({ d: (110 + i * 70) + 'ms' }, g)),
+      wkOpen: s.wk, wkCls: s.wkClosing ? 'push-out' : 'push-in',
+      closeWorkout: () => { this.setState({ wkClosing: true }); clearTimeout(this.t3); this.t3 = setTimeout(() => this.setState({ wk: false, wkClosing: false }), 300); },
+      doneCount: 3 + doneN, progress: ((3 + doneN) / 13).toFixed(3),
+      sets: order.map((i) => ({
+        w: data[i][0], r: data[i][1], active: st[i] === 'active', pending: st[i] === 'pending', done: st[i] === 'done',
+        select: () => setSt((a) => a.map((v, j) => (j === i ? 'active' : v === 'active' ? 'pending' : v))),
+        complete: () => { setSt((a) => { a[i] = 'done'; const n = a.indexOf('pending'); if (n >= 0) a[n] = 'active'; return a; }); this.setState({ restEnd: Date.now() + 90000, restTotal: 90000 }); },
+        undo: () => setSt((a) => a.map((v, j) => (j === i ? 'active' : v === 'active' ? 'pending' : v)))
+      })),
+      resting: left > 0,
+      rest: Math.floor(leftS / 60) + ':' + String(leftS % 60).padStart(2, '0'),
+      ringOff: (150.8 * (1 - left / s.restTotal)).toFixed(1),
+      addRest: () => this.setState({ restEnd: s.restEnd + 30000, restTotal: s.restTotal + 30000 }),
+      skipRest: () => this.setState({ restEnd: 0 })
+    };
+  }
+}
+</script>
+</body>
+</html>

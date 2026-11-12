@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>디자인 시스템과 버튼</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.gs{font-family:'Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:break-word;letter-spacing:-0.01em}
+.gs button{font-family:inherit;letter-spacing:inherit}
+.nw{white-space:nowrap}
+.ell{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="gs" style="width: 1280px; height: 1080px; box-sizing: border-box; padding: 44px; background: #f4f6f9; color: #0f172a; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px">
+  <div style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 800">색: 앱에서 쓰던 그대로</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; font-size: 13px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #2563eb"></span><b class="nw">파랑 #2563eb</b><span style="color: #475569">시작·진행·선택</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #0f172a"></span><b class="nw">남색 #0f172a</b><span style="color: #475569">글자·저장·끝내기</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #ea580c"></span><b class="nw">주황 #ea580c</b><span style="color: #475569">그릿에만</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #22c55e"></span><b class="nw">초록 #22c55e</b><span style="color: #475569">완료·연결됨</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #f4f6f9; border: 1px solid #e6eaf0"></span><b class="nw">바탕 #f4f6f9</b><span style="color: #475569">화면 바탕</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #eff6ff; border: 1px solid #dce7fb"></span><b class="nw">연파랑 #eff6ff</b><span style="color: #475569">AI·선택 배경</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #d97706"></span><b class="nw">호박 #d97706</b><span style="color: #475569">주의·오래 걸림</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 72px; border-radius: 14px; background: #dc2626"></span><b class="nw">빨강 #dc2626</b><span style="color: #475569">실패·삭제</span></div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 800">글꼴: 하나만</h2>
+      <div style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: baseline; gap: 16px"><span class="num nw" style="font-weight: 900; font-size: 56px; line-height: 1">184 · 72.5<span style="font-size: 26px; font-weight: 700; opacity: .7; margin-left: 2px">kg</span></span><span style="font-size: 13px; color: #475569">숫자 900 · 고정폭 숫자</span></div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: baseline; gap: 16px"><span style="font-size: 23px; font-weight: 800">일주일에 몇 번 올 수 있어요?</span><span style="font-size: 13px; color: #475569">제목 23 · 800</span></div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: baseline; gap: 16px"><span style="font-size: 16px; font-weight: 700">카드 제목·버튼</span><span style="font-size: 13px; color: #475569">16 · 700</span></div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: baseline; gap: 16px"><span style="font-size: 15px">세트 사이 한 손으로 읽히는 본문</span><span style="font-size: 13px; color: #475569">본문 15 · 400</span></div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: baseline; gap: 16px"><span style="font-size: 13px; color: #5b6878">보조 설명·날짜</span><span style="font-size: 13px; color: #475569">보조 13 · 400</span></div>
+        <span style="font-size: 13px; color: #475569; line-height: 1.6">시안은 Noto Sans KR 하나로 그렸어요. 실제 앱에서는 지금 쓰는 Pretendard 하나로 통일하고(한글 모양이 같은 계열), 숫자 전용 Archivo는 빼요.</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 22px; min-width: 0">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 800">줄바꿈 규칙</h2>
+      <div style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; overflow: hidden; font-size: 14px">
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 10px 16px; background: #eef2f7; font-weight: 700; font-size: 13px"><span>무엇</span><span>안 되는 예</span><span>이렇게</span></div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-top: 1px solid #eef2f7; align-items: center">
+          <b>숫자+단위</b>
+          <span style="display: inline-block; width: 46px; font-size: 22px; font-weight: 900; color: #dc2626; line-height: 1.1">100 kg</span>
+          <span class="num nw" style="font-size: 22px; font-weight: 900">100<span style="font-size: 13px; font-weight: 700; opacity: .7; margin-left: 2px">kg</span></span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-top: 1px solid #eef2f7; align-items: center">
+          <b>한국어 문장</b>
+          <span style="display: inline-block; width: 120px; word-break: break-all; color: #dc2626">평소보다 오래 걸려요</span>
+          <span style="display: inline-block; width: 120px">평소보다 오래 걸려요</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-top: 1px solid #eef2f7; align-items: center">
+          <b>긴 운동 이름</b>
+          <span style="display: inline-block; width: 120px; color: #dc2626">루마니안 데드리프트 3세트</span>
+          <span class="ell" style="width: 120px">루마니안 데드리프트 3세트</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-top: 1px solid #eef2f7; align-items: center">
+          <b>버튼·칩·탭</b>
+          <span style="display: inline-flex; width: 70px; height: 44px; align-items: center; justify-content: center; border-radius: 12px; background: #2563eb; color: #ffffff; font-weight: 700; font-size: 13px; line-height: 1.1; text-align: center">계속 기다리기</span>
+          <span class="nw" style="display: inline-flex; height: 44px; padding: 0 14px; align-items: center; border-radius: 12px; background: #2563eb; color: #ffffff; font-weight: 700; justify-self: start">계속 기다리기</span>
+        </div>
+      </div>
+      <ul style="margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7; color: #334155">
+        <li>한국어는 낱글자가 아니라 <b>단어 단위</b>로만 줄을 바꿔요.</li>
+        <li>숫자·단위·시간·버튼 글자·칩·탭 이름은 <b>절대 줄바꿈하지 않아요</b>.</li>
+        <li>그래서 넘칠 수 있는 자리(이름·설명)는 <b>한 줄 + 말줄임(…)</b>으로 받고, 옆의 숫자는 자리를 먼저 잡아요.</li>
+        <li>입력 칸처럼 좁은 곳은 숫자 크기에 맞게 <b>배치 자체를 넓혀요</b>(무게·횟수 조절을 한 줄씩).</li>
+        <li>제목과 문단은 줄 길이를 고르게 맞춰서, 한 글자만 다음 줄로 떨어지지 않게 해요.</li>
+      </ul>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 800">버튼</h2>
+      <div style="background: #ffffff; border: 1px solid #e6eaf0; border-radius: 18px; padding: 18px; display: grid; grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center">
+        <span></span><span style="font-size: 13px; color: #5b6878">기본</span><span style="font-size: 13px; color: #5b6878">누른 상태</span>
+        <span class="nw" style="font-size: 13px">시작·진행</span><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 0; background: #2563eb; color: #ffffff; font-size: 16px; font-weight: 800">운동 시작</button><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 0; background: #1d4ed8; color: #ffffff; font-size: 16px; font-weight: 800; transform: scale(.96)">운동 시작</button>
+        <span class="nw" style="font-size: 13px">저장·끝내기</span><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 0; background: #0f172a; color: #ffffff; font-size: 16px; font-weight: 800">끝내기</button><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 0; background: #1e293b; color: #ffffff; font-size: 16px; font-weight: 800; transform: scale(.96)">끝내기</button>
+        <span class="nw" style="font-size: 13px">보조</span><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-size: 16px; font-weight: 700">고쳐줘</button><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 1px solid #cbd5e1; background: #eef2f7; color: #0f172a; font-size: 16px; font-weight: 700; transform: scale(.96)">고쳐줘</button>
+        <span class="nw" style="font-size: 13px">삭제</span><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 0; background: #dc2626; color: #ffffff; font-size: 16px; font-weight: 800">루틴 삭제</button><button type="button" class="nw" style="height: 50px; border-radius: 14px; border: 0; background: #b91c1c; color: #ffffff; font-size: 16px; font-weight: 800; transform: scale(.96)">루틴 삭제</button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

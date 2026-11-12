@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>로딩 애니메이션 15종</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1560px; height: 1020px; box-sizing: border-box; padding: 40px; background: #f4f6f9; color: #0f172a; font-family: 'Noto Sans KR', sans-serif; word-break: keep-all; letter-spacing: -0.01em; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 24px">
+    <h2 style="margin: 0; font-size: 28px">AI를 기다릴 때 나오는 15가지</h2>
+    <span style="font-size: 15px; color: #475569">기다릴 때마다 직전과 다른 하나를 무작위로 골라요. 동작 줄이기가 켜져 있으면 멈춘 그림으로 보여요.</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px">
+    <sc-for list="{{items}}" as="it" hint-placeholder-count="15">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="Loader" kind="{{it.kind}}" hint-size="100%,190px"></dc-import>
+        <span style="font-size: 14px; font-weight: 700; white-space: nowrap"><span style="font-variant-numeric: tabular-nums; color: #2563eb; margin-right: 6px">{{it.no}}</span>{{it.name}}</span>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1560,"height":1020}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const names = ['바벨 조립', '덤벨 컬', '케틀벨 스윙', '심박', '원판 회전', '스톱워치', '반복 카운터', '줄넘기', '바 궤적', '세트 막대', '트랙', '원판 쌓기', '충격파', '벤치프레스', '그릿 불꽃'];
+    return { items: names.map((name, i) => ({ kind: i, name, no: String(i + 1).padStart(2, '0') })) };
+  }
+}
+</script>
+</body>
+</html>

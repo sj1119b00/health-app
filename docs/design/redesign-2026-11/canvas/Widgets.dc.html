@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>홈 위젯 전체</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.wa{font-family:'Noto Sans KR',sans-serif;word-break:keep-all;letter-spacing:-0.01em}
+.wa button{font-family:inherit}
+.wa .nw{white-space:nowrap}
+</style>
+</helmet>
+<div class="wa" style="width: 1984px; min-height: 4700px; box-sizing: border-box; padding: 48px; background: #f4f6f9; color: #0f172a; display: flex; flex-direction: column; gap: 36px">
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 34px; font-weight: 900">홈 위젯 25종 · 크기별 전부</h2>
+      <span style="font-size: 16px; color: #475569">S는 반 칸, M은 한 줄, L은 큰 한 줄이에요. 운동 흐름(머메이드)은 순서형·반복형을 크기별로 모두 넣었어요. 숫자는 시안용 예시예요.</span>
+    </div>
+    <button type="button" onClick="{{replay}}" class="nw" style="height: 48px; padding: 0 20px; border-radius: 14px; border: 0; background: #2563eb; color: #ffffff; font-size: 16px; font-weight: 800; cursor: pointer">들어오는 모션 다시 보기</button>
+  </div>
+
+  <sc-if value="{{a}}" hint-placeholder-val="{{ true }}">
+    <div style="display: grid; grid-template-columns: repeat(2, 920px); gap: 40px 48px; align-items: start">
+      <sc-for list="{{blocks}}" as="b" hint-placeholder-count="6">
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: baseline; gap: 10px"><b class="nw" style="font-size: 20px; font-weight: 800">{{b.name}}</b><span class="nw" style="font-size: 13px; color: #5b6878">{{b.key}} · {{b.sizes}}</span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+            <sc-for list="{{b.cards}}" as="c" hint-placeholder-count="2">
+              <div style="width: {{c.w}}px; display: flex; flex-direction: column; gap: 6px">
+                <span class="nw" style="font-size: 12px; font-weight: 800; color: #2563eb">{{c.label}}</span>
+                <dc-import name="Widget" type="{{c.type}}" size="{{c.size}}" variant="{{c.variant}}" delay="{{c.delay}}" from="r" hint-size="{{c.hint}}"></dc-import>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{b2}}" hint-placeholder-val="{{ false }}">
+    <div style="display: grid; grid-template-columns: repeat(2, 920px); gap: 40px 48px; align-items: start">
+      <sc-for list="{{blocks}}" as="b" hint-placeholder-count="6">
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: baseline; gap: 10px"><b class="nw" style="font-size: 20px; font-weight: 800">{{b.name}}</b><span class="nw" style="font-size: 13px; color: #5b6878">{{b.key}} · {{b.sizes}}</span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+            <sc-for list="{{b.cards}}" as="c" hint-placeholder-count="2">
+              <div style="width: {{c.w}}px; display: flex; flex-direction: column; gap: 6px">
+                <span class="nw" style="font-size: 12px; font-weight: 800; color: #2563eb">{{c.label}}</span>
+                <dc-import name="Widget" type="{{c.type}}" size="{{c.size}}" variant="{{c.variant}}" delay="{{c.delay}}" from="r" hint-size="{{c.hint}}"></dc-import>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1984,"height":4700}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { gen: 0 }; }
+  renderVals() {
+    const C = [
+      ['bigNumber', '큰 숫자', 'sm'], ['numberGroup', '숫자 묶음', 'ml'], ['prBadge', '최고기록 배지', 'sm'],
+      ['lineEx', '운동 하나 추이', 'sml'], ['lineMulti', '여러 운동 비교', 'ml'], ['sparkline', '운동별 미니 흐름', 'ml'],
+      ['bodyTrend', '체중 추이', 'sml'], ['weeklyVolume', '주간 볼륨 막대', 'sml'], ['partSets', '부위별 세트', 'sml'],
+      ['stackedParts', '부위 비중 변화', 'ml'], ['goalRing', '주간 목표 링', 'sm'], ['heatGrass', '운동 잔디', 'ml'],
+      ['weekDots', '이번 주 점', 'sm'], ['miniCalendar', '미니 달력', 'sm'], ['dayHourHeat', '요일·시간 히트맵', 'ml'],
+      ['donutParts', '부위 도넛', 'sm'], ['radarParts', '부위 균형 레이더', 'sml'], ['bodyMap', '몸 지도', 'ml'],
+      ['tableRecent', '최근 기록 표', 'ml'], ['tablePR', '최고기록 표', 'ml'], ['tableWeekCompare', '지난주 대비 표', 'm'],
+      ['weightChange', '무게 변화', 'm'], ['beforeAfter', '3개월 전과 비교', 'sm'], ['rankBars', '많이 한 운동 순위', 'ml'],
+      ['flow', '운동 흐름 (머메이드)', 'ml']
+    ];
+    const W = { s: 171, m: 358, l: 358 }, H = { s: 160, m: 150, l: 250 };
+    let n = 0;
+    const blocks = C.map((c) => {
+      const sizes = c[2].split('');
+      let cards = [];
+      if (c[0] === 'flow') {
+        cards = [['m', 'linear', 'M · 순서형'], ['m', 'cycle', 'M · 반복형'], ['l', 'linear', 'L · 순서형'], ['l', 'cycle', 'L · 반복형']].map((f) => ({ type: 'flow', size: f[0], variant: f[1], label: f[2] }));
+      } else {
+        cards = sizes.map((s) => ({ type: c[0], size: s, variant: 'linear', label: s.toUpperCase() }));
+      }
+      cards = cards.map((x) => Object.assign(x, { w: W[x.size], hint: W[x.size] + 'px,' + H[x.size] + 'px', delay: Math.min(n++, 40) * 60 }));
+      return { key: c[0], name: c[1], sizes: sizes.map((s) => s.toUpperCase()).join(' · '), cards };
+    });
+    return {
+      blocks,
+      a: this.state.gen % 2 === 0, b2: this.state.gen % 2 === 1,
+      replay: () => this.setState({ gen: this.state.gen + 1 })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+flowchart TB
+  A([워밍업]) --> B([메인 세트])
+  B --> C([보조 운동])
+  C --> D([스트레칭])
+  classDef warm fill:#fff7ed,stroke:#fdba74,color:#9a3412,stroke-width:2px
+  classDef main fill:#2563eb,stroke:#1d4ed8,color:#ffffff,stroke-width:2px
+  classDef soft fill:#eff6ff,stroke:#93c5fd,color:#1e3a8a,stroke-width:2px
+  classDef rest fill:#f0fdf4,stroke:#86efac,color:#14532d,stroke-width:2px
+  class A warm
+  class B main
+  class C soft
+  class D rest
+  linkStyle default stroke:#60a5fa,stroke-width:3px

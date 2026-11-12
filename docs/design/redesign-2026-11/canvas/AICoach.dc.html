@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>AI 루틴 코치</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+.gs{font-family:'Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:break-word;line-break:strict;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
+.gs h2{text-wrap:balance}
+.gs p{text-wrap:pretty}
+.gs button{font-family:inherit;letter-spacing:inherit}
+.gs button:focus-visible,.gs a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.nw{white-space:nowrap}
+.ell{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noshrink > *{flex-shrink:0}
+@keyframes gsQIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes gsLand{0%{opacity:0;transform:translateY(14px);box-shadow:0 0 0 3px #bfd3fb}60%{opacity:1;transform:none;box-shadow:0 0 0 3px #bfd3fb}100%{box-shadow:0 0 0 0 rgba(191,211,251,0)}}
+@keyframes gsMerge{0%{opacity:0;transform:translateY(260px) scale(.92)}70%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes gsPulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes gsTip{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes gsScan{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.gs-q{animation:gsQIn .22s cubic-bezier(.16,1,.3,1) both}
+.gs-land{animation:gsLand .5s cubic-bezier(.16,1,.3,1) both}
+.gs-merge{animation:gsMerge .38s cubic-bezier(.16,1,.3,1) both}
+.gs-dot{animation:gsPulse 1.2s ease-in-out infinite}
+.gs-tip{animation:gsTip .3s ease-out both}
+.gs-scan{animation:gsScan 1.4s linear infinite}
+@media (prefers-reduced-motion: reduce){
+.gs-q,.gs-land,.gs-merge,.gs-tip{animation:gsTip .2s linear both}
+.gs-scan{animation:none}
+.gs-dot{animation:gsPulse 2.4s ease-in-out infinite}
+}
+</style>
+</helmet>
+<div class="gs" style="width: 390px; height: 844px; box-sizing: border-box; background: #f4f6f9; color: #0f172a; display: flex; flex-direction: column; position: relative; overflow: hidden">
+
+  <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 18px 16px 10px">
+    <a href="Routines.dc.html" aria-label="닫기" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: #0f172a">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </a>
+    <b class="ell" style="font-size: 17px; font-weight: 800">AI 루틴 코치</b>
+    <span role="status" class="nw" style="display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 700; background: {{chip.bg}}; color: {{chip.fg}}; border: 1px solid {{chip.bd}}">
+      <span class="{{chip.dotClass}}" style="width: 8px; height: 8px; border-radius: 50%; background: {{chip.dot}}"></span>{{chip.label}}
+    </span>
+  </div>
+
+  <div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; gap: 4px" aria-hidden="true">
+      <sc-for list="{{bars}}" as="b" hint-placeholder-count="4">
+        <span style="flex: 1; height: 4px; border-radius: 2px; background: {{b.c}}"></span>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; align-items: center">
+      <sc-if value="{{noAnswers}}" hint-placeholder-val="{{ false }}">
+        <span class="ell" style="font-size: 13px; color: #5b6878">고른 답이 여기에 모여요</span>
+      </sc-if>
+      <sc-for list="{{answers}}" as="ans" hint-placeholder-count="2">
+        <button type="button" onClick="{{ans.go}}" class="{{ans.cls}} nw" aria-label="{{ans.aria}}" style="max-width: 100%; height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #dce7fb; background: #eff6ff; color: #0f172a; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; cursor: pointer">
+          <span style="color: #1d4ed8">{{ans.k}}</span><span style="overflow: hidden; text-overflow: ellipsis">{{ans.v}}</span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div class="noshrink" style="flex: 1; min-height: 0; padding: 4px 16px 16px; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch">
+
+    <sc-if value="{{isWait}}" hint-placeholder-val="{{ true }}">
+      <div aria-busy="true" style="display: flex; flex-direction: column; gap: 14px; flex: 1">
+        <div style="background: #0f172a; border-radius: 22px; padding: 16px 16px 14px; color: #ffffff; display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden">
+          <div style="position: absolute; left: 0; right: 0; top: 0; height: 3px; overflow: hidden"><div class="gs-scan" style="width: 40%; height: 3px; background: #60a5fa"></div></div>
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px">
+            <span class="ell" style="font-size: 14px; color: #cbd5e1">{{waitLabel}}</span>
+            <span class="num nw" style="font-weight: 800; font-size: 20px">{{elapsed}}초</span>
+          </div>
+          <sc-for list="{{loaderList}}" as="ld" hint-placeholder-count="1">
+            <dc-import name="Loader" kind="{{ld.kind}}" hint-size="100%,190px"></dc-import>
+          </sc-for>
+          <span class="nw" style="font-size: 12px; color: #94a3b8; text-align: right">{{loaderName}} · {{loaderNum}}/15</span>
+          <sc-for list="{{tipList}}" as="tip" hint-placeholder-count="1">
+            <p class="gs-tip" style="margin: 0; font-size: 15px; line-height: 1.5; color: #ffffff; min-height: 46px"><span class="nw" style="color: #93c5fd; font-weight: 800; margin-right: 4px">팁</span>{{tip.text}}</p>
+          </sc-for>
+        </div>
+        <sc-if value="{{isSlow}}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 15px; font-weight: 800; color: #b45309">평소보다 오래 걸려요</span>
+            <span style="font-size: 14px; color: #475569; line-height: 1.5">ChatGPT 쪽 응답이 늦어요. 고른 답은 저장돼 있어요.</span>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px">
+              <button type="button" onClick="{{keepWaiting}}" class="nw" style="height: 44px; border-radius: 12px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 15px; font-weight: 700; color: #0f172a; cursor: pointer">계속 기다리기</button>
+              <button type="button" onClick="{{cancel}}" class="nw" style="height: 44px; border-radius: 12px; border: 0; background: #0f172a; color: #ffffff; font-size: 15px; font-weight: 700; cursor: pointer">취소</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{notSlow}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{cancel}}" class="nw" style="align-self: center; height: 44px; padding: 0 18px; border: 0; background: transparent; color: #475569; font-size: 14px; font-weight: 700; cursor: pointer">취소</button>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isQ}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <span class="nw num" style="font-size: 13px; font-weight: 700; color: #2563eb">질문 {{qNum}} / 4</span>
+        <h2 class="gs-q" style="margin: 0; font-size: 23px; line-height: 1.4; font-weight: 800; letter-spacing: -0.02em">{{q.title}}</h2>
+        <p class="gs-q" style="margin: 0; font-size: 14px; color: #475569; line-height: 1.55; animation-delay: 40ms">{{q.sub}}</p>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+          <sc-for list="{{choices}}" as="c" hint-placeholder-count="3">
+            <button type="button" onClick="{{c.pick}}" class="gs-land" style="animation-delay: {{c.delay}}; min-height: 60px; padding: 10px 16px; border-radius: 16px; border: 1px solid #e6eaf0; background: #ffffff; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 12px; cursor: pointer; color: #0f172a">
+              <span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="ell" style="font-size: 16px; font-weight: 700">{{c.label}}</span><span class="ell" style="font-size: 13px; color: #5b6878">{{c.sub}}</span></span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </sc-for>
+        </div>
+        <button type="button" onClick="{{toggleFree}}" class="gs-land nw" style="animation-delay: 240ms; height: 48px; border-radius: 14px; border: 1px dashed #cbd5e1; background: transparent; font-size: 15px; font-weight: 700; color: #334155; cursor: pointer">직접 쓰기</button>
+        <sc-if value="{{free}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="gs-free" style="font-size: 13px; font-weight: 700">내 답</label>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px">
+              <input id="gs-free" placeholder="예: 무릎이 안 좋아요" style="min-width: 0; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #cbd5e1; padding: 0 12px; font-size: 16px; font-family: inherit">
+              <button type="button" onClick="{{sendFree}}" class="nw" style="height: 48px; padding: 0 16px; border-radius: 12px; border: 0; background: #2563eb; color: #ffffff; font-size: 15px; font-weight: 700; cursor: pointer">보내기</button>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isFail}}" hint-placeholder-val="{{ false }}">
+      <div role="alert" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+          <span style="display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 16px; font-weight: 800; color: #b91c1c">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+            <span>{{failTitle}}</span>
+          </span>
+          <span style="font-size: 14px; line-height: 1.55; color: #334155">{{failMsg}}</span>
+        </div>
+        <button type="button" onClick="{{retry}}" class="nw" style="height: 52px; border-radius: 14px; border: 0; background: #2563eb; color: #ffffff; font-size: 16px; font-weight: 800; cursor: pointer">다시 시도</button>
+        <a href="Routines.dc.html" class="nw" style="height: 52px; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: #0f172a; text-decoration: none">AI 없이 직접 고치기</a>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isPlan}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="gs-q" style="margin: 0; font-size: 23px; line-height: 1.4; font-weight: 800">새 루틴 2개를 만들었어요</h2>
+        <p class="gs-q" style="margin: 0; font-size: 14px; color: #475569">지금 루틴은 그대로 두고 새로 추가돼요.</p>
+        <sc-for list="{{plan}}" as="r" hint-placeholder-count="2">
+          <div class="gs-land" style="animation-delay: {{r.delay}}; background: #ffffff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px"><b class="ell" style="font-size: 16px; font-weight: 800">{{r.name}}</b><span class="nw" style="font-size: 13px; color: #5b6878">{{r.meta}}</span></div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px">
+              <sc-for list="{{r.items}}" as="it" hint-placeholder-count="3">
+                <span class="nw" style="font-size: 13px; padding: 5px 9px; border-radius: 8px; background: #eef2f7; color: #334155">{{it}}</span>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <p style="margin: 0; font-size: 13px; color: #5b6878; line-height: 1.55">무게를 모르는 운동은 "무게 미정"으로 두고, 첫 운동 때 직접 정해요.</p>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding-top: 70px">
+        <span class="gs-q" style="width: 72px; height: 72px; border-radius: 50%; background: #22c55e; display: flex; align-items: center; justify-content: center">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </span>
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">루틴 2개가 추가됐어요</h2>
+        <p style="margin: 0; font-size: 15px; color: #475569">루틴 탭 맨 위에 "새로" 표시로 있어요.</p>
+        <a href="Routines.dc.html" class="nw" style="margin-top: 8px; height: 52px; padding: 0 28px; border-radius: 14px; background: #0f172a; color: #ffffff; display: flex; align-items: center; font-size: 16px; font-weight: 800; text-decoration: none">루틴 보기</a>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{isPlan}}" hint-placeholder-val="{{ false }}">
+    <div style="padding: 12px 16px 20px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; background: #f4f6f9; border-top: 1px solid #e6eaf0">
+      <button type="button" onClick="{{revise}}" class="nw" style="height: 52px; padding: 0 18px; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 16px; font-weight: 700; color: #0f172a; cursor: pointer">고쳐줘</button>
+      <button type="button" onClick="{{apply}}" class="nw" style="height: 52px; border-radius: 14px; border: 0; background: #2563eb; color: #ffffff; font-size: 16px; font-weight: 800; cursor: pointer">새 루틴으로 추가</button>
+    </div>
+  </sc-if>
+  <div class="nw" style="padding: 0 16px 14px; text-align: center; font-size: 11.5px; color: #5b6878">시안용 고정 예시예요 · 실제 AI 답이 아니에요</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scenario":{"editor":"enum","options":["정상","느림","실패"],"default":"정상","section":"시나리오"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { phase: 'wait', idx: 0, answers: [], t0: Date.now(), now: Date.now(), extra: 0, failedOnce: false, free: false, mergeKey: -1, loader: Math.floor(Math.random() * 15) };
+    this.LOADERS = ['바벨 조립', '덤벨 컬', '케틀벨 스윙', '심박', '원판 회전', '스톱워치', '반복 카운터', '줄넘기', '바 궤적', '세트 막대', '트랙', '원판 쌓기', '충격파', '벤치프레스', '그릿 불꽃'];
+    this.Q = [
+      { k: '범위', title: '이번에 무엇을 바꿀까요?', sub: '지금 루틴 3개를 기준으로 물어볼게요.', choices: [['루틴 전부 손보기', '3개 모두 살펴봐요'], ['몇 개만 골라서', '고른 루틴만 바꿔요'], ['새 루틴 하나 더', '지금 루틴은 그대로 둬요']] },
+      { k: '횟수', title: '일주일에 몇 번 올 수 있어요?', sub: '최근 8주에는 평균 주 3번 왔어요.', choices: [['주 3번', '지금처럼'], ['주 4번', '한 번 더'], ['주 2번', '바쁜 시기예요']] },
+      { k: '부위', title: '특히 키우고 싶은 곳이 있나요?', sub: '최근 4주 기록에서 하체가 가장 적었어요.', choices: [['하체', '스쿼트·런지 위주'], ['어깨', '프레스·레이즈 위주'], ['고르게', '한 곳에 몰지 않기']] },
+      { k: '시간', title: '한 번에 얼마나 운동해요?', sub: '최근 평균은 52분이에요.', choices: [['45분 안쪽', '짧고 굵게'], ['한 시간 정도', '지금과 비슷하게'], ['한 시간 넘게', '여유 있게']] }
+    ];
+    this.TIPS = ['마지막 두 회가 버거우면 알맞은 무게예요', '무게보다 동작이 먼저예요', '힘줄 때 숨을 내쉬어요', '같은 부위는 하루 쉬고 다시 해요', '물은 세트 사이에 한 모금씩'];
+  }
+  componentDidMount() { this.timer = setInterval(() => this.tick(), 250); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  scen() { return this.props.scenario ?? '정상'; }
+  elapsedSec() { return Math.floor((this.state.now - this.state.t0) / 1000) + this.state.extra; }
+  tick() {
+    const s = this.state;
+    if (s.phase !== 'wait' && s.phase !== 'planwait') return;
+    const now = Date.now();
+    const realMs = now - s.t0;
+    const scen = this.scen();
+    if (scen === '실패' && !s.failedOnce && realMs > 2600) { this.setState({ phase: 'fail', failedOnce: true, now }); return; }
+    const arriveMs = scen === '느림' && !s.keep ? 1e9 : (s.phase === 'planwait' ? 3800 : 2600);
+    if (realMs > arriveMs) { this.setState({ phase: s.phase === 'wait' ? 'q' : 'plan', now, free: false }); return; }
+    this.setState({ now });
+  }
+  startWait(phase, patch) {
+    const slow = this.scen() === '느림';
+    let next = Math.floor(Math.random() * 14);
+    if (next >= this.state.loader) next += 1;
+    this.setState(Object.assign({ phase, t0: Date.now(), now: Date.now(), extra: slow ? 19 : 0, keep: false, loader: next }, patch || {}));
+  }
+  choose(label) {
+    const s = this.state;
+    const q = this.Q[s.idx];
+    const answers = s.answers.slice(0, s.idx).concat([{ k: q.k, v: label }]);
+    if (s.idx < this.Q.length - 1) this.startWait('wait', { answers, idx: s.idx + 1, mergeKey: s.idx });
+    else this.startWait('planwait', { answers, mergeKey: s.idx });
+  }
+  renderVals() {
+    const s = this.state;
+    const scen = this.scen();
+    const waiting = s.phase === 'wait' || s.phase === 'planwait';
+    const el = this.elapsedSec();
+    const slow = waiting && el >= 20 && !s.keep;
+    const chips = {
+      wait: { label: '응답 기다리는 중', bg: '#eff6ff', bd: '#dce7fb', fg: '#1d4ed8', dot: '#2563eb', dotClass: 'gs-dot' },
+      slow: { label: '오래 걸리는 중', bg: '#fffbeb', bd: '#fde68a', fg: '#b45309', dot: '#d97706', dotClass: '' },
+      fail: { label: '응답 실패', bg: '#fef2f2', bd: '#fecaca', fg: '#b91c1c', dot: '#dc2626', dotClass: '' },
+      ok: { label: '연결됨', bg: '#f0fdf4', bd: '#bbf7d0', fg: '#15803d', dot: '#22c55e', dotClass: '' }
+    };
+    const chip = slow ? chips.slow : waiting ? chips.wait : (s.phase === 'fail' ? chips.fail : chips.ok);
+    const q = this.Q[Math.min(s.idx, this.Q.length - 1)];
+    const done = s.answers.length;
+    const bars = this.Q.map((_, i) => ({ c: i < done ? '#2563eb' : (i === s.idx && s.phase !== 'plan' && s.phase !== 'done' ? '#bfd3fb' : '#e2e8f0') }));
+    const tipIdx = Math.floor(el / 5) % this.TIPS.length;
+    return {
+      chip, bars,
+      noAnswers: done === 0,
+      answers: s.answers.map((a, i) => ({ k: a.k, v: a.v, aria: a.k + ' ' + a.v + ', 눌러서 다시 고르기', cls: i === s.mergeKey ? 'gs-merge' : '', go: () => { if (s.phase === 'done') return; this.setState({ idx: i, phase: 'q', free: false, mergeKey: -1 }); } })),
+      isWait: waiting, isQ: s.phase === 'q', isFail: s.phase === 'fail', isPlan: s.phase === 'plan', isDone: s.phase === 'done',
+      isSlow: slow, notSlow: !slow,
+      waitLabel: s.phase === 'planwait' ? '답을 모아 루틴 만드는 중' : '다음 질문 고르는 중',
+      elapsed: el,
+      tipList: [{ text: this.TIPS[tipIdx], key: tipIdx }],
+      loaderList: [{ kind: s.loader }],
+      loaderName: this.LOADERS[s.loader], loaderNum: s.loader + 1,
+      qNum: s.idx + 1, q,
+      choices: q.choices.map((c, i) => ({ label: c[0], sub: c[1], delay: (60 + i * 60) + 'ms', pick: () => this.choose(c[0]) })),
+      free: s.free,
+      toggleFree: () => this.setState({ free: !s.free }),
+      sendFree: () => this.choose('직접 쓴 답'),
+      keepWaiting: () => this.setState({ keep: true, t0: Date.now() - 1, extra: el }),
+      cancel: () => this.setState({ phase: 'fail', cancelled: true }),
+      failTitle: s.cancelled ? '기다리기를 멈췄어요' : '응답을 받지 못했어요',
+      failMsg: s.cancelled ? '요청을 취소했어요. 지금까지 고른 답은 그대로 있어요.' : 'ChatGPT가 60초 안에 답하지 않았어요. 지금까지 고른 답은 그대로 있어요.',
+      retry: () => this.startWait(s.answers.length >= this.Q.length ? 'planwait' : 'wait', { keep: scen === '느림', cancelled: false }),
+      revise: () => this.setState({ idx: 0, phase: 'q', mergeKey: -1 }),
+      apply: () => this.setState({ phase: 'done' }),
+      plan: [
+        { name: '하체 A', meta: '주 2번 · 55분', delay: '60ms', items: ['백스쿼트 4×6', '루마니안 데드리프트 3×8', '레그프레스 3×10', '카프레이즈 3×15'] },
+        { name: '상체 B', meta: '주 2번 · 50분', delay: '120ms', items: ['벤치프레스 4×6', '바벨 로우 4×8', '오버헤드 프레스 3×8', '풀업 3×최대'] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

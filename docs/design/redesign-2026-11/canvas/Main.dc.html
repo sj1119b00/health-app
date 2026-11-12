@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>흐름과 화면 지도</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1240px; box-sizing: border-box; padding: 64px 72px; background: #f4f6f9; color: #0f172a; font-family: 'Noto Sans KR', sans-serif; word-break: keep-all; overflow-wrap: break-word; letter-spacing: -0.01em; display: flex; flex-direction: column; gap: 40px">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 40px">
+    <div style="display: flex; flex-direction: column; gap: 12px; max-width: 760px">
+      <h1 style="margin: 0; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 64px; line-height: 0.95; letter-spacing: -0.02em">GritSet, 처음부터 다시</h1>
+      <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #475569">화면 22개를 탭 4개와 전체화면 2개로 줄였어요. 기능은 하나도 버리지 않고 옮길 자리를 정했고, AI는 기다리는 동안에도 지금 무슨 일을 하는지 보여 줘요.</p>
+    </div>
+    <div style="display: flex; gap: 12px; flex-shrink: 0">
+      <div style="background: #0f172a; color: #FFFFFF; border-radius: 16px; padding: 18px 22px; display: flex; flex-direction: column; gap: 4px; min-width: 140px">
+        <span style="font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 44px; line-height: 1">22 → 6</span>
+        <span style="font-size: 13px; color: #cbd5e1">경로 → 화면 묶음</span>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #e6eaf0; border-radius: 16px; padding: 18px 22px; display: flex; flex-direction: column; gap: 4px; min-width: 140px">
+        <span style="font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 44px; line-height: 1">0</span>
+        <span style="font-size: 13px; color: #475569">없어지는 기능</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; flex: 1; min-height: 0">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 22px; font-weight: 700">써 보면서 느낀 문제와, 코드에서 찾은 이유</h2>
+      <div style="display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #e6eaf0; border-radius: 18px; overflow: hidden">
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 12px 20px; background: #eef2f7; font-size: 13px; font-weight: 700; color: #334155">
+          <span>느낌</span><span>지금 코드</span><span>새 설계</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; border-top: 1px solid #eef2f7; font-size: 14px; line-height: 1.55">
+          <b>로딩이 멈춘 것 같다</b>
+          <span style="color: #475569">점 세 개와 회색 박스만 보여요. 60초 제한이 끝날 때까지 화면이 하나도 안 바뀌고, 취소 버튼도 없어요.</span>
+          <span>운동 동작이 도는 대기 화면에 <b>실제 경과 초</b>를 보여요. 20초가 넘으면 "평소보다 오래 걸려요"와 취소가 나와요.</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; border-top: 1px solid #eef2f7; font-size: 14px; line-height: 1.55">
+          <b>연결됐는지 모르겠다</b>
+          <span style="color: #475569">연결 상태가 설정 › AI 그룹의 작은 부제 한 줄에만 있어요. 연결이 끝나도 알려 주는 순간이 없어요.</span>
+          <span>모든 AI 화면 위에 <b>상태 칩</b>(꺼짐·확인 중·연결됨·끊김). 연결이 끝나면 칩이 "연결됨"으로 바뀌고 한 줄 알림이 떠요.</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; border-top: 1px solid #eef2f7; font-size: 14px; line-height: 1.55">
+          <b>질문이 툭 뜬다</b>
+          <span style="color: #475569">질문 4개가 앱에 고정돼 있고, 단계마다 화면 전체가 통째로 바뀌어요.</span>
+          <span>질문 문장 → 선택지가 차례로 자리를 잡아요. <b>뜨는 순간부터 누를 수 있어요.</b> 고른 답은 위쪽 줄로 합쳐져요.</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; border-top: 1px solid #eef2f7; font-size: 14px; line-height: 1.55">
+          <b>모션이 안 보인다</b>
+          <span style="color: #475569">아이폰 '동작 줄이기'가 켜져 있으면 애니메이션을 전부 꺼요. 뒤로 가기에는 애니메이션이 없어요. (실기기 확인 필요)</span>
+          <span>동작 줄이기에서도 <b>움직임 대신 색·투명도로</b> 상태 변화를 보여 줘요. 꺼 버리지 않아요.</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; border-top: 1px solid #eef2f7; font-size: 14px; line-height: 1.55">
+          <b>화면이 너무 많다</b>
+          <span style="color: #475569">통계·추이·그릿·카드 상세가 각각 따로 있고, 루틴 만드는 길이 다섯 군데로 흩어져 있어요.</span>
+          <span>보는 건 <b>기록</b> 한 곳, 만드는 건 <b>루틴 › 추가</b> 한 곳으로 모아요.</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+      <h2 style="margin: 0; font-size: 22px; font-weight: 700">화면 지도: 어디로 옮겨 가나</h2>
+      <figure style="margin: 0; background: #FFFFFF; border: 1px solid #e6eaf0; border-radius: 18px; padding: 12px; display: flex; align-items: center; justify-content: center; height: 470px; box-sizing: border-box">
+        <img src="/_blob/4633749e835337800561421cee2aac1e" alt="지금 22개 경로가 홈·기록·루틴·나·운동 중·AI 코치로 옮겨 가는 화면 지도" style="max-width: 100%; max-height: 100%; object-fit: contain">
+      </figure>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 13px; line-height: 1.5">
+        <div style="background: #FFFFFF; border: 1px solid #e6eaf0; border-radius: 14px; padding: 14px 16px"><b>기록</b>에 들어가는 것<br><span style="color: #475569">달력·운동별 추이·부위 통계·신체·그릿 상세·홈 카드 상세</span></div>
+        <div style="background: #FFFFFF; border: 1px solid #e6eaf0; border-radius: 14px; padding: 14px 16px"><b>루틴 › 추가</b>에 들어가는 것<br><span style="color: #475569">직접 만들기·AI로 만들기·추천·사진 가져오기·지난 기록에서</span></div>
+        <div style="background: #FFFFFF; border: 1px solid #e6eaf0; border-radius: 14px; padding: 14px 16px"><b>운동 중</b>에 들어가는 것<br><span style="color: #475569">1분 체험(데모 세션 화면 대신 실제 운동 화면의 체험 모드)</span></div>
+        <div style="background: #FFFFFF; border: 1px solid #e6eaf0; border-radius: 14px; padding: 14px 16px"><b>나</b>에 들어가는 것<br><span style="color: #475569">신체 정보·언어·AI 연결·백업·훈련 목표·휴식 시간</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+    <div style="border-top: 3px solid #0f172a; padding-top: 12px; font-size: 14px; line-height: 1.5"><b>기록은 그대로</b><br><span style="color: #475569">운동 기록·저장 데이터·연결 인증·보안은 손대지 않아요. 바뀌는 건 화면과 흐름뿐이에요.</span></div>
+    <div style="border-top: 3px solid #0f172a; padding-top: 12px; font-size: 14px; line-height: 1.5"><b>기다림을 숨기지 않기</b><br><span style="color: #475569">대기·성공·실패는 색과 문구로 구분돼요. 모르는 진행률은 만들지 않아요.</span></div>
+    <div style="border-top: 3px solid #0f172a; padding-top: 12px; font-size: 14px; line-height: 1.5"><b>도착하면 바로 조작</b><br><span style="color: #475569">모션은 0.4초 안에 끝나고, 움직이는 중에도 누를 수 있어요. 한 글자씩 찍는 효과는 쓰지 않아요.</span></div>
+    <div style="border-top: 3px solid #0f172a; padding-top: 12px; font-size: 14px; line-height: 1.5"><b>홈은 숫자와 카드</b><br><span style="color: #475569">설명문 대신 그릿·이번 주·추이. 운동 팁은 기다리는 동안에만 한 줄로.</span></div>
+    <div style="border-top: 3px solid #0f172a; padding-top: 12px; font-size: 14px; line-height: 1.5"><b>AI 없이도 끝까지</b><br><span style="color: #475569">실패하면 다시 시도하거나, 같은 화면에서 직접 고치기로 이어가요.</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

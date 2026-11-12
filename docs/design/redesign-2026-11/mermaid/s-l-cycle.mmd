@@ -1,0 +1,12 @@
+flowchart LR
+  A([상체]) --> B([하체])
+  B --> C([휴식])
+  C --> D([전신])
+  D --> A
+  classDef main fill:#2563eb,stroke:#1d4ed8,color:#ffffff,stroke-width:2px
+  classDef soft fill:#eff6ff,stroke:#93c5fd,color:#1e3a8a,stroke-width:2px
+  classDef rest fill:#f0fdf4,stroke:#86efac,color:#14532d,stroke-width:2px
+  class A main
+  class B,D soft
+  class C rest
+  linkStyle default stroke:#60a5fa,stroke-width:3px
