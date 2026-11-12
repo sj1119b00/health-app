@@ -19,12 +19,8 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
     ]
 
-    // AI_BETA = TestFlight 테스트 빌드에서만 켜는 표시(scripts/ios-testflight.command가 넣는다). 스토어 정식 빌드는 표시 없이 잠금.
-    #if DEBUG || AI_BETA
+    // 스토어 정식 빌드에서도 AI를 켠다(안드로이드 BuildConfig.CHATGPT_ENABLED와 같음).
     private static let enabled = true
-    #else
-    private static let enabled = false // 출시 빌드는 안드로이드와 같이 잠금(상용 사용 자격 미확인)
-    #endif
 
     private lazy var client = ChatGPTClient(store: ChatGPTSecureStore(), http: ChatGPTTransport(), enabled: Self.enabled)
     private lazy var browser = ChatGPTAuthBrowser(anchor: { [weak self] in self?.bridge?.viewController?.view.window })
