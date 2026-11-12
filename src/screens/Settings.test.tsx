@@ -58,6 +58,26 @@ function renderSettings() {
   )
 }
 
+describe('Settings privacy and support', () => {
+  it('opens the bundled policy with a return path even without AI support', async () => {
+    renderSettings()
+    const entry = await screen.findByRole('button', { name: '개인정보처리방침' })
+    fireEvent.click(entry)
+    expect(screen.getByTitle('개인정보처리방침')).toHaveAttribute('src', '/privacy.html')
+    fireEvent.click(screen.getByRole('button', { name: '설정으로 돌아가기' }))
+    expect(screen.queryByTitle('개인정보처리방침')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '개인정보처리방침' })).toHaveFocus()
+  })
+  it('offers the existing support email without attaching private data', async () => {
+    renderSettings()
+    fireEvent.click(await screen.findByRole('button', { name: '문의 및 지원' }))
+    expect(screen.getByRole('link', { name: 'sj1119b00@gmail.com' })).toHaveAttribute('href', 'mailto:sj1119b00@gmail.com')
+    expect(screen.getByTitle('문의 및 지원')).toHaveAttribute('src', '/support.html')
+    fireEvent.click(screen.getByRole('button', { name: '설정으로 돌아가기' }))
+    expect(screen.queryByTitle('문의 및 지원')).not.toBeInTheDocument()
+  })
+})
+
 describe('Settings 단일 페이지', () => {
   it('운동·프로필·데이터·앱이 한 화면에 다 보인다(허브 없음)', async () => {
     renderSettings()

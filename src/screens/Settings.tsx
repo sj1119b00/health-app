@@ -25,6 +25,7 @@ import { appConfirm, appAlert } from '../lib/dialog'
 import { uploadDriveBackup, listDriveBackups, downloadDriveBackup, getLastDriveErrorDetail } from '../lib/driveBackup'
 import type { DriveFile } from '../lib/driveApi'
 import AISettingsGroup from '../ai/AISettingsGroup'
+import PrivacySupport from './PrivacySupport'
 import '../styles/rd-me.css'
 
 const LANG_PREFS: LangPref[] = ['system', 'ko', 'en']
@@ -361,6 +362,7 @@ export default function Settings() {
 
         {/* ── 앱 ───────────────────────────────────────────── */}
         <MeGroup label={t('settings.section.app')} delay={200}>
+          <PrivacySupport />
           <MeRow label={t('settings.language')} value={langPrefLabel(langPref)} expanded={langOpen} onClick={() => setLangOpen((o) => !o)} />
           {langOpen && (
             <MePanel>

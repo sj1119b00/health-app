@@ -17,6 +17,10 @@ export const ko = {
   'common.bodyweight': '맨몸',
   'test.hello': '안녕, {name}', // i18n.test 전용 — 스윕 끝나도 지우지 말 것
   'test.sets': '{n}세트',
+  'settings.privacy': '개인정보처리방침',
+  'settings.policyBack': '설정으로 돌아가기',
+  'settings.support': '문의 및 지원',
+  'settings.supportHint': '이메일로 문의해 주세요. 메일 앱이 없으면 아래 주소를 복사해 주세요. 비밀번호나 민감한 건강정보는 보내지 마세요.',
   'settings.language': '언어 / Language',
   'settings.language.system': '시스템 기본값',
   'settings.language.confirm': '언어를 바꿀까요?',

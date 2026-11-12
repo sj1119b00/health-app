@@ -1,4 +1,6 @@
-# GritSet 스토어 등록 문구 (초안)
+# GritSet 스토어 등록 문구 (과거 공용 초안)
+
+> iPhone 출시 준비에는 [최신 iOS 전용 초안](store-listing-ios.md)을 사용한다. 아래 공용 문구의 Live Activity·Google Drive·외부 전송 없음·모든 기능 무료 주장을 현재 iOS에 그대로 게시하지 않는다.
 
 작성 2026-07-21. 규칙: 경쟁앱 실명·비교 금지([[fitmate-public-channel-rule]]), "평생/영원 무료" 단정 표현은 정책 리스크로 배제. 운동 도감은 제외. 전체 설명은 Play·App Store **동일 본문** 사용.
 
