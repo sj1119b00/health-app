@@ -18,16 +18,15 @@ export function readList(c: FactPack['counts'] | undefined, short = false): stri
   return out
 }
 
-/** 추천 질문 3개 — 기록 신호로 고른다(정체 → 운동이 안 늘어, 기록 적음 → 시작, 체중 → 단백질, 기록장 없음 → 기록장 만들기) */
+/** 물어보기 추천 질문 2개 — 기록 신호로 고른다(정체 → 운동이 안 늘어, 기록 적음 → 시작, 체중 → 단백질). 만들기(기록 메뉴·루틴)는 화면의 "만들기" 묶음이 늘 보여 준다 */
 export function suggestions(p: FactPack | null): { q: string; sub: string }[] {
   if (!p) return []
   const out: [MsgKey, MsgKey][] = []
   if (Object.keys(p.facts).some((k) => /^ex:\d+:plateau$/.test(k))) out.push(['rdc.sg.plateau', 'rdc.sg.plateauSub'])
   if (p.counts.sessions < 3) out.push(['rdc.sg.start', 'rdc.sg.startSub'])
   if (p.facts['body:weight']) out.push(['rdc.sg.protein', 'rdc.sg.proteinSub'])
-  if (!p.trackers.length) out.push(['rdc.sg.tracker', 'rdc.sg.trackerSub'])
-  out.push(['rdc.sg.week', 'rdc.sg.weekSub'], ['rdc.sg.routine', 'rdc.sg.routineSub'], ['rdc.sg.balance', 'rdc.sg.balanceSub'])
-  return out.slice(0, 3).map(([q, sub]) => ({ q: t(q), sub: t(sub) }))
+  out.push(['rdc.sg.week', 'rdc.sg.weekSub'], ['rdc.sg.balance', 'rdc.sg.balanceSub'])
+  return out.slice(0, 2).map(([q, sub]) => ({ q: t(q), sub: t(sub) }))
 }
 
 /** 지난 상담 태그: 수락함 · 바꾼 루틴 / 기록장 만듦 / 그대로 둠 / 정보만 */

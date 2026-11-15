@@ -42,6 +42,7 @@ import { setValueText } from '../components/workout/format'
 import { useAssembly, useSetFlip, useTabFlip } from '../components/workout/useWorkoutMotion'
 import { buildStartSuggestions, type StartSuggestionRow } from '../logic/startSuggestions'
 import { onRecAccept, onRecDecline } from '../logic/recDecline'
+import { nextRoutine } from '../logic/nextRoutine'
 import StartSuggestModal from '../components/StartSuggestModal'
 import BodyCompPrompt, { type BodyCompInput } from '../components/BodyCompPrompt'
 import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkEntry, type SetDraft } from '../lib/activeWorkout'
@@ -211,6 +212,8 @@ export default function Workout() {
 
   // 운동 고르기 카드: 'add'면 새로 추가, 숫자면 그 인덱스 카드의 종목 변경
   const [pickerFor, setPickerFor] = useState<'add' | number | null>(null)
+  // 시작 화면에서 사용자가 직접 고른 루틴(없으면 다음 차례 루틴이 선택돼 있다).
+  const [pickId, setPickId] = useState<number | null>(null)
   // 더보기(⋯) 메뉴 열림 상태: 세트별("ei:si")·운동별(ei). 하단 액션 시트로 표시.
   const [setMenu, setSetMenu] = useState<string | null>(null)
   const [exMenu, setExMenu] = useState<number | null>(null)
@@ -1036,6 +1039,9 @@ export default function Workout() {
 
   // ── 빈 화면: 루틴 선택(프레임 2) ──────────────────────────
   if (work.length === 0) {
+    // 기본 선택 = 다음 차례 루틴. 사용자가 다른 루틴을 누르면 그쪽으로 바뀐다.
+    const turnId = nextRoutine(routines, allSessions)?.id
+    const selId = pickId != null && routines.some((r) => r.id === pickId) ? pickId : turnId
     return (
       <div>
         <div className="topbar" style={{ marginBottom: 6 }}>
@@ -1049,25 +1055,45 @@ export default function Workout() {
         {routines.length > 0 && (
           <>
             <p className="section-title">{t('workout.start.myRoutines')}</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+            <div role="radiogroup" aria-label={t('workout.start.myRoutines')} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
               {routines.map((r) => {
                 const sets = r.exercises.reduce((a, re) => a + re.targetSets, 0)
+                const on = r.id === selId
                 return (
-                  <button className="card between block" key={r.id} style={{ textAlign: 'left', marginBottom: 0, padding: '14px 16px' }} onClick={() => void importRoutine(r.id!, Date.now())}>
-                    <span className="row" style={{ gap: 13, minWidth: 0 }}>
-                      <span style={{ width: 6, height: 40, borderRadius: 99, background: 'var(--accent)', flex: '0 0 auto' }} />
+                  <button type="button" role="radio" aria-checked={on} className="card block" key={r.id}
+                    style={{ textAlign: 'left', marginBottom: 0, padding: '14px 16px', ...(on ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1.5px var(--accent)' } : {}) }} onClick={() => setPickId(r.id!)}>
+                    <span className="between" style={{ gap: 12 }}>
                       <span style={{ minWidth: 0 }}>
                         <span className="rr-name" style={{ display: 'block' }}>{r.name}</span>
                         <span className="rr-sub" style={{ display: 'block' }}>{tn('workout.start.exerciseCount', r.exercises.length)} · {tn('unit.setsN', sets)}</span>
                       </span>
+                      <span className="row" style={{ gap: 8, flex: '0 0 auto' }}>
+                        {r.id === turnId && <span className="badge">{t('workout.start.todayTurn')}</span>}
+                        <span aria-hidden style={{ width: 24, height: 24, borderRadius: 999, border: `2px solid ${on ? 'var(--accent)' : 'var(--faint)'}`, background: on ? 'var(--accent)' : 'transparent', color: '#fff', fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{on ? '✓' : ''}</span>
+                      </span>
                     </span>
-                    <span aria-hidden style={{ width: 42, height: 42, borderRadius: 999, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', boxShadow: 'var(--shadow-blue)' }}>
-                      <span style={{ width: 0, height: 0, borderLeft: '13px solid #fff', borderTop: '8px solid transparent', borderBottom: '8px solid transparent', marginLeft: 3 }} />
-                    </span>
+                    {/* 고른 루틴은 시작 전에 무엇을 하는지 한 번 확인할 수 있게 운동 목록을 펼친다. */}
+                    {on && (
+                      <span style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                        {r.exercises.map((re, i) => {
+                          const ex = exById[re.exerciseId]
+                          return (
+                            <span key={i} className="between" style={{ gap: 10, fontSize: 14 }}>
+                              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>{ex ? exName(ex.name) : t('history.exercise.fallback')}</span>
+                              <span className="small-muted" style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>{tn('unit.setsN', re.targetSets)} · {setValueText(ex?.equipment !== 'bodyweight', { weight: re.targetWeight, reps: re.targetReps })}</span>
+                            </span>
+                          )
+                        })}
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </div>
+            <button type="button" className="primary block" disabled={selId == null} style={{ minHeight: 54, fontSize: 16, fontWeight: 800, marginBottom: 22 }}
+              onClick={() => { if (selId != null) void importRoutine(selId, Date.now()) }}>
+              {t('workout.start.go')}
+            </button>
           </>
         )}
 
@@ -1099,7 +1125,7 @@ export default function Workout() {
               fontSize: 26, fontWeight: 700,
             }}>＋</span>
             <span className="title-lg" style={{ display: 'block' }}>{t('workout.start.noRoutine')}</span>
-            <span className="small-muted" style={{ display: 'block', marginTop: 6, fontWeight: 500 }}>
+            <span className="small-muted" style={{ display: 'block', marginTop: 6, fontWeight: 500, whiteSpace: 'normal', wordBreak: 'keep-all', lineHeight: 1.5 }}>
               {t('workout.start.noRoutineDesc')}
             </span>
           </button>

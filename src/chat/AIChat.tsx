@@ -18,14 +18,15 @@ import { collectFactPack } from './factPack'
 import { completeStaleChats, listMemory } from './store'
 import { BlockView, type BlockCtx } from './Blocks'
 import { RoutineDiffBlock } from './RoutineDiffBlock'
-import { TrackerChangeBlock, TrackerProposalBlock } from './TrackerBlocks'
+import { TrackerChangeBlock, TrackerDeleteBlock, TrackerProposalBlock } from './TrackerBlocks'
 import { EntrySheet } from '../tracker/EntrySheet'
+import { MAX_TRACKERS } from '../tracker/types'
 import { WaitCard } from './WaitCard'
 import { readList, suggestions } from './labels'
 import { MemoryPanel, PastPanel } from './Panels'
 import { EndSheet, RoutineSheet, WidgetSheet } from './ChatSheets'
 import { revealDelay } from './pacing'
-import { chatNoticeSeen, markChatHintSeen, markChatNoticeSeen } from './flags'
+import { chatNoticeSeen, markChatNoticeSeen } from './flags'
 import type { FactPack, WidgetB } from './types'
 import type { Routine } from '../types'
 import './chat.css'
@@ -69,7 +70,6 @@ function ChatScreen({ provider }: { provider: Provider }) {
   const [session, setSession] = useState(() => new ChatSession({ provider }, bump))
   useEffect(() => { session.attach(); return () => session.dispose() }, [session])
   useEffect(() => { void completeStaleChats(session.uid) }, [session])
-  useEffect(() => { markChatHintSeen() }, [])
 
   const data = useHomeData()
   const routines = useLiveQuery(listRoutines, [], [] as Routine[])
@@ -232,8 +232,29 @@ function ChatScreen({ provider }: { provider: Provider }) {
             <h2>{t('rdc.empty.title1')}<br />{t('rdc.empty.title2')}</h2>
             <p className="rdc-empty-body">{t('rdc.empty.body')}</p>
             {preview && <div className="rdc-reads">{readList(preview.counts).map((x) => <span key={x} className="rdc-read">{x}</span>)}</div>}
+            <b className="rdc-sec">{t('rdc.make.title')}</b>
+            <div className="rdc-sgs">
+              {(!preview || preview.trackers.length < MAX_TRACKERS) && (
+                <div className="rdc-mk">
+                  <span><span className="rdc-sg-l">{t('rdc.make.tracker')}</span><span className="rdc-sg-s">{t('rdc.make.trackerSub')}</span></span>
+                  <div className="rdc-chips">
+                    {(['protein', 'water', 'sleep'] as const).map((k) => (
+                      <button key={k} type="button" className="rdc-chip m-press" disabled={busy} onClick={() => send(t('rdc.make.trackerQ', { name: t(`rdc.make.tr.${k}`) }))}>{t(`rdc.make.tr.${k}`)}</button>
+                    ))}
+                    <button type="button" className="rdc-chip plain m-press" disabled={busy} onClick={() => baseCtx.fill(t('rdc.make.customDraft'))}>{t('rdc.make.tr.custom')}</button>
+                  </div>
+                </div>
+              )}
+              {([['rdc.make.routine', 'rdc.make.routineSub', 'rdc.make.routineQ'], ...(preview && preview.counts.routines > 0 ? [['rdc.make.change', 'rdc.make.changeSub', 'rdc.sg.routine']] : [])] as MsgKey[][]).map(([l, s, q], i) => (
+                <button key={l} type="button" className="rdc-sg mk m-press" style={dms(60 + i * 60)} disabled={busy} onClick={() => send(t(q))}>
+                  <span><span className="rdc-sg-l ell">{t(l)}</span><span className="rdc-sg-s ell">{t(s)}</span></span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                </button>
+              ))}
+            </div>
+            {preview && <b className="rdc-sec">{t('rdc.ask.title')}</b>}
             <div className="rdc-sgs">{suggestions(preview).map((s, i) => (
-              <button key={s.q} type="button" className="rdc-sg m-press" style={dms(120 + i * 60)} disabled={busy} onClick={() => send(s.q)}>
+              <button key={s.q} type="button" className="rdc-sg m-press" style={dms(180 + i * 60)} disabled={busy} onClick={() => send(s.q)}>
                 <span><span className="rdc-sg-l ell">{s.q}</span><span className="rdc-sg-s ell">{s.sub}</span></span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
               </button>
@@ -310,7 +331,9 @@ function TurnView({ turn, shown, now, session, ctx, onRetry }: { turn: ChatTurn;
               ? <BlockView key={i} b={b} ctx={ctx}><TrackerProposalBlock b={b} ctx={ctx} session={session} turnId={turn.id} /></BlockView>
               : b.t === 'trackerChange'
                 ? <BlockView key={i} b={b} ctx={ctx}><TrackerChangeBlock b={b} ctx={ctx} session={session} turnId={turn.id} /></BlockView>
-                : <BlockView key={i} b={b} ctx={ctx} />))}
+                : b.t === 'trackerDelete'
+                  ? <BlockView key={i} b={b} ctx={ctx}><TrackerDeleteBlock b={b} ctx={ctx} session={session} turnId={turn.id} /></BlockView>
+                  : <BlockView key={i} b={b} ctx={ctx} />))}
         </div>
       )}
       {turn.status === 'failed' && (

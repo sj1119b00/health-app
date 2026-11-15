@@ -108,6 +108,30 @@ describe('기록장 화면', () => {
     expect(await listEntries(tr.uid)).toHaveLength(1) // 기록은 남는다
   })
 
+  it('delete from the menu removes the tracker and its entries after confirming', async () => {
+    const tr = await createTracker(PROTEIN)
+    await addEntry(tr.uid, { f1: 30 })
+    mount(`/tracker/${tr.uid}`)
+    fireEvent.click(await screen.findByRole('button', { name: '기록장 메뉴' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^삭제하기/ }))
+    const sheet = await screen.findByRole('alertdialog')
+    expect(within(sheet).getByText('적은 기록 1개도 함께 지워져요. 되돌릴 수 없어요.')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: '삭제하기' }))
+    expect(await screen.findByTestId('where')).toHaveTextContent('/history?tab=mine')
+    expect(await db.trackers.count()).toBe(0)
+    expect(await listEntries(tr.uid)).toHaveLength(0)
+  })
+
+  it('an archived tracker can be deleted from the archive list', async () => {
+    const tr = await createTracker(PROTEIN)
+    await archiveTracker(tr.uid)
+    mount('/history?tab=mine')
+    fireEvent.click(await screen.findByRole('button', { name: /보관함 1개/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '삭제하기' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '삭제하기' }))
+    await waitFor(async () => expect(await db.trackers.count()).toBe(0))
+  })
+
   it('restore from archive', async () => {
     const tr = await createTracker(PROTEIN)
     await archiveTracker(tr.uid)

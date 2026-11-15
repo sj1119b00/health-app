@@ -34,6 +34,14 @@
 .rdc-read { height: 28px; padding: 0 10px; border-radius: 99px; background: #fff; border: 1px solid var(--border); font-size: 12.5px; font-weight: 700; color: var(--slate-700); display: inline-flex; align-items: center; white-space: nowrap; }
 .rdc-sgs { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .rdc-sg { min-height: 52px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: #fff; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 10px; color: var(--ink); box-shadow: none; animation: rdcUp .36s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
+.rdc-sec { margin-top: 6px; font-size: 13px; font-weight: 800; color: var(--slate-600); }
+.rdc-sec + .rdc-sgs { margin-top: -6px; }
+.rdc-sg.mk, .rdc-mk { background: var(--accent-tint); border: 1px solid var(--accent-tint-border); color: var(--accent-press); }
+.rdc-sg.mk .rdc-sg-l, .rdc-mk .rdc-sg-l { color: var(--ink); }
+.rdc-mk { padding: 12px 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
+.rdc-mk > span { display: flex; flex-direction: column; gap: 1px; }
+.rdc-mk .rdc-chip { background: #fff; }
+.rdc-mk .rdc-chip.plain { border-style: dashed; }
 .rdc-sg-l { font-size: 15px; font-weight: 700; }
 .rdc-sg-s { font-size: 12px; color: var(--muted); }
 .rdc-sg > span { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -246,13 +254,12 @@
 .rdc-end-mem b { font-size: 15px; font-weight: 700; }
 .rdc-end-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 
-/* 홈 AI 줄(운동 시작 아래 한 줄 분석 + 상담 버튼) */
+/* 홈 AI 줄(운동 시작 아래 설명 한 줄 + 상담 버튼) */
 .rdc-home { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; background: var(--accent-tint); border: 1px solid var(--accent-tint-border); border-radius: 18px; padding: 12px 12px 12px 14px; animation: rdcFade .3s ease-out backwards; }
-.rdc-home.solo { grid-template-columns: minmax(0, 1fr); background: transparent; border: 0; padding: 0; }
-.rdc-home .rdh-tip { background: transparent; border: 0; padding: 0; animation: none; }
+.rdc-home-b { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rdc-home-b b { font-size: 13px; font-weight: 800; color: var(--accent-press); }
+.rdc-home-b span { font-size: 14px; font-weight: 600; color: #334155; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
 .rdc-home-btn { height: 44px; min-height: 0; padding: 0 14px; border-radius: 99px; border: 0; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; white-space: nowrap; text-decoration: none; box-shadow: none; }
-.rdc-home.solo .rdc-home-btn { justify-self: end; }
-.rdc-home-hint { grid-column: 1 / -1; justify-self: end; font-size: 12px; color: var(--accent-press); font-weight: 700; }
 
 /* ── 조립 모션(운동 시작 조립과 같은 곡선) — 한 번 조립된 블록은 같은 DOM이라 다시 돌지 않는다 ── */
 .rdc-asm { animation: rdcFly .6s cubic-bezier(.2, .9, .3, 1.05) backwards, rdcSnap .9s ease-out backwards; }

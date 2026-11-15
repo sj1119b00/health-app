@@ -53,12 +53,22 @@ async function answer(raw = ANSWER) {
 }
 
 describe('AI 상담 화면', () => {
-  it('a new chat shows what will really be read and three suggestions from the records', async () => {
+  it('a new chat shows what will really be read and two questions from the records', async () => {
     mount()
     expect(await screen.findByText(/운동 기록 8회|8 workouts/)).toBeInTheDocument()
     expect(screen.getByText(/루틴 2개|2 routines/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /요즘 운동이 안 느는 것 같아/ })).toBeInTheDocument() // i18n-ok: 정체 신호
-    expect(document.querySelectorAll('.rdc-sg')).toHaveLength(3)
+    expect(document.querySelectorAll('.rdc-sg:not(.mk)')).toHaveLength(2)
+  })
+  it('a new chat always shows what AI can build: a tracker and routines', async () => {
+    mount()
+    expect(await screen.findByRole('button', { name: /루틴 바꾸기|Change my routine/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /새 루틴 만들기|Build a new routine/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^(직접 입력|Something else)$/ }))
+    expect((document.getElementById('rdc-in') as HTMLInputElement).value).toMatch(/기록 메뉴 만들어줘: |Make me a log for /)
+    fireEvent.click(screen.getByRole('button', { name: /^(단백질|Protein)$/ }))
+    await waitFor(() => expect(nat.pending).toHaveLength(1))
+    expect(screen.getByText(/단백질 기록 메뉴 만들어줘|Make me a Protein log/)).toBeInTheDocument()
   })
   it('waiting shows only real steps, then the answer assembles with app numbers', async () => {
     mount()

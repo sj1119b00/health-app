@@ -2,7 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listRoutines, countSessions, listAllSessions } from '../repo'
-import type { Routine, Session } from '../types'
+import type { Session } from '../types'
+import { nextRoutine } from '../logic/nextRoutine'
 import { dateKey } from '../logic/calendar'
 import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME, DEMO_ROUTINE_NAME_EN } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
@@ -48,13 +49,6 @@ const AI_CHIP: Record<Exclude<AIStatus, 'checking' | 'unsupported'>, [ChipKind, 
   ready: ['ok', 'rdh.ai.on'], off: ['off', 'rdh.ai.off'], needLink: ['off', 'rdh.ai.needLink'], fail: ['fail', 'rdh.ai.fail'],
 }
 
-/** 다음 차례 루틴: 마지막으로 한 루틴의 다음(목록 순서대로 돌아감). 루틴 기록이 없으면 첫 루틴. */
-function nextRoutine(routines: Routine[], sessions: Session[]): Routine | undefined {
-  if (!routines.length) return undefined
-  const last = sessions.filter((s) => routines.some((r) => r.id === s.routineId)).reduce<Session | undefined>((a, s) => (!a || s.date > a.date ? s : a), undefined)
-  const idx = last ? routines.findIndex((r) => r.id === last.routineId) : -1
-  return routines[(idx + 1) % routines.length]
-}
 /** 마지막 운동(종류 무관) 뒤로 지난 날 수(오늘 = 0). 기록이 없으면 null. */
 function daysSince(sessions: Session[], now: Date): number | null {
   const last = sessions.reduce<string | undefined>((a, s) => (!a || s.date > a ? s.date : a), undefined)
@@ -163,20 +157,17 @@ export function BasicHome() {
       {/* 그릿 지수(상시 노출) — 데모 제외 세션에서 파생 계산 */}
       <GritCard sessions={mine} now={now} onOpen={() => navigate('/grit')} />
 
-      {/* 큰 시작 버튼: 다음 차례 루틴의 시작 전 점검으로 바로 간다(루틴이 없으면 고르는 화면) */}
+      {/* 큰 시작 버튼: 항상 루틴 고르는 화면으로 간다(다음 차례 루틴이 거기서 미리 선택돼 있다) */}
       <button type="button" className="rdh-start m-sl-l m-press m-shine" style={{ '--d': '140ms' } as CSSProperties} data-tour="start-workout"
-        onClick={() => startGuarded(next ? `/workout?routine=${next.id}` : '/workout')}>
+        onClick={() => startGuarded('/workout')}>
         <span className="rdh-start-txt">
           <b className="nw">{t('workout.start.title')}</b>
           <span className="ell">{startSub}</span>
         </span>
         <span className="rdh-start-go m-nudge" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h13M13 6l6 6-6 6" /></svg></span>
       </button>
-      {/* 다음 차례 말고 다른 루틴·자유 운동은 고르는 화면으로 */}
-      {next && <button type="button" className="rdh-start-other nw" onClick={() => startGuarded('/workout')}>{t('rdh.start.other')}</button>}
-
       {/* AI 줄: 한두 줄 분석 + [상담](AI를 쓸 수 있을 때만 — 아니면 아무것도 그리지 않음) */}
-      <HomeChatRow data={homeData} ai={aiReady} />
+      <HomeChatRow ai={aiReady} />
 
       {/* 위젯 25종(숨긴 카드만 빠짐). AI가 켜져 있으면 순서·채움을 AI가 고르고, 아니면 기본 순서로 */}
       <AIHomeSection data={homeData} ai={aiReady} />

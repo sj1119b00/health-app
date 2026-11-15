@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { t } from '../i18n'
 import { showToast } from '../components/rd/toastBus'
+import { confirmDeleteTracker } from './deleteFlow'
 import { summaryLine } from './format'
 import { unarchiveTracker } from './store'
 import { TrackerIcon } from './TrackerIcon'
@@ -36,7 +37,10 @@ export function TrackerList({ ai }: { ai: boolean }) {
         <div key={v.tr.uid} className="rdt-lrow arch">
           <span className="rdt-ic grey" aria-hidden="true"><TrackerIcon icon={v.tr.icon} size={19} /></span>
           <span className="rdt-lrow-b"><b className="ell">{v.tr.name}</b><span className="ell">{summaryLine(v.tr, v.entries, now)}</span></span>
-          <button type="button" className="rdh-btn-soft m-press nw" onClick={() => void restore(v.tr.uid)}>{t('rdt.restore')}</button>
+          <span className="rdt-lrow-acts">
+            <button type="button" className="rdh-btn-soft m-press nw" onClick={() => void restore(v.tr.uid)}>{t('rdt.restore')}</button>
+            <button type="button" className="rdh-btn-soft danger m-press nw" onClick={() => void confirmDeleteTracker(v.tr)}>{t('rdt.menu.delete')}</button>
+          </span>
         </div>
       ))}
     </div>

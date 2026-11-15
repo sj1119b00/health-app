@@ -179,6 +179,10 @@ function block(v: unknown, ctx: ParseCtx): ChatBlock | null {
         const out = tr ? parseTrackerChange(v, tr, { userTexts: ctx.userTexts, facts: pack.facts }) : null
         return out && tr ? { t: 'trackerChange', trackerUid: tr.uid, ...out } : null
       }
+      case 'trackerDelete': {
+        const tr = pack.trackers.find((x) => x.uid === v.trackerUid)
+        return tr ? { t: 'trackerDelete', trackerUid: tr.uid } : null
+      }
       default: return null
     }
   } catch { return null }

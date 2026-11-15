@@ -210,7 +210,28 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(asCard('백스쿼트')).toBeInTheDocument()
   })
 
-  it('운동 시작 직후 내 루틴 목록이 보이고, 누르면 그 루틴으로 시작한다', async () => {
+  it('운동 시작 화면은 다음 차례 루틴이 미리 선택돼 있고, 다른 루틴으로 바꿔서 진행할 수 있다', async () => {
+    const exs = await listExercises()
+    const bench = exs.find((e) => e.name === '벤치프레스')!
+    const squat = exs.find((e) => e.name === '백스쿼트')!
+    await saveRoutine({ name: '가슴 루틴', order: 0, exercises: [{ exerciseId: bench.id!, targetWeight: 60, targetReps: 10, targetSets: 3, restSeconds: 90 }] })
+    await saveRoutine({ name: '하체 루틴', order: 1, exercises: [{ exerciseId: squat.id!, targetWeight: 80, targetReps: 8, targetSets: 3, restSeconds: 90 }] })
+    renderWorkout()
+    // 기록이 없으면 첫 루틴이 오늘 차례 — 선택돼 있고 운동 목록이 펼쳐져 있다. 아직 시작은 안 한다.
+    expect(await screen.findByRole('radio', { name: /가슴 루틴/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('오늘 차례')).toBeInTheDocument()
+    expect(screen.getByText('벤치프레스')).toBeInTheDocument()
+    expect(screen.queryByText('벤치프레스', { selector: 'h2.rdw-exname' })).not.toBeInTheDocument()
+    // 다른 루틴으로 바꾸면 그 루틴의 운동이 보이고, 진행을 눌러야 시작한다.
+    fireEvent.click(screen.getByRole('radio', { name: /하체 루틴/ }))
+    expect(screen.getByRole('radio', { name: /하체 루틴/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByText('벤치프레스')).not.toBeInTheDocument()
+    expect(screen.queryByText('백스쿼트', { selector: 'h2.rdw-exname' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('이 운동으로 진행'))
+    expect(await screen.findByText('백스쿼트', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
+  })
+
+  it('운동 시작 직후 내 루틴 목록이 보이고, 진행을 누르면 그 루틴으로 시작한다', async () => {
     const exs = await listExercises()
     const bench = exs.find((e) => e.name === '벤치프레스')!
     await saveRoutine({
@@ -219,8 +240,9 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    fireEvent.click(screen.getByText('이 운동으로 진행'))
     expect(await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
-    expect(screen.queryByText('내 루틴으로 시작')).not.toBeInTheDocument() // 시작 후 목록은 사라짐
+    expect(screen.queryByText('이 운동으로 진행')).not.toBeInTheDocument() // 시작 후 목록은 사라짐
     expect(screen.queryByText('📋 루틴 가져오기')).not.toBeInTheDocument() // 루틴으로 운동 중이면 가져오기 숨김
   })
 
@@ -290,6 +312,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    fireEvent.click(screen.getByText('이 운동으로 진행'))
     await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
     fireEvent.click(screen.getByText('끝내기'))
@@ -334,6 +357,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('세트별 루틴', { selector: '.rr-name' }))
+    fireEvent.click(screen.getByText('이 운동으로 진행'))
     await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     // 아코디언: 활성 세트 박스가 1세트(40·15) → 완료하면 2세트(60·10) → 3세트(70·8)로 채워진다.
     const w = () => (screen.getByLabelText('무게') as HTMLInputElement).value
@@ -368,6 +392,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     })
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    fireEvent.click(screen.getByText('이 운동으로 진행'))
     await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })
     // 첫 세트에 70kg·5회를 적되 ✓는 누르지 않는다
     fireEvent.change(screen.getAllByLabelText('무게')[0], { target: { value: '70' } })
@@ -551,6 +576,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
 
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    fireEvent.click(screen.getByText('이 운동으로 진행'))
     // 제안 모달 없이 바로 운동 화면
     expect(await screen.findByText('벤치프레스', { selector: 'h2.rdw-exname' })).toBeInTheDocument()
     expect(screen.queryByText('가슴 루틴 시작 전에')).not.toBeInTheDocument()
@@ -622,6 +648,7 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     }
     renderWorkout()
     fireEvent.click(await screen.findByText('가슴 루틴', { selector: '.rr-name' }))
+    fireEvent.click(screen.getByText('이 운동으로 진행'))
     await screen.findByText('가슴 루틴 시작 전에') // 시작 전 점검 시트(루틴 이름이 제목)
   }
 

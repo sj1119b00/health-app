@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
-import { addEntry, archiveTracker, createTracker, deleteEntry, deleteTrackerIfEmpty, listEntries, listTrackers, restoreEntry, restoreTrackerSpec, setTrackerHomeHidden, unarchiveTracker, updateEntry, updateTracker } from './store'
+import { addEntry, archiveTracker, createTracker, deleteEntry, deleteTracker, deleteTrackerIfEmpty, listEntries, listTrackers, restoreEntry, restoreTrackerSpec, setTrackerHomeHidden, unarchiveTracker, updateEntry, updateTracker } from './store'
 import { MAX_TRACKERS, type TrackerSpec } from './types'
 
 const protein: TrackerSpec = { name: '단백질', icon: 'protein', kind: 'nutrition', entryMode: 'multi', fields: [{ key: 'f1', name: '단백질', type: 'number', unit: 'g', min: 0, max: 300, decimals: 0, required: true, summary: 'sum' }, { key: 'f2', name: '음식', type: 'text', required: false }] } // i18n-ok: 테스트 데이터
@@ -51,6 +51,14 @@ describe('내 기록장 저장소(스펙 17.6)', () => {
     expect(await deleteTrackerIfEmpty(a.uid)).toBe('deleted')
     expect(await deleteTrackerIfEmpty(b.uid)).toBe('archived')
     expect(await db.trackers.count()).toBe(1)
+  })
+  it('delete removes the tracker and its entries, and leaves other trackers alone', async () => {
+    const a = await createTracker(protein), b = await createTracker(protein)
+    await addEntry(a.uid, { f1: 10 }); await addEntry(b.uid, { f1: 20 })
+    await deleteTracker(a.uid)
+    expect((await listTrackers()).map((x) => x.uid)).toEqual([b.uid])
+    expect(await db.trackerEntries.count()).toBe(1)
+    expect(await listEntries(b.uid)).toHaveLength(1)
   })
   it('restores a previous spec only if nobody changed it since', async () => {
     const t = await createTracker(protein)

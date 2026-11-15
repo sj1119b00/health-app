@@ -7,6 +7,7 @@ import { dowLabel } from '../lib/dateFmt'
 import { SegTabs, Sheet } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
 import { showToast } from '../components/rd/toastBus'
+import { confirmDeleteTracker } from './deleteFlow'
 import { EntryForm } from './EntryForm'
 import { entryLine, fmtNum, goalValue, hhmm, primaryField, todayKey, visibleFields, withUnit } from './format'
 import { addEntry, archiveTracker, deleteEntry, getTracker, listEntries, restoreEntry, setTrackerHomeHidden, specOf, unarchiveTracker, updateEntry, updateTracker } from './store'
@@ -18,7 +19,7 @@ import './tracker.css'
 /**
  * 기록장 화면(스펙 17.5) — 공용 틀 하나로 모든 기록장을 그린다.
  * 위: 오늘 요약(목표 고리) / 가운데: 빠른 입력 / 아래: 오늘 기록·최근 7일 막대·4주 추이. 숫자는 전부 앱 계산.
- * 메뉴: 목표 정하기(사용자가 직접 정한 값만)·홈 카드 숨기기·보관하기(appConfirm, 기록은 남음).
+ * 메뉴: 목표 정하기(사용자가 직접 정한 값만)·홈 카드 숨기기·보관하기(appConfirm, 기록은 남음)·삭제하기(기록도 지움, 보관한 기록장에서도).
  */
 export default function TrackerScreen() {
   const { uid = '' } = useParams()
@@ -54,6 +55,10 @@ export default function TrackerScreen() {
     showToast(t('rdt.archived'))
     navigate('/history?tab=mine', { replace: true })
   }
+  async function removeTracker() {
+    menu.hide()
+    if (await confirmDeleteTracker(tr!)) navigate('/history?tab=mine', { replace: true })
+  }
   async function restore() {
     try { await unarchiveTracker(tr!.uid); showToast(t('rdt.restored')) } catch { showToast(t('rdt.full')) }
   }
@@ -70,7 +75,7 @@ export default function TrackerScreen() {
 
   return (
     <div className="rdt">
-      <Head onBack={back} tr={tr} onMenu={tr.archived ? undefined : menu.show} />
+      <Head onBack={back} tr={tr} onMenu={menu.show} />
       {tr.archived && (
         <div className="rdt-banner" role="status">
           <span>{t('rdt.archivedBanner')}</span>
@@ -107,17 +112,23 @@ export default function TrackerScreen() {
 
       {menu.open && (
         <Sheet closing={menu.closing} onClose={() => menu.hide()} label={t('rdt.menu')}>
-          <button type="button" className="rdt-mitem m-press" onClick={() => { menu.hide(); goalSheet.show() }}>
-            <b>{t('rdt.menu.goal')}</b>
-            {tr.goal && <span className="ell">{t('rdt.menu.goalNow', { v: goalValue(tr.goal, tr.fields.find((f) => f.key === tr.goal!.key)), src: t(tr.goal.source === 'calc' ? 'rdt.src.calc' : 'rdt.src.user') })}</span>}
-          </button>
-          <button type="button" className="rdt-mitem m-press" onClick={() => void toggleHome()}>
-            <b>{t(tr.homeHidden ? 'rdt.menu.show' : 'rdt.menu.hide')}</b>
-            {!tr.homeHidden && <span className="ell">{t('rdt.menu.hideSub')}</span>}
-          </button>
-          <button type="button" className="rdt-mitem danger m-press" onClick={() => void archive()}>
-            <b>{t('rdt.menu.archive')}</b>
-            <span className="ell">{t('rdt.menu.archiveSub')}</span>
+          {!tr.archived && <>
+            <button type="button" className="rdt-mitem m-press" onClick={() => { menu.hide(); goalSheet.show() }}>
+              <b>{t('rdt.menu.goal')}</b>
+              {tr.goal && <span className="ell">{t('rdt.menu.goalNow', { v: goalValue(tr.goal, tr.fields.find((f) => f.key === tr.goal!.key)), src: t(tr.goal.source === 'calc' ? 'rdt.src.calc' : 'rdt.src.user') })}</span>}
+            </button>
+            <button type="button" className="rdt-mitem m-press" onClick={() => void toggleHome()}>
+              <b>{t(tr.homeHidden ? 'rdt.menu.show' : 'rdt.menu.hide')}</b>
+              {!tr.homeHidden && <span className="ell">{t('rdt.menu.hideSub')}</span>}
+            </button>
+            <button type="button" className="rdt-mitem m-press" onClick={() => void archive()}>
+              <b>{t('rdt.menu.archive')}</b>
+              <span className="ell">{t('rdt.menu.archiveSub')}</span>
+            </button>
+          </>}
+          <button type="button" className="rdt-mitem danger m-press" onClick={() => void removeTracker()}>
+            <b>{t('rdt.menu.delete')}</b>
+            <span className="ell">{t('rdt.menu.deleteSub')}</span>
           </button>
         </Sheet>
       )}

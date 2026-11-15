@@ -2,7 +2,7 @@ import { db } from '../db'
 import { dateKey as localDate } from '../logic/calendar'
 import { MAX_TRACKERS, type EntryValue, type Tracker, type TrackerEntry, type TrackerSpec } from './types'
 
-/** 내 기록장 저장소(폰에만, 스펙 17.6). 삭제는 보관(기록은 남는다). */
+/** 내 기록장 저장소(폰에만, 스펙 17.6). 보관(기록은 남는다)과 완전 삭제(기록도 지움) 둘 다 있다. */
 const byUid = (uid: string) => db.trackers.where('uid').equals(uid).first()
 const specKey = (s: TrackerSpec) => JSON.stringify([s.name, s.icon, s.kind, s.entryMode, s.fields, s.goal ?? null])
 /** 기록장에서 설계도만 꺼낸다(비교·되돌리기용) */
@@ -75,6 +75,13 @@ export async function deleteTrackerIfEmpty(uid: string): Promise<'deleted' | 'ar
     if (await db.trackerEntries.where('trackerUid').equals(uid).count()) { await archiveTracker(uid); return 'archived' as const }
     await db.trackers.where('uid').equals(uid).delete()
     return 'deleted' as const
+  })
+}
+/** 완전히 지우기: 기록장과 적은 기록 모두(되돌릴 수 없음 — 부르기 전에 사용자 확인) */
+export async function deleteTracker(uid: string): Promise<void> {
+  await db.transaction('rw', db.trackers, db.trackerEntries, async () => {
+    await db.trackerEntries.where('trackerUid').equals(uid).delete()
+    await db.trackers.where('uid').equals(uid).delete()
   })
 }
 

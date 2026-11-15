@@ -103,5 +103,7 @@ export type SafetyB = { t: 'safety' }
 export type NoticeB = { t: 'notice'; kind: 'trackersFull' }
 export type TrackerProposalB = { t: 'trackerProposal'; spec: TrackerSpec }
 export type TrackerChangeB = { t: 'trackerChange'; trackerUid: string; next: TrackerSpec; rows: ChangeRow[] }
-export type ChatBlock = TextB | StatB | LineB | BarsB | TableB | FlowB | RoutineDiffB | RoutineCardB | BodyMapB | WeekPlanB | ChipsB | WidgetB | OffTopicB | KnowledgeB | SafetyB | NoticeB | TrackerProposalB | TrackerChangeB
+/** 기록장 삭제 제안 — 앱이 확인을 받은 뒤에만 지운다 */
+export type TrackerDeleteB = { t: 'trackerDelete'; trackerUid: string }
+export type ChatBlock = TextB | StatB | LineB | BarsB | TableB | FlowB | RoutineDiffB | RoutineCardB | BodyMapB | WeekPlanB | ChipsB | WidgetB | OffTopicB | KnowledgeB | SafetyB | NoticeB | TrackerProposalB | TrackerChangeB | TrackerDeleteB
 export interface Answer { meta: Meta; blocks: ChatBlock[]; dropped: number }

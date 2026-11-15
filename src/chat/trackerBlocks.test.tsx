@@ -3,6 +3,7 @@ import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { db } from '../db'
 import { initialCoach, saveCoach } from '../ai/storage'
+import AppDialog from '../components/AppDialog'
 import AIChat from './AIChat'
 import { markChatNoticeSeen } from './flags'
 import { FIX_EXERCISES, FIX_ROUTINES, FIX_SESSIONS } from './fixtures'
@@ -49,7 +50,7 @@ beforeEach(async () => {
   markChatNoticeSeen()
 })
 afterEach(cleanup)
-const mount = () => render(<MemoryRouter initialEntries={['/', '/ai-chat']} initialIndex={1}><Routes><Route path="/" element={<p>home-screen</p>} /><Route path="/ai-chat" element={<AIChat />} /></Routes></MemoryRouter>)
+const mount = () => render(<MemoryRouter initialEntries={['/', '/ai-chat']} initialIndex={1}><Routes><Route path="/" element={<p>home-screen</p>} /><Route path="/ai-chat" element={<AIChat />} /></Routes><AppDialog /></MemoryRouter>)
 async function say(text: string, raw: string) {
   fireEvent.change(await screen.findByRole('textbox', { name: '헬스 질문' }), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: '보내기' }))
@@ -149,6 +150,21 @@ describe('채팅 기록장 블록', () => {
     fireEvent.click(screen.getByRole('button', { name: '이대로 바꾸기' }))
     expect(await screen.findByText('제안을 받은 뒤 기록장이 바뀌었어요. 덮어쓰지 않았어요.')).toBeInTheDocument()
     expect((await getTracker(tr.uid))!.name).toBe('내가 고친 이름')
+  })
+
+  it('delete asks to confirm, then removes the tracker and its entries', async () => {
+    const tr = await createTracker(SPEC)
+    await addEntry(tr.uid, { f1: 30 })
+    mount()
+    const DEL = [L({ t: 'meta', topic: 'fitness', title: '기록장 삭제', summary: '단백질 기록 삭제' }), L({ t: 'text', text: '단백질 기록을 지울게요.' }), L({ t: 'trackerDelete', trackerUid: tr.uid })].join('\n')
+    await say('단백질 기록 메뉴 지워줘', DEL)
+    fireEvent.click(await screen.findByRole('button', { name: '삭제하기' }))
+    expect(await screen.findByText('적은 기록 1개도 함께 지워져요. 되돌릴 수 없어요.')).toBeInTheDocument()
+    expect(await getTracker(tr.uid)).toBeDefined() // 확인 전에는 그대로
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제하기' }))
+    expect(await screen.findByText('삭제했어요 · 단백질 기록')).toBeInTheDocument()
+    expect(await getTracker(tr.uid)).toBeUndefined()
+    expect(await listEntries(tr.uid)).toHaveLength(0)
   })
 
   it("next chat's fact pack carries tracker facts", async () => {

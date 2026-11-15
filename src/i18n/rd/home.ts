@@ -12,11 +12,6 @@ export const ko = {
   'rdh.grit.today': '오늘 +{n}',
   'rdh.start.next': '다음 차례 {name}',
   'rdh.start.nextAfter': { one: '다음 차례 {name} · 하루 만이에요', other: '다음 차례 {name} · {n}일 만이에요' },
-  'rdh.start.other': '다른 루틴이나 자유 운동 고르기',
-  // 운동 시작 아래 AI 한두 줄 분석
-  'rdh.tip.label': 'AI 한 줄 분석',
-  'rdh.tip.when': '하루 한 번 · 운동 기록 후 새로',
-  'rdh.tip.loading': '기록을 살펴보는 중이에요',
   // 위젯
   'rdh.w.open': '{title} 자세히 보기',
   'rdh.w.recentWeeks': '최근 {n}주',
@@ -92,10 +87,6 @@ export const en: Record<keyof typeof ko, Entry> = {
   'rdh.grit.today': 'Today +{n}',
   'rdh.start.next': 'Up next: {name}',
   'rdh.start.nextAfter': { one: 'Up next: {name} · 1 day since last', other: 'Up next: {name} · {n} days since last' },
-  'rdh.start.other': 'Pick another routine or log freely',
-  'rdh.tip.label': 'AI insight',
-  'rdh.tip.when': 'Daily · refreshed after workouts',
-  'rdh.tip.loading': 'Reading your records',
   'rdh.w.open': 'Open {title}',
   'rdh.w.recentWeeks': 'Last {n} wk',
   'rdh.w.recentDays': 'Last {n} days',

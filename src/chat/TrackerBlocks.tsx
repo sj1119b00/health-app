@@ -4,10 +4,11 @@ import { applyTrackerChange, createTracker, deleteTrackerIfEmpty, restoreTracker
 import { goalValue, kindLabel, typeLabel, visibleFields } from '../tracker/format'
 import { TrackerIcon } from '../tracker/TrackerIcon'
 import { TrackerCard } from '../tracker/TrackerCards'
+import { confirmDeleteTracker } from '../tracker/deleteFlow'
 import type { Tracker, TrackerField, TrackerGoal, TrackerSpec } from '../tracker/types'
 import type { BlockCtx } from './Blocks'
 import type { ChatSession } from './session'
-import type { ChangeRow, FactPack, TrackerChangeB, TrackerProposalB } from './types'
+import type { ChangeRow, FactPack, TrackerChangeB, TrackerDeleteB, TrackerProposalB } from './types'
 import '../tracker/tracker.css'
 
 const dms = (ms: number) => ({ ['--d' as string]: `${ms}ms` }) as CSSProperties
@@ -204,6 +205,46 @@ export function TrackerChangeBlock({ b, ctx, session, turnId }: { b: TrackerChan
           <button type="button" className="rdc-chip m-press" style={{ alignSelf: 'flex-start' }} onClick={() => setPhase('open')}>{t('rdc.diff.showAgain')}</button>
         </div>
       )}
+    </>
+  )
+}
+
+/**
+ * 있는 기록장 지우기: AI는 어느 기록장인지만 고른다. [삭제하기]를 누르고 확인 시트에서 한 번 더 확인해야 지워진다(적은 기록도 함께, 되돌릴 수 없음).
+ */
+export function TrackerDeleteBlock({ b, ctx, session, turnId }: { b: TrackerDeleteB; ctx: BlockCtx; session: ChatSession; turnId: string }) {
+  const tr = ctx.pack.trackers.find((x) => x.uid === b.trackerUid)
+  const [phase, setPhase] = useState<'open' | 'deleted' | 'declined'>('open')
+  if (!tr) return <span className="rdc-note" role="status">{t('rdt.c.gone')}</span>
+
+  async function remove() {
+    if (!(await confirmDeleteTracker(tr!))) return
+    setPhase('deleted')
+    session.decide(turnId, `trackerDelete(${tr!.name}): deleted`)
+  }
+  async function decline() {
+    setPhase('declined')
+    session.decide(turnId, `trackerDelete(${tr!.name}): kept`)
+    await session.recordDeclined()
+  }
+
+  return (
+    <>
+      <div className="rdc-card rdc-diff">
+        <div className="rdt-phead">
+          <span className="rdt-ic grey" aria-hidden="true"><TrackerIcon icon={tr.icon} size={21} /></span>
+          <span className="rdt-phead-b"><b className="ell">{tr.name}</b><span className="ell">{t('rdt.d.sub')}</span></span>
+          <span className="rdc-tag out">{t('rdt.d.kicker')}</span>
+        </div>
+      </div>
+      {phase === 'open' && (
+        <div className="rdc-two">
+          <button type="button" className="rdc-btn rdc-popin m-press" onClick={() => void decline()}>{t('rdc.diff.keep')}</button>
+          <button type="button" className="rdc-btn rdc-popin m-press" style={{ ...dms(90), color: '#b91c1c' }} onClick={() => void remove()}>{t('rdt.menu.delete')}</button>
+        </div>
+      )}
+      {phase === 'deleted' && <span className="rdc-note" role="status">{t('rdt.d.done', { name: tr.name })}</span>}
+      {phase === 'declined' && <span className="rdc-note" role="status">{t('rdt.c.declined')}</span>}
     </>
   )
 }
