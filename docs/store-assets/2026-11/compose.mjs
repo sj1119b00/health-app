@@ -7,24 +7,26 @@ const F = {
     ['home', '01-home', '무료 · 광고 없는\n운동 기록', '결제도 광고도 없이, 기록 기능을 그대로'],
     ['chat', '02-ai-chatgpt', '내 ChatGPT 계정을 연결하면\nAI 헬스 코치', 'GritSet에 따로 내는 돈 없이 · ChatGPT 이용 조건은 OpenAI 기준'],
     ['routines', '03-ai-routine', 'AI가 내 기록을 보고\n루틴을 짜 줘요', '바뀌는 내용을 확인한 뒤에만 적용돼요'],
-    ['workout', '04-workout', '탭 몇 번으로\n세트 기록', '입력하는 즉시 자동 저장 · 휴식 타이머'],
-    ['history', '05-history', '달력으로 보는\n운동 기록', '날짜·운동·부위별로 한눈에'],
-    ['grit', '06-grit', '꾸준함이 쌓이는\n그릿 지수', '실제 운동 기록으로만 올라가요'],
+    ['picker', '04-picker', '오늘 할 루틴을\n고르고 시작', '오늘 차례가 미리 선택 · 운동 목록 확인'],
+    ['workout', '05-workout', '탭 몇 번으로\n세트 기록', '입력하는 즉시 자동 저장 · 휴식 타이머'],
+    ['history', '06-history', '달력으로 보는\n운동 기록', '날짜·운동·부위별로 한눈에'],
+    ['grit', '07-grit', '꾸준함이 쌓이는\n그릿 지수', '실제 운동 기록으로만 올라가요'],
   ],
   en: [
     ['home', '01-home', 'Free workout log.\nNo ads.', 'No payments, no ads, no locked logging features'],
     ['chat', '02-ai-chatgpt', 'Connect your own ChatGPT\nfor an AI fitness coach', 'No extra charge from GritSet · ChatGPT access follows OpenAI terms'],
     ['routines', '03-ai-routine', 'AI builds routines\nfrom your records', 'Nothing changes until you review and apply it'],
-    ['workout', '04-workout', 'Log a set\nin a few taps', 'Saved as you type · rest timer included'],
-    ['history', '05-history', 'Your training\non a calendar', 'By date, exercise and muscle group'],
-    ['grit', '06-grit', 'GRIT grows as\nyou keep showing up', 'It only climbs with real workouts'],
+    ['picker', '04-picker', "Pick today's routine,\nthen start", 'Up next is preselected · review the exercises'],
+    ['workout', '05-workout', 'Log a set\nin a few taps', 'Saved as you type · rest timer included'],
+    ['history', '06-history', 'Your training\non a calendar', 'By date, exercise and muscle group'],
+    ['grit', '07-grit', 'GRIT grows as\nyou keep showing up', 'It only climbs with real workouts'],
   ],
 }
 const IOS = {
   ko: { 0: ['광고 없는\n운동 기록', '결제 유도 없이, 기록에만 집중'], 1: ['내 ChatGPT 계정을 연결하면\nAI 헬스 코치', '선택 기능 · 동의한 기록만 보내요'] },
   en: { 0: ['Workout log.\nNo ads.', 'No paywalls, just your training'], 1: ['Connect your own ChatGPT\nfor an AI fitness coach', 'Optional · only what you agree to share'] },
 }
-const SIZES = { android: [1080, 1920], ios: [1290, 2796] }
+const SIZES = { android: [1080, 1920], ios: [1206, 2622] }
 const html = (lang, [raw, , title, sub], [W, H], i) => {
   const k = W / 1080, blue = i < 2
   const imgW = Math.round(W * 0.8)

@@ -1,6 +1,6 @@
 # GritSet — Google Play 등록 문구 (AI·무료 강조판)
 
-2026-11-15 작성. **로컬 초안이며 Play Console에는 아직 넣지 않았다.** 스크린샷은 `docs/store-assets/2026-11/android/{ko,en}/`(1080×1920, 6장).
+2026-11-15 작성. **로컬 초안이며 Play Console에는 아직 넣지 않았다.** 스크린샷은 `docs/store-assets/2026-11/android/{ko,en}/`(1080×1920, 7장).
 규칙: 경쟁앱 실명·비교 금지, "평생/영원 무료" 단정 금지. "무료"는 GritSet 앱 기준이고, AI는 "GritSet이 따로 받는 요금 없음 + ChatGPT 쪽 조건은 OpenAI 기준"으로만 쓴다(ChatGPT 무료 계정에서 되는지는 확인하지 못했다).
 
 ## 한국어 (ko-KR)
@@ -16,7 +16,7 @@ GritSet은 무료입니다. 광고도, 결제도, 기능 잠금도 없습니다.
 
 ■ 내 ChatGPT 계정으로 쓰는 AI 헬스 기능
 가지고 있는 ChatGPT 계정을 GritSet에 연결하면 AI가 내 운동 기록을 읽고 도와줍니다. GritSet이 AI 요금을 따로 받지 않습니다.
-· 묻기: "요즘 운동이 안 느는 것 같아"처럼 물으면 내 기록을 보고 그래프·표로 설명해요.
+· 채팅: "요즘 운동이 안 느는 것 같아"처럼 물으면 내 기록을 보고 그래프·표로 설명해요.
 · 루틴 만들기·바꾸기: 내 기록에 맞춰 새 루틴을 짜거나 지금 루틴을 고쳐 줘요. 바뀌는 내용을 확인한 뒤에만 적용돼요.
 · 기록 메뉴 만들기: "단백질 기록 메뉴 만들어줘"라고 하면 물·단백질·수면 같은 나만의 기록장을 만들어 줘요.
 AI는 선택 기능입니다. 연결하지 않아도 기록·루틴·통계는 그대로 쓸 수 있습니다. AI 이용에는 사용 가능한 ChatGPT 계정이 필요하고, ChatGPT의 요금제·사용 한도는 OpenAI 조건을 따릅니다.
@@ -72,9 +72,10 @@ AI workout guidance is informational and does not replace medical diagnosis or t
 1. 무료 · 광고 없는 운동 기록 / Free workout log. No ads.
 2. 내 ChatGPT 계정을 연결하면 AI 헬스 코치 / Connect your own ChatGPT for an AI fitness coach
 3. AI가 내 기록을 보고 루틴을 짜 줘요 / AI builds routines from your records
-4. 탭 몇 번으로 세트 기록 / Log a set in a few taps
-5. 달력으로 보는 운동 기록 / Your training on a calendar
-6. 꾸준함이 쌓이는 그릿 지수 / GRIT grows as you keep showing up
+4. 오늘 할 루틴을 고르고 시작 / Pick today's routine, then start
+5. 탭 몇 번으로 세트 기록 / Log a set in a few taps
+6. 달력으로 보는 운동 기록 / Your training on a calendar
+7. 꾸준함이 쌓이는 그릿 지수 / GRIT grows as you keep showing up
 
 ## 올리기 전 확인
 
