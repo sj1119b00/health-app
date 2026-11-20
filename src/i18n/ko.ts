@@ -6,10 +6,11 @@ import { ko as rdRoutines } from './rd/routines'
 import { ko as rdMe } from './rd/me'
 import { ko as rdChat } from './rd/chat'
 import { ko as rdTracker } from './rd/tracker'
+import { ko as rdMeal } from './rd/meal'
 // 한국어 마스터 사전 — 키의 원천. 값은 반드시 string(복수형 분기는 en에서만).
 // 키 규칙: '<화면|도메인>.<의미>' 플랫 키. 보간은 {x}, 개수는 {n}.
 export const ko = {
-  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat, ...rdTracker,
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat, ...rdTracker, ...rdMeal,
   'common.confirm': '확인',
   'common.cancel': '취소',
   'common.close': '닫기',
@@ -823,11 +824,11 @@ export const ko = {
   'fh.cancel': "취소",
   'aiConsent.title': "AI로 내 기록을 정리할까요?",
   'aiConsent.infoTitle': "AI에 보내는 정보",
-  'aiConsent.sub': "켜면 홈 카드 배치, 운동 시작 추천, 루틴 변경 제안을 AI가 만들어요. 내 ChatGPT 구독으로 로그인해서 써요.",
+  'aiConsent.sub': "켜면 홈 카드 배치, 운동 시작 추천, 루틴 변경 제안을 AI가 만들고, 음식 사진으로 식단을 대략 계산해요. 내 ChatGPT 구독으로 로그인해서 써요.",
   'aiConsent.sendK': "보내는 것",
-  'aiConsent.sendV': "운동 이름·무게·횟수·날짜, 루틴 이름, 운동 메모, 적어 둔 신체 정보(성별·키·몸무게·골격근량·나이·체성분 기록), AI 상담(쓴 경우): 질문과 기록 요약·AI가 기억한 내용·지난 상담 요약·내 기록장 내용",
+  'aiConsent.sendV': "운동 이름·무게·횟수·날짜, 루틴 이름, 운동 메모, 적어 둔 신체 정보(성별·키·몸무게·골격근량·나이·체성분 기록), AI 상담(쓴 경우): 질문과 기록 요약·AI가 기억한 내용·지난 상담 요약·내 기록장 내용, 식단 계산(쓴 경우): 내가 고른 음식 사진 한 장과 덧붙인 설명",
   'aiConsent.notK': "보내지 않는 것",
-  'aiConsent.notV': "로그인 정보, 백업 파일, 다른 설정, 사진·연락처·위치",
+  'aiConsent.notV': "로그인 정보, 백업 파일, 다른 설정, 내가 고르지 않은 사진·연락처·위치",
   'aiConsent.whereK': "받는 곳",
   'aiConsent.whereV': "OpenAI(ChatGPT). 내 계정으로 바로 보내고, 우리 서버는 거치지 않아요",
   'aiConsent.anytimeK': "언제든",
@@ -882,6 +883,7 @@ export const ko = {
   'aiSet.where.routines': "루틴 변경",
   'aiSet.where.connection': "연결 확인",
   'aiSet.where.chat': "AI 상담",
+  'aiSet.where.meal': "식단 계산",
   'aiSet.connError': "ChatGPT 연결 상태를 확인하지 못했어요",
   'aiSet.resetLink': "연결 초기화",
   'aiSet.resetLinkSub': "저장된 연결을 지우고 다시 로그인해요",

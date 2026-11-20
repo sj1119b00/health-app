@@ -130,6 +130,7 @@ export async function exportAll(): Promise<BackupData> {
     aiMemory: await db.aiMemory.toArray(),
     trackers: await db.trackers.toArray(),
     trackerEntries: await db.trackerEntries.toArray(),
+    meals: await db.meals.toArray(),
     ...(active ? { activeWorkout: active } : {}),
   }
 }
@@ -141,10 +142,10 @@ export function exportAllJson(): Promise<string> {
 }
 
 export async function importAll(data: BackupData): Promise<void> {
-  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.settings, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries], async () => {
+  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.settings, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries, db.meals], async () => {
     await Promise.all([
       db.exercises.clear(), db.routines.clear(), db.sessions.clear(), db.settings.clear(), db.bodyMetrics.clear(),
-      db.aiChats.clear(), db.aiMemory.clear(), db.trackers.clear(), db.trackerEntries.clear(),
+      db.aiChats.clear(), db.aiMemory.clear(), db.trackers.clear(), db.trackerEntries.clear(), db.meals.clear(),
     ])
     await db.exercises.bulkAdd(data.exercises)
     await db.routines.bulkAdd(data.routines)
@@ -156,6 +157,7 @@ export async function importAll(data: BackupData): Promise<void> {
     if (Array.isArray(data.aiMemory)) await db.aiMemory.bulkAdd(noId(data.aiMemory))
     if (Array.isArray(data.trackers)) await db.trackers.bulkAdd(noId(data.trackers))
     if (Array.isArray(data.trackerEntries)) await db.trackerEntries.bulkAdd(noId(data.trackerEntries))
+    if (Array.isArray(data.meals)) await db.meals.bulkAdd(noId(data.meals))
   })
   // 전체 교체: 백업에 진행 중 운동이 있으면 복원, 없으면 현재 진행 중도 정리해 백업과 일치시킨다.
   // 손편집/손상된 백업의 깨진 값은 저장하지 않는다(형태 검증).
@@ -211,7 +213,7 @@ export async function importAllSafely(data: BackupData): Promise<void> {
   await importAll(data)
 }
 
-export interface MergeResult { sessions: number; routines: number; exercises: number; bodyMetrics: number; aiChats: number; aiMemory: number; trackers: number; trackerEntries: number }
+export interface MergeResult { sessions: number; routines: number; exercises: number; bodyMetrics: number; aiChats: number; aiMemory: number; trackers: number; trackerEntries: number; meals: number }
 
 /**
  * 백업을 지우지 않고 합친다: 폰에 이미 있는 것은 그대로 두고, 백업에만 있는 것만 추가.
@@ -220,8 +222,8 @@ export interface MergeResult { sessions: number; routines: number; exercises: nu
  * - 설정·진행 중 운동은 폰 것을 유지한다.
  */
 export async function mergeBackup(data: BackupData): Promise<MergeResult> {
-  const added: MergeResult = { sessions: 0, routines: 0, exercises: 0, bodyMetrics: 0, aiChats: 0, aiMemory: 0, trackers: 0, trackerEntries: 0 }
-  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries], async () => {
+  const added: MergeResult = { sessions: 0, routines: 0, exercises: 0, bodyMetrics: 0, aiChats: 0, aiMemory: 0, trackers: 0, trackerEntries: 0, meals: 0 }
+  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries, db.meals], async () => {
     // 운동: 백업 id → 폰 id 매핑(이름 기준). 없는 운동은 추가.
     const exByName = new Map((await db.exercises.toArray()).map((e) => [e.name, e.id!]))
     const exIdMap = new Map<number, number>()
@@ -294,6 +296,7 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
     await addNew(db.aiMemory, data.aiMemory, 'aiMemory')
     await addNew(db.trackers, data.trackers, 'trackers')
     await addNew(db.trackerEntries, data.trackerEntries, 'trackerEntries')
+    await addNew(db.meals, data.meals, 'meals')
   })
   return added
 }

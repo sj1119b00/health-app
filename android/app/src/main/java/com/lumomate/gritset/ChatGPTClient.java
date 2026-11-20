@@ -24,7 +24,9 @@ final class ChatGPTClient {
         default String send(String url, String method, String bearer, String body, boolean stream, ChatGPTProtocol.Progress progress) throws Exception { return send(url, method, bearer, body, stream); }
         default void cancel() {}
     }
-    static final String RELEASE_REASON = "ChatGPT connection is disabled by this build's configuration.";
+    /** 사진 base64 글자 수 상한(약 3MB 사진). 앱이 줄여서 보내므로 보통 수백 KB다. */
+    static final int MAX_IMAGE = 4_000_000;
+    static final String RELEASE_REASON ="ChatGPT connection is disabled by this build's configuration.";
     private final Store store;
     private final Transport http;
     private final Browser browser;
@@ -191,8 +193,11 @@ final class ChatGPTClient {
     }
     private JSONArray catalog(JSONObject tokens) throws Exception { return ChatGPTProtocol.models(new JSONObject(http.send(ChatGPTSecurity.MODELS, "GET", tokens.getString("access_token"), null, false))); }
     String request(String input, String model) throws Exception { return request(input, model, null); }
-    String request(String input, String model, ChatGPTProtocol.Progress progress) throws Exception {
+    String request(String input, String model, ChatGPTProtocol.Progress progress) throws Exception { return request(input, model, null, progress); }
+    /** image: 사진 한 장(JPEG base64, 머리말 없음). 있으면 글과 함께 보낸다 — 식단 사진 추정 전용. */
+    String request(String input, String model, String image, ChatGPTProtocol.Progress progress) throws Exception {
         gate();
+        if (image != null && (image.isEmpty() || image.length() > MAX_IMAGE || !image.matches("[A-Za-z0-9+/]+={0,2}"))) throw new ChatGPTFailure("The photo is missing or too large. Nothing was sent.");
         if (input == null || input.trim().isEmpty() || input.length() > 250000 || model == null || model.isEmpty()) throw new ChatGPTFailure("Provide a model and a nonempty coach request under 250,000 characters. Nothing was truncated or sent.");
         if (!operation.tryLock()) throw new ChatGPTFailure("Another ChatGPT operation is already in progress.");
         int epoch = generation.get();
@@ -201,7 +206,10 @@ final class ChatGPTClient {
             JSONArray models = catalog(tokens); boolean allowed = false;
             for (int i = 0; i < models.length(); i++) allowed |= model.equals(models.getJSONObject(i).getString("slug"));
             if (!allowed) throw new ChatGPTFailure("The selected model is not available to this ChatGPT account. Refresh model choices.");
-            JSONObject body = new JSONObject().put("model", model).put("input", new JSONArray().put(new JSONObject().put("role", "user").put("content", input))).put("store", false).put("stream", true);
+            Object content = image == null ? input : new JSONArray()
+                .put(new JSONObject().put("type", "input_text").put("text", input))
+                .put(new JSONObject().put("type", "input_image").put("image_url", "data:image/jpeg;base64," + image));
+            JSONObject body = new JSONObject().put("model", model).put("input", new JSONArray().put(new JSONObject().put("role", "user").put("content", content))).put("store", false).put("stream", true);
             check(epoch);
             String result = http.send(ChatGPTSecurity.RESPONSES, "POST", tokens.getString("access_token"), body.toString(), true, progress);
             check(epoch); return result;

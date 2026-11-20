@@ -49,7 +49,7 @@ public final class ChatGPTPlugin: CAPPlugin, CAPBridgedPlugin {
                 DispatchQueue.main.async { self?.notifyListeners("chatgptProgress", data: event) }
             }
         }
-        run(call) { ["text": try await self.client.request(input: call.getString("input"), model: call.getString("model"), progress: progress)] }
+        run(call) { ["text": try await self.client.request(input: call.getString("input"), model: call.getString("model"), image: call.getString("image"), progress: progress)] }
     }
     /// 멈추기·시간 초과·화면 떠남: 진행 중인 요청을 실제로 끊는다(진행 중 Task 취소 → 요청이 곧 실패로 끝나고 busy가 풀린다).
     @objc func cancel(_ call: CAPPluginCall) { client.cancel(); call.resolve() }

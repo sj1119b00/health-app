@@ -7,13 +7,14 @@ import { en as rdRoutines } from './rd/routines'
 import { en as rdMe } from './rd/me'
 import { en as rdChat } from './rd/chat'
 import { en as rdTracker } from './rd/tracker'
+import { en as rdMeal } from './rd/meal'
 
 // 영어 사전. ko의 모든 키를 타입으로 강제 — 누락은 컴파일 에러.
 // 값이 { one, other }면 tn()이 개수로 고른다.
 type Entry = string | { one: string; other: string }
 
 export const en: Record<MsgKey, Entry> = {
-  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat, ...rdTracker,
+  ...rdShared, ...rdHome, ...rdWorkout, ...rdRecords, ...rdRoutines, ...rdMe, ...rdChat, ...rdTracker, ...rdMeal,
   'common.confirm': 'OK',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -827,11 +828,11 @@ export const en: Record<MsgKey, Entry> = {
   'fh.cancel': "Cancel",
   'aiConsent.title': "Let AI organize your logs?",
   'aiConsent.infoTitle': "What AI receives",
-  'aiConsent.sub': "When on, AI arranges your home cards, suggests weights before a workout, and proposes routine changes. It runs on your own ChatGPT subscription.",
+  'aiConsent.sub': "When on, AI arranges your home cards, suggests weights before a workout, proposes routine changes, and gives rough meal estimates from a food photo. It runs on your own ChatGPT subscription.",
   'aiConsent.sendK': "Sent",
-  'aiConsent.sendV': "Exercise names, weights, reps and dates, routine names, workout notes, the body info you entered (sex, height, weight, muscle mass, age, body logs), and for AI chat (if used): your questions with a record summary, what AI remembers, past chat summaries and your tracker entries",
+  'aiConsent.sendV': "Exercise names, weights, reps and dates, routine names, workout notes, the body info you entered (sex, height, weight, muscle mass, age, body logs), and for AI chat (if used): your questions with a record summary, what AI remembers, past chat summaries and your tracker entries, and for meal estimates (if used): the one food photo you pick and the description you add",
   'aiConsent.notK': "Not sent",
-  'aiConsent.notV': "Sign-in details, backup files, other settings; photos, contacts, location",
+  'aiConsent.notV': "Sign-in details, backup files, other settings; photos you did not pick, contacts, location",
   'aiConsent.whereK': "Goes to",
   'aiConsent.whereV': "OpenAI (ChatGPT), straight from your account. It never passes through our servers",
   'aiConsent.anytimeK': "Anytime",
@@ -886,6 +887,7 @@ export const en: Record<MsgKey, Entry> = {
   'aiSet.where.routines': "Routine changes",
   'aiSet.where.connection': "Connection check",
   'aiSet.where.chat': "AI chat",
+  'aiSet.where.meal': "Meal estimate",
   'aiSet.connError': "Couldn't check the ChatGPT connection",
   'aiSet.resetLink': "Reset connection",
   'aiSet.resetLinkSub': "Clear the saved connection and sign in again",

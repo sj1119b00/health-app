@@ -45,6 +45,13 @@
         </service>
     </application>
 
+    <!-- 식단 "사진 찍기": 카메라 앱이 보여야 촬영 화면이 열린다(없으면 Capacitor가 사진 선택 창으로 대신 연다) -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

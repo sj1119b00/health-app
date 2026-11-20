@@ -1,0 +1,51 @@
+/* 식단 화면 — 틀은 내 기록장(.rdt)과 같고, 여기엔 식단 전용만 */
+.rdm-sub { margin: 0; font-size: 14px; color: var(--slate-600); line-height: 1.5; word-break: keep-all; }
+.rdm-note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+.rdm-muted { font-size: 13px; color: var(--muted); }
+.rdm-lab { font-size: 13px; font-weight: 700; color: var(--slate-600); }
+.rdm-err { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--danger); line-height: 1.5; word-break: keep-all; }
+.rdm-big { font-size: 26px; font-weight: 900; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.rdm-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rdm-macros span { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--surface-100); }
+.rdm-macros i { font-style: normal; font-size: 12px; color: var(--muted); }
+.rdm-macros b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.rdm-inp { width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; }
+.rdm-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rdm-file { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rdm-file input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.rdm-photo { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.rdm-photo img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; }
+.rdm-link { min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--accent); font-size: 14px; font-weight: 700; box-shadow: none; }
+.rdm-busy { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; text-align: center; }
+.rdm-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.rdm-meal { width: 100%; min-height: 52px; padding: 6px 0; border: 0; border-top: 1px solid #eef2f7; border-radius: 0; background: transparent; color: var(--ink); display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 8px; text-align: left; box-shadow: none; }
+.rdm-meal:first-child { border-top: 0; }
+.rdt-card-h + .rdm-meal, .rdt-card-h + .rdm-day > .rdm-meal.day { border-top: 0; }
+/* 지난 날: 누르면 그날 먹은 것이 펼쳐진다 */
+.rdm-day { display: flex; flex-direction: column; }
+.rdm-meal.day { grid-template-columns: 58px minmax(0, 1fr) auto 16px; }
+.rdm-chev { color: var(--muted); transition: transform .2s var(--ease-out); }
+.rdm-meal.day[aria-expanded="true"] .rdm-chev { transform: rotate(180deg); }
+.rdm-meal.inset { padding-left: 10px; padding-right: 10px; background: var(--surface-100); border-top-color: #fff; }
+.rdm-meal.inset:last-child { border-radius: 0 0 12px 12px; }
+.rdm-linkbtn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.rdm-meal-t { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rdm-meal-b { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rdm-meal-b b { font-size: 15px; font-weight: 700; }
+.rdm-meal-b span { font-size: 12.5px; color: var(--muted); }
+.rdm-meal-v { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rdm-item-h { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 4px; }
+.rdm-portion { display: grid; grid-template-columns: minmax(0, 1fr) 44px auto 44px; align-items: center; gap: 8px; }
+.rdm-portion b { min-width: 48px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.rdm-step { width: 44px; height: 44px; min-height: 0; padding: 0; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: var(--ink); font-size: 20px; font-weight: 700; box-shadow: none; }
+.rdm-step:disabled { opacity: .4; }
+/* 칼로리는 한 줄 전체(네 자리 범위 "1,180~1,420"도 잘리지 않게), 그 아래 탄·단·지 세 칸 — 합계 카드와 같은 배치 */
+.rdm-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rdm-nums label:first-child { grid-column: 1 / -1; }
+.rdm-nums label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rdm-nums i { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.rdm-nums input { width: 100%; min-width: 0; height: 44px; padding: 0 4px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.rdm-nums input::placeholder { color: var(--slate-600); font-weight: 600; }
+.rdm-nums em { font-style: normal; font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; }
+.rdm-nums label.on input { border-color: var(--accent); background: var(--accent-tint); }
+.rdm-nums label.on em { color: var(--accent); font-weight: 700; }

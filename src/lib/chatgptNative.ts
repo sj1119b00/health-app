@@ -12,14 +12,15 @@ export interface ChatGPTConnection {
 export interface ChatGPTModel { slug: string; displayName: string }
 /** 네이티브 SSE에서 실제로 받은 사건(M5): ChatGPT가 요청을 받음 · 첫 글자 도착 · 줄 하나 완성(NDJSON 블록 한 줄). */
 export type ChatGPTProgress = { stage: 'created' } | { stage: 'writing' } | { stage: 'line'; text: string }
-export interface RequestOptions { onProgress?: (e: ChatGPTProgress) => void }
+/** image = 함께 보낼 사진 한 장(JPEG base64, 머리말 없음) — 식단 사진 추정 전용. 옛 앱은 이 값을 무시한다. */
+export interface RequestOptions { onProgress?: (e: ChatGPTProgress) => void; image?: string }
 interface NativeChatGPTPlugin {
   getConnection(): Promise<ChatGPTConnection>;
   connect(): Promise<ChatGPTConnection>;
   disconnect(): Promise<void>;
   reset(): Promise<void>;
   listModels(): Promise<{ models: ChatGPTModel[] }>;
-  request(options: { input: string; model: string; requestId?: string }): Promise<{ text: string }>;
+  request(options: { input: string; model: string; requestId?: string; image?: string }): Promise<{ text: string }>;
   /** SSE 진행 이벤트 {id, stage, text?} — 옛 빌드는 보내지 않는다 */
   addListener(event: 'chatgptProgress', fn: (e: { id?: string; stage?: string; text?: string }) => void): Promise<PluginListenerHandle>;
   /** 진행 중인 네이티브 작업(요청)을 실제로 끊는다. 옛 빌드엔 없어 UNIMPLEMENTED로 거절된다. */
@@ -62,13 +63,14 @@ function toProgress(e: { stage?: string; text?: string }): ChatGPTProgress | nul
 export async function requestChatGPT(input: string, model: string, opts?: RequestOptions): Promise<string> {
   if (!available()) throw new Error(unsupported().reason);
   const on = opts?.onProgress;
-  if (!on) return (await plugin.request({ input, model })).text;
+  const photo = opts?.image ? { image: opts.image } : {};
+  if (!on) return (await plugin.request({ input, model, ...photo })).text;
   const requestId = `q${Date.now().toString(36)}${(++seq).toString(36)}`;
   let handle: PluginListenerHandle | undefined;
   try {
     handle = await plugin.addListener('chatgptProgress', (e) => { if (e?.id !== requestId) return; const p = toProgress(e); if (p) on(p); });
   } catch { /* 진행 이벤트가 없는 빌드 */ }
-  try { return (await plugin.request({ input, model, requestId })).text; }
+  try { return (await plugin.request({ input, model, requestId, ...photo })).text; }
   finally { void handle?.remove(); }
 }
 /**

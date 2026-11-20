@@ -187,8 +187,12 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
         } catch let failure as ChatGPTFailure { try expireIfNeeded(epoch, failure); throw failure }
     }
 
-    func request(input: String?, model: String?, progress: ((String, String?) -> Void)? = nil) async throws -> String {
+    /// image: 사진 한 장(JPEG base64, 머리말 없음). 있으면 글과 함께 보낸다 — 식단 사진 추정 전용.
+    func request(input: String?, model: String?, image: String? = nil, progress: ((String, String?) -> Void)? = nil) async throws -> String {
         try gate()
+        if let image, image.isEmpty || image.count > 4_000_000 || image.range(of: "^[A-Za-z0-9+/]+={0,2}$", options: .regularExpression) == nil {
+            throw ChatGPTFailure.message("The photo is missing or too large. Nothing was sent.")
+        }
         guard let input, !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, input.count <= 250_000, let model, !model.isEmpty else {
             throw ChatGPTFailure.message("Provide a model and a nonempty coach request under 250,000 characters. Nothing was truncated or sent.")
         }
@@ -200,7 +204,8 @@ final class ChatGPTClient: @unchecked Sendable { // 모든 가변 상태는 stat
             guard try await catalog(tokens).contains(where: { $0["slug"] == model }) else {
                 throw ChatGPTFailure.message("The selected model is not available to this ChatGPT account. Refresh model choices.")
             }
-            let body: [String: Any] = ["model": model, "input": [["role": "user", "content": input]], "store": false, "stream": true]
+            let content: Any = image.map { [["type": "input_text", "text": input], ["type": "input_image", "image_url": "data:image/jpeg;base64," + $0]] as [[String: Any]] } ?? input
+            let body: [String: Any] = ["model": model, "input": [["role": "user", "content": content]], "store": false, "stream": true]
             let text = String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)
             try check(epoch)
             let result = try await http.send(ChatGPTSecurity.responses, method: "POST", bearer: tokens["access_token"] as? String, body: text, stream: true, progress: progress)

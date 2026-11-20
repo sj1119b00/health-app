@@ -19,8 +19,10 @@ assert 'handleOnResume' in plugin and 'awaitForeground' in plugin and 'android.i
 assert 'call.getString("requestId")' in plugin and 'notifyListeners("chatgptProgress", event)' in plugin, 'SSE progress events must reach JS tagged with the request id'
 assert 'setReadTimeout(stream ? 240000 : 20000)' in (java / 'ChatGPTTransport.java').read_text(encoding='utf-8'), 'stream idle timeout must not undercut the JS budget (max 240 s)'
 assert 'call.reject(safe)' in plugin and 'call.reject(safe,' not in plugin
+assert 'call.getString("image")' in plugin, 'the meal photo must reach the native request'
 manifest = ET.parse(root / 'app/src/main/AndroidManifest.xml').getroot()
 app = manifest.find('application'); ns = '{http://schemas.android.com/apk/res/android}'
+assert any(a.get(ns + 'name') == 'android.media.action.IMAGE_CAPTURE' for q in manifest.iter('queries') for a in q.iter('action')), 'meal "take photo": without this query Android 11+ hides the camera app and Capacitor falls back to the file picker'
 assert app.get(ns + 'fullBackupContent') == '@xml/backup_rules'
 assert app.get(ns + 'dataExtractionRules') == '@xml/data_extraction_rules'
 for path in ('backup_rules.xml', 'data_extraction_rules.xml'):

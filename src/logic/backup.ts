@@ -1,6 +1,7 @@
 import type { Exercise, Routine, Session, Settings, BodyMetric } from '../types'
 import type { AIChatRecord, AIMemoryItem } from '../chat/types'
 import type { Tracker, TrackerEntry } from '../tracker/types'
+import type { Meal } from '../meal/types'
 import { t } from '../i18n'
 
 export interface BackupData {
@@ -16,6 +17,8 @@ export interface BackupData {
   aiMemory?: AIMemoryItem[]
   trackers?: Tracker[]
   trackerEntries?: TrackerEntry[]
+  /** 식단 기록(2026-11). 옛 백업엔 없어 선택. */
+  meals?: Meal[]
   /** 진행 중인 운동(localStorage health:freeWorkout). 진행 중이 없으면 생략된다. */
   activeWorkout?: unknown
 }

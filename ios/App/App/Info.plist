@@ -6,6 +6,8 @@
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>NSCameraUsageDescription</key>
+	<string>식단 계산에 쓸 음식 사진을 찍을 때 카메라를 사용합니다. Used to take a food photo for meal estimates.</string>
 	<key>CFBundleDisplayName</key>
         <string>GritSet</string>
 	<key>CFBundleExecutable</key>

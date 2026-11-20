@@ -11,14 +11,16 @@ type History={role:'user'|'assistant';text:string}[]
 /** 고칠 수 있는 검증 실패 코드면 다시 물을 때 지시문에 붙일 문장, 아니면 undefined */
 export type Repair=(code:string)=>string|undefined
 /** 네이티브 줄에 선 AI 작업의 이름 — 채팅 대기 카드가 "앞선 AI 작업(홈 분석) 마무리 기다리는 중"처럼 실제 앞 작업을 보여 준다 */
-export type JobLabel='home'|'tip'|'routines'|'chat'
+export type JobLabel='home'|'tip'|'routines'|'chat'|'meal'
 /** 코드가 실제로 들어간 단계(스펙 5.2). 앞 작업이 아직 안 끝났을 때만 queue가 온다. repair = 형식 수리 재요청을 실제로 보낼 때 */
 export type CallPhase={kind:'queue';ahead:JobLabel}|{kind:'connect'}|{kind:'send'}|{kind:'parse'}|{kind:'repair'}
 /**
  * 호출별 예산(스펙 5.3). budgetMs = 차례가 온 뒤(연결 확인부터) 이 작업이 쓸 시간, maxBudgetMs = 연장을 더한 총 상한,
  * queueMs = 앞 작업을 기다리는 최대 시간(이 시간은 예산에서 빼고 따로 잰다), minRepairMs = 형식 수리 재요청을 보낼 최소 남은 예산.
  */
-export interface CallOptions{label:JobLabel;budgetMs?:number;maxBudgetMs?:number;queueMs?:number;minRepairMs?:number;onPhase?:(p:CallPhase)=>void;onProgress?:(e:ChatGPTProgress)=>void;
+export interface CallOptions{label:JobLabel;
+ /** 함께 보낼 사진 한 장(JPEG base64) — 식단 사진 추정 전용 */
+ image?:string;budgetMs?:number;maxBudgetMs?:number;queueMs?:number;minRepairMs?:number;onPhase?:(p:CallPhase)=>void;onProgress?:(e:ChatGPTProgress)=>void;
  /** 이 호출에 쓸 모델을 연결된 목록에서 고른다(없으면 설정의 모델). 채팅 모델 선택을 한 곳(src/chat/model.ts)에 모으려고. */
  pickModel?:(models:{slug:string;displayName:string}[],current:string)=>string}
 const FORMAT_REPAIR='FORMAT_REPAIR: The previous response failed validation. Generate a fresh complete object following the original schema and user scope. No prose or Markdown; no extra keys, nulls, numeric strings or invented IDs. Use no numeric characters or percent signs in analysis, flow nodes, reason or question text; put measurements only in typed numeric fields. Check catalog sizes, unique items, array/text bounds and selected routine IDs. If setTargets are present their count must equal targetSets and their first weight/reps must equal targetWeight/targetReps. Do not invent facts, permissions or successful execution.'
@@ -152,7 +154,7 @@ export class AgentService {
     opts.onPhase?.({kind:attempt?'repair':'send'})
     // 네이티브 취소(cancelChatGPT)가 없는 옛 앱이면 이 호출은 끝날 때까지 간다: 그때까지 줄을 잡고 있는다.
     let raw:string
-    try {raw=await (opts.onProgress?this.provider.requestChatGPT(prompt,model,{onProgress:opts.onProgress}):this.provider.requestChatGPT(prompt,model))}finally{this.nativePending=false}
+    try {raw=await (opts.onProgress||opts.image?this.provider.requestChatGPT(prompt,model,{onProgress:opts.onProgress,image:opts.image}):this.provider.requestChatGPT(prompt,model))}finally{this.nativePending=false}
     check()
     const after=await this.provider.getChatGPTConnection();check();connectionOK(after)
     if(after.account!==before.account||after.registrationId!==before.registrationId)throw new Error('ACCOUNT_CHANGED')

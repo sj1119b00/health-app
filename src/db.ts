@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { Exercise, Routine, Session, Settings, BodyMetric } from './types'
 import type { AIChatRecord, AIMemoryItem } from './chat/types'
 import type { Tracker, TrackerEntry } from './tracker/types'
+import type { Meal } from './meal/types'
 
 export class HealthDB extends Dexie {
   exercises!: Table<Exercise, number>
@@ -13,6 +14,7 @@ export class HealthDB extends Dexie {
   aiMemory!: Table<AIMemoryItem, number>
   trackers!: Table<Tracker, number>
   trackerEntries!: Table<TrackerEntry, number>
+  meals!: Table<Meal, number>
 
   constructor() {
     super('health-routine-db')
@@ -72,6 +74,19 @@ export class HealthDB extends Dexie {
       aiMemory: '++id, &uid, kind, updatedAt',
       trackers: '++id, &uid',
       trackerEntries: '++id, &uid, trackerUid, date',
+    })
+    // v5: 식단 기록(AI 어림 범위) — 기존 테이블은 그대로.
+    this.version(5).stores({
+      exercises: '++id, name, muscle, equipment',
+      routines: '++id, order',
+      sessions: '++id, routineId, date',
+      settings: 'id',
+      bodyMetrics: '++id, date',
+      aiChats: '++id, &uid, endedAt',
+      aiMemory: '++id, &uid, kind, updatedAt',
+      trackers: '++id, &uid',
+      trackerEntries: '++id, &uid, trackerUid, date',
+      meals: '++id, &uid, date',
     })
   }
 }

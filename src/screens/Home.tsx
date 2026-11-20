@@ -19,6 +19,7 @@ import { useClosable } from '../components/rd/hooks'
 
 import { AIHomeSection } from '../home/HomeGrid'
 import { HomeChatRow } from '../chat/HomeChatRow'
+import { HomeMealRow } from '../meal/HomeMealRow'
 import { useAIStatus, type AIStatus } from '../home/useAIReady'
 import { useHomeData } from '../home/useHomeData'
 import AIFirstOffer from '../ai/AIFirstOffer'
@@ -168,6 +169,8 @@ export function BasicHome() {
       </button>
       {/* AI 줄: 한두 줄 분석 + [상담](AI를 쓸 수 있을 때만 — 아니면 아무것도 그리지 않음) */}
       <HomeChatRow ai={aiReady} />
+      {/* 식단 줄: 오늘 먹은 것의 어림 합계 + [기록](AI를 쓸 수 있거나 오늘 기록이 있을 때만) */}
+      <HomeMealRow ai={aiReady} />
 
       {/* 위젯 25종(숨긴 카드만 빠짐). AI가 켜져 있으면 순서·채움을 AI가 고르고, 아니면 기본 순서로 */}
       <AIHomeSection data={homeData} ai={aiReady} />

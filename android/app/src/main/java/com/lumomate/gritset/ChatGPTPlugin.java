@@ -66,7 +66,7 @@ public final class ChatGPTPlugin extends Plugin {
             JSObject event = new JSObject(); event.put("id", id); event.put("stage", stage); if (text != null) event.put("text", text);
             notifyListeners("chatgptProgress", event);
         };
-        submit(call, true, () -> { JSObject result = new JSObject(); result.put("text", client.request(call.getString("input"), call.getString("model"), progress)); return result; });
+        submit(call, true, () -> { JSObject result = new JSObject(); result.put("text", client.request(call.getString("input"), call.getString("model"), call.getString("image"), progress)); return result; });
     }
     /** 멈추기·시간 초과·화면 떠남: 진행 중인 요청을 실제로 끊는다(소켓을 닫아 작업 스레드가 곧바로 실패로 끝나고 잠금이 풀린다). 작업 스레드를 거치지 않는다. */
     @PluginMethod public void cancel(PluginCall call) { if (client != null) client.cancel(); call.resolve(); }

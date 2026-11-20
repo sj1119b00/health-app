@@ -27,6 +27,7 @@ import CardDetail from './home/CardDetail'
 import AIChat from './chat/AIChat'
 import { MemoryPage, PastChatsPage } from './chat/Panels'
 import TrackerScreen from './tracker/TrackerScreen'
+import MealScreen from './meal/MealScreen'
 import { ToastHost } from './components/rd/Toast'
 
 function AnimatedRoutes() {
@@ -47,6 +48,7 @@ function AnimatedRoutes() {
         <Route path="/ai-chat/past" element={<PastChatsPage />} />
         <Route path="/ai-chat/memory" element={<MemoryPage />} />
         <Route path="/tracker/:uid" element={<TrackerScreen />} />
+        <Route path="/meals" element={<MealScreen />} />
         <Route path="/routines/from-history" element={<FromHistory />} />
         <Route path="/routine/new" element={<RoutineEdit />} />
         <Route path="/routine/:id" element={<RoutineEdit />} />
