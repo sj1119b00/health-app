@@ -104,7 +104,7 @@ export const en: Record<MsgKey, Entry> = {
   'workout.noteSheet.title': "Today's notes",
   'workout.noteSheet.placeholder': 'Notes for today (optional) — how you felt, what to change next time',
   'workout.noteSheet.aria': 'All notes',
-  'workout.noteSheet.autoSaveHint': 'When you finish, today\'s workout auto-saves as "{name}". You can rename it in the Routines tab.',
+  'workout.noteSheet.autoSaveHint': 'When you finish, today\'s workout auto-saves as "{name}". You can rename it under Home › Routines.',
   'workout.replaceExercise': 'Replace with another exercise',
   'workout.removeExerciseMenu': 'Remove exercise',
   'workout.thisExercise': 'this exercise',
@@ -356,6 +356,8 @@ export const en: Record<MsgKey, Entry> = {
   'tabbar.home': 'Home',
   'tabbar.routines': 'Routines',
   'tabbar.history': 'History',
+  'tabbar.meals': 'Meals',
+  'tabbar.chat': 'Chat',
   'tabbar.settings': 'Settings',
   'tabbar.aria': 'Main menu',
   // Task 11: Routines · Recommended · Demo

@@ -33,6 +33,8 @@ export interface ActiveWorkout {
   note?: string
   /** 운동 시작(첫 운동 담긴) 시점 ms. 총 운동 시간 계산·복원용. */
   startedAt?: number
+  /** 마지막으로 세트를 완료(✓)한 시점 ms. 며칠 뒤 이어서 끝내면 이 시각을 운동한 날로 저장한다. */
+  lastDoneAt?: number
 }
 
 const KEY = 'health:freeWorkout'

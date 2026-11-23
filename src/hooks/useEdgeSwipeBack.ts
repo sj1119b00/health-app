@@ -29,6 +29,8 @@ export function findBackButton(screen: ParentNode): HTMLButtonElement | null {
 
 // 스와이프로 누른 뒤로는 그 버튼이 push로 이동해도 RouteFrame이 '뒤로'(pop) 모션으로 보여 준다
 let gestureAt = -Infinity
+/** 안드로이드 뒤로(useAndroidBack)도 뒤로 버튼을 대신 누르므로 같은 '뒤로' 모션을 쓰게 표시한다 */
+export function markBackGesture(): void { gestureAt = Date.now() }
 export function consumeBackGesture(): boolean {
   const hit = Date.now() - gestureAt < 500
   gestureAt = -Infinity

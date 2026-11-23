@@ -29,6 +29,7 @@ interface NativeChatGPTPlugin {
 const plugin = registerPlugin<NativeChatGPTPlugin>('ChatGPT');
 // Android(ChatGPTPlugin.java)·iOS(ChatGPTPlugin.swift) 네이티브 플러그인이 같은 계약을 구현한다. 웹은 미지원.
 const available = () => ['android', 'ios'].includes(Capacitor.getPlatform()) && Capacitor.isPluginAvailable('ChatGPT');
+export const isChatGPTAvailable = available;
 const unsupported = (): ChatGPTConnection => ({ supported: false, connected: false, planEnabled: false, reason: 'ChatGPT subscription connection requires the GritSet native app (Android or iOS). The web version is not supported.' });
 // Whitelist the public result: credentials are never part of the bridge contract.
 function connection(value: ChatGPTConnection): ChatGPTConnection {

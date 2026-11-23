@@ -26,6 +26,7 @@ import { requestNotifyPermission, notifyRestDone, clearRestNotification } from '
 import { useRestEndNotification, restEndHaptic, clearDeliveredRestNotification } from '../lib/restTimerNative'
 import { useRestOverlay } from '../lib/restOverlayNative'
 import { useRestLiveActivity } from '../lib/restLiveActivityNative'
+import { stopRestAlerts } from '../lib/restAlerts'
 import ExerciseMemo from '../components/ExerciseMemo'
 import ExercisePicker from '../components/ExercisePicker'
 import FinishCard from '../components/FinishCard'
@@ -52,6 +53,8 @@ import { runAutoBackup } from '../lib/backupRun'
 type WorkEntry = ActiveWorkEntry
 
 const DEFAULT_SETS = 3
+/** 마지막 ✓ 뒤로 이만큼 지나서 끝내면 '이어서 끝낸 지난 운동'으로 보고 마지막 ✓ 시각에 저장한다. */
+const STALE_FINISH_MS = 6 * 3600_000
 
 // 하단 액션 시트(운동/세트 ⋯)의 한 줄 항목 공통 스타일
 const sheetItem: CSSProperties = {
@@ -186,6 +189,7 @@ export default function Workout() {
   const [note, setNote] = useState('')
   // 운동 시작(첫 운동 담긴) 시점 ms. 총 운동 시간 계산·복원용.
   const [startedAt, setStartedAt] = useState<number | null>(null)
+  const [lastDoneAt, setLastDoneAt] = useState<number | null>(null)
   // 운동 탭으로 고른 현재 운동(인덱스). 자동 점프 없이 사용자가 고른 운동에 머문다.
   const [curIdx, setCurIdx] = useState(0)
   // 선택(입력 중) 세트 index. 기본 = 첫 미완료 세트. 탭하면 그 세트가 선택되어 맨 위로.
@@ -333,6 +337,7 @@ export default function Workout() {
         setRoutineId(saved.routineId); setRoutineName(saved.routineName); setWork(normalizeWork(saved.work))
         setNote(saved.note ?? '')
         setStartedAt(saved.startedAt ?? Date.now())
+        setLastDoneAt(saved.lastDoneAt ?? null)
         if (saved.restEndsAt) timer.resume(saved.restEndsAt)
         setReady(true)
         return
@@ -374,11 +379,13 @@ export default function Workout() {
 
   // 진행 상태 저장 (세트 체크 등 work 변경 시마다 즉시 저장 → 나가도 유지)
   // 체험은 저장하지도 지우지도 않는다 — 진행 중이던 실제 운동이 그대로 남는다.
+  // 운동을 끝낸 뒤(완료 화면)엔 다시 저장하지 않는다 — 휴식이 멈추며 endsAt가 바뀌어도 "진행 중인 운동"이 되살아나지 않게.
+  const endedRef = useRef(false)
   useEffect(() => {
-    if (!ready || trial) return
+    if (!ready || trial || endedRef.current) return
     if (work.length === 0 && routineId === FREE_ROUTINE_ID) { clearActiveWorkout(); return }
-    saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note, startedAt: startedAt ?? undefined })
-  }, [ready, trial, routineId, routineName, work, timer.endsAt, note, startedAt])
+    saveActiveWorkout({ routineId, routineName, work, restEndsAt: timer.endsAt, note, startedAt: startedAt ?? undefined, lastDoneAt: lastDoneAt ?? undefined })
+  }, [ready, trial, routineId, routineName, work, timer.endsAt, note, startedAt, lastDoneAt])
 
   // 앱으로 돌아오면 남은 휴식 끝 알림 정리 (웹=서비스워커, 네이티브=로컬 알림)
   useEffect(() => {
@@ -731,6 +738,9 @@ export default function Workout() {
     setLastDone(`${ex ? exName(ex.name) : t('history.exercise.fallback')} ${setValueText(weighted, record)}`)
     setRestOver(null)
     setDoneMsg(entry.sets.every((s, i) => i === si || s != null) ? ei : null)
+    // ✓ 누름 처리기 안(렌더 중이 아님)이라 현재 시각을 읽어도 된다
+    // eslint-disable-next-line react-hooks/purity
+    setLastDoneAt(Date.now())
     setWork((w) => {
       const next = w.slice()
       const e = next[ei]
@@ -905,7 +915,7 @@ export default function Workout() {
     }
     if (entries.length === 0) {
       if (!(await appConfirm(t('workout.finish.emptyTitle'), { message: t('workout.finish.emptyMsg'), confirmText: t('workout.finish.emptyCta') }))) return
-      clearActiveWorkout(); navigate('/'); return
+      endedRef.current = true; timer.skip(); stopRestAlerts(); clearActiveWorkout(); navigate('/'); return
     }
     // 체크 안 한 세트가 있으면 어디에 몇 개인지 알려주고 한 번 더 확인한다.
     if (incomplete.length > 0) {
@@ -913,23 +923,31 @@ export default function Workout() {
       const detail = incomplete.map((i) => t('workout.finish.detailItem', { name: i.name, count: i.count })).join(', ')
       if (!(await appConfirm(tn('workout.finish.incompleteTitle', total), { message: `${detail}\n${t('workout.finish.incompleteMsg')}`, confirmText: t('workout.finish.saveAndExit') }))) return
     }
+    // 끝내기를 못 누르고 나갔다가 몇 시간~며칠 뒤 이어서 끝내면, 운동한 날은 마지막 ✓ 시각이다
+    // (끝낸 날로 저장하면 그날 운동이 쉰 날이 되고 운동 시간이 수십 시간이 된다 — 페르소나 시뮬 11/22).
+    const now = new Date()
+    const stale = lastDoneAt != null && now.getTime() - lastDoneAt > STALE_FINISH_MS
+    const doneAt = stale ? new Date(lastDoneAt) : now
     // 루틴 없이 한 운동은 그 날짜 이름의 루틴으로 저장하고 세션을 연결 → 다음에 가져와서 이어할 수 있다
     let sessionRoutineId = routineId
     if (routineId === FREE_ROUTINE_ID) {
       const existing = await listRoutines()
       const names = new Set(existing.map((r) => r.name))
-      const base = dateRoutineName(new Date())
+      const base = dateRoutineName(doneAt)
       let name = base
       for (let n = 2; names.has(name); n++) name = `${base} (${n})`
       sessionRoutineId = await saveRoutine({ name, order: existing.length, exercises: routineExercises })
     }
-    const durationSec = startedAt != null ? Math.round((Date.now() - startedAt) / 1000) : undefined
+    const durationSec = startedAt != null ? Math.max(0, Math.round((doneAt.getTime() - startedAt) / 1000)) : undefined
     // 그릿은 저장된 기록에서 파생 계산한다(수동 값 없음). 저장 직전/후 세션으로 상승분을 구한다.
-    const now = new Date()
     const beforeSessions = await listAllSessions()
     // 세션 날짜도 같은 now로: 자정 직전에 읽기(await) 사이에서 날짜가 넘어가면
     // 오늘 총점 리플레이가 세션 날짜에 못 미쳐 gain이 잘못 잡히는 창을 없앤다.
-    await addSession({ routineId: sessionRoutineId, date: now.toISOString(), entries, note: note.trim(), durationSec, origin: 'workout' })
+    await addSession({ routineId: sessionRoutineId, date: doneAt.toISOString(), entries, note: note.trim(), durationSec, origin: 'workout' })
+    // 운동이 끝났으니 휴식도 끝: 타이머를 멈추고 남은 휴식 알림·팝업·Live Activity를 끈다(완료 화면에서 휴식 끝 알림이 오지 않게)
+    endedRef.current = true
+    timer.skip()
+    stopRestAlerts()
     clearActiveWorkout()
     void runAutoBackup() // 자동 백업 (fire-and-forget — 종료 연출을 기다리게 하지 않음)
     // 완료한(건너뛰지 않은) 세트 수와 총 볼륨(무게×횟수)을 요약해 완료 화면으로.

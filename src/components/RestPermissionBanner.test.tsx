@@ -24,6 +24,7 @@ const OVERLAY = /타이머를 화면 위에/
 beforeEach(() => {
   cleanup()
   vi.clearAllMocks()
+  localStorage.clear()
   platform = 'android'
   vi.mocked(hasExactAlarmPermission).mockResolvedValue(true)
   vi.mocked(hasOverlayPermission).mockResolvedValue(true)
@@ -44,13 +45,38 @@ describe('RestPermissionBanner — 한 번에 하나씩', () => {
     expect(screen.queryByText(OVERLAY)).not.toBeInTheDocument()
   })
 
-  it('알람 배너를 닫으면 그때 오버레이 배너가 나온다', async () => {
+  // 페르소나 시뮬 11/22: 닫으면 곧바로 다음 안내가 뜨고, 운동할 때마다 다시 떠서 매번 두 번 닫아야 했다.
+  it('알람 배너를 닫으면 이번 운동엔 더 안 뜨고, 다음 운동에 오버레이 배너가 하나만 나온다', async () => {
+    vi.mocked(hasExactAlarmPermission).mockResolvedValue(false)
+    vi.mocked(hasOverlayPermission).mockResolvedValue(false)
+    const { container } = render(<RestPermissionBanner />)
+    fireEvent.click(await screen.findByLabelText('안내 닫기'))
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    cleanup()
+    render(<RestPermissionBanner />) // 다음 운동
+    expect(await screen.findByText(OVERLAY)).toBeInTheDocument()
+    expect(screen.queryByText(ALARM)).not.toBeInTheDocument()
+  })
+
+  it('둘 다 닫으면 14일 동안 다시 안 뜨고, 그 뒤엔 다시 알려준다', async () => {
     vi.mocked(hasExactAlarmPermission).mockResolvedValue(false)
     vi.mocked(hasOverlayPermission).mockResolvedValue(false)
     render(<RestPermissionBanner />)
     fireEvent.click(await screen.findByLabelText('안내 닫기'))
-    expect(await screen.findByText(OVERLAY)).toBeInTheDocument()
-    expect(screen.queryByText(ALARM)).not.toBeInTheDocument()
+    cleanup()
+    render(<RestPermissionBanner />)
+    fireEvent.click(await screen.findByLabelText('안내 닫기'))
+    cleanup()
+    const { container } = render(<RestPermissionBanner />)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(container).toBeEmptyDOMElement()
+    cleanup()
+    // 15일 전에 닫은 것으로 되돌리면 다시 알람 안내부터
+    const old = String(Date.now() - 15 * 86400000)
+    localStorage.setItem('gritset.bannerSnooze.restAlarm.v1', old)
+    localStorage.setItem('gritset.bannerSnooze.overlay.v1', old)
+    render(<RestPermissionBanner />)
+    expect(await screen.findByText(ALARM)).toBeInTheDocument()
   })
 
   it('알람이 이미 켜져 있으면 오버레이 배너로 바로 넘어간다', async () => {

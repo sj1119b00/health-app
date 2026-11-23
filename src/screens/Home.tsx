@@ -7,6 +7,7 @@ import { nextRoutine } from '../logic/nextRoutine'
 import { dateKey } from '../logic/calendar'
 import { endDemo, getDemoRoutineId, cleanupOrphanDemos, DEMO_ROUTINE_NAME, DEMO_ROUTINE_NAME_EN } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout, activeWorkoutSummary, type ActiveWorkout } from '../lib/activeWorkout'
+import { stopRestAlerts } from '../lib/restAlerts'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import { isTourSeen } from '../lib/tour'
 import { t, tn, hasChosenLang } from '../i18n'
@@ -18,8 +19,6 @@ import { Sheet, StatusChip, type ChipKind } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
 
 import { AIHomeSection } from '../home/HomeGrid'
-import { HomeChatRow } from '../chat/HomeChatRow'
-import { HomeMealRow } from '../meal/HomeMealRow'
 import { useAIStatus, type AIStatus } from '../home/useAIReady'
 import { useHomeData } from '../home/useHomeData'
 import AIFirstOffer from '../ai/AIFirstOffer'
@@ -116,7 +115,9 @@ export function BasicHome() {
 
   const now = new Date()
   const mine = sessions.filter((s) => !demoRoutineIds.has(s.routineId))
-  const next = nextRoutine(routines.filter((r) => !demoRoutineIds.has(r.id)), mine)
+  const myRoutineList = routines.filter((r) => !demoRoutineIds.has(r.id))
+  const myRoutines = myRoutineList.length
+  const next = nextRoutine(myRoutineList, mine)
   const since = daysSince(mine, now)
   const startSub = !next ? t('home.bigStart.sub') : since ? tn('rdh.start.nextAfter', since, { name: next.name }) : t('rdh.start.next', { name: next.name })
   const chip = aiStatus === 'checking' || aiStatus === 'unsupported' ? null : AI_CHIP[aiStatus]
@@ -167,10 +168,17 @@ export function BasicHome() {
         </span>
         <span className="rdh-start-go m-nudge" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h13M13 6l6 6-6 6" /></svg></span>
       </button>
-      {/* AI 줄: 한두 줄 분석 + [상담](AI를 쓸 수 있을 때만 — 아니면 아무것도 그리지 않음) */}
-      <HomeChatRow ai={aiReady} />
-      {/* 식단 줄: 오늘 먹은 것의 어림 합계 + [기록](AI를 쓸 수 있거나 오늘 기록이 있을 때만) */}
-      <HomeMealRow ai={aiReady} />
+      {/* 홈 메뉴: 루틴·기록(하단 바는 홈·식단·채팅·나 — 2026-11-22) */}
+      <nav className="rdh-menu m-rise" style={{ '--d': '180ms' } as CSSProperties} aria-label={t('rdh.menu.aria')}>
+        <Link to="/routines" className="rdh-menu-item m-press">
+          <span className="rdh-menu-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h2M19 12h2M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8" /></svg></span>
+          <span className="rdh-menu-t"><b className="nw">{t('rdh.menu.routines')}</b><span className="ell">{myRoutines ? tn('rdh.menu.routinesSub', myRoutines) : t('rdh.menu.routinesNone')}</span></span>
+        </Link>
+        <Link to="/history" className="rdh-menu-item m-press" data-tour="history">
+          <span className="rdh-menu-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg></span>
+          <span className="rdh-menu-t"><b className="nw">{t('rdh.menu.history')}</b><span className="ell">{t('rdh.menu.historySub')}</span></span>
+        </Link>
+      </nav>
 
       {/* 위젯 25종(숨긴 카드만 빠짐). AI가 켜져 있으면 순서·채움을 AI가 고르고, 아니면 기본 순서로 */}
       <AIHomeSection data={homeData} ai={aiReady} />
@@ -194,7 +202,7 @@ export function BasicHome() {
           <p className="rdh-sheet-desc">{t('home.resumeSheet.desc')}</p>
           <button type="button" className="rdh-btn-blue big m-press nw" onClick={() => navigate('/workout')}>{t('home.resume')}</button>
           <button type="button" className="rdh-btn-ghost amber nw"
-            onClick={() => { clearActiveWorkout(); if (resumeTo) navigate(resumeTo) }}>
+            onClick={() => { stopRestAlerts(); clearActiveWorkout(); if (resumeTo) navigate(resumeTo) }}>
             {t('home.resumeSheet.deleteAndStart')}
           </button>
         </Sheet>

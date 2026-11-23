@@ -254,13 +254,6 @@
 .rdc-end-mem b { font-size: 15px; font-weight: 700; }
 .rdc-end-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 
-/* 홈 AI 줄(운동 시작 아래 설명 한 줄 + 상담 버튼) */
-.rdc-home { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; background: var(--accent-tint); border: 1px solid var(--accent-tint-border); border-radius: 18px; padding: 12px 12px 12px 14px; animation: rdcFade .3s ease-out backwards; }
-.rdc-home-b { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.rdc-home-b b { font-size: 13px; font-weight: 800; color: var(--accent-press); }
-.rdc-home-b span { font-size: 14px; font-weight: 600; color: #334155; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
-.rdc-home-btn { height: 44px; min-height: 0; padding: 0 14px; border-radius: 99px; border: 0; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; white-space: nowrap; text-decoration: none; box-shadow: none; }
-
 /* ── 조립 모션(운동 시작 조립과 같은 곡선) — 한 번 조립된 블록은 같은 DOM이라 다시 돌지 않는다 ── */
 .rdc-asm { animation: rdcFly .6s cubic-bezier(.2, .9, .3, 1.05) backwards, rdcSnap .9s ease-out backwards; }
 .rdc-txt { animation: rdcUp .4s cubic-bezier(.22, 1, .36, 1) backwards; }
@@ -286,3 +279,16 @@
   .rdc-scan > i, .rdc-applied-ic::after { display: none; }
   .rdc-dot { animation: rdcPulse 2.4s ease-in-out infinite; }
 }
+
+/* 떠 있는 채팅 버튼(모든 화면 위 — 탭바·상단 띠 위, 시트·확인창 아래). 끌면 따라오고 놓으면 옆 가장자리로 통통 붙는다. */
+.rdc-bubble-pos { position: fixed; top: 0; left: 0; z-index: 46; transition: transform .42s var(--ease-spring, cubic-bezier(.34, 1.56, .64, 1)); touch-action: none; }
+.rdc-bubble-pos.dragging { transition: none; }
+.rdc-bubble { position: relative; width: 56px; height: 56px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 26px -10px rgba(37, 99, 235, .65), 0 2px 6px rgba(15, 23, 42, .18); touch-action: none; -webkit-tap-highlight-color: transparent; }
+.rdc-bubble-pos.dragging .rdc-bubble { transform: scale(1.08); }
+.rdc-bubble:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+/* 하던 대화가 있으면 오른쪽 위 점 */
+.rdc-bubble-dot { position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--green-600, #16a34a); border: 2px solid #fff; }
+/* 답을 기다리는 중이면 둘레가 천천히 퍼진다 */
+.rdc-bubble.busy::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--accent); opacity: .5; animation: rdcBubbleRing 1.6s ease-out infinite; }
+@keyframes rdcBubbleRing { from { transform: scale(.9); opacity: .55; } to { transform: scale(1.35); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rdc-bubble-pos { transition: none; } .rdc-bubble.busy::after { animation: none; } }

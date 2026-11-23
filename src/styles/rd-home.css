@@ -140,3 +140,12 @@
 .rdh-ss-add { height: 46px; min-height: 0; border-radius: 14px; border: 1px dashed #cbd5e1; background: transparent; box-shadow: none; font-size: 14px; font-weight: 700; color: #334155; cursor: pointer; }
 /* 시트 위에 뜨는 운동 검색(시트 z 70보다 위) */
 .rdh-over-sheet { position: relative; z-index: 80; }
+
+/* 홈 메뉴: 루틴·기록 두 칸(2026-11-22 — 하단 바에서 홈으로 옮김) */
+.rdh-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rdh-menu-item { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 64px; padding: 12px; background: #fff; border: 1px solid #e6eaf0; border-radius: 18px; color: var(--ink); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.rdh-menu-item:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.rdh-menu-ic { flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-tint); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.rdh-menu-t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rdh-menu-t b { font-size: 16px; font-weight: 800; }
+.rdh-menu-t span { font-size: 13px; font-weight: 600; color: #64748b; }

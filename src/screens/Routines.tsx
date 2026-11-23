@@ -5,6 +5,7 @@ import { listRoutines, listAllSessions } from '../repo'
 import type { Session } from '../types'
 import { getDemoRoutineId } from '../lib/demo'
 import { loadActiveWorkout, clearActiveWorkout } from '../lib/activeWorkout'
+import { stopRestAlerts } from '../lib/restAlerts'
 import { sessionDateKey } from '../logic/calendar'
 import { monthDayLabel } from '../lib/dateFmt'
 import { RECOMMENDED_ROUTINES } from '../data/recommendedRoutines'
@@ -13,7 +14,7 @@ import type { Provider } from '../ai/controller'
 import { ClipboardIcon } from '../components/icons'
 import { Sheet } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
-import { ChevIcon, PlayIcon, PlusIcon } from '../routineChange/rdoParts'
+import { BackIcon, ChevIcon, PlayIcon, PlusIcon } from '../routineChange/rdoParts'
 import { t, tn } from '../i18n'
 import type { RoutineFx } from '../routineChange/plan'
 import { DUR, enter, exit, measure, playFlip, pop, type Rects } from '../lib/motion'
@@ -102,6 +103,8 @@ export default function Routines({ provider = nativeProvider }: { provider?: Pro
   return (
     <div className="rdo-page">
       <div className="rdo-head m-rise">
+        {/* 루틴은 홈 메뉴에서 들어오는 화면(2026-11-22) — 뒤로는 홈으로 */}
+        <button type="button" className="rdo-icon rdo-head-back m-press" aria-label={t('common.back')} onClick={() => navigate('/')}><BackIcon /></button>
         <h1 className="nw">{t('routine.pageTitle')}</h1>
         <button type="button" className="rdo-addbtn nw m-press" onClick={sheet.show}><PlusIcon />{t('rdo.add')}</button>
       </div>
@@ -158,7 +161,7 @@ export default function Routines({ provider = nativeProvider }: { provider?: Pro
           <h2 className="rdo-sheet-h">{t('home.resumeSheet.title')}</h2>
           <p className="rdo-sheet-p">{t('home.resumeSheet.desc')}</p>
           <button type="button" className="rdo-btn blue lg nw m-press" onClick={() => navigate('/workout')}>{t('home.resume')}</button>
-          <button type="button" className="rdo-btn danger nw" onClick={() => { clearActiveWorkout(); navigate(resumeTo) }}>{t('rdo.resume.delete')}</button>
+          <button type="button" className="rdo-btn danger nw" onClick={() => { stopRestAlerts(); clearActiveWorkout(); navigate(resumeTo) }}>{t('rdo.resume.delete')}</button>
         </Sheet>
       )}
 

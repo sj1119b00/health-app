@@ -100,7 +100,7 @@ export const ko = {
   'workout.noteSheet.title': '오늘 전체 메모',
   'workout.noteSheet.placeholder': '오늘 운동 전체 메모 (선택) — 컨디션, 다음에 바꿀 점 등',
   'workout.noteSheet.aria': '전체 메모',
-  'workout.noteSheet.autoSaveHint': '종료하면 오늘 운동이 "{name}"으로 자동 저장돼요. 이름은 루틴 탭에서 바꿀 수 있어요.',
+  'workout.noteSheet.autoSaveHint': '종료하면 오늘 운동이 "{name}"으로 자동 저장돼요. 이름은 홈 › 루틴에서 바꿀 수 있어요.',
   'workout.replaceExercise': '다른 운동으로 교체',
   'workout.removeExerciseMenu': '운동 빼기',
   'workout.thisExercise': '이 운동',
@@ -352,6 +352,8 @@ export const ko = {
   'tabbar.home': '홈',
   'tabbar.routines': '루틴',
   'tabbar.history': '기록',
+  'tabbar.meals': '식단',
+  'tabbar.chat': '채팅',
   'tabbar.settings': '설정',
   'tabbar.aria': '주요 메뉴',
   // Task 11: 루틴·추천·데모

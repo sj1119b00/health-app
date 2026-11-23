@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Session, Routine, Exercise } from '../types'
 import {
@@ -22,6 +22,7 @@ import HistoryDetailSheet from '../components/HistoryDetailSheet'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks'
 import NumberField from '../components/NumberField'
 import { SegTabs } from '../components/rd/ui'
+import { BackIcon } from '../routineChange/rdoParts'
 import { TrackerList } from '../tracker/TrackerList'
 import { useAIReady } from '../home/useAIReady'
 import { useCountUp } from '../components/rd/hooks'
@@ -56,6 +57,7 @@ export default function History() {
   const routines = useLiveQuery(listRoutinesIncludingArchived, [], [])
   const exercises = useLiveQuery(listExercises, [], [])
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const aiReady = useAIReady()
 
   // 설정·루틴 편집 등 외부에서 신체 탭으로 바로 들어올 수 있게(?tab=body)
@@ -138,7 +140,11 @@ export default function History() {
 
   return (
     <div className="rdr">
-      <h1 className="rdr-title nw m-rise" style={delay(0)}>{t('history.pageTitle')}</h1>
+      {/* 기록은 홈 메뉴에서 들어오는 화면(2026-11-22) — 뒤로는 홈으로 */}
+      <div className="rdr-top m-rise" style={delay(0)}>
+        <button type="button" className="rdr-back m-press" aria-label={t('common.back')} onClick={() => navigate('/')}><BackIcon /></button>
+        <h1 className="rdr-title nw">{t('history.pageTitle')}</h1>
+      </div>
 
       <div data-tour="tabs" className="m-rise" style={delay(50)}>
         <SegTabs label={t('rdr.tabsAria')} value={tabIdx} onChange={(i) => setTab(TAB_KEYS[i])}

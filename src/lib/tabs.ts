@@ -1,2 +1,5 @@
-/** 하단 탭 네 개의 첫 화면(홈·루틴·기록·나) — 탭바와 경로 전환 모션이 같이 쓴다. */
-export const ROOT_TABS = ['/', '/routines', '/history', '/settings'] as const
+/**
+ * 하단 탭바가 보이는 첫 화면(홈·식단·나) — 탭바와 경로 전환 모션이 같이 쓴다.
+ * 탭바의 채팅은 탭이 아니라 전체 화면 채팅(/ai-chat)을 여는 버튼이다(입력창이 화면 아래를 쓴다). 루틴·기록은 홈 메뉴에서 들어간다.
+ */
+export const ROOT_TABS = ['/', '/meals', '/settings'] as const

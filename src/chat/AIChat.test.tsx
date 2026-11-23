@@ -5,6 +5,7 @@ import { db } from '../db'
 import { initialCoach, saveCoach } from '../ai/storage'
 import AIChat from './AIChat'
 import { markChatNoticeSeen } from './flags'
+import { resetLiveChat } from './live'
 import { FIX_EXERCISES, FIX_ROUTINES, FIX_SESSIONS } from './fixtures'
 import { requestChatGPT, cancelChatGPT } from '../lib/chatgptNative'
 
@@ -34,7 +35,7 @@ const ANSWER = [
 ].join('\n')
 
 beforeEach(async () => {
-  cleanup(); localStorage.clear(); nat.pending.length = 0; nat.offline = false; nat.status = 'ready'
+  cleanup(); resetLiveChat(); localStorage.clear(); nat.pending.length = 0; nat.offline = false; nat.status = 'ready'
   vi.mocked(requestChatGPT).mockClear(); vi.mocked(cancelChatGPT).mockClear()
   await db.delete(); await db.open()
   await db.exercises.bulkAdd(FIX_EXERCISES); await db.sessions.bulkAdd(FIX_SESSIONS); await db.routines.bulkAdd(FIX_ROUTINES)
@@ -121,27 +122,33 @@ describe('AI 상담 화면', () => {
     expect(await screen.findByText(/멈췄어요|Stopped/)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /헬스 질문|Fitness question/ })).toHaveValue('요즘 운동이 안 느는 것 같아') // i18n-ok
   })
-  it('back with no conversation goes home; with one it ends locally and shows the end sheet', async () => {
+  it('back keeps the conversation: reopening shows it again and a pending reply still arrives', async () => {
     const first = mount()
-    fireEvent.click(await screen.findByRole('button', { name: /^(뒤로|Back)$/ }))
+    await ask()
+    fireEvent.click(screen.getByRole('button', { name: /^(뒤로|Back)$/ }))
     expect(await screen.findByText('home-screen')).toBeInTheDocument()
+    expect(cancelChatGPT).not.toHaveBeenCalled() // 떠나도 요청은 그대로
     first.unmount()
+    nat.pending[0].resolve(ANSWER) // 채팅 화면이 닫혀 있는 사이 답이 온다
     mount()
+    expect(await screen.findByText(/에서 멈춰 있어요/)).toBeInTheDocument()
+    expect(screen.getByText('요즘 운동이 안 느는 것 같아')).toBeInTheDocument() // i18n-ok: 같은 대화
+  }, 20000)
+  it('End finishes locally and shows the end sheet; the next open is a new chat', async () => {
+    const view = mount()
     await ask(); await answer()
     await screen.findByText(/에서 멈춰 있어요/)
     const calls = vi.mocked(requestChatGPT).mock.calls.length
-    fireEvent.click(screen.getAllByRole('button', { name: /^(뒤로|Back)$/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: /^(끝내기|End)$/ }))
     expect(await screen.findByText(/상담을 끝냈어요|Chat ended/)).toBeInTheDocument()
     expect(screen.getByText('벤치 정체를 풀고 싶어 함')).toBeInTheDocument() // i18n-ok: 새로 기억한 것
     await waitFor(async () => expect((await db.aiChats.toArray())[0]?.status).toBe('complete'))
     expect(vi.mocked(requestChatGPT).mock.calls.length).toBe(calls) // 끝낼 때 모델을 부르지 않는다
-  }, 20000)
-  it('leaving the screen (hardware back, unmount) cancels the request and ends without a sheet', async () => {
-    const view = mount()
-    await ask()
     view.unmount()
-    await waitFor(() => expect(cancelChatGPT).toHaveBeenCalledTimes(1))
-  })
+    mount()
+    expect(await screen.findByRole('button', { name: /요즘 운동이 안 느는 것 같아/ })).toBeInTheDocument() // i18n-ok: 빈 새 대화
+    expect(screen.queryByRole('button', { name: /^(끝내기|End)$/ })).toBeNull()
+  }, 20000)
   it('the memory panel deletes without a confirm and offers undo', async () => {
     await db.aiMemory.add({ uid: 'm1', kind: 'dislike', text: '버피', createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z', sourceChatUid: 'old' }) // i18n-ok
     mount()

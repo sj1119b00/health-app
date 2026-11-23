@@ -7,6 +7,8 @@
 .rdr { display: flex; flex-direction: column; gap: 12px; }
 .rdr > * { min-width: 0; }
 .rdr-title { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.2; color: var(--ink); }
+.rdr-top { display: flex; align-items: center; gap: 2px; margin-left: -10px; }
+.rdr-back { flex-shrink: 0; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center; box-shadow: none; }
 .rdr-pane { display: flex; flex-direction: column; gap: 12px; }
 .rdr-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; box-sizing: border-box; }
 .rdr-card-title { font-size: 16px; font-weight: 800; color: var(--ink); }

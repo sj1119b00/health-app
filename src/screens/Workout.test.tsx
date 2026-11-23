@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { db } from '../db'
@@ -7,6 +7,9 @@ import { gritToday } from '../logic/grit'
 import Workout from './Workout'
 import AppDialog from '../components/AppDialog'
 import { clearDialogs } from '../lib/dialog'
+import { stopRestAlerts } from '../lib/restAlerts'
+
+vi.mock('../lib/restAlerts', () => ({ stopRestAlerts: vi.fn() }))
 
 beforeEach(async () => {
   cleanup()
@@ -441,6 +444,40 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     // 완료한 1세트만 저장되고, 미완료 2세트는 skipped가 아니라 아예 빠진다
     expect(session.entries[0].sets).toHaveLength(1)
     expect(session.entries[0].sets[0].status).not.toBe('skipped')
+  })
+
+  it('휴식 중에 운동을 끝내면 휴식 알림·팝업을 끄고 진행 중인 운동이 남지 않는다', async () => {
+    vi.mocked(stopRestAlerts).mockClear()
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0]) // 휴식 시작
+    expect(screen.getByRole('timer', { name: '세트 사이 휴식' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('끝내기'))
+    fireEvent.click(await screen.findByText('저장하고 종료'))
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    await waitFor(() => expect(screen.queryByRole('timer')).toBeNull())
+    expect(stopRestAlerts).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem('health:freeWorkout')).toBeNull()
+  })
+
+  // 페르소나 시뮬 11/22: 끝내기를 못 누르고 나갔다가 며칠 뒤 이어서 끝내면 끝낸 날로·수십 시간짜리로 저장됐다.
+  it('며칠 뒤 이어서 끝낸 운동은 마지막으로 세트를 완료한 날로 저장된다', async () => {
+    renderWorkout()
+    await addExercise()
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('health:freeWorkout')!).lastDoneAt).toBeTypeOf('number'))
+    cleanup()
+    // 3일 전 오후 7시에 시작해 7시 40분에 마지막 세트를 끝낸 운동으로 되돌린다
+    const last = new Date(); last.setDate(last.getDate() - 3); last.setHours(19, 40, 0, 0)
+    const saved = JSON.parse(localStorage.getItem('health:freeWorkout')!)
+    localStorage.setItem('health:freeWorkout', JSON.stringify({ ...saved, startedAt: last.getTime() - 40 * 60_000, lastDoneAt: last.getTime() }))
+    renderWorkout()
+    fireEvent.click(await screen.findByText('끝내기'))
+    fireEvent.click(await screen.findByText('저장하고 종료'))
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    const session = (await db.sessions.toArray())[0]
+    expect(session.date).toBe(last.toISOString())
+    expect(session.durationSec).toBe(40 * 60)
   })
 
   it('미완료 종료 확인을 취소하면 저장되지 않는다', async () => {

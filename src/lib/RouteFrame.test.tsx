@@ -25,8 +25,8 @@ function Routed() {
     <Frame>
       <Routes location={location}>
         <Route path="/detail" element={<Form />} />
-        <Route path="/" element={<Go to="/routines" label="to routines" />} />
-        <Route path="/routines" element={<Go to="/" label="to home" />} />
+        <Route path="/" element={<Go to="/meals" label="to meals" />} />
+        <Route path="/meals" element={<Go to="/" label="to home" />} />
       </Routes>
     </Frame>
   )
@@ -45,7 +45,7 @@ describe('route frame motion', () => {
   it('slides tabs in their direction and removes the non-clickable ghost afterwards', () => {
     vi.useFakeTimers()
     const { container } = render(<MemoryRouter initialEntries={['/']}><Routed /></MemoryRouter>)
-    fireEvent.click(screen.getByText('to routines')) // 홈(0) → 루틴(1): 새 화면은 오른쪽에서
+    fireEvent.click(screen.getByText('to meals')) // 홈(0) → 식단(1): 새 화면은 오른쪽에서
     expect(container.querySelector('.screen-anim.m-in-r')).not.toBeNull()
     const ghost = document.body.querySelector<HTMLElement>('.rd-ghost.m-out-r')!
     expect(ghost).not.toBeNull()
@@ -105,8 +105,8 @@ describe('one motion per navigation', () => {
     return (
       <Frame>
         <Routes location={location}>
-          <Route path="/" element={<><Probe /><div className="card" data-anim="mRise mPulse" /><svg><path className="line" data-anim="drawLine" /></svg><Go to="/detail" label="open" /><Go to="/routines" label="to routines" /></>} />
-          <Route path="/routines" element={<><Probe /><div className="card" data-anim="mRise" /><svg><path className="line" data-anim="drawLine" /></svg></>} />
+          <Route path="/" element={<><Probe /><div className="card" data-anim="mRise mPulse" /><svg><path className="line" data-anim="drawLine" /></svg><Go to="/detail" label="open" /><Go to="/meals" label="to meals" /></>} />
+          <Route path="/meals" element={<><Probe /><div className="card" data-anim="mRise" /><svg><path className="line" data-anim="drawLine" /></svg></>} />
           <Route path="/detail" element={<><Probe /><Back /><Go to="/" label="home (push)" /><div className="rdo-foot" /></>} />
           <Route path="/detail/sub" element={<Go to="/detail" label="up (push)" />} />
         </Routes>
@@ -118,7 +118,7 @@ describe('one motion per navigation', () => {
     vi.useFakeTimers()
     const { container } = render(<MemoryRouter><App2 /></MemoryRouter>)
     expect(anim(container.querySelector('.card'), 'mRise').finish).not.toHaveBeenCalled() // 앱 첫 화면은 등장 그대로
-    fireEvent.click(screen.getByText('to routines'))
+    fireEvent.click(screen.getByText('to meals'))
     const frame = container.querySelector<HTMLElement>('.screen-anim')!
     expect(frame.classList.contains('m-in-r')).toBe(true)
     expect(anim(container.querySelector('.card'), 'mRise').finish).toHaveBeenCalled()
@@ -142,7 +142,7 @@ describe('one motion per navigation', () => {
   it('settles elements that mount late (data arriving) during the transition, not after it', () => {
     vi.useFakeTimers()
     const { container } = render(<MemoryRouter><App2 /></MemoryRouter>)
-    fireEvent.click(screen.getByText('to routines'))
+    fireEvent.click(screen.getByText('to meals'))
     const frame = container.querySelector('.screen-anim')!
     const late = document.createElement('div'); late.setAttribute('data-anim', 'mRise')
     act(() => { frame.append(late) })

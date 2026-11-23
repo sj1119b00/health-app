@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankDraft, fmtRange, makeMealPrompt, parseMeal, resolve, SPREAD, sumItems, toDraft } from './estimate'
+import { blankDraft, fmtMid, makeMealPrompt, parseMeal, resolve, SPREAD, sumItems, toDraft } from './estimate'
 import type { MealItem } from './types'
 
 const rice: MealItem = { name: 'Rice', amount: '1 bowl', kcal: { lo: 280, hi: 340 }, carbs: { lo: 63, hi: 72 }, protein: { lo: 6, hi: 7 }, fat: { lo: 1, hi: 1 } }
@@ -85,8 +85,8 @@ describe('totals', () => {
   it('adds lows and highs separately', () => {
     expect(sumItems([rice, rice]).kcal).toEqual({ lo: 560, hi: 680 })
   })
-  it('formats a range, or one number when exact', () => {
-    expect(fmtRange({ lo: 1250, hi: 1640 })).toBe('1,250~1,640')
-    expect(fmtRange({ lo: 600, hi: 600 })).toBe('600')
+  it('shows one number: the middle of the range', () => {
+    expect(fmtMid({ lo: 1250, hi: 1640 })).toBe('1,445')
+    expect(fmtMid({ lo: 600, hi: 600 })).toBe('600')
   })
 })

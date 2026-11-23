@@ -5,7 +5,7 @@ export const ko = {
   // 헤더
   'rdh.date': '{md} {dow}요일',
   'rdh.ai.on': 'AI 연결됨',
-  'rdh.ai.off': 'AI 꺼짐',
+  'rdh.ai.off': 'AI 켜기',
   'rdh.ai.needLink': 'AI 연결 필요',
   'rdh.ai.fail': 'AI 연결 오류',
   // 그릿·운동 시작
@@ -76,12 +76,19 @@ export const ko = {
   'rdh.ss.addOwn': '직접 운동 추가',
   'rdh.ss.apply': '고른 {n}개 적용하고 시작',
   'rdh.ss.none': '없음',
+  // ── 홈 메뉴(루틴·기록 — 하단 바 대신 홈에서 들어간다) ──
+  'rdh.menu.aria': '루틴과 기록',
+  'rdh.menu.routines': '루틴',
+  'rdh.menu.routinesSub': '내 루틴 {n}개',
+  'rdh.menu.routinesNone': '루틴 만들기',
+  'rdh.menu.history': '기록',
+  'rdh.menu.historySub': '지난 운동 보기',
 } as const
 
 export const en: Record<keyof typeof ko, Entry> = {
   'rdh.date': '{dow}, {md}',
   'rdh.ai.on': 'AI connected',
-  'rdh.ai.off': 'AI off',
+  'rdh.ai.off': 'Turn on AI',
   'rdh.ai.needLink': 'Connect AI',
   'rdh.ai.fail': 'AI connection error',
   'rdh.grit.today': 'Today +{n}',
@@ -148,4 +155,10 @@ export const en: Record<keyof typeof ko, Entry> = {
   'rdh.ss.addOwn': 'Add your own exercise',
   'rdh.ss.apply': 'Apply {n} & start',
   'rdh.ss.none': 'None',
+  'rdh.menu.aria': 'Routines and history',
+  'rdh.menu.routines': 'Routines',
+  'rdh.menu.routinesSub': { one: '{n} routine', other: '{n} routines' },
+  'rdh.menu.routinesNone': 'Make a routine',
+  'rdh.menu.history': 'History',
+  'rdh.menu.historySub': 'Past workouts',
 }

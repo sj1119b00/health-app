@@ -6,6 +6,7 @@ import { initialCoach, saveCoach } from '../ai/storage'
 import AppDialog from '../components/AppDialog'
 import AIChat from './AIChat'
 import { markChatNoticeSeen } from './flags'
+import { resetLiveChat } from './live'
 import { FIX_EXERCISES, FIX_ROUTINES, FIX_SESSIONS } from './fixtures'
 import { collectFactPack } from './factPack'
 import { addEntry, createTracker, getTracker, listEntries, listTrackers } from '../tracker/store'
@@ -42,6 +43,7 @@ const SPEC: TrackerSpec = {
 }
 
 beforeEach(async () => {
+  resetLiveChat()
   cleanup(); localStorage.clear(); nat.pending.length = 0
   await db.delete(); await db.open()
   await db.exercises.bulkAdd(FIX_EXERCISES); await db.sessions.bulkAdd(FIX_SESSIONS); await db.routines.bulkAdd(FIX_ROUTINES)

@@ -4,19 +4,10 @@
 .rdm-muted { font-size: 13px; color: var(--muted); }
 .rdm-lab { font-size: 13px; font-weight: 700; color: var(--slate-600); }
 .rdm-err { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--danger); line-height: 1.5; word-break: keep-all; }
-.rdm-big { font-size: 26px; font-weight: 900; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.rdm-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.rdm-macros span { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--surface-100); }
-.rdm-macros i { font-style: normal; font-size: 12px; color: var(--muted); }
-.rdm-macros b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
 .rdm-inp { width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; }
-.rdm-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .rdm-file { display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .rdm-file input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.rdm-photo { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
-.rdm-photo img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; }
 .rdm-link { min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--accent); font-size: 14px; font-weight: 700; box-shadow: none; }
-.rdm-busy { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; text-align: center; }
 .rdm-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .rdm-meal { width: 100%; min-height: 52px; padding: 6px 0; border: 0; border-top: 1px solid #eef2f7; border-radius: 0; background: transparent; color: var(--ink); display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 8px; text-align: left; box-shadow: none; }
 .rdm-meal:first-child { border-top: 0; }
@@ -35,10 +26,6 @@
 .rdm-meal-b span { font-size: 12.5px; color: var(--muted); }
 .rdm-meal-v { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .rdm-item-h { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 4px; }
-.rdm-portion { display: grid; grid-template-columns: minmax(0, 1fr) 44px auto 44px; align-items: center; gap: 8px; }
-.rdm-portion b { min-width: 48px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
-.rdm-step { width: 44px; height: 44px; min-height: 0; padding: 0; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: var(--ink); font-size: 20px; font-weight: 700; box-shadow: none; }
-.rdm-step:disabled { opacity: .4; }
 /* 칼로리는 한 줄 전체(네 자리 범위 "1,180~1,420"도 잘리지 않게), 그 아래 탄·단·지 세 칸 — 합계 카드와 같은 배치 */
 .rdm-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .rdm-nums label:first-child { grid-column: 1 / -1; }
@@ -49,3 +36,78 @@
 .rdm-nums em { font-style: normal; font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; }
 .rdm-nums label.on input { border-color: var(--accent); background: var(--accent-tint); }
 .rdm-nums label.on em { color: var(--accent); font-weight: 700; }
+
+/* 합계: 링 가운데 큰 칼로리 + 탄단지 비율(%) */
+.rdm-sum { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 16px; }
+.rdm-ring { width: 132px; height: 132px; }
+.rdm-ring text { font-family: inherit; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.rdm-seg { fill: none; stroke-width: 14; animation: rdmDraw .9s var(--ease-out) backwards; animation-delay: var(--d, 0ms); transition: stroke-dasharray .5s var(--ease-out), stroke-dashoffset .5s var(--ease-out); }
+.rdm-legend { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rdm-legend div { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.rdm-legend i { width: 10px; height: 10px; border-radius: 50%; }
+.rdm-legend span { display: flex; flex-direction: column; min-width: 0; }
+.rdm-legend span b { font-size: 13px; font-weight: 700; color: var(--slate-600); }
+.rdm-legend em { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rdm-legend strong { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* 최근 7일 막대 */
+.rdm-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; }
+.rdm-week div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+.rdm-week b { min-height: 14px; font-size: 11px; font-weight: 700; color: var(--slate-600); font-variant-numeric: tabular-nums; }
+.rdm-week i { width: 100%; max-width: 28px; min-height: 4px; border-radius: 8px; background: var(--accent-soft); transform-origin: bottom; animation: rdmGrowY .7s var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
+.rdm-week .now, .rdm-week .now b { color: var(--accent-press); font-weight: 800; }
+.rdm-week .now i { background: var(--accent); }
+/* 기록하기 버튼: 화면 아래에 떠 있다 */
+.rdm-fab { position: sticky; bottom: calc(var(--tabbar-h) + 4px + env(safe-area-inset-bottom)); align-self: flex-end; flex-shrink: 0; margin-top: auto; width: 64px; height: 64px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-blue); }
+.rdm-meal.new { animation: rdmFlash 2.4s ease-out; }
+/* 등록: 큰 사진 칸 */
+.rdm-zone { position: relative; height: 200px; border: 2px dashed var(--accent-soft); border-radius: 22px; background: var(--accent-tint); color: var(--accent-press); font-size: 16px; font-weight: 800; flex-direction: column; gap: 10px; overflow: hidden; }
+.rdm-zone.on { border-color: transparent; }
+.rdm-zone img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rdm-zone em { position: absolute; right: 10px; bottom: 10px; height: 34px; padding: 0 12px; border-radius: 99px; background: rgba(15, 23, 42, .72); color: #fff; font-style: normal; font-size: 13px; font-weight: 700; display: flex; align-items: center; }
+.rdm-zone-row { display: flex; justify-content: center; gap: 16px; }
+/* 기다림: 접시 둘레 링 + 사진 스캔 + 단계 */
+.rdm-wait { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding-top: 16px; text-align: center; }
+.rdm-plate { position: relative; width: 240px; height: 240px; align-self: center; display: grid; place-items: center; }
+.rdm-plate svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 지금 단계의 호는 천천히 차오르다 멈추고(끝을 모르니 다 채우지 않는다), 단계가 넘어가면 마저 찬다 */
+.rdm-arc { fill: none; stroke-width: 10; stroke-linecap: round; stroke-dasharray: 0 300; animation: rdmArc 30s cubic-bezier(.1, .7, .3, 1) forwards; }
+.rdm-arc.done { animation: rdmArcDone .5s var(--ease-out) forwards; }
+.rdm-comet { position: absolute; inset: 0; animation: rdmSpin 1.6s linear infinite; }
+.rdm-comet i { position: absolute; left: calc(50% - 5px); top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px rgba(37, 99, 235, .18); }
+.rdm-dish { position: relative; width: 172px; height: 172px; border-radius: 50%; background: #fff; overflow: hidden; display: grid; place-items: center; box-shadow: var(--shadow-pop); }
+.rdm-dish img { width: 100%; height: 100%; object-fit: cover; }
+.rdm-scan { position: absolute; left: 0; right: 0; top: 0; height: 56px; background: linear-gradient(rgba(37, 99, 235, 0), rgba(37, 99, 235, .35)); border-bottom: 3px solid var(--accent); animation: rdmScan 1.8s ease-in-out infinite alternate; }
+.rdm-dots { display: flex; gap: 12px; }
+.rdm-dots i { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); animation: rdmHop .9s ease-in-out infinite; }
+.rdm-dots i:nth-child(2) { background: var(--green-600); animation-delay: .15s; }
+.rdm-dots i:nth-child(3) { background: var(--amber); animation-delay: .3s; }
+.rdm-steps { gap: 12px; text-align: left; }
+.rdm-steps span { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: var(--slate-400); transition: color .3s; }
+.rdm-steps i { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--faint); display: flex; align-items: center; justify-content: center; color: transparent; }
+.rdm-steps .on { color: var(--ink); }
+.rdm-steps .on i { border-color: var(--accent); border-top-color: var(--accent-soft); animation: rdmSpin .8s linear infinite; }
+.rdm-steps .done { color: var(--green-600); }
+.rdm-steps .done i { border-color: var(--green-600); background: var(--green-600); color: #fff; }
+/* 확인: 음식별 칼로리 + 양 고르기 */
+.rdm-item-v { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
+.rdm-item-v b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rdm-numlink { align-self: flex-start; }
+@keyframes rdmDraw { from { stroke-dasharray: 0 100; } }
+@keyframes rdmArc { to { stroke-dasharray: 78 300; } }
+@keyframes rdmArcDone { from { stroke-dasharray: 78 300; } to { stroke-dasharray: 94 300; } }
+@keyframes rdmGrowY { from { transform: scaleY(0); } }
+@keyframes rdmFlash { from { background: var(--accent-tint); } }
+@keyframes rdmSpin { to { transform: rotate(360deg); } }
+@keyframes rdmScan { from { transform: translateY(-56px); } to { transform: translateY(172px); } }
+@keyframes rdmHop { 0%, 100% { transform: none; } 45% { transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) {
+  .rdm-seg, .rdm-week i, .rdm-comet, .rdm-scan, .rdm-dots i, .rdm-steps .on i, .rdm-meal.new { animation: none; }
+}
+
+/* 성분표 보고 직접 적기(등록 화면) */
+.rdm-or { align-self: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.rdt-card.rdm-manual { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; width: 100%; min-height: 0; text-align: left; color: var(--ink); cursor: pointer; }
+.rdm-manual-ic { flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-tint); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.rdm-manual-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rdm-manual-t b { font-size: 16px; font-weight: 800; }
+.rdm-manual-t span { font-size: 13px; font-weight: 600; color: var(--muted); word-break: keep-all; }

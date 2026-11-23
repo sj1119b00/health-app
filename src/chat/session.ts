@@ -13,7 +13,8 @@ import { pickChatModel } from './model'
 import type { AIChatApplied, AIChatTracker, AIMemoryItem, Answer, ChatBlock, FactPack, Meta } from './types'
 
 /**
- * AI 상담 대화 하나(스펙 5·9장). 화면이 열릴 때 새로 만들고, 화면이 사라지면 dispose — 대화 끝(모델을 부르지 않는다).
+ * AI 상담 대화 하나(스펙 5·9장). 앱이 켜져 있는 동안 이어 가는 대화는 live.ts가 들고 있다 — 채팅 화면을 떠나도 끝나지 않고,
+ * [끝내기](end)나 [새 상담](dispose)으로만 끝난다(모델을 부르지 않는다).
  * 대기 단계는 코드가 실제로 그 단계에 들어갈 때만 켠다(Fact Pack 계산 → 줄 서기 → 연결 확인 → 보냄 → [받음·쓰는 중] → 답 확인 → [재요청]).
  * 예산 90초(차례가 온 뒤부터), [계속 기다리기] = 실제 +60초(최대 240초), [멈추기] = 네이티브 요청 실제 취소.
  * 매 턴이 끝날 때마다 요약·기억을 저장해 두므로, 끝낼 때는 로컬에서 "완료"로만 바꾼다.
@@ -96,6 +97,8 @@ export class ChatSession {
   private changed(): void { if (!this.disposed) this.onChange() }
   get busy(): boolean { return this.turns.some((t) => t.status === 'working') }
   get current(): ChatTurn | undefined { return this.turns.find((t) => t.status === 'working') }
+  /** 끝났거나 버려진 대화(다시 열면 새 대화로) */
+  get closed(): boolean { return this.ended || this.disposed }
 
   /** 지금 단계를 끝내고 다음 단계를 켠다(같은 단계가 다시 오면 앞의 것은 지운다 — 재요청 뒤 답 확인) */
   private step(turn: ChatTurn, key: StepKey, extra: Partial<WaitStep> = {}): void {
@@ -268,14 +271,7 @@ export class ChatSession {
     if (this.saved) await finishChat(this.uid, new Date(this.now()))
     return { title: this.title, lines: this.lines, newMemory: this.newMemory, applied: this.applied, trackers: this.trackers }
   }
-  /**
-   * 화면에 다시 붙음. React StrictMode(개발)는 처음 붙일 때 한 번 떼었다 다시 붙인다 — 그때 dispose가 불리지만
-   * 아직 아무 질문도 없었으면 끝낼 것이 없으니 되살린다. 실제로 화면을 떠난 대화(질문이 있었던)는 되살리지 않는다.
-   */
-  attach(): void {
-    if (this.disposed && !this.turns.length && !this.saved) { this.disposed = false; this.ended = false }
-  }
-  /** 화면이 사라짐(하드웨어 뒤로·앱 이동·unmount): 묻지 않고 끝낸다 — 요청은 네이티브 취소, 그때까지의 요약만 남긴다. */
+  /** 대화를 버림([새 상담] 등): 묻지 않고 끝낸다 — 요청은 네이티브 취소, 그때까지의 요약만 남긴다. */
   dispose(): void {
     if (this.disposed) return
     if (this.busy) { this.stopping = true; this.service?.cancel() }

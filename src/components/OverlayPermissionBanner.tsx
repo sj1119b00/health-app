@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { hasOverlayPermission, requestOverlayPermission } from '../lib/restOverlayNative'
 import { t } from '../i18n'
+import { isSnoozed, snooze } from './bannerSnooze'
 
 /**
  * '다른 앱 위에 표시'(오버레이) 권한이 없을 때만, 운동 화면에 켜기 안내를 띄운다.
  * 권한이 있어야 휴식 타이머 플로팅 팝업이 다른 앱 위에 뜬다. 웹/권한있음/닫음이면 아무것도 안 보임.
+ * 닫으면 14일 동안 다시 안 뜬다(bannerSnooze).
  * (메모리 ux-automatic-surfacing: 알맞은 순간에 보여주되, 켜는 건 사용자.)
  */
 export default function OverlayPermissionBanner() {
   const [granted, setGranted] = useState(true) // 확인 전·웹에선 숨김
-  const [dismissed, setDismissed] = useState(false)
+  const [dismissed, setDismissed] = useState(() => isSnoozed('overlay'))
 
   useEffect(() => {
     let alive = true
@@ -34,7 +36,7 @@ export default function OverlayPermissionBanner() {
       </div>
       <button className="hchip" style={{ background: 'var(--accent)', color: '#fff' }}
         onClick={() => void requestOverlayPermission()}>{t('banner.turnOn')}</button>
-      <button className="hchip muted-chip" aria-label={t('common.dismissGuide')} onClick={() => setDismissed(true)}>✕</button>
+      <button className="hchip muted-chip" aria-label={t('common.dismissGuide')} onClick={() => { snooze('overlay'); setDismissed(true) }}>✕</button>
     </div>
   )
 }

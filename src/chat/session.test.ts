@@ -123,17 +123,6 @@ describe('대화 세션 — 실제 단계만, 진짜 멈추기·연장(스펙 5�
     expect(p.cancelChatGPT).toHaveBeenCalledTimes(1)
     await vi.waitFor(async () => expect((await db.aiChats.toArray())[0]).toMatchObject({ status: 'complete', turns: 1 }))
   })
-  it('a StrictMode remount (dispose before any question) is revived; a real leave is not', async () => {
-    const p = provider(), s = session(p)
-    s.dispose(); s.attach()
-    const sending = s.send('q')
-    await vi.waitFor(() => expect(p.pending).toHaveLength(1))
-    p.pending[0].resolve(ANSWER)
-    await sending
-    s.dispose(); s.attach()
-    await s.send('q2')
-    expect(s.turns).toHaveLength(1)
-  })
   it('a usage-limit failure is recorded for Settings › AI and classified for the failure card', async () => {
     const p = provider(), s = session(p)
     vi.mocked(p.requestChatGPT).mockRejectedValueOnce(new Error('ChatGPT subscription usage limit reached. Wait for the limit to reset.'))

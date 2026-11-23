@@ -88,5 +88,5 @@ export function sumItems(items: MealItem[]): Totals {
 export const sumMeals = (meals: Meal[]): Totals => sumItems(meals.flatMap((m) => m.items))
 
 const num = (n: number) => n.toLocaleString('en-US')
-/** "520~680" · 값이 하나면 "600" */
-export const fmtRange = (r: Range): string => (r.lo === r.hi ? num(r.lo) : `${num(r.lo)}~${num(r.hi)}`)
+/** 화면에 보이는 숫자 하나: 저장은 범위로 하되 보여 줄 땐 가운데 값(사용자 결정 2026-11-22). 520~680 → "600" */
+export const fmtMid = (r: Range): string => num(Math.round((r.lo + r.hi) / 2))

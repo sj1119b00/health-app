@@ -8,7 +8,6 @@ import { ToastHost } from '../components/rd/Toast'
 import { initialCoach, saveCoach } from '../ai/storage'
 import type { Provider } from '../ai/controller'
 import MealScreen from './MealScreen'
-import { HomeMealRow } from './HomeMealRow'
 import { addMeal, listMeals } from './store'
 import type { MealItem } from './types'
 
@@ -39,8 +38,10 @@ function show(provider = makeProvider()) {
 const aiOn = () => saveCoach({ ...initialCoach(), consent: true, model: 'm' })
 const agreed = () => localStorage.setItem('gritset.meal.sendConsent.v1', '1')
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000)
+const openAdd = async () => fireEvent.click(await screen.findByRole('button', { name: '먹은 것 기록하기' }))
 async function estimate(note = '흰쌀밥 한 공기') {
-  fireEvent.change(await screen.findByLabelText('한 줄 설명 (선택)'), { target: { value: note } })
+  await openAdd()
+  fireEvent.change(await screen.findByLabelText('메뉴 적기 (선택)'), { target: { value: note } })
   fireEvent.click(screen.getByRole('button', { name: '대략 계산하기' }))
 }
 const back = () => fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
@@ -56,7 +57,7 @@ describe('식단 화면 흐름', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: '취소' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(p.requestChatGPT).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('한 줄 설명 (선택)')).toHaveValue('흰쌀밥 한 공기')
+    expect(screen.getByLabelText('메뉴 적기 (선택)')).toHaveValue('흰쌀밥 한 공기')
   })
 
   it('계산 → 확인 → 저장하면 범위 그대로 기록되고 목록으로 돌아온다', async () => {
@@ -74,15 +75,15 @@ describe('식단 화면 흐름', () => {
     aiOn(); agreed(); show()
     await estimate()
     await screen.findByRole('heading', { name: '맞는지 확인해 주세요' })
-    expect(top).toHaveBeenCalledTimes(1)
+    expect(top).toHaveBeenCalledTimes(2) // 목록 → 등록 → 확인
     expect(top).toHaveBeenLastCalledWith(0, 0)
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await screen.findByRole('heading', { name: '식단' })
-    expect(top).toHaveBeenCalledTimes(2)
+    expect(top).toHaveBeenCalledTimes(3)
     top.mockRestore()
   })
 
-  it('저장 전 결과에서 뒤로 가면 먼저 묻는다: 남으면 그대로, 나가면 버린다', async () => {
+  it('저장 전 결과에서 뒤로 가면 먼저 묻는다: 남으면 그대로, 나가면 버리고 등록 화면으로 돌아온다', async () => {
     aiOn(); agreed(); show()
     await estimate()
     await screen.findByRole('heading', { name: '맞는지 확인해 주세요' })
@@ -94,7 +95,8 @@ describe('식단 화면 흐름', () => {
     expect(screen.getByDisplayValue('흰쌀밥')).toBeInTheDocument()
     back()
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '나가기' }))
-    await screen.findByRole('heading', { name: '식단' })
+    await screen.findByRole('heading', { name: '먹은 것 기록하기' })
+    expect(screen.getByLabelText('메뉴 적기 (선택)')).toHaveValue('흰쌀밥 한 공기')
     expect(await listMeals()).toEqual([])
   })
 
@@ -106,7 +108,7 @@ describe('식단 화면 흐름', () => {
     await screen.findByRole('heading', { name: '식단' })
     expect(screen.queryByRole('alertdialog')).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: /눌러서 고치기$/ }))
-    fireEvent.click(await screen.findByRole('button', { name: '양 늘리기' }))
+    fireEvent.change(await screen.findByDisplayValue('흰쌀밥'), { target: { value: '현미밥' } })
     back()
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('저장하지 않고 나갈까요?')
   })
@@ -128,16 +130,60 @@ describe('식단 화면 흐름', () => {
 
   it('AI가 켜져 있었으면 연결 확인이 끝나기 전에도 입력 칸을 보여 준다(안내문이 깜빡이지 않게)', async () => {
     aiOn(); show(makeProvider({ getChatGPTConnection: vi.fn(() => new Promise<never>(() => {})) }))
+    await openAdd()
     expect(await screen.findByText('사진 찍기')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '설정에서 연결' })).toBeNull()
   })
 
-  it('AI가 꺼져 있어도 기록은 보이고, 기록하기 칸은 이유와 설정으로 가는 길을 준다', async () => {
+  it('AI가 꺼져 있어도 기록은 보이고, 기록하기에서 이유와 설정으로 가는 길을 준다', async () => {
     await addMeal({ source: 'text', items: [RICE] })
     show(makeProvider({ getChatGPTConnection: vi.fn(async () => OFF) }))
     expect(await screen.findByText('흰쌀밥')).toBeInTheDocument()
+    await openAdd()
+    expect(screen.queryByText('사진 찍기')).toBeNull()
     fireEvent.click(await screen.findByRole('link', { name: '설정에서 연결' }))
     expect(await screen.findByText('SETTINGS')).toBeInTheDocument()
+  })
+
+  it('저장은 범위로 하되, 목록·합계에는 가운데 값 하나만 보인다', async () => {
+    aiOn(); await addMeal({ source: 'text', items: [RICE] }); show()
+    const row = await screen.findByRole('button', { name: /눌러서 고치기$/ })
+    expect(row).toHaveTextContent('310 kcal') // 280~340의 가운데
+    expect(row).toHaveTextContent('단백질 7g') // 6~7 → 6.5 반올림
+    expect(document.body.textContent).not.toMatch(/\d~\d/)
+  })
+
+  it('사진 없이 성분표 숫자를 직접 적으면(AI 없이도) 적은 값 그대로 저장된다', async () => {
+    show(makeProvider({ getChatGPTConnection: vi.fn(async () => OFF) }))
+    await openAdd()
+    fireEvent.click(await screen.findByRole('button', { name: /수동 기록/ }))
+    await screen.findByRole('heading', { name: '수동 기록' })
+    fireEvent.change(screen.getByLabelText('음식 이름'), { target: { value: '프로틴 바' } })
+    fireEvent.change(screen.getByLabelText('칼로리'), { target: { value: '210' } })
+    fireEvent.change(screen.getByLabelText('단백질'), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText('탄수화물'), { target: { value: '22' } })
+    fireEvent.change(screen.getByLabelText('지방'), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    await screen.findByRole('heading', { name: '식단' })
+    const [m] = await listMeals()
+    expect(m.source).toBe('manual')
+    expect(m.items).toEqual([{ name: '프로틴 바', kcal: { lo: 210, hi: 210 }, carbs: { lo: 22, hi: 22 }, protein: { lo: 20, hi: 20 }, fat: { lo: 7, hi: 7 }, edited: true }])
+  })
+
+  it('직접 적기에서 아무것도 안 적고 뒤로 가면 묻지 않는다', async () => {
+    aiOn(); show()
+    await openAdd()
+    fireEvent.click(await screen.findByRole('button', { name: /수동 기록/ }))
+    await screen.findByRole('heading', { name: '수동 기록' })
+    back()
+    await screen.findByRole('heading', { name: '먹은 것 기록하기' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('식단은 하단 바 탭이라 목록 화면엔 뒤로 버튼이 없다', async () => {
+    aiOn(); show()
+    await screen.findByRole('heading', { name: '식단' })
+    expect(screen.queryByRole('button', { name: '뒤로' })).toBeNull()
   })
 
   it('지난 날을 누르면 그날 먹은 것이 펼쳐지고, 눌러서 고칠 수 있다', async () => {
@@ -177,26 +223,5 @@ describe('지난 기록 더 보기', () => {
     show()
     await screen.findByRole('button', { expanded: false })
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
-  })
-})
-
-describe('홈 식단 줄', () => {
-  const home = (ai: boolean) => render(<MemoryRouter><HomeMealRow ai={ai} /></MemoryRouter>)
-  it('AI도 없고 기록도 없으면 아무것도 그리지 않는다', async () => {
-    const { container } = home(false)
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
-  })
-  it('AI가 꺼져 있어도 예전 기록이 있으면 들어갈 길을 남긴다', async () => {
-    await addMeal({ source: 'text', items: [RICE] }, daysAgo(3))
-    home(false)
-    expect(await screen.findByRole('button', { name: '식단 기록 열기' })).toBeInTheDocument()
-  })
-  it('오늘 합계에서 숫자와 단위가 줄바꿈으로 갈라지지 않는다', async () => {
-    await addMeal({ source: 'text', items: [RICE] })
-    home(true)
-    // 줄바꿈 없는 공백(U+00A0)인지 본다 — 찾기 도우미는 공백을 보통 공백으로 바꿔 버려서 글자 그대로 읽는다
-    const text = (await screen.findByRole('button', { name: '식단 기록 열기' })).parentElement!.textContent
-    expect(text).toContain('280~340\u00a0kcal')
-    expect(text).toContain('단백질\u00a06~7g')
   })
 })

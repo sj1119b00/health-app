@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as nativeProvider from '../lib/chatgptNative'
+import { isChatGPTAvailable } from '../lib/chatgptNative'
 import type { Provider } from '../ai/controller'
 import { loadCoach } from '../ai/storage'
 import { ensureModel } from '../ai/aiSwitch'
@@ -43,6 +44,9 @@ export function useAIStatus(provider: Provider = nativeProvider): AIStatus {
   }, [provider])
   return status
 }
+
+/** 이 기기·빌드에서 AI를 쓸 수 있는지(바로 판단 — 기다림 없이 그리는 하단 바용). false면 useAIStatus도 'unsupported'. */
+export const aiSupported = (): boolean => PREVIEW || isChatGPTAvailable()
 
 /** 전송 동의 + ChatGPT 연결 + 플랜 사용 허락이 모두 있을 때만 AI 홈을 켠다(Hermes 에이전트 홈과 같은 조건). */
 export function useAIReady(provider: Provider = nativeProvider): boolean {

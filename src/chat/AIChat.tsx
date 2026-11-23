@@ -1,5 +1,5 @@
-import { useEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { t, type MsgKey } from '../i18n'
 import * as nativeProvider from '../lib/chatgptNative'
@@ -13,7 +13,8 @@ import { reducedMotion } from '../lib/motion'
 import { Sheet, StatusChip } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
 import { showToast } from '../components/rd/toastBus'
-import { ChatSession, failKind, type ChatTurn, type EndSummary } from './session'
+import { failKind, type ChatSession, type ChatTurn, type EndSummary } from './session'
+import { freshChat, keepDraft, liveChat, useChatChanges } from './live'
 import { collectFactPack } from './factPack'
 import { completeStaleChats, listMemory } from './store'
 import { BlockView, type BlockCtx } from './Blocks'
@@ -37,8 +38,8 @@ const dms = (ms: number) => ({ ['--d' as string]: `${ms}ms` }) as CSSProperties
 const BackIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 
 /**
- * AI 상담(/ai-chat, 캔버스 AIChat.dc.html). 열 때마다 새 대화, 화면이 사라지면 대화 끝(뒤로·iOS 스와이프·안드 뒤로·unmount 모두 — dispose).
- * 뒤로 버튼(스와이프는 이 버튼을 대신 누른다)은 대화가 있으면 끝 시트를 띄우고, 없으면 홈으로.
+ * AI 상담(/ai-chat, 캔버스 AIChat.dc.html). 대화는 화면을 떠나도 이어진다(live.ts) — 하단 바·떠 있는 채팅 버튼으로 어디서든 다시 열면 그대로.
+ * 뒤로(스와이프는 이 버튼을 대신 누른다)는 대화를 둔 채 온 곳으로 돌아가고, 대화를 끝내는 건 머리줄 [끝내기](끝 시트)뿐.
  */
 export default function AIChat({ provider = nativeProvider }: { provider?: Provider }) {
   const status = useAIStatus(provider)
@@ -47,18 +48,19 @@ export default function AIChat({ provider = nativeProvider }: { provider?: Provi
   if (status === 'ready' && !ready) setReady(true)
   if (ready) return <ChatScreen provider={provider} />
   if (status === 'checking') return <div className="rdc"><div className="hw-skel" style={{ height: 120, marginTop: 24 }} /></div>
-  return <NeedAI />
+  return <NeedAI unsupported={status === 'unsupported'} />
 }
 
-function NeedAI() {
+// 웹처럼 AI를 아예 못 쓰는 곳에선 연결하러 갈 곳(나 › AI)도 없으니 앱에서만 된다고만 알린다.
+function NeedAI({ unsupported }: { unsupported: boolean }) {
   const navigate = useNavigate()
   return (
     <div className="rdc">
       <header className="rdc-head"><div className="rdc-head-row"><button type="button" className="rdc-iconbtn m-press" aria-label={t('common.back')} onClick={() => navigate('/')}><BackIcon /></button><div className="rdc-title"><b>{t('rdc.title')}</b></div><span /></div></header>
       <div className="rdc-empty">
-        <h2>{t('rdc.needAI')}</h2>
-        <p className="rdc-empty-body">{t('rdc.needAISub')}</p>
-        <Link className="rdc-btn blue m-press" to="/settings" state={{ focus: 'ai' }}>{t('rdc.toSettings')}</Link>
+        <h2>{t(unsupported ? 'rdc.appOnly' : 'rdc.needAI')}</h2>
+        <p className="rdc-empty-body">{t(unsupported ? 'rdc.appOnlySub' : 'rdc.needAISub')}</p>
+        {!unsupported && <Link className="rdc-btn blue m-press" to="/settings" state={{ focus: 'ai' }}>{t('rdc.toSettings')}</Link>}
       </div>
     </div>
   )
@@ -66,9 +68,10 @@ function NeedAI() {
 
 function ChatScreen({ provider }: { provider: Provider }) {
   const navigate = useNavigate()
-  const [, bump] = useReducer((x: number) => x + 1, 0)
-  const [session, setSession] = useState(() => new ChatSession({ provider }, bump))
-  useEffect(() => { session.attach(); return () => session.dispose() }, [session])
+  const location = useLocation()
+  useChatChanges()
+  const [live, setLive] = useState(() => liveChat(provider))
+  const session = live.session
   useEffect(() => { void completeStaleChats(session.uid) }, [session])
 
   const data = useHomeData()
@@ -78,7 +81,8 @@ function ChatScreen({ provider }: { provider: Provider }) {
   const [preview, setPreview] = useState<FactPack | null>(null)
   useEffect(() => { let alive = true; collectFactPack().then((p) => { if (alive) setPreview(p) }, () => {}); return () => { alive = false } }, [])
 
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(live.draft)
+  useEffect(() => keepDraft(session, draft), [session, draft])
   const [now, setNow] = useState(() => Date.now())
   const busy = session.busy
   useEffect(() => {
@@ -97,7 +101,8 @@ function ChatScreen({ provider }: { provider: Provider }) {
 
   // ── 읽는 속도에 맞춘 공개(스펙 6.2) ──
   const [revealed, setRevealed] = useState<Record<string, number>>({})
-  const [allShown, setAllShown] = useState<Record<string, boolean>>({})
+  // 다시 열었을 때 이미 있던 답은 읽는 속도로 다시 펼치지 않고 바로 보인다
+  const [allShown, setAllShown] = useState<Record<string, boolean>>(() => Object.fromEntries(session.turns.map((x) => [x.id, true])))
   const lastRevealAt = useRef<Record<string, number>>({})
   const shownCount = (turn: ChatTurn) => (allShown[turn.id] ? turn.blocks.length : Math.min(turn.blocks.length, revealed[turn.id] ?? 0))
   const pacingTurn = [...session.turns].reverse().find((x) => x.blocks.length > shownCount(x))
@@ -164,14 +169,15 @@ function ChatScreen({ provider }: { provider: Provider }) {
   const endSheet = useClosable()
   const [endSum, setEndSum] = useState<EndSummary | null>(null)
   const hasTurns = session.turns.length > 0
-  const onBack = async () => {
-    if (!hasTurns) { navigate('/'); return }
+  // 뒤로: 대화는 그대로 두고 온 곳으로(앱을 이 화면으로 바로 연 경우는 홈으로)
+  const onBack = () => { if (location.key !== 'default') navigate(-1); else navigate('/') }
+  const onEnd = async () => {
     setEndSum(await session.end())
     endSheet.show()
   }
   const newChat = () => {
     endSheet.hide(() => setEndSum(null))
-    setSession(new ChatSession({ provider }, bump))
+    setLive(freshChat(provider))
     setRevealed({}); setAllShown({}); setDraft(''); setRestoredFor(null)
     window.scrollTo({ top: 0 })
   }
@@ -214,11 +220,12 @@ function ChatScreen({ provider }: { provider: Provider }) {
     <div className="rdc">
       <header className={`rdc-head${scrolled ? ' scrolled' : ''}`}>
         <div className="rdc-head-row">
-          <button type="button" className="rdc-iconbtn m-press" aria-label={t('common.back')} onClick={() => void onBack()}><BackIcon /></button>
-          <div className="rdc-title"><b>{t('rdc.title')}</b><StatusChip kind="ok" label={t('rdc.connected')} /></div>
+          <button type="button" className="rdc-iconbtn m-press" aria-label={t('common.back')} onClick={onBack}><BackIcon /></button>
+          <div className="rdc-title"><b>{t('rdc.title')}</b>{!hasTurns && <StatusChip kind="ok" label={t('rdc.connected')} />}</div>
           <div className="rdc-hbtns">
             <button type="button" className="rdc-hbtn m-press" onClick={() => setPanel('past')}>{t('rdc.past')}</button>
             <button type="button" className="rdc-hbtn mem m-press" onClick={() => setPanel('memory')}>{t('rdc.memoryN', { n: memCount })}</button>
+            {hasTurns && <button type="button" className="rdc-hbtn m-press" onClick={() => void onEnd()}>{t('rdc.endChat')}</button>}
           </div>
         </div>
         <span className="rdc-sub ell">{t('rdc.sub')}</span>

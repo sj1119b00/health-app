@@ -153,6 +153,8 @@ p { line-height: 1.5; }
 .tab-item svg { width: 22px; height: 22px; display: block; }
 .tab-item .m-tabicon { display: block; }
 .tab-item.on { color: var(--accent); }
+/* 탭 화면 안의 단계(식단 등록·확인)에서는 하단 바를 숨긴다 */
+.rd-no-tabbar .tabbar { display: none; }
 
 /* ── 버튼 ───────────────────────────────────────────────── */
 button {

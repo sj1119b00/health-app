@@ -24,7 +24,8 @@ export interface Meal {
   date: string
   /** ISO 시각 */
   at: string
-  source: 'photo' | 'text'
+  /** photo·text = AI 어림, manual = 성분표 보고 직접 적음(AI 없이) */
+  source: 'photo' | 'text' | 'manual'
   /** 사용자가 덧붙인 한 줄 설명 */
   note?: string
   items: MealItem[]
