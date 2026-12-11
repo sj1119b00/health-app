@@ -8,7 +8,7 @@ import { DEFAULT_EXERCISES } from './data/defaultExercises'
 import { serializeBackup, parseBackup, type BackupData } from './logic/backup'
 import { parseRoutineImport, type ImportRoutine } from './logic/routineImport'
 import { loadActiveWorkout, saveActiveWorkout, clearActiveWorkout, type ActiveWorkout } from './lib/activeWorkout'
-import { savePreImportSnapshot, loadPreImportSnapshot, clearPreImportSnapshot } from './lib/importSnapshot'
+import { savePreImportSnapshot, saveMergeSnapshot, loadPreImportSnapshot, clearPreImportSnapshot, type MergedIds } from './lib/importSnapshot'
 
 export async function ensureSettings(): Promise<void> {
   const existing = await db.settings.get(1)
@@ -220,8 +220,9 @@ export interface MergeResult { sessions: number; routines: number; exercises: nu
  * - 운동·루틴은 이름, 세션·체성분은 기록 시각(date)이 같으면 같은 것으로 본다.
  * - 백업의 id는 폰과 다를 수 있어 버리고 새로 받되, 세션·루틴이 가리키는 운동 id는 이름 매칭으로 이어준다.
  * - 설정·진행 중 운동은 폰 것을 유지한다.
+ * ids를 주면 추가한 행의 id를 표마다 적어 준다(되돌리기가 이것만 지운다).
  */
-export async function mergeBackup(data: BackupData): Promise<MergeResult> {
+export async function mergeBackup(data: BackupData, ids?: MergedIds): Promise<MergeResult> {
   const added: MergeResult = { sessions: 0, routines: 0, exercises: 0, bodyMetrics: 0, aiChats: 0, aiMemory: 0, trackers: 0, trackerEntries: 0, meals: 0 }
   await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries, db.meals], async () => {
     // 운동: 백업 id → 폰 id 매핑(이름 기준). 없는 운동은 추가.
@@ -232,6 +233,7 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
       if (localId == null) {
         const { id: _id, ...rest } = ex
         localId = await db.exercises.add(rest as Exercise)
+        ids?.exercises.push(localId)
         exByName.set(ex.name, localId)
         added.exercises++
       }
@@ -250,6 +252,7 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
           ...rest,
           exercises: rest.exercises.map((e) => ({ ...e, exerciseId: mapExId(e.exerciseId) })),
         } as Routine)
+        ids?.routines.push(localId)
         rByName.set(r.name, localId)
         added.routines++
       }
@@ -261,12 +264,13 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
     for (const s of data.sessions) {
       if (localDates.has(s.date)) continue
       const { id: _id, ...rest } = s
-      await db.sessions.add({
+      const sid = await db.sessions.add({
         ...rest,
         // 백업 쪽 루틴이 안 넘어왔으면(지워진 루틴) 자유 기록으로 붙여 기록 자체는 살린다.
         routineId: s.routineId === FREE_ROUTINE_ID ? FREE_ROUTINE_ID : (rIdMap.get(s.routineId) ?? FREE_ROUTINE_ID),
         entries: rest.entries.map((en) => ({ ...en, exerciseId: mapExId(en.exerciseId) })),
       } as Session)
+      ids?.sessions.push(sid)
       added.sessions++
     }
 
@@ -276,7 +280,8 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
       for (const b of data.bodyMetrics) {
         if (localBm.has(b.date)) continue
         const { id: _id, ...rest } = b
-        await db.bodyMetrics.add(rest as BodyMetric)
+        const bid = await db.bodyMetrics.add(rest as BodyMetric)
+        ids?.bodyMetrics.push(bid)
         added.bodyMetrics++
       }
     }
@@ -288,7 +293,8 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
       for (const r of rows) {
         if (!r || typeof r.uid !== 'string' || have.has(r.uid)) continue
         const { id: _id, ...rest } = r
-        await table.add(rest as T)
+        const rid = await table.add(rest as T)
+        ids?.[key].push(rid)
         have.add(r.uid); added[key]++
       }
     }
@@ -301,19 +307,55 @@ export async function mergeBackup(data: BackupData): Promise<MergeResult> {
   return added
 }
 
-/** 합치기 전 현재 상태를 떠둔다 — 결과가 이상하면 undoLastImport로 복구. */
+/** 합치기로 추가한 것을 적어 둔다 — 결과가 이상하면 undoLastImport로 그것만 지운다. */
 export async function mergeBackupSafely(data: BackupData): Promise<MergeResult> {
-  savePreImportSnapshot(await exportAllJson())
-  return mergeBackup(data)
+  const ids: MergedIds = { exercises: [], routines: [], sessions: [], bodyMetrics: [], aiChats: [], aiMemory: [], trackers: [], trackerEntries: [], meals: [] }
+  const r = await mergeBackup(data, ids)
+  saveMergeSnapshot(ids)
+  return r
 }
 
-/** 마지막 불러오기 직전 상태로 되돌린다. 떠둔 스냅샷이 없으면 false. */
+/**
+ * 마지막 불러오기를 되돌린다. 떠둔 스냅샷이 없으면 false.
+ * 합치기는 그때 추가된 것만 지운다 — 그 뒤 새로 한 기록·설정은 그대로.
+ * 단 불러온 루틴·운동·기록장을 새 기록이 쓰고 있으면 남긴다(지우면 새 기록이 이름을 잃는다).
+ */
 export async function undoLastImport(): Promise<boolean> {
   const snap = loadPreImportSnapshot()
   if (!snap) return false
-  await importAll(parseBackup(snap.json))
+  if (snap.kind === 'replace') await importAll(parseBackup(snap.json))
+  else await removeMerged(snap.added)
   clearPreImportSnapshot()
   return true
+}
+
+async function removeMerged(added: MergedIds): Promise<void> {
+  await db.transaction('rw', [db.exercises, db.routines, db.sessions, db.bodyMetrics, db.aiChats, db.aiMemory, db.trackers, db.trackerEntries, db.meals], async () => {
+    await db.sessions.bulkDelete(added.sessions)
+    await db.bodyMetrics.bulkDelete(added.bodyMetrics)
+    await db.aiChats.bulkDelete(added.aiChats)
+    await db.aiMemory.bulkDelete(added.aiMemory)
+    await db.trackerEntries.bulkDelete(added.trackerEntries)
+    await db.meals.bulkDelete(added.meals)
+
+    const usedTrackers = new Set((await db.trackerEntries.toArray()).map((e) => e.trackerUid))
+    const trackers = await db.trackers.bulkGet(added.trackers)
+    await db.trackers.bulkDelete(trackers.flatMap((tr) => (tr && !usedTrackers.has(tr.uid) ? [tr.id!] : [])))
+
+    const sessions = await db.sessions.toArray()
+    const active = loadActiveWorkout()
+    const usedRoutines = new Set(sessions.map((s) => s.routineId))
+    if (active) usedRoutines.add(active.routineId)
+    await db.routines.bulkDelete(added.routines.filter((id) => !usedRoutines.has(id)))
+
+    const routines = await db.routines.toArray()
+    const usedEx = new Set([
+      ...sessions.flatMap((s) => s.entries.map((e) => e.exerciseId)),
+      ...routines.flatMap((r) => r.exercises.map((e) => e.exerciseId)),
+      ...(active?.work.map((w) => w.exerciseId) ?? []),
+    ])
+    await db.exercises.bulkDelete(added.exercises.filter((id) => !usedEx.has(id)))
+  })
 }
 
 /** 루틴 목록을 기존 데이터에 추가(교체 아님). 운동은 이름으로 매칭, 없으면 새로 생성. 생성된 루틴 id 목록 반환. */

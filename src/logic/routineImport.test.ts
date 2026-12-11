@@ -22,6 +22,12 @@ describe('parseRoutineImport', () => {
     expect(r[0].exercises[0]).toMatchObject({ weight: 0, reps: 10, sets: 3 }) // 숫자 기본값
   })
 
+  it('세트 수는 1~20 정수로 맞춘다(소수·0·아주 큰 수가 운동 화면을 멈추지 않게)', () => {
+    const ex = (sets: unknown) => ({ name: '벤치프레스', muscle: '가슴', equipment: 'freeweight', sets })
+    const json = JSON.stringify({ routines: [{ name: 'A', exercises: [ex(3.5), ex(0), ex(100000), ex('4세트')] }] })
+    expect(parseRoutineImport(json)[0].exercises.map((e) => e.sets)).toEqual([4, 1, 20, 4])
+  })
+
   it('routines 없으면 throw', () => {
     expect(() => parseRoutineImport(JSON.stringify({ foo: 1 }))).toThrow(/routines/)
   })

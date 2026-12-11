@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import App from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { ensureSettings, ensureDefaultExercises } from './repo'
 import { requestPersistentStorage } from './lib/persist'
 import { backfillWorkoutOrigin } from './lib/gritBackfill'
@@ -26,7 +27,10 @@ void requestPersistentStorage()
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <HashRouter>
-      <App />
+      {/* 탭바·채팅 버튼 등 화면 밖 부분의 오류까지 — 화면 안 오류는 App 안쪽 경계가 먼저 잡는다 */}
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </HashRouter>
   </React.StrictMode>,
 )

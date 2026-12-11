@@ -31,6 +31,7 @@ import { MemoryPage, PastChatsPage } from './chat/Panels'
 import TrackerScreen from './tracker/TrackerScreen'
 import MealScreen from './meal/MealScreen'
 import { ToastHost } from './components/rd/Toast'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 function AnimatedRoutes() {
   const location = useLocation()
@@ -43,6 +44,8 @@ function AnimatedRoutes() {
   return (
     <MotionVisit.Provider value={location.key}>
     <RouteFrame path={location.pathname} navType={navType} visit={location.key}>
+      {/* 화면 하나가 오류를 내도 앱 전체가 흰 화면이 되지 않게 — 다른 화면으로 가면 풀린다 */}
+      <ErrorBoundary resetKey={location.key}>
       <Routes location={location}>
         <Route path="/" element={<Home />} />
         <Route path="/home/card/:key" element={<CardDetail />} />
@@ -75,6 +78,7 @@ function AnimatedRoutes() {
         {/* 삭제된 옛 라우트(/one-rm·/body-log)나 깨진 URL로 복원돼도 빈 화면 대신 홈으로 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
     </RouteFrame>
     </MotionVisit.Provider>
   )

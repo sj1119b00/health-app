@@ -86,7 +86,7 @@ export function parseRoutineImport(json: string): ImportRoutine[] {
         equipment,
         weight: num(eo.weight, 0),
         reps: num(eo.reps, 10),
-        sets: num(eo.sets, 3),
+        sets: Math.min(20, Math.max(1, Math.round(num(eo.sets, 3)))), // 소수·0·거대값이면 운동 화면이 멈춘다
       }
     })
     return { name: ro.name.trim(), exercises }

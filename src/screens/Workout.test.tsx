@@ -511,6 +511,25 @@ describe('Workout 운동 추가/종목 변경 (루틴 편집과 같은 흐름)',
     expect(first.weight).toBe(100) // 첫(가장 무거운) 드롭과 동기화
   })
 
+  it('완료한 드롭세트를 ⋯ 수정하기로 고치면 첫 드롭도 같이 바뀐다(무게와 드롭이 어긋나지 않음)', async () => {
+    renderWorkout()
+    await addExercise() // 벤치프레스 3세트
+    fireEvent.click(screen.getAllByLabelText('세트 메뉴')[0])
+    fireEvent.click(screen.getByText('드롭세트로 만들기'))
+    fireEvent.change(screen.getByLabelText('드롭 1 무게'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('드롭 1 횟수'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('드롭 2 무게'), { target: { value: '80' } })
+    fireEvent.change(screen.getByLabelText('드롭 2 횟수'), { target: { value: '3' } })
+    fireEvent.click(screen.getAllByLabelText('이 세트 완료')[0])
+    editDoneSet('105')
+    fireEvent.click(screen.getByText('끝내기'))
+    fireEvent.click(await screen.findByText('저장하고 종료'))
+    await waitFor(async () => { expect(await db.sessions.count()).toBe(1) })
+    const first = (await db.sessions.toArray())[0].entries[0].sets[0]
+    expect(first.weight).toBe(105)
+    expect(first.drops).toEqual([{ weight: 105, reps: 3 }, { weight: 80, reps: 3 }])
+  })
+
   it('전체 메모를 적으면 세션 note로 저장된다', async () => {
     renderWorkout()
     await addExercise()

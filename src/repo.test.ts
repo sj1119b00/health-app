@@ -246,6 +246,31 @@ describe('repo', () => {
     expect((await db.sessions.toArray()).map((s) => s.date)).toEqual(['2026-07-10T10:00:00Z'])
   })
 
+  it('합친 뒤 새로 한 기록은 되돌리기를 해도 남고, 불러온 것만 사라진다', async () => {
+    const backup: BackupData = {
+      version: 1,
+      exercises: [{ id: 900, name: '불러온 운동', muscle: '가슴', equipment: 'freeweight', incrementKg: 2.5 }],
+      routines: [
+        { id: 1, name: '불러온 루틴 A', order: 0, exercises: [{ exerciseId: 900, targetWeight: 50, targetReps: 10, targetSets: 3, restSeconds: 90 }] },
+        { id: 2, name: '불러온 루틴 B', order: 1, exercises: [] },
+      ],
+      sessions: [{ id: 1, routineId: 1, date: '2026-06-20T10:00:00Z', entries: [], note: '' }],
+      settings: [],
+    }
+    await mergeBackupSafely(backup)
+    const routineA = (await listRoutines()).find((r) => r.name === '불러온 루틴 A')!
+    const exId = routineA.exercises[0].exerciseId
+    // 합친 뒤 불러온 루틴으로 새 운동을 기록
+    await addSession({ routineId: routineA.id!, date: '2026-07-10T10:00:00Z', entries: [{ exerciseId: exId, targetWeight: 50, targetReps: 10, targetSets: 1, sets: [{ status: 'done', weight: 50, reps: 10 }] }], note: '' })
+    expect(await undoLastImport()).toBe(true)
+    expect((await db.sessions.toArray()).map((s) => s.date)).toEqual(['2026-07-10T10:00:00Z']) // 새 기록은 남음
+    const names = (await listRoutines()).map((r) => r.name)
+    expect(names).toContain('불러온 루틴 A') // 새 기록이 쓰는 루틴·운동은 남김
+    expect(names).not.toContain('불러온 루틴 B')
+    expect(await db.exercises.get(exId)).toBeDefined()
+    expect(await undoLastImport()).toBe(false) // 한 번만
+  })
+
   it('체성분 기록: 추가·최신순 조회·최신 1건·삭제', async () => {
     const a = await addBodyMetric({ date: '2026-06-01T00:00:00Z', weightKg: 80 })
     await addBodyMetric({ date: '2026-06-10T00:00:00Z', weightKg: 79, skeletalMuscleKg: 36 })

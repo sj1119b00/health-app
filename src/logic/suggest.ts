@@ -3,6 +3,7 @@ import { resolveOneRm } from './oneRepMax'
 import { prescribe } from './prescription'
 import { workingWeight, decideProgression } from './progression'
 import { elapsedDays, detrainFactor } from './detraining'
+import { sessionDateKey } from './calendar'
 import { REP_RANGE, DETRAIN_GRACE_DAYS } from './suggestionConstants'
 import { t } from '../i18n'
 import { fmtWeight } from '../lib/weight'
@@ -31,7 +32,8 @@ function exerciseSessions(exerciseId: number, all: Session[]): { date: string; i
   for (const s of all) {
     const entry = s.entries.find((e) => e.exerciseId === exerciseId)
     if (!entry || !entry.sets.some((x) => x.status !== 'skipped')) continue
-    const day = s.date.slice(0, 10)
+    // 기기(로컬) 날짜로 묶는다 — ISO 앞 10자리는 UTC라 한국의 오전 9시 전 운동이 전날로 묶였다. 날짜만 있는 옛 기록은 그대로.
+    const day = s.date.length === 10 ? s.date : sessionDateKey(s.date)
     const prev = byDay.get(day)
     if (!prev) {
       byDay.set(day, { date: s.date, id: s.id, entry })

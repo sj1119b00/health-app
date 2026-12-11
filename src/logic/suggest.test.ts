@@ -21,6 +21,23 @@ function sess(date: string, sets: SetRecord[], over: Partial<Session> = {}): Ses
 }
 const full = () => [set('done', 60, 10), set('done', 60, 10), set('done', 60, 10)]
 
+describe('suggestNextTargets — 하루 묶기는 기기 날짜 기준', () => {
+  const at = (d: number, h: number) => new Date(2026, 5, d, h).toISOString() // 로컬 시각
+  const s12 = () => [set('done', 60, 12), set('done', 60, 12), set('done', 60, 12)]
+
+  it('월요일 저녁·화요일 아침 7시 운동은 서로 다른 날(연속 2일 천장 도달 → 증량)', () => {
+    const all = [sess(at(9, 7), s12(), { id: 2 }), sess(at(8, 20), s12(), { id: 1 })]
+    const s = suggestNextTargets(routine, all, byId, settings, new Date(2026, 5, 9, 21).getTime())
+    expect(s[0].raised).toBe(true)
+  })
+
+  it('같은 날 아침 7시·저녁 운동은 하루로 합친다(하루뿐이라 증량 없음)', () => {
+    const all = [sess(at(9, 20), s12(), { id: 2 }), sess(at(9, 7), s12(), { id: 1 })]
+    const s = suggestNextTargets(routine, all, byId, settings, new Date(2026, 5, 9, 21).getTime())
+    expect(s[0].raised).toBe(false)
+  })
+})
+
 describe('suggestNextTargets', () => {
   it('맨몸 운동은 basis=none, 무게 0', () => {
     const r: Routine = { ...routine, exercises: [{ exerciseId: 2, targetWeight: 0, targetReps: 10, targetSets: 3, restSeconds: 60 }] }

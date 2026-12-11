@@ -517,13 +517,15 @@ export default function Workout() {
       }
       const tw = perf[re.exerciseId]?.weight ?? re.targetWeight
       const tr = re.targetReps
+      // 예전에 사진으로 가져와 세트 수가 소수(3.5)로 저장된 루틴도 열리게(Array(3.5)는 오류)
+      const n = Math.max(1, Math.round(re.targetSets) || 1)
       return {
         exerciseId: re.exerciseId,
         targetWeight: tw,
         targetReps: tr,
         restSeconds: re.restSeconds,
-        sets: Array(re.targetSets).fill(null),
-        drafts: Array.from({ length: re.targetSets }, () => ({ weight: tw, reps: tr })),
+        sets: Array(n).fill(null),
+        drafts: Array.from({ length: n }, () => ({ weight: tw, reps: tr })),
       }
     })
   }
@@ -773,7 +775,8 @@ export default function Workout() {
       const prev = sets[si]
       if (!prev) return w
       const status = weight === e.targetWeight && reps === e.targetReps ? 'done' : 'modified'
-      sets[si] = { ...prev, status, weight, reps }
+      // 드롭세트면 첫 드롭도 같이 고친다(weight·reps는 첫 드롭과 같아야 표시·볼륨·지난 기록이 맞다)
+      sets[si] = { ...prev, status, weight, reps, ...(prev.drops?.length ? { drops: [{ weight, reps }, ...prev.drops.slice(1)] } : {}) }
       next[ei] = { ...e, sets }
       return next
     })
