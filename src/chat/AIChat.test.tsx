@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { db } from '../db'
 import { initialCoach, saveCoach } from '../ai/storage'
 import AIChat from './AIChat'
+import AppDialog from '../components/AppDialog'
+import { clearDialogs } from '../lib/dialog'
 import { markChatNoticeSeen } from './flags'
 import { resetLiveChat } from './live'
 import { FIX_EXERCISES, FIX_ROUTINES, FIX_SESSIONS } from './fixtures'
@@ -42,7 +44,41 @@ beforeEach(async () => {
   saveCoach({ ...initialCoach(), consent: true, model: 'model' })
   markChatNoticeSeen()
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); clearDialogs() })
+
+function askDuration(text: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: /헬스 질문/ }), { target: { value: text } })
+  fireEvent.click(screen.getByRole('button', { name: /^(보내기|Send)$/ }))
+}
+
+it.each(['confirm', 'cancel', 'stale', 'ambiguous'] as const)('handles a workout duration request: %s', async (choice) => {
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  yesterday.setHours(12, 0, 0, 0)
+  const record = { ...FIX_SESSIONS[0], id: 100, date: yesterday.toISOString(), durationSec: 85200 }
+  await db.sessions.add(record)
+  if (choice === 'ambiguous') await db.sessions.add({ ...record, id: 101 })
+  render(<MemoryRouter initialEntries={['/ai-chat']}><AIChat /><AppDialog /></MemoryRouter>)
+  askDuration('그 어제 운동한게 아직도 안꺼져있어서 1420분으로 되어있는데 이거그냥 60분으로 바꿔줘')
+  if (choice === 'ambiguous') {
+    expect(await screen.findByText(/기록이 여러 개예요/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '운동 시간 수정' })).toBeNull()
+    expect(await db.sessions.get(100)).toEqual(record)
+    expect(await db.sessions.get(101)).toEqual({ ...record, id: 101 })
+    return
+  }
+  const confirm = await screen.findByRole('button', { name: '운동 시간 수정' })
+  expect(screen.getByText(/1420분 → 60분/)).toBeInTheDocument()
+  expect(await db.sessions.get(100)).toEqual(record)
+  if (choice === 'stale') await db.sessions.update(100, { durationSec: 9000 })
+  fireEvent.click(choice === 'cancel' ? screen.getByRole('button', { name: '취소' }) : confirm)
+  if (choice === 'stale') expect(await screen.findByText(/확인하는 사이 기록이 바뀌었어요/)).toBeInTheDocument()
+  if (choice === 'confirm') expect(await screen.findByText('운동 시간을 바꿨어요')).toBeInTheDocument()
+  if (choice === 'cancel') await waitFor(() => expect(confirm).not.toBeInTheDocument())
+  const expected = choice === 'confirm' ? 3600 : choice === 'stale' ? 9000 : 85200
+  expect(await db.sessions.get(100)).toEqual({ ...record, durationSec: expected })
+  expect(requestChatGPT).not.toHaveBeenCalled()
+})
 const mount = () => render(<MemoryRouter initialEntries={['/', '/ai-chat']} initialIndex={1}><Routes><Route path="/" element={<p>home-screen</p>} /><Route path="/ai-chat" element={<AIChat />} /><Route path="/workout" element={<p>workout-screen</p>} /></Routes></MemoryRouter>)
 async function ask(text = '요즘 운동이 안 느는 것 같아') { // i18n-ok
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(text) }))

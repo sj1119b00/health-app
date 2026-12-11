@@ -8,7 +8,7 @@ import { useAIStatus } from '../home/useAIReady'
 import { useHomeData } from '../home/useHomeData'
 import { listExercises, listRoutines } from '../repo'
 import { loadActiveWorkout } from '../lib/activeWorkout'
-import { appConfirm } from '../lib/dialog'
+import { appAlert, appConfirm } from '../lib/dialog'
 import { reducedMotion } from '../lib/motion'
 import { Sheet, StatusChip } from '../components/rd/ui'
 import { useClosable } from '../components/rd/hooks'
@@ -28,6 +28,7 @@ import { MemoryPanel, PastPanel } from './Panels'
 import { EndSheet, RoutineSheet, WidgetSheet } from './ChatSheets'
 import { revealDelay } from './pacing'
 import { chatNoticeSeen, markChatNoticeSeen } from './flags'
+import { durationEditRequest, handleDurationEdit } from './workoutDuration'
 import type { FactPack, WidgetB } from './types'
 import type { Routine } from '../types'
 import './chat.css'
@@ -156,14 +157,29 @@ function ChatScreen({ provider }: { provider: Provider }) {
     else setNewBelow(true)
   }, [contentSig])
 
+  const durationEditBusy = useRef(false)
   const send = (q: string) => {
     const text = q.trim()
-    if (!text || session.busy) return
+    if (!text || session.busy || durationEditBusy.current) return
     setDraft('')
     stick.current = true
     void session.send(text)
   }
-  const onSubmit = (e: FormEvent) => { e.preventDefault(); send(draft) }
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    const text = draft.trim()
+    if (!text || session.busy || durationEditBusy.current) return
+    const edit = durationEditRequest(text)
+    if (edit !== null) {
+      setDraft('')
+      durationEditBusy.current = true
+      void handleDurationEdit(edit, new Date())
+        .catch(() => appAlert(t('rdc.duration.error')))
+        .finally(() => { durationEditBusy.current = false })
+      return
+    }
+    send(text)
+  }
 
   // ── 끝내기·새 상담 ──
   const endSheet = useClosable()
